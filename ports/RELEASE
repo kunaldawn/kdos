@@ -1,8 +1,63 @@
-KDOS 0.2 is a KDE Plasma desktop on a small, signed base system. The image
-carries the base; applications, games, language packs and firmware install
+KDOS 0.3, the Winter edition, is a KDE Plasma desktop on a small, signed
+base system. The image carries the base and applications to work and play
+with: Calligra (Words, Sheets, Stage), GIMP, Kdenlive, Kwave, Kamoso,
+KTorrent, eight KDE games, Luanti, and the emulators RetroArch, Stella and
+DOSBox Staging, with no games. LibreOffice and Thunderbird install in one
+step as the `everyday` group, and the larger free games as the `games`
+group. Every other application, game, language pack and firmware installs
 prebuilt from this release's packages: one at a time in Discover, as a group
 in the installer or on Welcome Center's Make It Yours page, or by name or
 group with `sudo kdos update install`.
+
+## What's new in 0.3
+
+- Every port at its newest stable release: Linux 7.3.9, Plasma 6.8.4, KDE
+  Frameworks 6.32, KDE Gear 26.12.0, Qt 6.12.1 and Firefox ESR 153. A few
+  stay one line back where the newest does not build yet, among them Python
+  3.14, ICU 78 and QtWebEngine 6.11.
+- Applications on the live medium, listed above, so the live session is
+  ready to work in before anything is installed.
+- One-click groups: Everyday apps (`everyday`), Games (`games`) and Game
+  tools (`gaming`: GameMode, MangoHud, Wine and winetricks), in the
+  installer and on Make It Yours.
+- Boxed applications show their licence before anything is downloaded, and
+  a labelled proprietary set joins the catalogue: Google Chrome, Microsoft
+  Edge, Opera, Visual Studio Code, Sublime Text, JetBrains Toolbox,
+  Postman, Discord, Slack, Zoom, Spotify, Obsidian, 1Password and Steam.
+  Each is downloaded from its vendor by the machine that installs it, under
+  the vendor's terms; KDOS hosts none of them. Steam, Heroic and Lutris run
+  in boxes with 32-bit support.
+- The full offline ISO: the live system with every prebuilt package of the
+  release and every source, in parts on GitHub.
+  `kdos-get-full.sh` downloads, checks and joins them. The live session, the
+  installer and an installed system install from it with no network.
+- Laptop hardware on the medium: Qualcomm Atheros and Broadcom Wi-Fi and
+  Bluetooth.
+- Virtual machines: under VirtualBox, under QEMU with SPICE and under
+  VMware, the guest tools start by themselves, so the screen follows the
+  window and the clipboard is shared. VirtualBox's shared folders appear
+  under /media.
+- Indian languages: Hindi, Tamil, Bengali and the other Indic scripts type
+  through the m17n engine, in the live session too once its method is added
+  in System Settings → Input Method. For an Indian keyboard or time zone,
+  the installer ticks `lang-in`, the Indic tables, and each new account's
+  input methods include Hindi and Tamil.
+- VPNs in System Settings: OpenVPN, WireGuard, Cisco IPsec through vpnc,
+  and AnyConnect, GlobalProtect, Fortinet and the other corporate VPNs
+  through OpenConnect.
+- `kdos report` writes one file for a bug report, with names, addresses
+  and network names taken out; the issue form on GitHub asks for it.
+  `kdos search <words>` finds ports, groups and boxed applications in one
+  list, each with the command that installs it.
+- The winter extras, off unless you turn them on: a winter picture for every
+  accent, the animated Snowfall wallpaper, the `kdos-winter` sound theme and
+  a snowy boot splash and login. The welcome tour offers them in December,
+  and `kdos season on` (with `--snow`, `--splash`) and `kdos season off`
+  switch them; `off` puts back exactly what was there. Nothing changes by
+  date.
+- KDOS builds itself: `kdos-sdk-v0.3.tar.xz`, in the release, is its
+  compilers and libraries as a container image, and `make build` runs in it
+  with no other distribution underneath.
 
 ## What it needs
 
@@ -10,12 +65,16 @@ group with `sudo kdos update install`.
   on the medium is not signed for Secure Boot.
 - 4 GB of memory or more. The live session keeps everything it installs in
   memory.
-- For an install, about 24.5 GiB of disk for the two system slots updates
-  switch between, with the default 4 GiB swap (20.5 GiB with none). A smaller
-  disk gets one slot and no rollback, down to about 8 GiB with no swap.
-- The medium carries Intel, AMD, MediaTek and Realtek firmware. Other Wi-Fi
-  cards and GPUs (Qualcomm, Atheros, Broadcom, NVIDIA) need a network first,
-  over Ethernet or a supported card, then `sudo kdos firmware sync`.
+- For an install, about 30.5 GiB of disk for the two system slots updates
+  switch between, with the default 4 GiB swap (26.5 GiB with none). A smaller
+  disk gets one slot and no rollback, down to about 8 GiB with no swap. Each
+  of the two slots is at least 11 GiB, room for the next release with the
+  office group.
+- The medium carries Intel, AMD, MediaTek and Realtek firmware and the
+  Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops. NVIDIA
+  GPUs from the GeForce GTX 950 on, the Cirrus and TI speaker amplifiers of
+  some laptops and less common devices need a network first, over Ethernet or
+  a supported card, then `sudo kdos firmware sync`.
 
 The live session logs in as `kdos`. The password of `kdos` and of `root` on
 the live medium is `kdos`; an installed system has the accounts and passwords
@@ -42,8 +101,19 @@ so a desktop that breaks only after a login is not rolled back by itself:
 System Settings → System Versions → Start This Version Next Time on the
 other slot starts the previous version, and `sudo kdos-bootctl try <slot>`
 on the recovery console (Ctrl+Alt+F2) does the same where the desktop
-cannot open System Settings. Programs installed and settings
-changed since an update stay in the version they were made in.
+cannot open System Settings.
+
+Going back is not a full undo. Your home folder is shared and stays as the
+newer version left it: LibreWolf, which is newer in 0.3, refuses on 0.2 a
+profile 0.3 opened unless started with `--allow-downgrade`. Accounts,
+passwords and system settings belong to each version, as you left them.
+An update carries the network, Bluetooth, the login screen, cron and your
+added programs, and not the rest of /var (virtual machines in
+/var/lib/libvirt/images, databases), /opt, /srv or /usr/local: those stay
+in the version they were made in, and the next update over it erases them.
+A `carry = <path>` line in /etc/kdos/update.conf brings a path along.
+An update turns the SSH server off again while the firewall keeps `ssh`
+open; `sudo service enable sshd` and `sudo service start sshd` restore it.
 
 On a machine with one slot, `sudo kdos update fetch` and then
 `sudo kdos update apply` write the update over the running system, which
@@ -51,3 +121,102 @@ uses it from the next restart. There is no previous version to go back to.
 
 What's New shows these notes after an update or a rollback; `kdos update
 notes`, or Release Notes in the menu, shows them at any time.
+
+## Known issues
+
+- KDOS is an early release by one person, tested mostly in virtual
+  machines: on your hardware you may be the first to see a fault.
+- Phosphor mode, the CRT look, needs hardware OpenGL, and a virtual machine
+  without it cannot turn it on.
+- The proprietary applications and the others that come from their
+  publishers are checked to download and install, but few have been opened
+  on a KDOS machine yet.
+- A boxed application that asks for your location is given it without a
+  question.
+- A KDE program that crashes is restarted where it can be, with no crash
+  dialog and no report to send.
+
+## Coming from 0.2
+
+- The update to 0.3 is a whole new system of about 2 GiB, written into the
+  other slot, plus the applications you installed. Plug the machine in and
+  give it time on a slow connection.
+- Once Discover's Refresh or `sudo kdos update fetch` has brought in 0.3,
+  installing a program whose installed dependencies 0.3 changed is refused
+  with "apply the system update first": the machine has 0.3's recipes but
+  still runs 0.2. Apply the update, restart, and install from 0.3. A
+  machine started back on 0.2 stays that way until an update to 0.3
+  succeeds.
+- On a machine with one slot, Discover does not offer the update.
+  `sudo kdos update fetch` and then `sudo kdos update apply` install it in
+  place, with no previous version to go back to; copy your home folder
+  somewhere safe first. That update installs no package 0.3 added to
+  another's dependencies, and Elisa does not start until one is installed.
+  `kdos update install` takes one name a command, so afterwards run
+  `for p in dragon-media-backend networkmanager-openconnect
+  networkmanager-vpnc python3-yt-dlp-ejs quickjs-ng cdparanoia; do sudo
+  kdos update install "$p"; done` for Elisa, those VPNs, YouTube in yt-dlp
+  and audio CDs, and
+  `sudo mkdir -p /etc/yt-dlp && echo '--js-runtimes quickjs' | sudo tee
+  /etc/yt-dlp/config` for yt-dlp.
+  Install the same way those of these you use: libayatana-appindicator
+  for wxWidgets programs such as FileZilla; virglrenderer for QEMU;
+  libid3tag, libsbsms, soundtouch and suil for Audacity; onnxruntime for
+  calibre; minizip-ng for swayimg; clipper2 for PDF4QT; python3-pyparsing
+  for IfcOpenShell; spice-gtk for KRDC's SPICE connections. Such a machine
+  keeps 0.2's
+  system files (it still calls itself 0.2) and does not get the programs
+  new to 0.3's base set; a reinstall brings the whole of 0.3.
+- On a machine 0.2 installed with two slots of 8 or 9 GiB (`df -h /` shows
+  a size under 9.5G; a disk under about 30.5 GiB, or 34.5 GiB with a 4 GiB
+  swap), 0.3 fits but can leave the slot nearly full, and the update after
+  it may not fit. Before then, remove the programs you do not use (`kdos
+  update removable` lists them, `sudo kdos update remove <name>` takes one
+  out) and run `sudo kdos update prune`, or reinstall 0.3, which gives a
+  disk under 26.5 GiB one slot that updates in place.
+- On UEFI, Windows or another system on the same computer joins the boot
+  menu during the first start of 0.3, once its desktop has stayed up for a
+  minute; `sudo kdos-bootctl loaders` looks again after a system is
+  installed or removed.
+- In Discover, the update can ask for your password a second time, when
+  the download is done. If that request stays open for more than about 25
+  seconds, 0.2's Discover shows "Update Issue" with "Did not receive a
+  reply" under its details. The update has not failed: it goes on, and
+  the "Restart is required" notification follows. Restart from it.
+- An update into the other slot carries none of the data under /var/lib
+  but the state of the network, Bluetooth, sound, the login screen,
+  account pictures and packages. Everything else stays in the 0.2 slot as
+  it was: the disks and firmware variables of virtual machines in
+  virt-manager (/var/lib/libvirt), the Samba passwords and the folders
+  shared from Dolphin (/var/lib/samba), the containers Podman runs as
+  root, and the stores of PostgreSQL, Radicale, maddy, Prosody, Mosquitto,
+  Mumble's server, Tor, Kolibri and GNU Health. In 0.3 each of these
+  starts with nothing. `ls /var/lib` shows what this machine keeps there.
+  Before updating, copy what you need into your home folder, which both
+  versions share, or add a `carry = /var/lib/<name>` line to
+  /etc/kdos/update.conf to copy one tree across as it is. A carried tree
+  must fit in the new slot, and virtual machine disks rarely do; when it
+  does not fit, the update is not made ready to restart into.
+- PostgreSQL is now 19, which does not start on a database cluster 0.2's
+  PostgreSQL 18 made. Before updating, dump every database into your home
+  folder, which both versions share:
+  `sudo -u postgres pg_dumpall > ~/postgres-18.sql`. On a machine with two
+  slots, 0.3 starts with no cluster and 0.2's stays in the old slot. On a
+  machine with one slot the update keeps it, so first move it aside with
+  `sudo mv /var/lib/postgres/data /var/lib/postgres/data-18`. Then, on
+  either, give the server its directory with
+  `sudo chown postgres:postgres /var/lib/postgres`, make a new cluster with
+  `sudo -u postgres initdb -D /var/lib/postgres/data`, start it with
+  `sudo service start postgresql`, and load the dump with
+  `sudo -u postgres psql -d postgres -f - < ~/postgres-18.sql`. The one
+  `ERROR: role "postgres" already exists` it prints is harmless: initdb
+  made that role.
+- Kdenlive and Shotcut have no Motion Tracker effect: MLT, their engine, is
+  built without OpenCV, so that Kdenlive fits on the image.
+- GIMP no longer installs its manual with it, nor RetroArch its menu artwork
+  and game database: `sudo kdos update install gimp-help` (or
+  `retroarch-assets`, `libretro-database`) installs one on purpose.
+- Nheko and NeoChat are not in 0.3: the encryption library both
+  are built on is unmaintained and has security flaws that will not be
+  fixed. Element, a Matrix client, installs as a box app from Discover or
+  with `kdos app install app.element`.

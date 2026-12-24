@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ffmpeg
-version     = 9.0.2
+version     = 9.1
 release     = 2
 source      = https://ffmpeg.org/releases/$name-$version.tar.xz
-sha256      = 8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e  ffmpeg-9.0.2.tar.xz
+sha256      = 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz
 description = Record, convert and stream audio and video
 homepage    = https://ffmpeg.org/
 license     = GPL-3.0-or-later

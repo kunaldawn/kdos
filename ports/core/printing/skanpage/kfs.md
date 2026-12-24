@@ -1,11 +1,16 @@
 ## About
 
-Skanpage scans documents: it drives a scanner through SANE by way of
-[ksanecore](#port-ksanecore), collects the pages, lets them be reordered, rotated and cropped with
-[kquickimageeditor](#port-kquickimageeditor), recognises their text with
-[tesseract](#port-tesseract) over [leptonica](#port-leptonica), and saves them as images or as a
-multi-page PDF with a text layer, which can be shared through [purpose](#port-purpose). It is a
-Kirigami application.
+Skanpage is a program for scanning documents. It takes a document from paper to a saved file:
+
+- it drives a scanner through SANE, the scanner access layer, by way of
+  [ksanecore](#port-ksanecore);
+- it collects the pages, and lets them be reordered, rotated and cropped with
+  [kquickimageeditor](#port-kquickimageeditor);
+- it recognises their text with [tesseract](#port-tesseract) over [leptonica](#port-leptonica);
+- it saves them as images or as a multi-page PDF with a text layer, which can be shared through
+  [purpose](#port-purpose).
+
+It is a Kirigami application; Kirigami is KDE Frameworks' QtQuick toolkit for applications.
 
 ## Flags
 
@@ -15,9 +20,13 @@ Kirigami application.
 
 ## Notes
 
-Qt PDF, which shows the saved PDF, is part of [qt6-qtwebengine](#port-qt6-qtwebengine) and
-upstream requires it. The configure works out the release branch it belongs to, 26.07 for any
-26.08 release, and requires [ksanecore](#port-ksanecore) at that version or newer, so the two
-ports move together. Recognition runs in the languages whose
-tessdata files are installed, which in this tree is English alone
-([tessdata-eng](#port-tessdata-eng)).
+Skanpage shows the saved PDF with Qt PDF. Qt PDF is part of
+[qt6-qtwebengine](#port-qt6-qtwebengine) and upstream requires it, which is why that port is in
+`depends`.
+
+The configure step works out the release branch Skanpage belongs to, 26.11 for any 26.12
+release, and requires [ksanecore](#port-ksanecore) at that version or newer. So the two ports
+move together.
+
+Text recognition runs in the languages whose tessdata files, tesseract's trained language data,
+are installed. In this tree that is English alone ([tessdata-eng](#port-tessdata-eng)).

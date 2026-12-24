@@ -10,10 +10,10 @@
 
 
 name        = contact
-version     = 1.7.1
+version     = 1.7.4
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/c/contact/contact-$version.tar.gz
-sha256      = c05dd3601d1f256c11385a7fa94444009ef23ae3a5f98c582846f6ed8b4025b5  contact-1.7.1.tar.gz
+sha256      = 275abd83c7aae13111dc54a68be5027848f81e600440acacb519362b3ebbbad1  contact-1.7.4.tar.gz
 description = A terminal client for a Meshtastic radio — chat, nodes and settings in curses
 homepage    = https://github.com/pdxlocations/contact
 license     = GPL-3.0-only

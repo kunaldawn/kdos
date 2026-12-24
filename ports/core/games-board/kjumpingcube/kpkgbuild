@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kjumpingcube
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 6470cc49e80d4f343b25e401d54af84de00138525659fcd6bf6b75d105dc8d76  kjumpingcube-26.08.2.tar.xz
+sha256      = b9170c850f064719e83519c7a06f357aae5e873c3d8627f641fa0aa39355877e  kjumpingcube-26.12.0.tar.xz
 description = Territory dice game: grow your cubes until they jump and take their neighbours
 homepage    = https://apps.kde.org/kjumpingcube/
 license     = GPL-2.0-or-later AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

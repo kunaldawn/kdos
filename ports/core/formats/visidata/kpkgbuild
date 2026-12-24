@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = visidata
-version     = 3.4
+version     = 3.5
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/v/visidata/visidata-$version.tar.gz
-sha256      = f5afcdb6823c570760be9692f33d0642a20cd86925b4cab721d108050d0f8201  visidata-3.4.tar.gz
-sha256      = 24ca31e0cfd2b2a4db19ba854edeac46a19c05635b3c52f8cd4798ef6c7ecd66  visidata-vendor-3.4.tar.xz
+sha256      = 0ed3d90688d5310664a728446afb8e5ff4ef366aa71fb1c75d0002fa1170bd81  visidata-3.5.tar.gz
+sha256      = 8cdd1c6b250c6756740a8972f92b19254e9207de5a0a5ff2acda86ea377677e6  visidata-vendor-3.5.tar.xz
 description = Terminal spreadsheet for tabular files
 homepage    = https://pypi.org/project/visidata/
 license     = GPL-3.0-only

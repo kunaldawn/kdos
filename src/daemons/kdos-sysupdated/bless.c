@@ -33,10 +33,16 @@
  * the greeter on kwin_wayland is the graphical check, and a desktop that
  * fails only after a login is not caught. Waiting for a session there would
  * roll a good release back whenever its one trial boot is left at the login
- * screen. With SDDM set to log a user in, or once any user session has
- * existed this boot, the session's own Bless is the confirmation: a greeter
- * that came back because the session crashed must not confirm the slot that
- * crashed it.
+ * screen. With SDDM set to log a user in, or once a graphical user session
+ * has existed this boot, the session's own Bless is the confirmation: a
+ * greeter that came back because the session crashed must not confirm the
+ * slot that crashed it. A console login is not such a session.
+ *
+ * EVERY INTERVAL IS ON THE BOOT CLOCK (su_now): the greeter's minute, the
+ * half-minute between tries of mark-good and the boot state's reread. On the
+ * wall clock a step back after the greeter appeared would hold the mark off
+ * until the clock caught up, and a shutdown at the greeter would then roll
+ * the trial back.
  * ---------------------------------
  */
 
@@ -212,8 +218,30 @@ static int autologin_configured(void)
 	return user[0] != 0;
 }
 
-/* Has a user session existed this boot? elogind keeps one file per session
- * under /run/systemd/sessions, with its CLASS. */
+/*
+ * Has a graphical user session existed this boot? elogind keeps one file per
+ * session under /run/systemd/sessions, with its CLASS and TYPE. A CLASS=user
+ * session counts unless its TYPE is tty: a login on a text or serial console
+ * is no desktop that could have crashed, and counting it would leave a trial
+ * that an administrator checked from the console unconfirmed at the greeter,
+ * to roll back at the next boot. Any other TYPE counts, an unset one too.
+ */
+static int session_counts(const char *data)
+{
+	int user = 0, tty = 0;
+	for (const char *l = data; l && *l;) {
+		size_t n = strcspn(l, "\n");
+		if (n == 10 && !strncmp(l, "CLASS=user", 10))
+			user = 1;
+		else if (n == 8 && !strncmp(l, "TYPE=tty", 8))
+			tty = 1;
+		l += n;
+		if (*l)
+			l++;
+	}
+	return user && !tty;
+}
+
 static void scan_sessions(void)
 {
 	char d[1024];
@@ -228,17 +256,10 @@ static void scan_sessions(void)
 			continue;
 		char *p = kb_path_join(d, names[i]);
 		char *data = kb_read_all(p, NULL);
-		for (char *l = data; l && *l;) {
-			char *nl = strchr(l, '\n');
-			if (nl)
-				*nl = 0;
-			if (!strcmp(l, "CLASS=user")) {
-				su.user_session_seen = 1;
-				su_log("a user session exists: the greeter no "
-				       "longer confirms this boot");
-				break;
-			}
-			l = nl ? nl + 1 : NULL;
+		if (session_counts(data)) {
+			su.user_session_seen = 1;
+			su_log("a graphical user session exists: the greeter no "
+			       "longer confirms this boot");
 		}
 		free(data);
 		free(p);
@@ -266,7 +287,7 @@ void bless_setup(void)
 	watch_sessions();
 	scan_sessions();
 	su.blessed = mark_ok("confirmed");
-	boot_reloaded = time(NULL);
+	boot_reloaded = su_now();
 }
 
 int bless_inotify_fd(void)
@@ -305,7 +326,7 @@ void bless_on_inotify(void)
  */
 void bless_evaluate(void)
 {
-	time_t now = time(NULL);
+	time_t now = su_now();
 
 	if (su.blessed || !mark_ok("userspace"))
 		return;
@@ -428,7 +449,7 @@ static void find_greeter(pid_t *greeter, pid_t *kwin)
 static void greeter_watch(void)
 {
 	pid_t g, k;
-	time_t now = time(NULL);
+	time_t now = su_now();
 
 	find_greeter(&g, &k);
 	if (!g) {
@@ -453,7 +474,7 @@ static void greeter_watch(void)
 
 void bless_tick(void)
 {
-	time_t now = time(NULL);
+	time_t now = su_now();
 
 	watch_sessions();
 	scan_sessions();

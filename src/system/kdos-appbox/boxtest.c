@@ -24,6 +24,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 static int has_word(char out[][192], int n, const char *w)
@@ -48,6 +50,8 @@ static void names(void)
 	cat_chk(box_name_ok("a-b_c.9"), "letters, digits, dot, dash, underscore");
 	cat_chk(!box_name_ok("-x"), "a leading dash is an option, not a name");
 	cat_chk(!box_name_ok(".x"), "a leading dot is not a name");
+	cat_chk(!box_name_ok("_x"), "a leading underscore is not a container name");
+	cat_chk(box_name_ok("9x"), "a leading digit is a name");
 	cat_chk(!box_name_ok("a/b"), "a slash is never in a name");
 	cat_chk(!box_name_ok(""), "an empty name is no name");
 	cat_chk(!box_name_ok("a b"), "a space is never in a name");
@@ -189,13 +193,16 @@ static void lanes(void)
 
 static void policy(void)
 {
-	char out[64][192];
+	char out[PROXY_POLICY_MAX][192], name[96];
+	const char *many[16];
+	long last;
+	int spaced;
 	Profile p;
 	const char *owns[3] = { "org.gimp.GIMP", "gimp", "9bad.id" };
 	int n;
 
 	profile_defaults(&p, "app.gimp");
-	n = proxy_policy(&p, owns, 3, 0, out, 64);
+	n = proxy_policy(&p, owns, 3, 0, out, PROXY_POLICY_MAX);
 	cat_chk(n > 0 && !strcmp(out[0], "--filter"), "the proxy filters");
 	cat_chk(has_word(out, n, "--talk=org.freedesktop.portal.*"),
 		"the portals are reachable");
@@ -226,18 +233,71 @@ static void policy(void)
 		"no accessibility bus without assistive technology");
 	cat_chk(!has_word(out, n, "--talk=org.freedesktop.secrets"),
 		"no password store without the grant");
-	n = proxy_policy(&p, owns, 0, 1, out, 64);
+	n = proxy_policy(&p, owns, 0, 1, out, PROXY_POLICY_MAX);
 	cat_chk(has_word(out, n, "--talk=org.a11y.Bus"),
 		"the accessibility bus when assistive technology is in use");
 	profile_set(&p, "grant=secrets");
-	n = proxy_policy(&p, owns, 0, 0, out, 64);
+	n = proxy_policy(&p, owns, 0, 0, out, PROXY_POLICY_MAX);
 	cat_chk(has_word(out, n, "--talk=org.freedesktop.secrets"),
 		"the secrets grant opens the password store");
 	profile_set(&p, "grant=session-bus window-list fake-input");
-	n = proxy_policy(&p, owns, 0, 0, out, 64);
+	n = proxy_policy(&p, owns, 0, 0, out, PROXY_POLICY_MAX);
 	cat_chk(n > 0 && !strcmp(out[0], "--filter") &&
 		!has_prefix(out, n, "--talk=org.kde.KWin"),
 		"no grant takes the filter off the bus");
+
+	/* The tray names: every tray pid of the box and every icon of each,
+	 * in Chromium's spelling and KDE's, and only for a box whose
+	 * applications start at those pids. */
+	profile_defaults(&p, "app.gimp");
+	last = box_tray_pid("app.gimp", BOX_TRAY_PIDS - 1);
+	spaced = 1;
+	for (int i = 1; i < BOX_TRAY_PIDS; i++)
+		spaced &= box_tray_pid("app.gimp", i) -
+			  box_tray_pid("app.gimp", i - 1) == BOX_TRAY_STRIDE;
+	cat_chk(box_tray_pid("app.gimp", 0) >= 1024 && last < 32768 &&
+		box_tray_pid("app.gimp", 0) == box_tray_pid("app.gimp", 0) &&
+		box_tray_pid("app.inkscape", 0) != box_tray_pid("app.gimp", 0),
+		"a box's tray pids are its name's, under 32768, and another box's differ");
+	cat_chk(spaced, "a box's tray pids are a stride apart, not neighbours an application's threads would fill");
+	cat_chk(profile_private_pids(&p),
+		"a pack box has a PID namespace of its own by default");
+	n = proxy_policy(&p, owns, 3, 0, out, PROXY_POLICY_MAX);
+	snprintf(name, sizeof(name),
+		 "--own=org.freedesktop.StatusNotifierItem-%ld-1",
+		 box_tray_pid("app.gimp", 0));
+	cat_chk(has_word(out, n, name),
+		"the first tray pid's first icon may be owned, in the spelling Chromium registers");
+	snprintf(name, sizeof(name), "--own=org.kde.StatusNotifierItem-%ld-%d",
+		 last, BOX_TRAY_ITEMS);
+	cat_chk(has_word(out, n, name), "so may the last pid's last icon, in KDE's spelling");
+	snprintf(name, sizeof(name), "--own=org.kde.StatusNotifierItem-%ld-1",
+		 box_tray_pid("app.gimp", 0) + 1);
+	cat_chk(!has_word(out, n, name) &&
+		!has_prefix(out, n, "--own=org.kde.StatusNotifierItem-*"),
+		"no pid but the tray pids, and no pattern the proxy would refuse");
+	for (int i = 0; i < 16; i++)
+		many[i] = "org.example.Application";
+	profile_set(&p, "grant=secrets");
+	n = proxy_policy(&p, many, 16, 1, out, PROXY_POLICY_MAX);
+	snprintf(name, sizeof(name),
+		 "--own=org.freedesktop.StatusNotifierItem-%ld-%d",
+		 last, BOX_TRAY_ITEMS);
+	cat_chk(n < PROXY_POLICY_MAX && has_word(out, n, name),
+		"sixteen launchers, the accessibility bus and the secrets grant leave room for every tray name");
+	profile_set(&p, "processes=shared");
+	n = proxy_policy(&p, owns, 3, 0, out, PROXY_POLICY_MAX);
+	cat_chk(!profile_private_pids(&p) &&
+		!has_prefix(out, n, "--own=org.kde.StatusNotifierItem-"),
+		"a box sharing the host's PID namespace owns no tray name");
+	profile_defaults(&p, "dev");
+	profile_set(&p, "base=image:docker.io/library/debian:trixie");
+	cat_chk(!profile_private_pids(&p),
+		"a development box shares the host's PID namespace by default");
+	profile_defaults(&p, "app.gimp");
+	profile_set(&p, "base=image:kdos/app.gimp");
+	cat_chk(profile_private_pids(&p),
+		"a store box has a PID namespace of its own by default");
 }
 
 static void states(void)
@@ -438,6 +498,243 @@ static void rules_kept(void)
 	free(path);
 }
 
+static void put_cmdline(const char *proc, const char *pid, const char *args,
+			size_t n)
+{
+	char p[700];
+	FILE *f;
+
+	snprintf(p, sizeof(p), "%s/%s", proc, pid);
+	kb_mkdir_p(p);
+	snprintf(p, sizeof(p), "%s/%s/cmdline", proc, pid);
+	if ((f = fopen(p, "w"))) {
+		fwrite(args, 1, n, f);
+		fclose(f);
+	}
+}
+
+static int put_socket(const char *path)
+{
+	struct sockaddr_un sa = { .sun_family = AF_UNIX };
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0), rc;
+
+	if (fd < 0 || strlen(path) >= sizeof(sa.sun_path))
+		return -1;
+	memcpy(sa.sun_path, path, strlen(path) + 1);
+	rc = bind(fd, (struct sockaddr *)&sa, sizeof(sa));
+	close(fd);
+	return rc;
+}
+
+#define CMDLINE(s) s, sizeof(s)
+
+/* The session's display comes from its KWin's command line, never from the
+ * first socket in /tmp/.X11-unix: kwin_wayland_wrapper's init display sits
+ * there beside the real one, owned by the same user. */
+static void x11_display(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	char dir[512], proc[600], none[600], x11[] = "/tmp/kx11-XXXXXX";
+	char s[700], disp[64], auth[256];
+	uid_t me = getuid();
+
+	/* The sockets go in a short directory under /tmp whatever TMPDIR is:
+	 * a deep TMPDIR passes sun_path's 108 bytes and no socket binds. */
+	snprintf(dir, sizeof(dir), "%s/kdos-x11test-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir) || !mkdtemp(x11)) {
+		cat_chk(0, "a scratch tree for the display");
+		return;
+	}
+	snprintf(proc, sizeof(proc), "%s/proc", dir);
+	snprintf(none, sizeof(none), "%s/none", dir);
+	kb_mkdir_p(none);
+	put_cmdline(proc, "100", CMDLINE("/usr/bin/kwin_wayland_wrapper\0"
+					 "--xwayland"));
+	put_cmdline(proc, "200", CMDLINE("/usr/bin/kwin_wayland\0--socket\0"
+					 "wayland-9\0--xwayland-display=:5\0"
+					 "--xwayland-xauthority\0/x/a5"));
+	put_cmdline(proc, "300", CMDLINE("/usr/bin/kwin_wayland\0"
+					 "--wayland-fd\0" "7\0--socket\0"
+					 "wayland-1\0--xwayland-display\0:0\0"
+					 "--xwayland-init-display\0:1\0"
+					 "--xwayland-xauthority\0/x/a0\0"
+					 "--xwayland"));
+	put_cmdline(proc, "self", CMDLINE("/usr/bin/kwin_wayland\0"
+					  "--xwayland-display\0:8"));
+	/* Created X3, X1, X5: the lowest is neither the first nor the last
+	 * readdir returns, so taking either end fails the fallback case. */
+	snprintf(s, sizeof(s), "%s/X3", x11);
+	cat_chk(put_socket(s) == 0, "a second display's socket");
+	snprintf(s, sizeof(s), "%s/X1", x11);
+	cat_chk(put_socket(s) == 0, "the init display's socket");
+	snprintf(s, sizeof(s), "%s/X5", x11);
+	cat_chk(put_socket(s) == 0, "a third display's socket");
+	snprintf(s, sizeof(s), "%s/X0", x11);
+	kb_write_file(s, "");
+
+	cat_chk(x11_session_find(proc, x11, me, "wayland-1", disp, sizeof(disp),
+				 auth, sizeof(auth)) == 0 &&
+		!strcmp(disp, ":0") && !strcmp(auth, "/x/a0"),
+		"the KWin serving this session's socket gives its display "
+		"and cookie, not its init display");
+	cat_chk(x11_session_find(proc, x11, me, "/run/user/1000/wayland-1",
+				 disp, sizeof(disp), auth, sizeof(auth)) == 0 &&
+		!strcmp(disp, ":0"),
+		"WAYLAND_DISPLAY given as a path names the same KWin");
+	cat_chk(x11_session_find(proc, x11, me, NULL, disp, sizeof(disp),
+				 auth, sizeof(auth)) == 0 &&
+		!strcmp(disp, ":5") && !strcmp(auth, "/x/a5"),
+		"with no socket to match, the lowest-pid KWin, its "
+		"--opt=value form read");
+	cat_chk(x11_session_find(proc, x11, me + 1, "wayland-1", disp,
+				 sizeof(disp), auth, sizeof(auth)) != 0,
+		"another user's KWin and sockets give no display");
+	cat_chk(x11_session_find(none, x11, me, "wayland-1", disp, sizeof(disp),
+				 auth, sizeof(auth)) == 0 &&
+		!strcmp(disp, ":1") && !auth[0],
+		"with no KWin, the lowest-numbered socket of the user's and "
+		"no cookie; a file is no socket");
+	cat_chk(x11_session_find(none, none, me, NULL, disp, sizeof(disp),
+				 auth, sizeof(auth)) != 0 && !disp[0],
+		"with neither, no display");
+	kb_rmtree(x11);
+	kb_rmtree(dir);
+}
+
+/*
+ * A start may move this login's process into a box's scope only when the user
+ * can write the cgroup.procs of their nearest common ancestor. The tree here
+ * has the login's /c4 writable and no cgroup.procs at the root, which is what
+ * a root-owned one is to the user (and to root, whom a missing file refuses
+ * too), so the answer depends on the ancestor alone.
+ */
+static void cgroup_moves(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	const char *scope = "/c4/delegated/app-kdos-app.x-1.scope";
+	char dir[512], path[600];
+
+	snprintf(dir, sizeof(dir), "%s/kdos-cgtest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch cgroup tree");
+		return;
+	}
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s/c4/cgroup.procs", dir);
+	kb_write_file(path, "");
+	cat_chk(box_cgroup_movable(dir, "/c4/session", scope),
+		"the login that made the scope starts the box in it");
+	cat_chk(!box_cgroup_movable(dir, "/c3/session", scope),
+		"another login shares only the root with the scope");
+	cat_chk(!box_cgroup_movable(dir, "/c40/session", scope),
+		"a login whose name begins with the scope's is another login");
+	cat_chk(box_cgroup_movable(dir, "/c4", scope),
+		"the session cgroup itself is the scope's ancestor");
+	cat_chk(!box_cgroup_movable(dir, "/", scope),
+		"a process at the root moves only by the root's cgroup.procs");
+	snprintf(path, sizeof(path), "%s/c4/cgroup.procs", dir);
+	unlink(path);
+	cat_chk(!box_cgroup_movable(dir, "/c4/session", scope),
+		"a login whose cgroup.procs the user cannot write is refused");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	rmdir(path);
+	snprintf(path, sizeof(path), "%s/c4", dir);
+	rmdir(path);
+	rmdir(dir);
+}
+
+/*
+ * What a stopped pack box's start does with its scope. Another login's scope
+ * is given up only where this login can hold one or the box has no limit to
+ * keep it from starting, and a box with no scope gets one back the first time
+ * a login that can hold one starts it.
+ */
+static void scope_verdicts(void)
+{
+	cat_chk(box_scope_verdict(0, 1, 0, 1) == 0,
+		"a scope this login can start in is kept");
+	cat_chk(box_scope_verdict(1, 1, 0, 1) == 1,
+		"a scope whose login ended is made again");
+	cat_chk(box_scope_verdict(2, 1, 1, 1) == 2,
+		"another login's scope is made again under this login's");
+	cat_chk(box_scope_verdict(2, 1, 0, 0) == 2,
+		"another login's scope, no limit: made again under podman's");
+	cat_chk(box_scope_verdict(2, 1, 0, 1) == -1,
+		"another login's scope, limits, no scope here: refused, kept");
+	cat_chk(box_scope_verdict(0, 0, 1, 0) == 3,
+		"a box with no scope gets one in a login that can hold one");
+	cat_chk(box_scope_verdict(0, 0, 0, 1) == 0,
+		"a box with no scope is kept where no login could hold one");
+	cat_chk(box_scope_verdict(0, -1, 1, 1) == 0,
+		"a box podman cannot inspect is left to podman");
+}
+
+/*
+ * A removed box's scope goes with its container when nothing is left in it:
+ * the empty child cgroups first, deepest first, then the scope. A scope that
+ * still holds a process is left whole, a scope already gone is no failure,
+ * and a path that is not one of this program's scopes is never touched. The
+ * tree here holds directories only, which is what an emptied cgroup is to
+ * rmdir.
+ */
+static void scope_reaped(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	const char *scope = "/c4/delegated/app-kdos-app.x-1.scope";
+	char dir[512], path[700];
+
+	snprintf(dir, sizeof(dir), "%s/kdos-cgtest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch cgroup tree");
+		return;
+	}
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s%s/libpod-e42f/container", dir, scope);
+	kb_mkdir_p(path);
+	cat_chk(box_scope_reap(dir, scope, 0) == 0,
+		"an empty scope is removed");
+	snprintf(path, sizeof(path), "%s%s", dir, scope);
+	cat_chk(!kb_path_exists(path), "the scope and its children are gone");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	cat_chk(kb_is_dir(path), "the login's delegated subtree stays");
+	cat_chk(box_scope_reap(dir, scope, 0) == 0,
+		"a scope already gone is no failure");
+
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s%s/cgroup.events", dir, scope);
+	kb_write_file(path, "populated 1\nfrozen 0\n");
+	cat_chk(box_scope_reap(dir, scope, 0) != 0,
+		"a scope that holds a process is refused");
+	snprintf(path, sizeof(path), "%s%s/kdos-dbus-proxy", dir, scope);
+	cat_chk(kb_is_dir(path), "nothing of a populated scope is removed");
+	snprintf(path, sizeof(path), "%s%s/cgroup.events", dir, scope);
+	unlink(path);
+
+	cat_chk(box_scope_reap(dir, "/c4/delegated", 0) != 0,
+		"a cgroup that is not a box's scope is refused");
+	cat_chk(box_scope_reap(dir,
+			       "/c4/delegated/app-kdos-app.x-1.scope/../..",
+			       0) != 0,
+		"a scope path that climbs out is refused");
+	cat_chk(box_scope_reap(dir,
+			       "/c4/delegated/app-kdos-app.x-1.scope/libpod-1",
+			       0) != 0,
+		"a cgroup inside a scope is not taken for the scope");
+	cat_chk(box_scope_reap(dir, "/c4/app-kdos-app.x-1.scope", 0) != 0,
+		"a scope outside delegated is refused");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	cat_chk(kb_is_dir(path), "a refused path removes nothing");
+	snprintf(path, sizeof(path), "%s%s", dir, scope);
+	cat_chk(kb_is_dir(path), "a refused path leaves the scope");
+	kb_rmtree(dir);
+}
+
 int boxes_selftest(void)
 {
 	cat_fail = 0;
@@ -452,6 +749,10 @@ int boxes_selftest(void)
 	digests();
 	foreground();
 	rules_kept();
+	x11_display();
+	cgroup_moves();
+	scope_verdicts();
+	scope_reaped();
 	if (cat_fail) {
 		fprintf(stderr, "boxes --selftest: %d failure(s)\n", cat_fail);
 		return 1;

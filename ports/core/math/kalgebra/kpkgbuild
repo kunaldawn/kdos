@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kalgebra
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = be6c855220291d3b850bf0302f19283081358718896794fb1de18cd56bb66b5d  kalgebra-26.08.2.tar.xz
+sha256      = 860f13b8751c858fc4e22e7958ecd035e980c189e619e24afb06cd48efce02e0  kalgebra-26.12.0.tar.xz
 description = KDE graph calculator — expressions, 2D and 3D plots, and a console calculator
 homepage    = https://apps.kde.org/kalgebra/
 license     = GPL-2.0-or-later

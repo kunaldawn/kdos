@@ -9,7 +9,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/sgp4-range-rate.patch"
+patch -p1 -i "$PORT_SRC/msghdr-musl.patch"
+patch -p1 -i "$PORT_SRC/ffmpeg81-cuda-types.patch"
 
 case "$(uname -m)" in
 	aarch64) _march=armv8-a ;;
@@ -30,6 +31,8 @@ cmake -B build -G Ninja \
 	-DBUILD_GUI=ON \
 	-DBUILD_SERVER=ON \
 	-DBUILD_BENCH=OFF \
+	-DBUILD_MCP_BRIDGE=OFF \
+	-DBUILD_MCP_BUNDLE=OFF \
 	-DBUNDLE=OFF \
 	-DENABLE_PROFILER=OFF \
 	-DRX_SAMPLE_24BIT=ON \
@@ -53,21 +56,19 @@ cmake -B build -G Ninja \
 	-DENABLE_FOBOS=ON \
 	-DENABLE_PACK_MIRSDRAPI=OFF \
 	-DCSPICE_INCLUDE_DIR=/usr/include/cspice \
+	-DAPT_FOUND=ON \
+	-DAPT_INCLUDE_DIR=/usr/include/apt \
+	-DAPT_LIBRARIES=/usr/lib/libapt.so \
 	-DCM256CC_DIR=/usr \
 	-DCMAKE_DISABLE_FIND_PACKAGE_CUDAToolkit=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineCore=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineQuick=ON \
 	-DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineWidgets=ON \
-	-DCCACHE=OFF \
+	-DENABLE_CCACHE=OFF \
 	-Wno-dev
 ninja -C build
 DESTDIR=$PKG ninja -C build install
 
-for s in 48 64 128 256 512; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s cmake/cpack/sdrangel_icon.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/sdrangel_icon.png"
-done
 cat > "$PKG/usr/share/applications/sdrangel.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

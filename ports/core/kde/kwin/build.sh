@@ -12,6 +12,7 @@
 patch -p1 -i "$PORT_SRC/sandbox-policy.patch"
 patch -p1 -i "$PORT_SRC/sandbox-badge.patch"
 patch -p1 -i "$PORT_SRC/kdos-crt.patch"
+patch -p1 -i "$PORT_SRC/sandbox-dmabuf.patch"
 
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \

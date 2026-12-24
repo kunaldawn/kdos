@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = fx
-version     = 39.2.0
+version     = 40.0.2
 release     = 1
 source      = https://github.com/antonmedv/fx/archive/$version.tar.gz
-sha256      = cdb98177f956615c961bc615fab0b30e73167295152d4f2d4cb70b16cdf47d6e  fx-39.2.0.tar.gz
-sha256      = a5e2789a2f7052c21d3c2f88bfaffebf57134d92195fa3704470afee189110d9  fx-vendor-39.2.0.tar.xz
+sha256      = 1bfb6664c0adba8ff12618e7dd9334921f3c9e5e41c7724027c0949fce826347  fx-40.0.2.tar.gz
+sha256      = aff709d4715c70287ab4e4eaa52a10b15379e6652b3ce3aa9d35554d7ef6c60d  fx-vendor-40.0.2.tar.xz
 description = Interactive viewer and processor for JSON and YAML
 homepage    = https://fx.wtf/
 license     = MIT

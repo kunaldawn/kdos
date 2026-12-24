@@ -68,6 +68,15 @@ dns=dnsmasq
 EOF
 chmod 644 "$PKG/usr/lib/NetworkManager/conf.d/10-kdos-dns.conf"
 
+cat > "$PKG/usr/lib/NetworkManager/conf.d/20-kdos-connectivity.conf" <<'EOF'
+[connectivity]
+enabled=false
+uri=http://networkcheck.kde.org/
+response=OK
+interval=300
+EOF
+chmod 644 "$PKG/usr/lib/NetworkManager/conf.d/20-kdos-connectivity.conf"
+
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/nmtui.desktop" <<'EOF'
 [Desktop Entry]

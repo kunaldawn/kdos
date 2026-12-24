@@ -31,9 +31,3 @@ rm -rf "$PKG/usr/lib/systemd"
 if [ -d "$PKG/usr/share/man" ]; then
 	find "$PKG/usr/share/man" -mindepth 1 -maxdepth 1 ! -name 'man*' -exec rm -rf {} +
 fi
-
-for s in 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s /usr/share/icons/breeze/apps/48/system-file-manager.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/org.kde.dolphin.png"
-done

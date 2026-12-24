@@ -19,7 +19,9 @@
 # release notes `kdos update notes` and What's New read), ports/buildonly (the
 # build-only ports `kdos update` keeps out of a prebuilt plan),
 # ports/buildheaders (the build-only ports a build here installs prebuilt
-# because installed packages' headers include them), and src/, the two books
+# because installed packages' headers include them), ports/accounts (every
+# account name a port makes, which the installer refuses as a user name),
+# and src/, the two books
 # under docs/ and script/book for the programs of our own, whose sources no
 # archive holds. A shipped machine updates by building from this tree, and
 # kpkg fetches each source over the network from the sources-<N> archive or
@@ -33,6 +35,14 @@
 # patch to apply. The second rule catches a tarball an older version of
 # the recipe named and no recipe names now; without it the tree carries every
 # stale download left in a port directory.
+#
+# A HASHED FILE A BARE `source =` ENTRY NAMES IS KEPT, unless it is an
+# archive: `source = config.jsonc` names a file that exists only beside the
+# recipe, which neither an upstream URL nor, until `ports/publish` has run
+# for it, the archive supplies. kpkg takes a source present in the port
+# directory before fetching, so a machine that lacks it here cannot build
+# the port at all. A bare archive (gn, texlive's tlpdb) stays out: the
+# archive holds it and the tree must not carry sources of that size.
 #
 # The tree is STAGED in build/image-ports and appended to system.sfs by
 # 110_iso.sh. /ports in the chroot is the build's bind of the repository, so it
@@ -65,7 +75,7 @@ echo "Staging the recipe tree for /ports..."
 rm -rf "$STAGE"
 mkdir -p "$TREE/core"
 
-for f in shelves sources.idx groups RELEASE buildonly buildheaders; do
+for f in shelves sources.idx groups RELEASE buildonly buildheaders accounts; do
     [ -f "/ports/$f" ] || { echo "FATAL: /ports/$f is missing" >&2; exit 1; }
     cp "/ports/$f" "$TREE/$f"
 done
@@ -80,17 +90,25 @@ nfiles=0
 for k in /ports/core/*/*/kpkgbuild; do
     d=${k%/kpkgbuild}
     rel=${d#/ports/}
-    unset hashed
-    declare -A hashed=()
+    unset hashed bare
+    declare -A hashed=() bare=()
     while IFS= read -r f; do
         [ -n "$f" ] && hashed[$f]=1
     done < <(awk '$1 == "sha256" { print $4 }' "$k")
+    pname=$(awk '$1 == "name" { print $3; exit }' "$k")
+    pver=$(awk '$1 == "version" { print $3; exit }' "$k")
+    while IFS= read -r f; do
+        f=${f//'${name}'/$pname}; f=${f//'$name'/$pname}
+        f=${f//'${version}'/$pver}; f=${f//'$version'/$pver}
+        case "$f" in ''|*/*|*::*|*'$'*) continue ;; esac
+        bare[$f]=1
+    done < <(awk '$1 == "source" { print $3 }' "$k")
     mkdir -p "$TREE/$rel"
     while IFS= read -r -d '' f; do
         f=${f#"$d"/}
         case "$f" in
             kpkgbuild|build.sh|postinstall.sh|*.patch) ;;
-            *) [ -n "${hashed[$f]:-}" ] && continue ;;
+            *) [ -n "${hashed[$f]:-}" ] && [ -z "${bare[$f]:-}" ] && continue ;;
         esac
         case "$f" in
             *.tar|*.tar.*|*.tgz|*.tbz2|*.txz|*.zip|*.7z|*.part|*.jar) continue ;;

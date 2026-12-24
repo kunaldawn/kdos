@@ -10,7 +10,7 @@
 
 name        = kdos-kfs
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS from Scratch, the build book, as HTML and one PDF
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

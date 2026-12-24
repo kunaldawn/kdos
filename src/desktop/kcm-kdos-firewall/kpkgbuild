@@ -10,7 +10,7 @@
 
 name        = kcm-kdos-firewall
 version     = 1.0.0
-release     = 1
+release     = 2
 description = System Settings Firewall page — named services through kdos-powerd, and the prompt that offers to let a blocked program in
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

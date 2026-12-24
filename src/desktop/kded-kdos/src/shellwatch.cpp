@@ -21,8 +21,8 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
-#include <QDateTime>
 #include <QProcess>
+#include <QStandardPaths>
 
 namespace Kdos
 {
@@ -52,6 +52,7 @@ ShellWatch::ShellWatch(QObject *parent)
     : QObject(parent)
     , m_watcher(SHELL, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForUnregistration)
 {
+    m_clock.start();
     m_grace.setSingleShot(true);
     m_grace.setInterval(GRACE_MS);
     connect(&m_grace, &QTimer::timeout, this, &ShellWatch::check);
@@ -100,7 +101,7 @@ void ShellWatch::check()
 
 void ShellWatch::respawn()
 {
-    if (!startAllowed(m_starts, QDateTime::currentMSecsSinceEpoch(), MAX_STARTS, WINDOW_MS)) {
+    if (!startAllowed(m_starts, m_clock.elapsed(), MAX_STARTS, WINDOW_MS)) {
         qCWarning(KDOS_KDED) << "plasmashell stopped" << MAX_STARTS << "times in a minute; not starting it again";
         notifyLimit();
         return;
@@ -113,14 +114,60 @@ void ShellWatch::respawn()
     QTimer::singleShot(RECHECK_MS, this, &ShellWatch::check);
 }
 
+/* The notification server is plasmashell, which is what stopped: a
+ * notification sent now waits on the bus until the shell is back, which is
+ * after the person has needed it. So the word is a window, which KWin draws
+ * with no shell, and its button starts the shell again. Without kdialog, or
+ * when it cannot start, the notification is sent all the same and is seen
+ * once the shell returns. */
 void ShellWatch::notifyLimit()
 {
-    /* Once in a session: the next stop is for the same thing to fix. */
+    /* Once until the person starts the shell again: the next stop before
+     * that is for the same thing to fix. */
     if (m_reported) {
         return;
     }
     m_reported = true;
 
+    const QString title = i18nc("@title", "Desktop shell keeps stopping");
+    const QString kdialog = QStandardPaths::findExecutable(QStringLiteral("kdialog"));
+
+    if (!kdialog.isEmpty()) {
+        auto *p = new QProcess(this);
+
+        p->setProgram(kdialog);
+        p->setArguments(limitDialogArgs(title,
+                                        i18nc("@info",
+                                              "The panel and desktop stopped %1 times in a minute and were not started again. "
+                                              "Start them again, or log out and in.",
+                                              MAX_STARTS),
+                                        i18nc("@action:button", "Start Again"),
+                                        i18nc("@action:button", "Close")));
+        connect(p, &QProcess::finished, this, [this, p](int code, QProcess::ExitStatus status) {
+            p->deleteLater();
+            if (status != QProcess::NormalExit || code != 0) {
+                return;
+            }
+            m_reported = false;
+            if (!QProcess::startDetached(QStringLiteral("plasmashell"), {})) {
+                qCWarning(KDOS_KDED) << "plasmashell could not be started";
+            }
+        });
+        connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+            if (e != QProcess::FailedToStart) {
+                return;
+            }
+            p->deleteLater();
+            sendLimitNotification();
+        });
+        p->start();
+        return;
+    }
+    sendLimitNotification();
+}
+
+void ShellWatch::sendLimitNotification()
+{
     auto *n = new KNotification(QStringLiteral("shellRespawnLimit"));
 
     n->setComponentName(QStringLiteral("kded_kdos"));

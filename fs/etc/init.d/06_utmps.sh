@@ -29,8 +29,10 @@ case "$1" in
         [ -e /var/log/wtmp ] || : > /var/log/wtmp
         chown utmp:utmp /var/log/wtmp
         chmod 0644 /var/log/wtmp
-        # utmps-utmpd opens `utmp` in its working directory.
-        supervise utmpd /usr/bin/execline-cd /run/utmps \
+        # utmps-utmpd opens `utmp` in its working directory, which
+        # execline's `cd` sets: a missing program here is a utmpd that exits
+        # 127 every five seconds and a utmp nothing ever writes.
+        supervise utmpd /usr/bin/cd /run/utmps \
             /usr/bin/s6-setuidgid utmp \
             "$IPCSERVER" -- /run/utmps/.utmpd-socket "$UTMPD"
         supervise wtmpd /usr/bin/s6-setuidgid utmp \

@@ -73,9 +73,12 @@ void profile_defaults(Profile *p, const char *box)
 {
 	memset(p, 0, sizeof(*p));
 	snprintf(p->name, sizeof(p->name), "%s", box);
-	/* Everything shared: exactly what a plain `distrobox create` does, so a
-	 * box with no profile file behaves identically to one with a default. */
+	/* Everything shared, as a plain `distrobox create` shares it, except
+	 * the PID namespace, which `process = -1` leaves to the box's lane
+	 * (profile_private_pids). A box with no profile file behaves
+	 * identically to one with a default. */
 	p->persist = PERSIST_PERSISTENT;
+	p->process = -1;
 	p->wayland = 1;
 	p->audio = 1;
 	p->gpu = 1;
@@ -89,25 +92,6 @@ void profile_defaults(Profile *p, const char *box)
 	 */
 	kb_strlcpy(p->render, "auto", sizeof(p->render));
 	kb_strlcpy(p->x11, "yes", sizeof(p->x11));
-}
-
-/*
- * A box name is a container name, a profile file name, a socket path
- * component and a KWin app id at once. It starts with a letter or a digit: a
- * leading `-` is an option to every program it is handed to, and a leading
- * `.` is a hidden file and the parent directory's spelling.
- */
-int box_name_ok(const char *s)
-{
-	if (!s || !*s || strlen(s) >= 64)
-		return 0;
-	if (*s == '.' || *s == '-')
-		return 0;
-	for (const char *c = s; *c; c++)
-		if (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' &&
-		    *c != '-')
-			return 0;
-	return 1;
 }
 
 /*
@@ -154,6 +138,29 @@ int box_lane(const Profile *p)
 	    (!p->base[0] && p->image[0]))
 		return BOX_LANE_DISTROBOX;
 	return BOX_LANE_PACK;
+}
+
+/*
+ * A PACK BOX AND A STORE BOX HAVE A PID NAMESPACE OF THEIR OWN unless the
+ * profile says `processes = shared`: their applications start through
+ * kdos-boxinit at the box's tray pids (box_tray_pid), which only a
+ * namespace the box owns can give. A development box is distrobox's, whose
+ * own default shares the host's.
+ */
+int profile_private_pids(const Profile *p)
+{
+	if (p->process >= 0)
+		return p->process;
+	return box_lane(p) != BOX_LANE_DISTROBOX;
+}
+
+long box_tray_pid(const char *box, int i)
+{
+	unsigned h = 2166136261u;	/* FNV-1a */
+
+	for (const unsigned char *c = (const unsigned char *)box; *c; c++)
+		h = (h ^ *c) * 16777619u;
+	return 1024 + (long)(h % BOX_TRAY_STRIDE) + (long)i * BOX_TRAY_STRIDE;
 }
 
 /*
@@ -607,13 +614,19 @@ int profile_load(Profile *p, const char *box)
 /*
  * EVERY PROCESS OF A BOX, SIGNALLED BY THIS PROGRAM AND NOT BY `podman stop`.
  *
- * A box created with `--pid host` and no cgroup of its own — every store box,
- * and a pack box in a login with no delegated subtree — sits in the login's
- * own cgroup. podman stops a container that has no PID namespace of its own
- * through `crun kill --all`, and with no cgroup to list, that signals the
- * box's init and the init's descendants (crun's kill-all-without-cgroup.patch)
- * and leaves running every application the box's launches exec'd, so
- * kdos-box stop signals those itself; `podman kill` reaches the init alone.
+ * A box created with `--pid host` and no `--cgroup-parent` — a store box
+ * whose profile says `processes = shared`, and such a pack box created in a
+ * login with no delegated subtree — gets the cgroup crun makes beside the
+ * login's `session` cgroup when it starts in a login the user owns, and none
+ * at all, its caller's cgroup, when it starts anywhere else. podman stops a
+ * container that has no PID namespace of its own through `crun kill --all`.
+ * With no cgroup to list, that signals the box's init and the init's
+ * descendants (crun's kill-all-without-cgroup.patch); with one, the processes
+ * in it. Either way it leaves running every application a launch exec'd from
+ * another login, which crun's exec-outside-cgroup.patch leaves in that
+ * login's cgroup, and with no cgroup every application any launch exec'd,
+ * so kdos-box stop signals those itself; `podman kill` reaches the init
+ * alone.
  *
  * WHAT IS THE BOX'S. Each launch is a `podman exec`, which joins the box's
  * mount namespace and outlives the init when the PID namespace is the
@@ -1279,6 +1292,9 @@ int box_unstick(const char *box, char *state, size_t n)
 
 	{
 		KbArgv r = {0};
+		char scope[1024];
+		int scoped = box_cgroup_scope(box, scope, sizeof(scope)) == 1;
+
 		kb_argv_add(&r, "podman");
 		kb_argv_add(&r, "rm");
 		kb_argv_add(&r, "-f");
@@ -1286,7 +1302,9 @@ int box_unstick(const char *box, char *state, size_t n)
 		kb_argv_add(&r, "0");
 		kb_argv_add(&r, box);
 		kb_argv_end(&r);
-		kb_run(&r);
+		if (kb_run(&r) == 0 && scoped)
+			box_scope_reap("/sys/fs/cgroup", scope,
+				       BOX_SCOPE_WAIT_MS);
 	}
 	box_state(box, state, n);
 	return 3;
@@ -1329,7 +1347,7 @@ static void profile_render(const Profile *p, char *buf, size_t cap)
 		 p->netnone ? "none" : p->netns ? "private" : "host",
 		 p->ipc ? "private" : "shared",
 		 p->devsys ? "private" : "shared",
-		 p->process ? "private" : "shared",
+		 profile_private_pids(p) ? "private" : "shared",
 		 p->privhome ? "private" : "shared",
 		 p->init ? "yes" : "no",
 		 p->wayland ? "yes" : "no",
@@ -1403,7 +1421,7 @@ static void create_key_value(const Profile *p, int k, char *out, size_t n)
 				  : p->netns ? "private" : "host"); break;
 	case 4:  snprintf(out, n, "%d", p->ipc); break;
 	case 5:  snprintf(out, n, "%d", p->devsys); break;
-	case 6:  snprintf(out, n, "%d", p->process); break;
+	case 6:  snprintf(out, n, "%d", profile_private_pids(p)); break;
 	case 7:  snprintf(out, n, "%d", p->privhome); break;
 	case 8:  snprintf(out, n, "%d", p->init); break;
 	case 9:  snprintf(out, n, "%d", p->gpu); break;
@@ -1691,10 +1709,20 @@ void profile_print(const Profile *p)
 		       p->ipc ? "--unshare-ipc" : "--ipc host");
 		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
 		       p->devsys ? "--unshare-devsys" : "/dev and /sys bind-mounted");
-		printf("processes   = %-11s %s\n", p->process ? "private" : "shared",
-		       p->process ? "--unshare-process" : "--pid host");
+		printf("processes   = %-11s %s\n",
+		       profile_private_pids(p) ? "private" : "shared",
+		       profile_private_pids(p) ? "--unshare-process" : "--pid host");
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
 		       p->privhome ? "--home" : "the user's own $HOME");
+		/*
+		 * distrobox-init binds /run/media in at every start whatever the
+		 * home, so a private home keeps the box from the user's files but
+		 * not from a stick or a second disk.
+		 */
+		if (p->privhome)
+			printf("            ! home=private does not withhold /run/media"
+			       " — distrobox binds it in at every start, so the box"
+			       " reaches every mounted stick and second disk\n");
 	} else {
 		printf("network     = %-11s %s\n",
 		       p->netnone ? "none" : p->netns ? "private" : "host",
@@ -1707,12 +1735,19 @@ void profile_print(const Profile *p)
 		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
 		       p->devsys ? "podman's own /dev and /sys"
 				 : "/dev and /sys bind-mounted");
-		printf("processes   = %-11s %s\n", p->process ? "private" : "shared",
-		       p->process ? "a PID namespace of its own (podman's default)"
-				  : "--pid host");
+		if (profile_private_pids(p)) {
+			printf("processes   = %-11s a PID namespace of its own "
+			       "(podman's default); applications start at its "
+			       "tray pids", "private");
+			for (int i = 0; i < BOX_TRAY_PIDS; i++)
+				printf(" %ld", box_tray_pid(p->name, i));
+			putchar('\n');
+		} else
+			printf("processes   = %-11s --pid host\n", "shared");
+		/* pack_box_create binds /run/media with a shared home alone. */
 		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
-		       p->privhome ? "its layer directory's home, bound at $HOME"
-				   : "the user's own $HOME, bound in");
+		       p->privhome ? "its layer directory's home, bound at $HOME; no /run/media"
+				   : "the user's own $HOME and /run/media, bound in");
 	}
 	/*
 	 * A SHARED HOME IS A WAY OUT, and the profile says so wherever it is
@@ -1803,35 +1838,41 @@ void profile_print(const Profile *p)
 	if (p->pids)
 		printf("pids        = %-11d --pids-limit\n", p->pids);
 	/*
-	 * A PACK BOX'S CGROUP IS ITS LOGIN SESSION'S, the one place a rootless
-	 * podman may apply `memory`, `cpus` and `pids`. A store box takes no
-	 * session's cgroup, because its writes are in its container and a
-	 * container whose cgroup parent went with an old session can never
-	 * start again; it has the flags accepted and enforced by nothing but
-	 * kdos-oomd's budget check, which reads `memory` alone: `cpus` and
-	 * `pids` are held by nothing, and the note names only the limits the
-	 * profile sets. Nor does a pack box created in a login whose cgroup
-	 * cannot take it (box_cgroup_parent says why).
+	 * WHAT HOLDS THE LIMITS IS A CGROUP, and which one depends on the box.
+	 * A pack box created in a login the user owns has a scope in that
+	 * login's delegated subtree (the one its container records, or for a box
+	 * with no container the one a create here would give it). Any other box
+	 * started in a login the user owns runs in a cgroup crun makes beside
+	 * the login's `session` cgroup, named by the container's ID, and the
+	 * kernel holds it there to the same three keys. Neither exists in a
+	 * login whose cgroup is root's, and crun refuses to start a container
+	 * that records a limit there. In both, a launch into the running box
+	 * from another login stays in the cgroup it came from (crun's
+	 * exec-outside-cgroup.patch) and no limit holds it.
 	 */
 	if (p->memory[0] || p->cpus[0] || p->pids > 0) {
 		char scope[1024];
+		int scoped = 0;
 
-		if (box_lane(p) != BOX_LANE_PACK ||
-		    !box_cgroup_parent(p->name, scope, sizeof(scope))) {
-			const char *loose = p->cpus[0] && p->pids > 0
-					    ? "`cpus` or `pids`"
-					    : p->cpus[0] ? "`cpus`"
-					    : p->pids > 0 ? "`pids`" : NULL;
+		if (box_lane(p) == BOX_LANE_PACK) {
+			int rec = box_cgroup_scope(p->name, scope, sizeof(scope));
 
-			printf("            ! the limits are podman flags this box"
-			       " gets no cgroup of its own for —");
-			if (p->memory[0])
-				printf(" kdos-oomd's budget check is what holds"
-				       " it to `memory`%s", loose ? "," : "");
-			if (loose)
-				printf(" nothing holds it to %s", loose);
-			printf("\n");
+			scoped = rec == 1 ||
+				 (rec < 0 && box_cgroup_parent(p->name, scope,
+							       sizeof(scope)));
 		}
+		if (scoped)
+			printf("            ! the limits hold in the box's scope in"
+			       " the login that made it; a launch into it from"
+			       " another login runs outside the scope and is not"
+			       " held\n");
+		else
+			printf("            ! the limits hold in the cgroup crun"
+			       " makes the box beside the `session` cgroup of the"
+			       " login it starts in, which must be the user's: from"
+			       " a login whose cgroup is root's it does not start,"
+			       " and a launch into it from another login runs"
+			       " outside that cgroup and is not held\n");
 	}
 	if (p->autostop_s)
 		printf("autostop    = %-11d seconds after start with no window,"
@@ -2163,7 +2204,7 @@ int box_create(const Profile *p)
 		kb_argv_add(&a, "--unshare-ipc");
 	if (p->devsys)
 		kb_argv_add(&a, "--unshare-devsys");
-	if (p->process)
+	if (profile_private_pids(p))
 		kb_argv_add(&a, "--unshare-process");
 	if (p->init)
 		kb_argv_add(&a, "--init");
@@ -2184,10 +2225,15 @@ int box_create(const Profile *p)
 		kb_argv_add(&a, "/run/cups:/run/cups");
 	}
 	/* KDOS's distribution defaults, read-only at the host's path, for the
-	 * XDG_CONFIG_DIRS every launch sets (pack_box_create says why). */
+	 * XDG_CONFIG_DIRS every launch sets, and the host's fonts where
+	 * fontconfig looks for local ones (pack_box_create says why). */
 	if (kb_is_dir(BOX_KDOS_XDG)) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, BOX_KDOS_XDG ":" BOX_KDOS_XDG ":ro");
+	}
+	if (kb_is_dir("/usr/share/fonts")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
 	}
 	/*
 	 * THE RENDER NODES, FOR A BOX THAT HAS NO /dev OF THE HOST'S.
@@ -2402,11 +2448,12 @@ static void on_wait_term(int sig)
  *
  * box_wait_ready_note calls `note` once, inside the same wait and under the
  * same mark, when the box is still not ready `quiet` seconds of
- * CLOCK_MONOTONIC after the wait began, or at the last poll when that comes
- * sooner; never when the box is ready first or a SIGTERM ends the wait. The
- * wait and the grace are both clocked, not counted in polls, because each
- * poll runs podman twice besides its sleep: a count of polls would stretch
- * both well past the seconds named on a rootless podman. One
+ * CLOCK_MONOTONIC after the wait began, or as the time runs out when that
+ * comes sooner, however few polls fitted before it; never when the box is
+ * ready first or a SIGTERM ends the wait. The wait and the grace are both
+ * clocked, not counted in polls, because each poll runs podman twice besides
+ * its sleep: a count of polls would stretch both well past the seconds named
+ * on a rootless podman. One
  * wait rather than two keeps the mark up throughout: between two, a stop
  * would find no mark, signal nothing, and leave the second wait polling a
  * stopped box until its time ran out. */
@@ -2445,14 +2492,15 @@ int box_wait_ready_note(const char *box, int seconds, int quiet,
 			rc = 0;
 			break;
 		}
-		if (note && !noted && !wait_stopped &&
-		    (ms >= quiet * 1000LL || ms + 200 >= seconds * 1000LL)) {
+		if (note && !noted && !wait_stopped && ms >= quiet * 1000LL) {
 			noted = 1;
 			note(box);
 		}
 		if (!wait_stopped)
 			usleep(200000);
 	}
+	if (note && !noted && !wait_stopped && rc == -1)
+		note(box);
 	if (have)
 		unlink(mark);
 	if (wait_stopped)

@@ -1,0 +1,3 @@
+so libc.so
+so libcurl.so.4
+so libz.so.1

@@ -97,3 +97,7 @@ python3-zope-interface
 python3-constantly
 python3-automat
 python3-pyicu
+python3-dotenv
+
+# yt-dlp's YouTube challenge solver scripts, which quickjs-ng runs.
+python3-yt-dlp-ejs

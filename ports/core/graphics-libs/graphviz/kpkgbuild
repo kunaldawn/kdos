@@ -10,10 +10,10 @@
 
 
 name        = graphviz
-version     = 16.1.0
+version     = 16.1.2
 release     = 2
 source      = https://gitlab.com/api/v4/projects/4207231/packages/generic/graphviz-releases/$version/$name-$version.tar.xz
-sha256      = 0f661718f3e5268dc3bad0fb53ab646605d26db70f4080799aff1dc2f61783c3  graphviz-16.1.0.tar.xz
+sha256      = 9780938f03659e2effbbfbbaec94940108e794199b73196fa339ca911890e8c9  graphviz-16.1.2.tar.xz
 description = Graph layout and rendering — dot, neato, sfdp and the cgraph/gvc libraries
 homepage    = https://graphviz.org/
 license     = EPL-2.0

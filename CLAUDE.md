@@ -115,8 +115,10 @@ stale-pessimistic one makes them re-verify something that already works.
    Applications may be ported natively with GTK 3/4, libadwaita, Qt 5/6, KDE
    Frameworks, wxWidgets, FLTK or Tk, built with their Wayland backend as the
    run-time default. A `.patch` against a KDE module is allowed under rule 9
-   when no flag exists; it is offered upstream at the same time, and its
-   `kfs.md` names the merge request. Why, and what is ported, is in
+   when no flag exists; it is offered upstream at the same time, and one
+   line of its description says where it stands (`Offered upstream: <MR>`,
+   `To offer upstream: <group>/<repo>` or `KDOS-only: <reason>`), which
+   `kfscheck` enforces. Why, and what is ported, is in
    [`principles.md`](docs/kdos/01-philosophy/principles.md#the-desktop-is-kde-plasma)
    and [`applications.md`](docs/kdos/02-user-guide/applications.md).
 
@@ -232,6 +234,17 @@ with `python3 testing/kfscheck.py --repin`.
 | KDOS desktop code (`src/desktop`) | `make build BUILD_ARGS="--phases 50_desktop --rebuild <port>"` |
 | A KDE module | `make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"`; a Plasma, KDE Frameworks or Gear version bump moves the whole release set, so it rebuilds every port of that family |
 | Only packaging | `make build BUILD_ARGS="--phases 70_image"` |
+| Many commits since `build/fs` was built | `testing/passplan.sh <that commit>` prints the commands, `10_bootstrap`'s `kpkg`/`kinstall` steps and forced ports included, each with `KDOS_MAKE_BINHOST=1` |
+
+On a `release/*` branch or a release tag, `make build` refuses to start
+without `KDOS_MAKE_BINHOST=1`, because a release build keeps its packages;
+`KDOS_NO_BINHOST='<reason>'` overrides it for one run.
+
+A build from empty deletes `build/{fs,mark,cross}` and the image leftovers
+from a container, never with `make cleanbuild` or `make clean`, which also
+take `build/release`, `build/binhost` and `build/image-ledger`; the list and
+the flags are in
+[`developing.md`](docs/kdos/05-developer/developing.md#building-from-scratch).
 
 **Rules while building:**
 
@@ -264,8 +277,9 @@ with `python3 testing/kfscheck.py --repin`.
   chroot one.
 - **A Plasma, KDE Frameworks or Gear port at a version other than its release
   set's fails preflight.** Bump the whole family in one change; Plasma's
-  modules require each other at one version, and Gear's PIM modules pin each
-  other exactly.
+  modules require each other at one version, and Gear's PIM modules each
+  require the others at their own release's version or newer, so a module
+  bumped alone does not configure against the rest.
 
 **Before believing a change:**
 
@@ -277,7 +291,7 @@ python3 testing/kfscheck.py              # a recipe, patch or kfs.md: sidecar dr
 bash testing/docscheck.sh                # either book's pages; --book docs/kfs for one book
 python3 testing/anchorcheck.py           # every #fragment in both books lands on a heading
 python3 testing/booknav.py               # chapter footers and docs/kfs contents; --write after adding or moving a page
-make check                               # every check above but the ASan selftest, plus phaseclosure
+make check                               # every check above but the ASan selftest, plus sitecheck, phaseclosure and the smaller gates its Makefile rule lists
 make plasmatest                          # KDOS Qt code: QtTest, qmllint, package installs; the devdeps container only
 ```
 
@@ -351,7 +365,11 @@ tree. The ISO is the pristine shipped system.
   `.service` file names on its first call, so a port that installs either
   changes what every login runs; a recipe deletes the ones KDOS does not want.
 - **AT-SPI goldens and `plasmatest.sh` run only in the development image**
-  (`testing/devdeps-image.sh`), not on a bare host.
+  (`testing/devdeps-image.sh`), not on a bare host. It is the SDK with the
+  tree's own packages over it, so it needs a binhost holding every port of
+  `testing/devdeps`'s closure at its recipe's hash: `build/binhost` from a
+  build with `KDOS_MAKE_BINHOST=1`, or `KDOS_DEVDEPS_BINHOST`. A port changed
+  since that build stops it, named, until a narrow build rebuilds it.
 
 Everything else about the harnesses is in
 [`testing.md`](docs/kdos/05-developer/testing.md).
@@ -378,7 +396,7 @@ bash testing/docscheck.sh                              # both books: links, pros
   [`build-troubleshooting.md`](docs/kdos/05-developer/build-troubleshooting.md)
   first — most failures here are one of those.
 - **"audit"** → grep across recipes, phase lists and `fs/` for residual
-  references. Be systematic.
+  references.
 - **"add X"** → find the canonical upstream URL, pick the latest stable version,
   pick its shelf from `ports/shelves`, write a recipe at
   `ports/core/<shelf>/<name>/` matching
@@ -403,5 +421,5 @@ bash testing/docscheck.sh                              # both books: links, pros
 **And whatever the request:** if it changes behaviour, it changes documentation
 in the same breath. Hard rule 1.
 
-Subagents in this harness can't run bash, so dispatch-and-review wastes time.
-Just do the work inline.
+Agent types differ in their tools. Dispatch work that must build or test only
+to a type that has Bash; one without it can read and nothing more.

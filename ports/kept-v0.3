@@ -1,0 +1,57 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/kept-v0.3 — the ports whose 0.2 build a one-slot machine keeps
+# ---------------------------------
+#
+#   <name> <reason>
+#
+# One port per line: its name, then why 0.2's build of it still serves, in
+# words, to the end of the line. Each is a port of ports/core at the version
+# and release 0.2's binhost published, with a recipe 0.3 changed. A machine
+# with one root slot updates in place, and 0.2's update client takes a
+# package only when its version or release moved, so such a machine keeps
+# 0.2's build of every port here while a new install or a two-slot machine
+# gets 0.3's. A port whose 0.3 build installs or does something 0.2's does
+# not raises its release instead, and a port under src/ always does.
+# testing/updatecompat.sh fails on a port in that state that is under src/
+# or not listed here, and on a line here for a port that is not in it. A
+# line starting with '#' and a blank line are skipped.
+
+ardopcf only a `series` key was added, which the version checker reads and no build does
+cura only a `series` key was added, which the version checker reads and no build does
+curaengine only a `series` key was added, which the version checker reads and no build does
+db only a `series` key was added, which the version checker reads and no build does
+exo only a `devseries` key was added, which the version checker reads and no build does
+gcc the libraries are built without LIBGCC2_DEBUG_CFLAGS and stripped of debug information; the code is the same
+gcc-arm-none-eabi libgcc is built without LIBGCC2_DEBUG_CFLAGS=-g0, which changes only its debug information
+gcc-avr libgcc is built without LIBGCC2_DEBUG_CFLAGS=-g0, which changes only its debug information
+gcc-riscv64-unknown-elf libgcc is built without LIBGCC2_DEBUG_CFLAGS=-g0, which changes only its debug information
+ghc only a `series` key was added, which the version checker reads and no build does
+gtksourceview4 only `series` and `devseries` keys were added, which the version checker reads and no build does
+icu only a `series` key was added, which the version checker reads and no build does
+kiwix-desktop only its patch's description changed; the patched lines are the same
+libexif built with -g0, which changes only its debug information
+libgusb python3-setuptools left `depends`, which only the build used
+libixion only a `series` key was added, which the version checker reads and no build does
+liborcus only a `series` key was added, which the version checker reads and no build does
+libpeas only `series` and `devseries` keys were added, which the version checker reads and no build does
+lirc built with -g0, which changes only its debug information
+mdds only a `series` key was added, which the version checker reads and no build does
+openal-soft CMAKE_CXX_SCAN_FOR_MODULES=OFF keeps CMake 4.5 from building the standard library's module; the library's code is the same
+opensc --disable-strict stops warnings failing the build; the code is the same
+openvdb only a `series` key was added, which the version checker reads and no build does
+orcaslicer a patch to its vendored Boost's CMake file lets CMake 4.5 configure it; the program's code is the same
+psmisc built with -g0, which changes only its debug information
+python3-ipykernel only a `series` key was added, which the version checker reads and no build does
+shellcheck only its patch's description changed; the patched lines are the same
+sonnet-qt5 only a `series` key was added, which the version checker reads and no build does
+srecord its patch no longer adds a comment to the CMake file; the patched build is the same
+tpm2-tools a header include lets it compile against OpenSSL 4.1; 0.2's build links the same libcrypto.so.4
+uranium only a `series` key was added, which the version checker reads and no build does
+wine-mono only a `series` key was added, which the version checker reads and no build does
+zls only its patch's description changed; the patched lines are the same

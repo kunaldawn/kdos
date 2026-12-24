@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kleopatra
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = b3482904c09bac5394b27432c1f91b66860e9fabb33b48302c24086d76726c5d  kleopatra-26.08.2.tar.xz
+sha256      = cbfed0c4b9bdbb3751a5449f61ef16c72f69a2718f6a427e3d4fa62de87ac405  kleopatra-26.12.0.tar.xz
 description = Certificate manager and graphical front end to GnuPG — OpenPGP and S/MIME keys, signing and encryption
 homepage    = https://apps.kde.org/kleopatra/
 license     = GPL-2.0-or-later

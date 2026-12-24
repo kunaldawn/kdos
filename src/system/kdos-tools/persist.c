@@ -349,18 +349,55 @@ static void canon(const char *dev, char *out, size_t cap)
 		kb_strlcpy(out, dev, cap);
 }
 
-/* The device the boot would take as the store — the one `blkid -L` answers,
- * as the initramfs asks — or "" when there is none. */
-static void find_store(char *out, size_t cap)
+/* Waits for udev to finish the events already queued, when it can. */
+static void udev_settle(void)
+{
+	if (!kb_have_prog("udevadm"))
+		return;
+	KbArgv ud = { 0 };
+	kb_argv_add(&ud, "udevadm");
+	kb_argv_add(&ud, "settle");
+	kb_argv_end(&ud);
+	kb_run(&ud);
+}
+
+/* A loop device with nothing behind it: detached, or never set up. */
+static int loop_detached(const char *dev)
+{
+	const char *base = bname(dev);
+	char path[256];
+
+	if (strncmp(base, "loop", 4))
+		return 0;
+	snprintf(path, sizeof(path), "/sys/block/%s/loop/backing_file", base);
+	return !kb_path_exists(path);
+}
+
+static void blkid_label(char *out, size_t cap)
 {
 	KbArgv a = { 0 };
-	char dev[128];
-
-	out[0] = 0;
 	kb_argv_add(&a, "blkid");
 	kb_argv_add(&a, "-L");
 	kb_argv_add(&a, PERSIST_LABEL);
-	run_line(&a, dev, sizeof(dev));
+	run_line(&a, out, cap);
+}
+
+/* The device the boot would take as the store — the one `blkid -L` answers,
+ * as the initramfs asks — or "" when there is none. blkid answers from
+ * udev's by-label link, which keeps naming a loop over the store until udev
+ * has handled that loop's detach: a loop with nothing behind it is asked
+ * about again once udev has settled, or it would be taken for the store and
+ * fail to mount. */
+static void find_store(char *out, size_t cap)
+{
+	char dev[128];
+
+	out[0] = 0;
+	blkid_label(dev, sizeof(dev));
+	if (dev[0] && loop_detached(dev)) {
+		udev_settle();
+		blkid_label(dev, sizeof(dev));
+	}
 	if (dev[0])
 		canon(dev, out, cap);
 }
@@ -399,6 +436,40 @@ static int labelled(char list[][128], int max)
 	return n;
 }
 
+/*
+ * The type udev's own blkid run recorded for `dev` at hotplug, out of
+ * /run/udev/data/b<major>:<minor>, whose `E:ID_FS_TYPE=` line any user may
+ * read; "" when udev has no record. The node is stat()ed for its number and
+ * never opened.
+ */
+static void udev_fs_type(const char *dev, char *out, size_t cap)
+{
+	static const char key[] = "E:ID_FS_TYPE=";
+	struct stat st;
+	char path[64], *db;
+
+	out[0] = 0;
+	if (stat(dev, &st) < 0 || !S_ISBLK(st.st_mode))
+		return;
+	snprintf(path, sizeof(path), "/run/udev/data/b%u:%u",
+		 major(st.st_rdev), minor(st.st_rdev));
+	if (!(db = kb_read_all(path, NULL)))
+		return;
+	char *save = NULL;
+	for (char *line = strtok_r(db, "\n", &save); line;
+	     line = strtok_r(NULL, "\n", &save))
+		if (!strncmp(line, key, sizeof(key) - 1)) {
+			kb_strlcpy(out, line + sizeof(key) - 1, cap);
+			break;
+		}
+	free(db);
+}
+
+/*
+ * blkid reads the superblock, which only root and the `disk` group may open:
+ * `kdos persist` run from a session gets nothing from it for a store that is
+ * not mounted (a clean-session boot), and udev's record names the type then.
+ */
 static void fs_type(const char *dev, char *out, size_t cap)
 {
 	KbArgv a = { 0 };
@@ -410,6 +481,8 @@ static void fs_type(const char *dev, char *out, size_t cap)
 	kb_argv_add(&a, "TYPE");
 	kb_argv_add(&a, dev);
 	run_line(&a, out, cap);
+	if (!out[0])
+		udev_fs_type(dev, out, cap);
 }
 
 /* The types the initramfs refuses as an upper by name. THIS LIST MUST MATCH
@@ -578,6 +651,9 @@ static int open_node(const char *part, char *out, size_t cap, int *loop)
 	return 0;
 }
 
+/* The detach is settled before the command ends: udev's by-label link names
+ * the loop until its event is handled, and a `kdos persist` run straight
+ * after would otherwise be told the loop is the store. */
 static void close_node(const char *node, int loop)
 {
 	if (!loop)
@@ -588,6 +664,7 @@ static void close_node(const char *node, int loop)
 	kb_argv_add(&a, node);
 	kb_argv_end(&a);
 	kb_run(&a);
+	udev_settle();
 }
 
 /* ── status ─────────────────────────────────────────────────────────────── */
@@ -933,13 +1010,7 @@ static int cmd_create(const char *want, int assume_yes)
 		kb_argv_end(&px);
 		kb_run(&px);
 	}
-	if (kb_have_prog("udevadm")) {
-		KbArgv ud = { 0 };
-		kb_argv_add(&ud, "udevadm");
-		kb_argv_add(&ud, "settle");
-		kb_argv_end(&ud);
-		kb_run(&ud);
-	}
+	udev_settle();
 
 	unsigned char after[129];
 	int num = 0;

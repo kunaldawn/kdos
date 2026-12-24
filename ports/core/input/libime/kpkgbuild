@@ -9,18 +9,18 @@
 # ---------------------------------
 
 name        = libime
-version     = 1.1.16
+version     = 1.1.18
 release     = 1
 _lm         = lm_sc.arpa-20260629.tar.zst
-_dict       = dict-20260703.tar.zst
+_dict       = dict-20260907.tar.zst
 _table      = table-20240108.tar.zst
 source      = https://download.fcitx-im.org/fcitx5/$name/$name-$version.tar.zst
 source      = https://download.fcitx-im.org/data/$_lm
 source      = https://download.fcitx-im.org/data/$_dict
 source      = https://download.fcitx-im.org/data/$_table
-sha256      = 6cd128e1f26fb00e0a29201db2cc1f8f6755722c721ce65ed56b889c355b239c  libime-1.1.16.tar.zst
+sha256      = 96e8a5c3800877a084263d712b37ee5364188e813d51e409078acb1c31a1f138  libime-1.1.18.tar.zst
 sha256      = 06808333b9173e5374cf2cb5afc12d08f5625bf9abb536489cac376fc05f2e7f  lm_sc.arpa-20260629.tar.zst
-sha256      = c686cab6df8964c48d596f57d205bac31fc72870b06a83017e44503df8c09697  dict-20260703.tar.zst
+sha256      = fb75a179065e690dfc4559ce1807cbaf4fbe4f0111a5005615be9f435e6b9d76  dict-20260907.tar.zst
 sha256      = 3e9d87b04a393f131723472c8eaa860dd23c378a3d4f6a9005513b2a95b3614b  table-20240108.tar.zst
 description = Pinyin and table input method engine library for fcitx5
 homepage    = https://github.com/fcitx/libime

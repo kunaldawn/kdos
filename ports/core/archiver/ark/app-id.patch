@@ -5,6 +5,8 @@ app_id, which KAboutData sets to the desktop file name, org.kde.ark, and
 by StartupWMClass. Upstream's StartupWMClass=ark names neither, so the two
 lookups disagree.
 
+To offer upstream: utilities/ark.
+
 --- a/app/org.kde.ark.desktop.cmake
 +++ b/app/org.kde.ark.desktop.cmake
 @@ -160,7 +160,7 @@

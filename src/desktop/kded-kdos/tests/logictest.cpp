@@ -142,6 +142,27 @@ private Q_SLOTS:
         QCOMPARE(starts.size(), 1);
     }
 
+    /* The window that says the shell keeps stopping: one argument vector
+     * for kdialog, a question whose yes is the start, the text whole as the
+     * last argument however it reads. */
+    void limitDialogArgs()
+    {
+        const QString text = QStringLiteral("Stopped; rm -rf ~ \"5\" times");
+        const QStringList a = Kdos::limitDialogArgs(QStringLiteral("Title"), text, QStringLiteral("Start"), QStringLiteral("Close"));
+
+        QCOMPARE(a,
+                 (QStringList{QStringLiteral("--title"),
+                              QStringLiteral("Title"),
+                              QStringLiteral("--icon"),
+                              QStringLiteral("plasmashell"),
+                              QStringLiteral("--yes-label"),
+                              QStringLiteral("Start"),
+                              QStringLiteral("--no-label"),
+                              QStringLiteral("Close"),
+                              QStringLiteral("--warningyesno"),
+                              text}));
+    }
+
     /* A home as /etc/skel leaves it carries an accent file and no marker:
      * the accent file says nothing about whether the account has logged in. */
     void accountOnlyRun()

@@ -49,12 +49,6 @@ DESTDIR=$PKG cmake --install build
 
 find "$PKG/usr/share/transmission/translations" -name '*.qm' ! -name '*_en*.qm' -delete
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x$s/apps"
-	rsvg-convert -w $s -h $s icons/hicolor_apps_scalable_transmission.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x$s/apps/transmission-qt.png"
-done
-
 cat > "$PKG/usr/share/applications/transmission-qt.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

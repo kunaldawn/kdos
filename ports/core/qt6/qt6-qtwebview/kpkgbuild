@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtwebview
-version     = 6.11.2
+version     = 6.12.1
 release     = 1
 _module     = qtwebview
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = 7e21e109ee89dadeef2d3edd786bcb9d64a5562ea546f89dcc79b3f52f881f4c  qt6-qtwebview-6.11.2.tar.xz
+sha256      = 4b42a261247b0c6188216d026754c2c779f622a1e5cca5b863339e36c1332798  qt6-qtwebview-6.12.1.tar.xz
 description = Qt 6 WebView — web content in a Qt Quick item, rendered through Qt WebEngine
 homepage    = https://www.qt.io/
 license     = LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only

@@ -26,6 +26,8 @@ done
 rm -f "$PKG/usr/share/applications/gnome-disk-image-mounter.desktop" \
 	"$PKG/usr/share/applications/gnome-disk-image-writer.desktop"
 
+rm "$PKG/usr/share/dbus-1/services/org.gnome.DiskUtility.service"
+
 cat > "$PKG/usr/share/applications/org.gnome.DiskUtility.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

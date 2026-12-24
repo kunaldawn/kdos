@@ -10,14 +10,14 @@
 
 
 name        = sideband
-version     = 2.1.0
+version     = 2.3.1
 release     = 1
 _lxst       = 0.5.3
 source      = $name-$version.tar.gz::https://github.com/markqvist/Sideband/archive/refs/tags/$version.tar.gz
 source      = lxst-$_lxst.tar.gz::https://github.com/markqvist/LXST/archive/refs/tags/$_lxst.tar.gz
-sha256      = dff65365a3b650bff349c518e66b0c534b8541594cfc0e2c4f8ee1a2ecc6bb6f  sideband-2.1.0.tar.gz
+sha256      = 2072d8c653ce4d6cc0c0f2b881eb499e2f86a8ab1dd73d95a6b0b95ed2c5cd8a  sideband-2.3.1.tar.gz
 sha256      = a11f815188be4d281286a3be955dc121074b9d90c559797ebcdd42b46f241cc7  lxst-0.5.3.tar.gz
-sha256      = daacf9b9ae8ce738021cda28ee3548aaaa49f9d40892e33a3ee3daeb1b6d1b44  sideband-vendor-2.1.0.tar.xz
+sha256      = 2d0ed6c15f0bd37d95587fc759e04ff3264c99d61d2c8ad54b7897bf6aff2f0a  sideband-vendor-2.3.1.tar.xz
 description = LXMF messaging, voice, telemetry and maps over a Reticulum mesh
 homepage    = https://unsigned.io/sideband
 license     = CC-BY-NC-SA-4.0 AND CC-BY-NC-ND-4.0 AND BSD-3-Clause AND PSF-2.0

@@ -1,69 +1,115 @@
 # The KDOS Book
 
-A complete description of KDOS: what it is, how to install and run it, how it works from firmware
-handoff to the Plasma desktop, how it is built from source, and how to extend it. This page is the
-book's front matter: a preface, reading paths for four kinds of reader, and the full table of
-contents. Every chapter it lists describes the system as it is in this source tree.
+This book is a complete description of KDOS. It says what KDOS is, how to install and run it, how
+it works from firmware handoff to the Plasma desktop, how it is built from source, and how to
+extend it.
+
+This page is the book's front matter. It holds three things:
+
+- a preface, which introduces KDOS and the book;
+- reading paths for four kinds of reader;
+- the full table of contents.
+
+Every chapter listed here describes the system as it is in this source tree.
 
 ## Preface
 
 KDOS is a Linux distribution for 64-bit PCs (x86_64). Its programs are compiled in this
-repository from upstream source (firmware and a few bootstrap binaries are taken prebuilt), and three choices set it apart from most distributions: the C
-library is musl rather than glibc, the init system is sysvinit rather than systemd, and there is
-no Xorg server.
+repository from upstream source, which is the code each program's own authors publish. Firmware
+and a few bootstrap binaries are the exception: they are taken prebuilt.
 
-The desktop is KDE Plasma 6.8 with KDE Gear, the KDE application suite (all but five of its
-modules, which cannot run here). KDE's code is built as upstream releases it, not forked. What
-makes it KDOS is added beside it: KDOS's own settings pages, desktop widgets, KWin effects, a
-Discover backend, a visual look and an update system, plus a small set of patches, each explained
-in the note that sits beside its port. The graphical applications people expect are either ported
-natively, each with the toolkit it is written in (Qt, KDE Frameworks, GTK, wxWidgets, FLTK or Tk),
-or run beside them in containers that KDOS calls [*boxes*](06-reference/glossary.md#box).
+Three choices set KDOS apart from most distributions:
+
+- **The C library is musl rather than glibc.** The C library is the code almost every program
+  links to reach the kernel: opening files, allocating memory, starting processes.
+  [musl](06-reference/glossary.md#musl) and glibc are two implementations of it.
+- **The init system is sysvinit rather than systemd.** The init system is the first program the
+  kernel starts, and it starts everything else. See
+  [sysvinit](06-reference/glossary.md#sysvinit) in the glossary.
+- **There is no Xorg server.** Xorg is the display server of the older X11 window system. KDOS
+  runs Plasma on Wayland, the newer display protocol, and has no X11 session.
+
+The desktop is KDE Plasma 6.8 with KDE Gear, the KDE application suite. KDOS builds all of Gear's
+modules but five, which cannot run here. KDE's code is built as upstream releases it, not forked.
+
+What makes the system KDOS is added beside KDE's code:
+
+- KDOS's own settings pages, desktop widgets and KWin effects
+  ([KWin](06-reference/glossary.md#kwin) is Plasma's compositor and window manager, the program
+  that puts every window on the screen);
+- a backend for [Discover](06-reference/glossary.md#discover), KDE's software centre;
+- a visual look and an update system;
+- a small set of patches, each explained in the note that sits beside its
+  [port](06-reference/glossary.md#port). A port is one piece of software as this repository
+  describes it, together with the instructions for building it.
+
+The graphical applications people expect arrive in one of two ways. Some are ported natively, each
+with the toolkit it is written in (Qt, KDE Frameworks, GTK, wxWidgets, FLTK or Tk). The others run
+beside them in containers that KDOS calls [*boxes*](06-reference/glossary.md#box).
 
 A release has two parts:
 
 - a live ISO carrying the base system: Plasma, the core KDE applications, Firefox ESR, networking,
-  printing, the box stack and the KDOS tools, but no compiler;
+  printing, the box stack and the KDOS tools, but no compiler. An ISO is a disc image, a single
+  file you write to a USB stick or open in a virtual machine. A live one starts a working system
+  from that medium without installing anything.
 - a signed package store, the [*binhost*](06-reference/glossary.md#binhost), holding every other
   one of KDOS's about 2,400 native [ports](06-reference/glossary.md#port), prebuilt.
 
-An installed machine can add any port from Discover or with `kdos update install`, can build any
-port itself from its recipe, and can take what KDOS does not port from a catalogue of boxed Debian
-applications.
+An installed machine has three ways to get more software:
+
+- add any port from Discover or with `kdos update install`;
+- build any port itself from its [recipe](06-reference/glossary.md#recipe), the files that
+  describe how to build that port;
+- take what KDOS does not port from a catalogue of boxed Debian applications.
+
+### Who the book is for
 
 The book is written for anyone deciding whether to try KDOS, installing it, looking after a
-machine that runs it, or building and changing it. It assumes a working knowledge of Linux (a
-shell, files and permissions, what a kernel, a boot loader and a package manager are) and nothing
-about KDOS itself. The chapters for developers also assume that you can read C and shell, and that
-you have compiled a program from source before.
+machine that runs it, or building and changing it.
+
+It assumes a working knowledge of Linux: a shell, files and permissions, and what a kernel, a boot
+loader and a package manager are. It assumes nothing about KDOS itself. The chapters for
+developers also assume that you can read C and shell, and that you have compiled a program from
+source before.
+
+### The two books
 
 This is the first of KDOS's two books. It explains what each mechanism is and why it was chosen.
 The second, [KDOS from Scratch](../kfs/README.md), gives the commands: the build phase by phase,
 a page for every package, and the tasks of running a machine. Where the two meet, the second links
 here rather than repeating it.
 
-The book moves from a bird's-eye view to depth. Part I says what KDOS is, how it differs from other
-distributions and why it chose differently. Part II uses the system as a person sitting at it
-would. Part III opens the running system and explains each mechanism, starting with a map of the
-whole. Part IV documents, one chapter each, the programs KDOS writes itself. Part V turns to the
-build: it tells the story of a build from `git clone` to a bootable image once, then documents each
-part of the build machinery, the recipe format, the libraries and the test harnesses. Part VI is
-reference: lookup tables, statements of state and the glossary.
+### How the book is laid out
+
+The book moves from a bird's-eye view to depth:
+
+- **Part I** says what KDOS is, how it differs from other distributions and why it chose
+  differently.
+- **Part II** uses the system as a person sitting at it would.
+- **Part III** opens the running system and explains each mechanism, starting with a map of the
+  whole.
+- **Part IV** documents, one chapter each, the programs KDOS writes itself.
+- **Part V** turns to the build. It tells the story of a build once, from `git clone` to a
+  bootable image. Then it documents each part of the build machinery, the recipe format, the
+  libraries and the test harnesses.
+- **Part VI** is reference: lookup tables, statements of state and the glossary.
 
 Each chapter opens with a paragraph that says what it covers, who it is for and what to read
 first, and closes with a **See also** list. Within a chapter the order runs from concept to
-mechanism to detail, so a reader can stop at the depth they need. The conventions the book follows
+mechanism to detail, so you can stop at the depth you need. The conventions the book follows
 are listed under [Conventions](#conventions) below.
 
 ## How to read this book
 
-Four paths through the book, depending on why you are here. Each names its chapters in the order
-that suits that job; the numbers are the chapter numbers in the [Contents](#contents).
+There are four paths through the book. Pick the one that matches why you are here. Each path
+names its chapters in the order that suits that job. The numbers are the chapter numbers in the
+[Contents](#contents).
 
 ### Understanding the whole system
 
-For a newcomer who wants to go from what KDOS is to how every part of it works, read the book
-front to back. The shortest route that still covers the whole system is:
+This path is for a newcomer who wants to go from what KDOS is to how every part of it works. You
+can read the book front to back. The shortest route that still covers the whole system is:
 
 1. Ch 1, [Why KDOS](01-philosophy/why-kdos.md), and ch 2, [How KDOS differs](01-philosophy/how-kdos-differs.md)
 2. Ch 3, [Principles](01-philosophy/principles.md), and ch 4, [Decisions](01-philosophy/decisions.md)
@@ -75,7 +121,7 @@ front to back. The shortest route that still covers the whole system is:
 
 ### Installing and using KDOS
 
-For someone who wants an image on hardware and a working desktop:
+This path is for someone who wants an image on hardware and a working desktop:
 
 1. Ch 1, [Why KDOS](01-philosophy/why-kdos.md): what the system is and what it deliberately lacks
 2. Ch 5, [Getting started](02-user-guide/getting-started.md): download the ISO, write a medium, boot it
@@ -89,7 +135,8 @@ For someone who wants an image on hardware and a working desktop:
 
 ### Administering a KDOS machine
 
-For the person who looks after an installed machine: services, hardware, updates and diagnosis.
+This path is for the person who looks after an installed machine: services, hardware, updates and
+diagnosis.
 
 1. Ch 10, [Administration](02-user-guide/administration.md): the tasks, each as a command or a file
 2. Ch 28, [The kdos command](04-programs/kdos-command.md): status, doctor and the other subcommands
@@ -102,7 +149,8 @@ For the person who looks after an installed machine: services, hardware, updates
 
 ### Building and extending KDOS
 
-For a developer who builds the distribution, adds or changes a port, or writes desktop software:
+This path is for a developer who builds the distribution, adds or changes a port, or writes
+desktop software:
 
 1. Ch 3, [Principles](01-philosophy/principles.md): the rules every change is judged against
 2. Ch 12, [Architecture overview](03-architecture/overview.md): how the pieces fit together
@@ -121,9 +169,10 @@ Forty-five chapters in six parts.
 
 ### Part I — Introduction
 
-What KDOS is and who it is for, how it compares with the ways other distributions solve the same
-problems, the rules every part of it is built to, and the close choices argued in full. These
-chapters stay at the level of ideas and link to the chapters that describe each mechanism.
+Read this part to learn what KDOS is and who it is for. It also compares KDOS with the ways other
+distributions solve the same problems, states the rules every part of it is built to, and argues
+the close choices in full. These chapters stay at the level of ideas and link to the chapters that
+describe each mechanism.
 
 1. [Why KDOS](01-philosophy/why-kdos.md): what KDOS is, the four properties that define it, who
    should run it, the trade you accept, what is deliberately absent, and what is not built from
@@ -139,9 +188,10 @@ chapters stay at the level of ideas and link to the chapters that describe each 
 
 ### Part II — Using KDOS
 
-Getting a machine running and living on it: downloading and booting the ISO, installing it, the
-desktop, applications, the look of the system, administration and accessibility. These chapters
-are written for the person at the keyboard and name the file behind each behaviour.
+Read this part to get a machine running and to live on it. It covers downloading and booting the
+ISO, installing it, the desktop, applications, the look of the system, administration and
+accessibility. These chapters are written for the person at the keyboard and name the file behind
+each behaviour.
 
 5. [Getting started](02-user-guide/getting-started.md): from a download to a running desktop:
    checking the ISO, trying it in a virtual machine, writing a medium, booting, the live session,
@@ -166,10 +216,10 @@ are written for the person at the keyboard and name the file behind each behavio
 
 ### Part III — Architecture
 
-How the running system is put together, from a map of the whole to each mechanism in turn: the
-boot path, the session, host packaging, packs and boxes, security, the visual specification and
-the window model. The overview comes first because every later chapter in the part expands one
-region of it.
+Read this part to learn how the running system is put together. It starts with a map of the whole
+and then takes each mechanism in turn: the boot path, the session, host packaging, packs and
+boxes, security, the visual specification and the window model. The overview comes first because
+every later chapter in the part expands one region of it.
 
 12. [Architecture overview](03-architecture/overview.md): the three rings, power-on to a drawn
     window, the host and a box, a running process map, the root daemons, the two packaging systems
@@ -197,10 +247,10 @@ region of it.
 
 ### Part IV — Programs
 
-What KDOS adds to the KDE programs it extends most, and a chapter for each program KDOS writes
-itself, from the box tools and the root daemons to the installer and the command-line front door.
-Software built from upstream ports is documented by its upstream; these chapters cover only what
-this repository writes or changes.
+Read this part for the programs themselves. It says what KDOS adds to the KDE programs it extends
+most, and gives a chapter to each program KDOS writes itself, from the box tools and the root
+daemons to the installer and the command-line front door. Software built from upstream ports is
+documented by its upstream, so these chapters cover only what this repository writes or changes.
 
 20. [The programs](04-programs/README.md): every KDOS program and desktop component, what it does,
     and every name it answers to
@@ -227,9 +277,10 @@ this repository writes or changes.
 
 ### Part V — Building and developing
 
-How KDOS comes into existence and how to change it. The part opens with the whole build told as
-one story, then documents the everyday commands, the build orchestrator, the recipe format, the
-failures that recur, the C libraries, desktop software and the test harnesses.
+Read this part to learn how KDOS comes into existence and how to change it. The part opens with
+the whole build told as one story. Then it documents the everyday commands, the build
+orchestrator, the recipe format, the failures that recur, the C libraries, desktop software and
+the test harnesses.
 
 30. [How KDOS is built](05-developer/how-kdos-is-built.md): the build as one continuous story, from
     `git clone` through fetching, the cross toolchain, the phases and the chroot, to a bootable ISO
@@ -254,9 +305,9 @@ failures that recur, the C libraries, desktop software and the test harnesses.
 
 ### Part VI — Reference
 
-Lookup tables and statements of state: every port, command, configuration key, path and socket,
-the layout of the source tree, what does not exist, how mature each part is, and the vocabulary of
-the book.
+Come to this part to look something up. It holds lookup tables and statements of state: every
+port, command, configuration key, path and socket, the layout of the source tree, what does not
+exist, how mature each part is, and the vocabulary of the book.
 
 38. [The ports catalogue](06-reference/ports-catalogue.md): every port KDOS can build, by shelf
     and by `src/` area, with the phase that builds it, the libraries shipped as the
@@ -279,24 +330,33 @@ the book.
 
 ## Conventions
 
-Links between chapters are relative, so the book reads the same in a clone, in a pager and on a
-web forge. Every chapter opens with a paragraph saying what it covers, who it is for and what to
-read first, and closes with a **See also** list. Terms carry the meaning the
-[glossary](06-reference/glossary.md) gives them; a chapter defines a term at first use or links
-the glossary entry.
+These are the rules every chapter follows, so you know what to expect on any page.
 
-Commands are shown in fenced code blocks, and paths, keys, flags and program names in `code`.
-Tables hold lookup data; prose holds explanation. Where a chapter states a count or a measurement,
-it says what was counted or measured, and the number is measured from this source tree. The book
-describes the system as it is: it records no history, and a behaviour that changes changes its
-page in the same commit.
+**Links and structure.** Links between chapters are relative, so the book reads the same in a
+clone, in a pager and on a web forge. Every chapter opens with a paragraph saying what it covers,
+who it is for and what to read first, and closes with a **See also** list.
 
-This book states the KDOS version in two places: the [repository README](../../README.md), which
-names the release line, and [Status](06-reference/status.md#release-line), which says what that
-line delivers and what it does not promise. A running system reports its version in
-`/etc/os-release`, installed from `fs/etc/os-release` in the source tree. Any other
-version number in the book belongs to an upstream component, except a release tag shown as an
-example in a command.
+**Terms.** Terms carry the meaning the [glossary](06-reference/glossary.md) gives them. A chapter
+defines a term at first use or links the glossary entry.
+
+**Formatting.** Commands are shown in fenced code blocks, and paths, keys, flags and program names
+in `code`. Tables hold lookup data; prose holds explanation.
+
+**Numbers.** Where a chapter states a count or a measurement, it says what was counted or
+measured, and the number is measured from this source tree.
+
+**The present tense.** The book describes the system as it is. It records no history, and when a
+behaviour changes, its page changes in the same commit.
+
+**Version numbers.** This book states the KDOS version in two places:
+
+- the [repository README](../../README.md), which names the release line;
+- [Status](06-reference/status.md#release-line), which says what that line delivers and what it
+  does not promise.
+
+A running system reports its version in `/etc/os-release`, installed from `fs/etc/os-release` in
+the source tree. Any other version number in the book belongs to an upstream component, except a
+release tag shown as an example in a command.
 
 ## See also
 

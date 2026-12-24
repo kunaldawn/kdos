@@ -1,0 +1,53 @@
+Subject: run an exec process in the caller's cgroup when a rootless caller may not move it into the container's
+
+cgroup2 lets an unprivileged process move another between two cgroups only when it can write
+the cgroup.procs of their common ancestor.  A rootless container started in one login session
+gets a cgroup inside that session's tree, and an exec from another login of the same user (a
+text console, an ssh login) shares no ancestor below the root, which only root may write.
+Upstream fails every such exec with "Permission denied", after the process has already joined
+the container's namespaces.  With the patch a rootless caller whose move is refused leaves the
+process in its own cgroup, outside the container's limits, and the exec runs.
+
+--- a/src/libcrun/cgroup.c
++++ b/src/libcrun/cgroup.c
+@@ -206,21 +206,37 @@
+   if (get_cgroup_manager (status->manager, &cgroup_manager, &tmp_err) < 0)
+     {
+       crun_error_release (&tmp_err);
+-      return ret;
++      goto refused;
+     }
+   if (cgroup_manager->attach_process == NULL)
+-    return ret;
++    goto refused;
+ 
+   if (UNLIKELY (cgroup_manager->attach_process (status, path, pid, &tmp_err) < 0))
+     {
+       /* Report the original error, as it is more relevant.  */
+       libcrun_debug ("Cannot attach pid %d to cgroup `%s`: %s", pid, path, tmp_err->msg);
+       crun_error_release (&tmp_err);
+-      return ret;
++      goto refused;
+     }
+ 
+   crun_error_release (err);
+   return 0;
++
++refused:
++  /* A rootless caller in a cgroup tree other than the container's (another
++     login of the same user) may not write the common ancestor's
++     cgroup.procs.  The process has already joined the container's
++     namespaces; it runs on in the caller's cgroup, outside the container's
++     limits, instead of failing the exec.  */
++  if (is_rootless (&tmp_err) > 0)
++    {
++      libcrun_debug ("Cannot move pid %d to cgroup `%s`, it stays in the caller's cgroup: %s", pid, path,
++                     (*err)->msg);
++      crun_error_release (err);
++      return 0;
++    }
++  crun_error_release (&tmp_err);
++  return ret;
+ }
+ 
+ int

@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kissfft
+version     = 131.2.0.git20261118
+release     = 1
+_commit     = de93ec32a1bed6360d6c37a71bea4d984394bb42
+source      = $name-$version.tar.gz::https://github.com/mborgerding/kissfft/archive/$_commit.tar.gz
+sha256      = d1bb9b40e9ef87c7c2f8acdd3d728e66d6200f60307dd9f0a080288eb3d0e9d4  kissfft-131.2.0.git20261118.tar.gz
+description = Small mixed-radix fast Fourier transform library in C, real and complex, in one or more dimensions
+homepage    = https://github.com/mborgerding/kissfft
+license     = BSD-3-Clause
+depends     = cmake ninja

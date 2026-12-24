@@ -12,6 +12,8 @@ GTK 3 cannot parse custom properties, so its colors.css gets the names only.
 A status colour that fills a button takes the view's background or its text
 on top, whichever has the higher contrast ratio against it.
 
+To offer upstream: plasma/kde-gtk-config.
+
 --- a/kded/config_editor/custom_css.cpp
 +++ b/kded/config_editor/custom_css.cpp
 @@ -84,7 +84,7 @@

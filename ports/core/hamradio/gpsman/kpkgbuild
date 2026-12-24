@@ -10,7 +10,7 @@
 
 name        = gpsman
 version     = 6.4.4.2
-release     = 1
+release     = 2
 _shpver     = 1.2.3
 source      = https://downloads.sourceforge.net/project/$name/distrib/$name-$version.tgz
 source      = https://downloads.sourceforge.net/project/gpsmanshp/distr/gpsmanshp_$_shpver.tgz

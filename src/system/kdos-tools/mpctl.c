@@ -16,7 +16,7 @@
  * a small service, started at login by its autostart entry, that owns
  * org.mpris.MediaPlayer2.mpd while mpd is running and answers for it, and
  * follows mpd's own `idle` so the applet's title and play state change when
- * mpd's do, without polling.
+ * mpd's do, without polling, and its seek bar jumps when mpd's position does.
  *
  * The transport verbs are what a script or a KRunner line runs: they reach
  * mpd directly and, being asked anyway, the other MPRIS players too, ranked
@@ -39,10 +39,10 @@
 #include <poll.h>
 #include <signal.h>
 #include <stdint.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -273,6 +273,10 @@ static void usage(void)
 #define MPRIS_NAME "org.mpris.MediaPlayer2.mpd"
 #define MPRIS_ROOT "org.mpris.MediaPlayer2"
 #define MPRIS_RETRY_MS 5000
+/* How far a wake may find playback off the course a client extrapolates
+ * before it is a jump (a seek, a repeat back to 0:00) and is said with
+ * Seeked; under it, the client's own clock is right to the eye. */
+#define MPRIS_JUMP_US 1000000LL
 
 typedef struct {
 	KdtBus *b;
@@ -283,9 +287,32 @@ typedef struct {
 	int volume;		/* 0..100, or -1 for no mixer         */
 	int random, repeat;
 	long long elapsed_us, length_us;
+	long long read_us;	/* monotonic time `elapsed` was read    */
 	long song_id;
 	char title[MP_LINE], artist[MP_LINE], album[MP_LINE], file[MP_LINE];
 } Mpris;
+
+static long long mono_us(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long long)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+}
+
+/* Where playback is now. mpd says nothing while a track plays, so the
+ * model's `elapsed` is as old as the last idle wake; while playing, the time
+ * since then is added, or a seek bar reading Position on demand (it has no
+ * PropertiesChanged) sits at the moment the track started. Never past the
+ * track's length when that is known. */
+static long long mpris_position(const Mpris *x)
+{
+	long long p = x->elapsed_us;
+	if (!strcmp(x->state, "play"))
+		p += mono_us() - x->read_us;
+	if (x->length_us > 0 && p > x->length_us)
+		p = x->length_us;
+	return p;
+}
 
 /* `status` and `currentsong`, into the model. */
 static int mpris_refresh(Mpris *x)
@@ -314,8 +341,10 @@ static int mpris_refresh(Mpris *x)
 			x->random = atoi(line + 8);
 		else if (!strncmp(line, "repeat: ", 8))
 			x->repeat = atoi(line + 8);
-		else if (!strncmp(line, "elapsed: ", 9))
+		else if (!strncmp(line, "elapsed: ", 9)) {
 			x->elapsed_us = (long long)(atof(line + 9) * 1e6);
+			x->read_us = mono_us();
+		}
 		else if (!strncmp(line, "duration: ", 10))
 			x->length_us = (long long)(atof(line + 10) * 1e6);
 		else if (!strncmp(line, "songid: ", 8))
@@ -431,7 +460,8 @@ static int mpris_prop(Mpris *x, KdtMsg *m, const char *iface,
 		return kdt_bus_append(b, m, "v", "d",
 				      x->volume < 0 ? 0.0 : x->volume / 100.0);
 	if (!strcmp(name, "Position"))
-		return kdt_bus_append(b, m, "v", "x", (int64_t)x->elapsed_us);
+		return kdt_bus_append(b, m, "v", "x",
+				      (int64_t)mpris_position(x));
 	if (!strcmp(name, "Metadata")) {
 		kdt_bus_open_container(b, m, 'v', "a{sv}");
 		mpris_metadata(x, m);
@@ -703,6 +733,22 @@ static void mpris_changed(Mpris *x)
 	kdt_bus_send(x->b, s);
 }
 
+/* THE SPEC'S SEEKED: Position has no PropertiesChanged, and a client
+ * extrapolates it from the last value it read at the rate PlaybackStatus
+ * implies. A position that left that course — mpd seeking, or repeating the
+ * one song, whose track id and so Metadata stay the same — is told here, or
+ * the seek bar runs on from the old place until the client next asks. */
+static void mpris_seeked(Mpris *x, long long pos)
+{
+	KdtMsg *s = kdt_bus_new_signal(x->b, MB_OBJ, MPRIS_ROOT ".Player",
+				       "Seeked");
+
+	if (!s)
+		return;
+	kdt_bus_append(x->b, s, "x", (int64_t)pos);
+	kdt_bus_send(x->b, s);
+}
+
 static void mpris_down(Mpris *x)
 {
 	if (x->up)
@@ -788,6 +834,7 @@ static int mpris_main(void)
 			break;
 		if (n == 2 && r > 0 && p[1].revents) {
 			char line[MP_LINE];
+			long long was = mpris_position(&x), now;
 			int got;
 
 			while ((got = mp_line(&x.idle, line, sizeof(line))) == 1 &&
@@ -799,6 +846,9 @@ static int mpris_main(void)
 				continue;
 			}
 			mpris_changed(&x);
+			now = mpris_position(&x);
+			if (now - was > MPRIS_JUMP_US || was - now > MPRIS_JUMP_US)
+				mpris_seeked(&x, now);
 		}
 		/* Anything a handler queued is sent before the next wait. */
 		if (kdt_bus_dispatch(x.b) != 0)

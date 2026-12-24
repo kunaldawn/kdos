@@ -15,6 +15,7 @@ patch -p1 -i "$PORT_SRC/0010-lirc-add-include-for-major.patch"
 patch -p1 -i "$PORT_SRC/musl-gcc14.patch"
 patch -p1 -i "$PORT_SRC/py3-keep-client-so.patch"
 
+export CFLAGS="$CFLAGS -g0" CXXFLAGS="$CXXFLAGS -g0"
 ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --runstatedir=/run \
 	--libdir=/usr/lib --disable-static \
 	--enable-devinput \

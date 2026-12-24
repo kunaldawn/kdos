@@ -21,6 +21,12 @@
 #                                        an SVG for light (images/) and dark
 #                                        (images_dark/), drawn in the KDOS
 #                                        accents read from libkcolor's table
+#   wallpapers/org.kdos.winter.<accent>/ the winter set, one package per
+#                                        accent, light and dark the same way
+#   plasma/wallpapers/org.kdos.snowfall/contents/{config/main.xml,ui/winters.js}
+#                                        the Snowfall wallpaper's schema and
+#                                        its list of winter pictures; its QML
+#                                        is installed from the port by build.sh
 #
 # EVERY TEXT ROLE OF A KDE SCHEME CLEARS WCAG AA, 4.5:1, against both
 # backgrounds of the set it is drawn in, and every decoration 3:1. A
@@ -131,7 +137,15 @@ def read_kcolor(path):
         out[name] = dict(zip(KCOL_FIELDS, (rgb(h) for h in hexes)), label=label)
     if not out:
         raise ValueError("%s: KCOL_SCHEMES is empty" % path)
+    d = re.search(r"#define\s+KCOL_DEFAULT_ID\s+(\w+)", text)
+    if not d or d.group(1) not in out:
+        raise ValueError("%s: no KCOL_DEFAULT_ID naming a row" % path)
+    out[d.group(1)]["default"] = True
     return out
+
+
+def default_accent(k):
+    return next(n for n, sc in k.items() if sc.get("default"))
 
 
 ROLES = ("window", "view", "alternate", "button", "button_text", "header", "text",
@@ -468,6 +482,178 @@ def eight(ground, base, bars):
     return svg(body, defs)
 
 
+# ── the winter set ───────────────────────────────────────────────────────
+
+# Pixel art at 4K: every block of the moon, the ridge and the pines is this
+# many pixels square, so the picture keeps the splash's and the mark's
+# hard-edged look at any screen size Plasma scales it to.
+BLOCK = 24
+
+
+def lcg(seed):
+    """A fixed sequence of floats in [0, 1): the flakes land in the same
+    places on every build, so the package reproduces."""
+    state = [seed & 0x7FFFFFFF]
+
+    def nxt():
+        state[0] = (state[0] * 1103515245 + 12345) & 0x7FFFFFFF
+        return state[0] / 2147483648.0
+    return nxt
+
+
+def pixel_moon(cx, cy, r):
+    """The blocks of a disc, as one path."""
+    out = []
+    for by in range(int(cy - r) // BLOCK, int(cy + r) // BLOCK + 1):
+        for bx in range(int(cx - r) // BLOCK, int(cx + r) // BLOCK + 1):
+            x, y = bx * BLOCK + BLOCK / 2, by * BLOCK + BLOCK / 2
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                out.append("M%d %dh%dv%dh-%dZ" % (bx * BLOCK, by * BLOCK, BLOCK, BLOCK, BLOCK))
+    return "".join(out)
+
+
+def ridge(base, amp, rnd):
+    """A stepped hill line across the whole width, as a closed path down to
+    the bottom edge: one block wide per step, rising and falling by a block."""
+    h, pts = 0, []
+    for bx in range(0, W // BLOCK + 1):
+        h = max(0, min(amp, h + int(rnd() * 3) - 1))
+        pts.append((bx * BLOCK, base - h * BLOCK))
+    d = "M0 %dV%d" % (H, pts[0][1])
+    for x, y in pts:
+        d += "H%dV%d" % (x, y)
+    return d + "H%dV%dZ" % (W, H)
+
+
+def pine(x, foot, tiers):
+    """An 8-bit pine: `tiers` stepped triangles on a trunk, as two paths: the
+    tree, and the snow lying on the moon's side of each tier's top row and
+    over the peak."""
+    tree, cap = [], []
+    tw = 3 + 2 * tiers
+    y = foot - 2 * BLOCK
+    tree.append("M%d %dh%dv%dh-%dZ" % (x - BLOCK / 2, y, BLOCK, 2 * BLOCK, BLOCK))
+    for t in range(tiers):
+        width = tw - 2 * t
+        for row in range(3):
+            n = width - 2 * (2 - row)
+            if n <= 0:
+                continue
+            y -= BLOCK
+            left = x - n * BLOCK / 2
+            lit = (n + 1) // 2 if row == 0 else 0
+            tree.append("M%d %dh%dv%dh-%dZ" % (left, y, (n - lit) * BLOCK, BLOCK, (n - lit) * BLOCK))
+            if lit:
+                cap.append("M%d %dh%dv%dh-%dZ" % (left + (n - lit) * BLOCK, y, lit * BLOCK, BLOCK, lit * BLOCK))
+    y -= BLOCK
+    cap.append("M%d %dh%dv%dh-%dZ" % (x - BLOCK / 2, y, BLOCK, BLOCK, BLOCK))
+    return "".join(tree), "".join(cap)
+
+
+def drift(top, sway, phase):
+    """The near snow bank: a smooth curve across the width, closed to the
+    bottom edge."""
+    pts = []
+    for i in range(0, 17):
+        x = W * i / 16.0
+        pts.append((x, top + sway * math.sin(i * 0.9 + phase) + sway * 0.5 * math.sin(i * 2.3 + phase)))
+    d = "M0 %dL%.1f %.1f" % (H, pts[0][0], pts[0][1])
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        mx = (x0 + x1) / 2
+        d += "C%.1f %.1f %.1f %.1f %.1f %.1f" % (mx, y0, mx, y1, x1, y1)
+    return d + "L%d %dZ" % (W, H)
+
+
+def flakes(rnd, n, sizes, top, bottom):
+    """n square flakes, a size from `sizes` each, between two heights."""
+    out = []
+    for _ in range(n):
+        s = sizes[int(rnd() * len(sizes))]
+        x, y = int(rnd() * (W - s)), int(top + rnd() * (bottom - top - s))
+        out.append("M%d %dh%dv%dh-%dZ" % (x, y, s, s, s))
+    return "".join(out)
+
+
+def winter(sky_top, sky_low, glow, moon, far, near_lit, near_shade, tree, snow, flake):
+    """Night snow: a pixel moon in the accent's glow, a stepped ridge of
+    pines with snow on every tier, a drift across the foot of the screen and
+    three depths of square flakes. Every colour is an argument, taken from
+    the KCOL_SCHEMES rows by winter_pair()."""
+    hy = int(H * 0.70)
+    rnd = lcg(0x5EA50)
+    defs = (lingrad("sky", [(0, sky_top, 1), (1, sky_low, 1)], 0, 0, 0, hy) +
+            radgrad("glow", W * 0.74, H * 0.24, W * 0.30, [(0, glow, 0.30), (0.45, glow, 0.08), (1, glow, 0)]))
+    far_path = ridge(hy, 4, rnd)
+    trees, caps = [], []
+    x = BLOCK * 6
+    while x < W - BLOCK * 6:
+        tiers = 3 + int(rnd() * 3)
+        t, c = pine(x, hy - BLOCK * int(rnd() * 3), tiers)
+        trees.append(t)
+        caps.append(c)
+        x += BLOCK * (9 + int(rnd() * 14))
+    body = ('<rect width="%d" height="%d" fill="url(#sky)"/>\n'
+            '<rect y="%d" width="%d" height="%d" fill="%s"/>\n'
+            '<rect width="%d" height="%d" fill="url(#glow)"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s" fill-opacity="0.35"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s"/>\n'
+            '<path d="%s" fill="%s" fill-opacity="0.85"/>\n'
+            % (W, hy, hy, W, H - hy, hexs(sky_low), W, H,
+               pixel_moon(W * 0.74, H * 0.24, 150), hexs(moon),
+               flakes(rnd, 320, (BLOCK // 3, BLOCK // 2), 0, hy), hexs(snow),
+               far_path, hexs(far),
+               "".join(trees), hexs(tree), "".join(caps), hexs(snow),
+               drift(H * 0.82, 38, 0.6), hexs(near_shade),
+               drift(H * 0.86, 30, 2.1), hexs(near_lit),
+               flakes(rnd, 360, (BLOCK * 2 // 3, BLOCK, BLOCK * 4 // 3), 0, H), hexs(flake)))
+    return svg(body, defs)
+
+
+def is_light(sc):
+    return luminance(sc["deep"]) > 0.5
+
+
+def winter_pair(k, name, default):
+    """The light and the dark picture of one accent's winter wallpaper. The
+    dark one is drawn on the accent's own night, or the default accent's
+    for a light accent, whose ground is paper; the light one on the light
+    accent's ground, with the accent's dark tone (pdark) where the dark
+    picture has its light text, so the flakes read on both."""
+    sc = k[name]
+    night = k[default] if is_light(sc) else sc
+    day = next(s for s in k.values() if is_light(s))
+    dark = winter(night["variant"], night["deep"], sc["primary"],
+                  mix(night["text"], sc["primary"], 0.15),
+                  mix(night["deep"], night["text"], 0.30),
+                  mix(night["deep"], night["text"], 0.52),
+                  mix(night["deep"], night["text"], 0.40),
+                  mix(night["dim"] if is_light(sc) else sc["dim"], night["text"], 0.12),
+                  mix(night["deep"], night["text"], 0.80),
+                  night["text"])
+    light = winter(day["backdrop"], day["deep"], sc["primary"],
+                   mix(day["deep"], sc["pdark"], 0.50),
+                   mix(day["deep"], sc["pdark"], 0.16),
+                   day["deep"],
+                   mix(day["deep"], sc["pdark"], 0.08),
+                   mix(sc["pdark"], day["text"], 0.35),
+                   mix(day["deep"], sc["pdark"], 0.25),
+                   sc["pdark"])
+    return light, dark
+
+
+def winter_ids(k):
+    """(id, name, description) of each accent's winter wallpaper, in the
+    table's order."""
+    return [("winter." + n, "Winter " + k[n]["label"].title(),
+             "Night snow, pines and a pixel moon in the %s accent" % k[n]["label"].title())
+            for n in k]
+
+
 WALLPAPERS = (
     ("scanlines", "Scanlines", "A phosphor glow behind fine CRT scanlines"),
     ("blueprint", "Blueprint", "A drafting grid with construction rings"),
@@ -490,6 +676,51 @@ def wallpapers(k):
         "eight": (eight(pa["deep"], pa["variant"], light_bars),
                   eight(k["bone"]["deep"], k["bone"]["variant"], order)),
     }
+
+
+def winter_walls(k, default):
+    return {wid: winter_pair(k, wid.split(".", 1)[1], default) for wid, _, _ in winter_ids(k)}
+
+
+SNOWFALL = "org.kdos.snowfall"
+
+
+def snowfall_config(default):
+    """The Snowfall wallpaper's KConfigXT schema: the picture under the snow
+    is a winter package's directory, and an empty Image falls back to the
+    default accent's."""
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"\n'
+            '      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"\n'
+            '      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0\n'
+            '      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">\n'
+            '  <kcfgfile name=""/>\n'
+            '  <group name="General">\n'
+            '    <entry name="Image" type="String">\n'
+            '      <label>The winter wallpaper package under the snow; empty for Default</label>\n'
+            '      <default></default>\n'
+            '    </entry>\n'
+            '    <entry name="Default" type="String">\n'
+            '      <label>The default accent\'s winter wallpaper package</label>\n'
+            '      <default>/usr/share/wallpapers/org.kdos.winter.%s</default>\n'
+            '    </entry>\n'
+            '    <entry name="Density" type="Int">\n'
+            '      <label>Flakes a second for each thousand pixels of width</label>\n'
+            '      <default>12</default>\n'
+            '    </entry>\n'
+            '    <entry name="Speed" type="Int">\n'
+            '      <label>How fast a flake falls, in pixels a second</label>\n'
+            '      <default>60</default>\n'
+            '    </entry>\n'
+            '  </group>\n'
+            '</kcfg>\n' % default)
+
+
+def snowfall_list(k):
+    """winters.js: the eight winter packages for Snowfall's settings page."""
+    rows = ['    { "path": "/usr/share/wallpapers/org.kdos.%s", "name": %s }'
+            % (wid, json.dumps(name)) for wid, name, _ in winter_ids(k)]
+    return ".pragma library\n\nvar list = [\n" + ",\n".join(rows) + "\n];\n"
 
 
 def wallpaper_metadata(wid, name, desc):
@@ -541,14 +772,18 @@ def main():
             write(os.path.join(a.out, "konsole", file_id(p) + ".colorscheme"), kon)
             write(os.path.join(a.out, "color-schemes", file_id(p) + ".colors"), colors)
         walls = wallpapers(k)
-        for wid, name, desc in WALLPAPERS:
+        walls.update(winter_walls(k, default_accent(k)))
+        for wid, name, desc in WALLPAPERS + tuple(winter_ids(k)):
             light, dark = walls[wid]
             base = os.path.join(a.out, "wallpapers", "org.kdos." + wid)
             write(os.path.join(base, "metadata.json"), wallpaper_metadata(wid, name, desc))
             write(os.path.join(base, "contents", "images", "%dx%d.svg" % (W, H)), light)
             write(os.path.join(base, "contents", "images_dark", "%dx%d.svg" % (W, H)), dark)
+        sf = os.path.join(a.out, "plasma", "wallpapers", SNOWFALL, "contents")
+        write(os.path.join(sf, "config", "main.xml"), snowfall_config(default_accent(k)))
+        write(os.path.join(sf, "ui", "winters.js"), snowfall_list(k))
         print("genaddons: %d Konsole and %d KDE colour schemes, %d wallpapers"
-              % (len(made), len(made), len(WALLPAPERS)))
+              % (len(made), len(made), len(WALLPAPERS) + len(k)))
     return 0
 
 

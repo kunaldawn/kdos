@@ -7,6 +7,8 @@ threw a TypeError in both the desktop and the mobile layout. A zone
 with no slash is now its own region with no location, and a region the
 table does not have gives the location box an empty list.
 
+To offer upstream: plasma/plasma-workspace.
+
 diff --git a/components/timezoneselector/TimezoneSelector.qml b/components/timezoneselector/TimezoneSelector.qml
 index dad1bb1..a33bc2e 100644
 --- a/components/timezoneselector/TimezoneSelector.qml

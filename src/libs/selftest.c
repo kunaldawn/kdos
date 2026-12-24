@@ -19,6 +19,7 @@
  * ---------------------------------
  */
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -687,6 +688,26 @@ static void test_base(void)
 	eq_str(kb_basename("/a/b/c"), "c", "basename");
 	eq_str(kb_basename("bare"), "bare", "basename of a bare name");
 
+	ok(kb_name_ok("app.gimp"), "name: a pack id");
+	ok(kb_name_ok("9a-b_c.d"), "name: a digit first, then . _ -");
+	ok(!kb_name_ok("_x"), "name: an underscore first is refused");
+	ok(!kb_name_ok("-x"), "name: a dash first is an option");
+	ok(!kb_name_ok(".x"), "name: a dot first is hidden");
+	ok(!kb_name_ok(""), "name: empty is refused");
+	ok(!kb_name_ok(NULL), "name: NULL is refused");
+	ok(!kb_name_ok("a/b"), "name: a slash is refused");
+	ok(!kb_name_ok("a b"), "name: a space is refused");
+	{
+		char nm[KB_NAME_MAX + 2];
+
+		memset(nm, 'a', KB_NAME_MAX);
+		nm[KB_NAME_MAX] = '\0';
+		ok(kb_name_ok(nm), "name: 63 characters fit");
+		nm[KB_NAME_MAX] = 'a';
+		nm[KB_NAME_MAX + 1] = '\0';
+		ok(!kb_name_ok(nm), "name: 64 characters are past the limit");
+	}
+
 	eq_str(kb_human_size(0), "0B", "human_size zero");
 	eq_str(kb_human_size(1024), "1.0K", "human_size exact K");
 	eq_str(kb_human_size(1536), "1.5K", "human_size fractional");
@@ -862,6 +883,79 @@ static void test_base(void)
 /* ──────────────────────────────────────────────────────────────────────── */
 
 /*
+ * The console keymap table. A row that names a map loadkeys refuses, or
+ * whose sets hold anything but what they say, would put a wrong verdict on a
+ * passphrase the boot prompt must accept.
+ */
+static int keymap_name_ok(const char *s)
+{
+	if (!*s || *s == '.' || *s == '-' || strlen(s) > 63)
+		return 0;
+	for (; *s; s++)
+		if (!isalnum((unsigned char)*s) && !strchr("_.+-", *s))
+			return 0;
+	return 1;
+}
+
+static void test_keymaps(void)
+{
+	extern const KbKeymap kb_keymap_rows[];
+	extern const size_t kb_keymap_nrows;
+	const KbKeymap *m;
+	char out[64];
+	int rows_ok = 1;
+
+	for (size_t i = 0; i < kb_keymap_nrows; i++) {
+		const KbKeymap *r = &kb_keymap_rows[i];
+		int ok_row = keymap_name_ok(r->vt) && r->layout[0] &&
+			     kb_keymap_for(r->layout, r->variant) == r &&
+			     (r->latin || (!r->differ[0] && !r->same[0]));
+
+		for (const char *c = r->differ; *c; c++)
+			ok_row &= *c >= 0x20 && *c < 0x7f;
+		for (const unsigned char *c = (const unsigned char *)r->same;
+		     *c; c++)
+			ok_row &= *c >= 0x80;
+		if (!ok_row) {
+			printf("        row %s(%s) -> %s\n", r->layout,
+			       r->variant, r->vt);
+			rows_ok = 0;
+		}
+	}
+	ok(rows_ok && kb_keymap_nrows > 500,
+	   "keymaps: every row names a loadable map once, its sets ASCII and "
+	   "UTF-8 apart");
+	m = kb_keymap_for("tr", NULL);
+	ok(m && !strcmp(m->vt, "trq") && m->latin,
+	   "keymaps: Turkish-Q is trq, never the US map");
+	ok(m && kb_keymap_misses(m, "şifre-ıİ1", out, sizeof(out)) == 0 &&
+	   !out[0], "keymaps: a Turkish passphrase is typed alike on trq");
+	m = kb_keymap_for("de", "");
+	ok(m && kb_keymap_misses(m, "Grüße", out, sizeof(out)) == 0,
+	   "keymaps: an umlaut the map types alike is no miss");
+	ok(m && kb_keymap_misses(m, "a^b^€", out, sizeof(out)) == 3 &&
+	   !strcmp(out, "^€"),
+	   "keymaps: each miss counts, and is named once");
+	ok(m && kb_keymap_misses(m, "a\tb\377", out, sizeof(out)) == 2 &&
+	   !out[0], "keymaps: a control character or a stray byte is a miss, "
+		    "never named");
+	m = kb_keymap_for("ru", "");
+	ok(m && !m->latin && kb_keymap_misses(m, "abc", out, sizeof(out)) == 3,
+	   "keymaps: on a layout that is not Latin every character is a miss");
+	ok(kb_keymap_misses(NULL, "ab", out, sizeof(out)) == 2 &&
+	   !strcmp(out, "ab") && !kb_keymap_for("de", "nosuch") &&
+	   !kb_keymap_for(NULL, ""),
+	   "keymaps: no row, no verdict but a miss");
+	m = kb_keymap_for("us", "");
+	ok(m && kb_keymap_misses(m, "é", out, 2) == 1 && !out[0],
+	   "keymaps: a name that does not fit whole is left out");
+	ok(m && kb_keymap_misses(m, "é~", NULL, 0) == 1,
+	   "keymaps: with no buffer the misses are only counted");
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+
+/*
  * The freedesktop trash. It is libkbase's, and it is the spec's, because
  * `kdos trash` at a prompt and Dolphin's Delete key have to mean the same
  * thing, and every assertion below is a way the two could quietly come apart.
@@ -918,6 +1012,56 @@ static void test_trash(void)
 			ok(!kb_path_exists(g), "no temp file left behind");
 		}
 		unlink(p);
+	}
+
+	/*
+	 * A FILE OTHERS HOLD A LINK TO IS REPLACED, NEVER REWRITTEN IN PLACE.
+	 * kb_replace_all gives the name a new inode: a hard link made before
+	 * the write keeps the old bytes whole, and a reader that opened the
+	 * old file reads the old bytes to its end. Its temporary name starts
+	 * with a dot, so a walk that skips dot-names (the package database,
+	 * a binhost's file list) never takes a leftover for an entry.
+	 */
+	{
+		struct stat st, lst;
+		char lk[440], rd[64];
+		snprintf(p, sizeof(p), "%s/entry", work);
+		snprintf(lk, sizeof(lk), "%s/entry.lane", work);
+		ok(kb_replace_all(p, "1.0 1\n./a\n", 10) == 0,
+		   "replace creates a missing file");
+		ok(stat(p, &st) == 0 && st.st_size == 10 &&
+			   (st.st_mode & 0777) == 0644,
+		   "with all of its bytes, 0644");
+		ok(link(p, lk) == 0, "a second name for it");
+		int rfd = open(p, O_RDONLY | O_CLOEXEC);
+		ok(kb_replace_all(p, "2.0 1\n", 6) == 0, "replace it");
+		ok(kb_read_file(p, rd, sizeof(rd)) == 6 &&
+			   !strncmp(rd, "2.0 1\n", 6),
+		   "the name holds the new bytes");
+		ok(kb_read_file(lk, rd, sizeof(rd)) == 10 &&
+			   !strncmp(rd, "1.0 1\n./a\n", 10),
+		   "the other name keeps the old bytes");
+		ok(stat(p, &st) == 0 && stat(lk, &lst) == 0 &&
+			   st.st_ino != lst.st_ino,
+		   "the name is a new inode");
+		ssize_t got = rfd >= 0 ? read(rfd, rd, sizeof(rd)) : -1;
+		ok(got == 10, "a reader already open reads the old file whole");
+		if (rfd >= 0)
+			close(rfd);
+		char **left = kb_listdir(work, NULL);
+		int stray = 0;
+		for (char **e = left; e && *e; e++)
+			if (strcmp(*e, "entry") && strcmp(*e, "entry.lane") &&
+			    strcmp(*e, "a") && strcmp(*e, "b"))
+				stray++;
+		kb_strv_free(left);
+		ok(stray == 0, "no temporary file left beside it");
+		snprintf(lk, sizeof(lk), "%s/no-such-dir/entry", work);
+		ok(kb_replace_all(lk, "x", 1) != 0,
+		   "a directory that is not there fails the write");
+		unlink(p);
+		snprintf(lk, sizeof(lk), "%s/entry.lane", work);
+		unlink(lk);
 	}
 
 	/*
@@ -1960,6 +2104,48 @@ static void test_proc(void)
 	kpr_cpu_free(&c0);
 	kpr_cpu_free(&c1);
 
+	/* Microsoft's sys_vendor is a Surface's as well as a Hyper-V guest's:
+	 * only the guest's product name, `Virtual Machine`, makes it Hyper-V. */
+	{
+		static const struct {
+			const char *product;
+			int virt;
+		} ms[] = {
+			{ "Surface Laptop 5\n", KPR_VIRT_NONE },
+			{ "Virtual Machine\n", KPR_VIRT_HYPERV },
+			{ "Virtual Machine 2\n", KPR_VIRT_NONE },
+		};
+		char vd[] = "/tmp/kdos-selftest.XXXXXX", pp[600], sp[600], f[700];
+
+		ok(mkdtemp(vd) != NULL, "virt: scratch directory");
+		snprintf(pp, sizeof(pp), "%s/proc", vd);
+		snprintf(sp, sizeof(sp), "%s/sys", vd);
+		snprintf(f, sizeof(f), "%s/class/dmi/id", sp);
+		kb_mkdir_p(pp);
+		kb_mkdir_p(f);
+		snprintf(f, sizeof(f), "%s/stat", pp);
+		kb_write_file(f, "cpu  1 0 1 8 0 0 0 0 0 0\n"
+				 "cpu0 1 0 1 8 0 0 0 0 0 0\n");
+		snprintf(f, sizeof(f), "%s/cpuinfo", pp);
+		kb_write_file(f, "processor\t: 0\nmodel name\t: Test CPU\n");
+		snprintf(f, sizeof(f), "%s/class/dmi/id/sys_vendor", sp);
+		kb_write_file(f, "Microsoft Corporation\n");
+		for (size_t i = 0; i < sizeof(ms) / sizeof(ms[0]); i++) {
+			KprCpu cv;
+
+			snprintf(f, sizeof(f), "%s/class/dmi/id/product_name",
+				 sp);
+			kb_write_file(f, ms[i].product);
+			kpr_root_set(pp, sp);
+			ok(kpr_cpu_read(&cv) == 0, "virt: cpu snapshot reads");
+			eq_int(cv.virt, ms[i].virt,
+			       "Microsoft's vendor is Hyper-V only beside the "
+			       "product name Virtual Machine");
+			kpr_cpu_free(&cv);
+		}
+		kb_rmtree(vd);
+	}
+
 	kpr_root_set(p0, s0);
 
 	/* ── memory: MemAvailable, never total - free ───────────────────── */
@@ -2790,6 +2976,17 @@ static void test_build(void)
 	char *mounts = kb_read_all("/proc/self/mounts", &plen);
 	ok(mounts && plen > 0, "a whole-file read gets past a stat'ed size of 0");
 	free(mounts);
+
+	/* A FIFO is refused at once, not waited on for a writer: the alarm
+	 * ends the suite with SIGALRM if the open blocks. */
+	char *fifo = kb_path_join(dir, "ref");
+	ok(mkfifo(fifo, 0600) == 0, "a FIFO to read is made");
+	alarm(5);
+	char *ff = kb_read_all(fifo, NULL);
+	alarm(0);
+	ok(ff == NULL, "a whole-file read refuses a FIFO without waiting for a writer");
+	free(ff);
+	free(fifo);
 
 	free(pd);
 	free(pd2);
@@ -6908,6 +7105,7 @@ int main(void)
 	test_sprite();
 
 	test_base();
+	test_keymaps();
 	test_trash();
 	test_colour();
 	test_pkg();

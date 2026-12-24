@@ -211,19 +211,6 @@ static void kd_sweep(const char *id)
 	kb_strv_free(names);
 }
 
-int kd_id_ok(const char *s)
-{
-	if (!s || !*s || strlen(s) >= KPK_ID_MAX)
-		return 0;
-	if (*s == '.' || *s == '-')
-		return 0;
-	for (const char *c = s; *c; c++)
-		if (!isalnum((unsigned char)*c) && *c != '.' && *c != '_' &&
-		    *c != '-')
-			return 0;
-	return 1;
-}
-
 static int has_suffix(const char *s, const char *suf)
 {
 	size_t a = strlen(s), b = strlen(suf);
@@ -318,8 +305,20 @@ void kd_scan(void)
 		char mnt[KD_PATH];
 		int refs, loop;
 	} keep[KD_PACKS];
+	/* A composed box names its packs by index into the table, and a rescan
+	 * that finds a pack added or gone renumbers it: the box's stack is
+	 * carried over by id, or a decompose would release another pack's
+	 * reference and leave one held on its own. */
+	static char held[KD_BOXES][KD_STACK][KPK_ID_MAX];
 	int nkeep = kd_npack;
 
+	for (int b = 0; b < kd_nbox; b++)
+		for (int k = 0; k < kd_box[b].nstack; k++) {
+			int i = kd_box[b].stack[k];
+
+			kb_strlcpy(held[b][k], i >= 0 && i < nkeep ?
+				   kd_pack[i].meta.id : "", KPK_ID_MAX);
+		}
 	for (int i = 0; i < nkeep; i++) {
 		kb_strlcpy(keep[i].id, kd_pack[i].meta.id, sizeof(keep[i].id));
 		kb_strlcpy(keep[i].mnt, kd_pack[i].mnt, sizeof(keep[i].mnt));
@@ -343,6 +342,9 @@ void kd_scan(void)
 				break;
 			}
 	}
+	for (int b = 0; b < kd_nbox; b++)
+		for (int k = 0; k < kd_box[b].nstack; k++)
+			kd_box[b].stack[k] = held[b][k][0] ? kd_find(held[b][k]) : -1;
 }
 
 int kd_find(const char *id)
@@ -363,26 +365,36 @@ int kd_find(const char *id)
  * find — its owner can rewrite it, or hold it open for writing, after the
  * verification passed. `O_NOFOLLOW` and the regular-file test keep a staged
  * symlink or device from being read as root.
+ *
+ * Returns 0, KD_TAKE_SOURCE when the staged file is not a regular file this
+ * daemon could read, or KD_TAKE_STORE when the copy could not be written; the
+ * caller names the staging directory or the store's disk by which it was.
+ * errno holds the reason either way.
  */
+#define KD_TAKE_SOURCE (-1)
+#define KD_TAKE_STORE  (-2)
 static int take_private(const char *from, const char *to)
 {
 	char buf[65536];
 	struct stat st;
-	int in, out, rc = -1;
+	int in, out, rc = KD_TAKE_STORE, err = 0;
 
 	in = open(from, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 	if (in < 0)
-		return -1;
+		return KD_TAKE_SOURCE;
 	if (fstat(in, &st) != 0 || !S_ISREG(st.st_mode)) {
 		close(in);
-		return -1;
+		errno = EINVAL;
+		return KD_TAKE_SOURCE;
 	}
 	unlink(to);
 	out = open(to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
 		   0644);
 	if (out < 0) {
+		err = errno;
 		close(in);
-		return -1;
+		errno = err;
+		return KD_TAKE_STORE;
 	}
 	for (;;) {
 		ssize_t r = read(in, buf, sizeof(buf));
@@ -393,6 +405,8 @@ static int take_private(const char *from, const char *to)
 		if (r < 0) {
 			if (errno == EINTR)
 				continue;
+			err = errno;
+			rc = KD_TAKE_SOURCE;
 			break;
 		}
 		ssize_t off = 0;
@@ -400,20 +414,28 @@ static int take_private(const char *from, const char *to)
 			ssize_t w = write(out, buf + off, (size_t)(r - off));
 			if (w < 0 && errno == EINTR)
 				continue;
-			if (w <= 0)
+			if (w <= 0) {
+				err = w < 0 ? errno : ENOSPC;
 				break;
+			}
 			off += w;
 		}
 		if (off < r)
 			break;
 	}
 	close(in);
-	if (fchmod(out, 0644) != 0)
-		rc = -1;
-	if (close(out) != 0)
-		rc = -1;
-	if (rc != 0)
+	if (fchmod(out, 0644) != 0 && !err) {
+		err = errno;
+		rc = KD_TAKE_STORE;
+	}
+	if (close(out) != 0 && rc == 0) {
+		err = errno;
+		rc = KD_TAKE_STORE;
+	}
+	if (rc != 0) {
 		unlink(to);
+		errno = err ? err : EIO;
+	}
 	return rc;
 }
 
@@ -475,9 +497,19 @@ int kd_install(const char *staged, const char *index, char *msg, size_t n)
 	kb_mkdir_p(kd_store_dir());
 	/* Not `.kpack`, so a scan never lists a copy that is half written. */
 	snprintf(src, sizeof(src), "%s/.install.part", kd_store_dir());
-	if (take_private(from, src) != 0) {
+	/* The message names the side that failed. A staged symlink, device or
+	 * unreadable file is the staging directory's; a write that failed is
+	 * the store's, most often a disk with no room left, and its reason is
+	 * errno's so the reader goes to the disk the store is on. */
+	rc = take_private(from, src);
+	if (rc == KD_TAKE_SOURCE) {
 		snprintf(msg, n, "cannot read %s from the staging directory",
 			 staged);
+		return -1;
+	}
+	if (rc != 0) {
+		snprintf(msg, n, "cannot copy %s into the store %s: %s", staged,
+			 kd_store_dir(), strerror(errno));
 		return -1;
 	}
 	snprintf(sidx, sizeof(sidx), "%s/%s", kd_staging_dir(),

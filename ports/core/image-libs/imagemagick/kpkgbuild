@@ -9,13 +9,13 @@
 # ---------------------------------
 
 name        = imagemagick
-version     = 7.1.2.33
+version     = 7.1.2.36
 release     = 1
 
 _imver      = ${version%.*}-${version##*.}
 
 source      = https://download.imagemagick.org/archive/releases/ImageMagick-$_imver.tar.xz
-sha256      = d5de335af6ab3d8498912d6befadaf482d43913dbf8424028146590cc5ff9394  imagemagick-7.1.2.33.tar.xz
+sha256      = 62b395c62498ebeaaacf14b0252263348d9f2c19cba8181aa991702a832d277a  imagemagick-7.1.2.36.tar.xz
 description = Converts, edits and composes raster images (provides `convert`)
 homepage    = https://imagemagick.org/
 license     = ImageMagick

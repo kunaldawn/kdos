@@ -11,6 +11,7 @@ set(kdos-backend-core_SRCS
     KdosResource.cpp
     KdosTransaction.cpp
     KdosPackd.cpp
+    KdosSystemJob.cpp
 )
 
 ecm_qt_declare_logging_category(kdos-backend-core_SRCS
@@ -29,6 +30,7 @@ target_link_libraries(kdos-backend-core
         kdos-discover-model
         Discover::Common
         Qt6::Core
+        Qt6::DBus
         Qt6::Gui
         Qt6::Network
         KF6::CoreAddons

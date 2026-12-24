@@ -1,0 +1,19 @@
+Subject: Show no Last saved line in the applet for a plan that has never completed
+
+To offer upstream: system/kup.
+
+--- a/plasmoid/qml/PlanItem.qml	2026-12-21 15:58:45.633018597 +0530
++++ b/plasmoid/qml/PlanItem.qml	2026-12-21 15:58:45.643458393 +0530
+@@ -35,7 +35,11 @@
+         ? getActivityStateDescription(activityState)
+         : getStatusDescription(status);
+ 
+-        return line1 + (line1 ? "\n" : "") + i18ndc("kup", "%1 is formatted relative date", "Last saved: %1", Format.formatRelativeDate(lastCompleteBackup, Locale.LongFormat));
++        // A plan that has never completed has no date to show.
++        const saved = lastCompleteBackup instanceof Date && !isNaN(lastCompleteBackup.getTime())
++            ? i18ndc("kup", "%1 is formatted relative date", "Last saved: %1", Format.formatRelativeDate(lastCompleteBackup, Locale.LongFormat))
++            : "";
++        return line1 + (line1 && saved ? "\n" : "") + saved;
+     }
+     subtitleCanWrap: true
+     icon: getStatusIcon(status);

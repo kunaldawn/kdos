@@ -43,6 +43,13 @@
  *    Two installs deciding conflicts against one table while the other is
  *    rewriting it each place a file the other then claims. A postinstall hook
  *    runs inside the lock, so a hook that calls kpkg never returns.
+ *  - The database entry and its sidecars are replaced (kb_replace_all),
+ *    never truncated and rewritten, and the filesystems are settled
+ *    (kp_db_settle) once the files are placed and again before the lock is
+ *    released. A power cut part-way leaves the previous entry, naming the
+ *    previous version, so the package in flight is the one a rerun
+ *    installs; no entry is ever empty, and none names files that are not
+ *    yet on disk.
  *  - The run-time needs (`<db>/.needs/<name>`, kpkg.h) are measured from the
  *    installed files after the hook, like the file record, and every
  *    install replaces them: a record left from the previous version names
@@ -578,9 +585,9 @@ int add_main(int argc, char **argv)
 	}
 
 	if (!pkgfile) {
-		printf("Usage: kpkgadd [--force] [--root <path>] "
+		fprintf(stderr, "Usage: kpkgadd [--force] [--root <path>] "
 		       "<package.tar.xz>\n");
-		return 1;
+		return 2;
 	}
 	if (!kb_path_exists(pkgfile)) {
 		kp_err("Package file not found: %s", pkgfile);
@@ -810,7 +817,11 @@ int add_main(int argc, char **argv)
 	KpTriggers trig = {0};
 
 	/* An upgrade drops what the old version owned and the new one does not.
-	 * Deepest first, so a directory is only removed once it is empty. */
+	 * Deepest first, so a directory is only removed once it is empty, and
+	 * only when no other package lists it: an empty directory may be
+	 * another package's (hicolor-icon-theme's icon sizes, which an icon set
+	 * that stopped shipping one leaves empty), and removing it fails that
+	 * package's `kpkg check`. */
 	if (upgrade) {
 		size_t on = 0;
 		char *old = kb_read_all(dbfile, &on);
@@ -876,6 +887,8 @@ int add_main(int argc, char **argv)
 					ask[nask++] = paths[i];
 			}
 			KpOwned *owned = kp_owned_load_some(&c, ask, nask);
+			KpDirClaims claims;
+			int claimed = 0;
 			for (int i = lines - 1; i >= 0; i--) {
 				if (!orphan[i])
 					continue;
@@ -886,7 +899,15 @@ int add_main(int argc, char **argv)
 					rel += 2;
 				const char *other = NULL;
 				if (vl && paths[i][vl - 1] == '/') {
-					if (rmdir(victim) == 0)
+					/* The database still holds the old
+					 * version, so its own claim is among
+					 * them and is the one dropped. */
+					if (!claimed) {
+						kp_dirclaims_load(&c, &claims);
+						claimed = 1;
+					}
+					if (!kp_dirclaims_drop(&claims, paths[i]) &&
+					    rmdir(victim) == 0)
 						kp_triggers_gone(&trig, paths[i]);
 				} else if ((other = kp_owned_other(owned, rel,
 								   name))) {
@@ -898,6 +919,8 @@ int add_main(int argc, char **argv)
 				}
 				free(victim);
 			}
+			if (claimed)
+				kp_dirclaims_free(&claims);
 			free(orphan);
 			free(ask);
 			free(paths);
@@ -911,6 +934,14 @@ int add_main(int argc, char **argv)
 
 	kp_triggers_note(&trig, m);
 	kb_mkdir_p(db);
+
+	/* The files, on disk BEFORE the entry that names them: after a power
+	 * cut before this, the entry is still the old version's (or absent)
+	 * and a rerun installs the package again; after it, the files the
+	 * entry names hold their bytes. */
+	if (kp_db_settle(&c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 
 	/* The recipe hash goes BEFORE the entry is replaced: it names the
 	 * recipe the previous bytes were built from, and nothing here knows
@@ -929,7 +960,7 @@ int add_main(int argc, char **argv)
 	KbBuf entry = {0};
 	kb_buf_printf(&entry, "%s %s\n", ver, rel);
 	kb_buf_add(&entry, m, mn);
-	int wrote = kb_write_all(dbfile, entry.p, entry.n);
+	int wrote = kb_replace_all(dbfile, entry.p, entry.n);
 	kb_buf_free(&entry);
 	free(m);
 
@@ -1018,6 +1049,12 @@ int add_main(int argc, char **argv)
 	}
 
 	kp_triggers_run(&trig, root);
+	/* The entry, its records and the shared indexes the triggers wrote,
+	 * on disk before the lock goes: the next package's install starts
+	 * from a committed one. */
+	if (kp_db_settle(&c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 	close(lock);
 
 	kp_msg("Package '%s' installed successfully", name);

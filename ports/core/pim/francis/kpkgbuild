@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = francis
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = fc504c2c7a2abc2af57e22f66302ecd515d2c40425c7ac60daef4b50a42de502  francis-26.08.2.tar.xz
+sha256      = ea48f039a5ffa1f809b6b0625af9470ddf66507dfae38cb5931ef35b62780fcb  francis-26.12.0.tar.xz
 description = Pomodoro timer — focus and break periods with a progress ring and notifications
 homepage    = https://apps.kde.org/francis/
 license     = GPL-3.0-or-later AND LGPL-2.1-or-later

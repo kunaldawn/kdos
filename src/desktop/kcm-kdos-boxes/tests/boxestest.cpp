@@ -478,7 +478,7 @@ private Q_SLOTS:
     }
 
     /* kdos-box's note on the limits follows its last limit row; the page
-     * shows it under the first limit it names. */
+     * shows it under the first limit the profile sets. */
     void limitsNoteSitsUnderTheFirstLimitItNames()
     {
         put(u"home/.config/kdos/boxes/dev.conf"_s, u"base=image:docker.io/library/debian:trixie\nmemory=1G\ncpus=2\n"_s);
@@ -489,7 +489,7 @@ private Q_SLOTS:
         const auto limitsNote = [p](const char *key) {
             const QStringList notes = p->notes()->value(QLatin1String(key)).toStringList();
             return std::any_of(notes.cbegin(), notes.cend(), [](const QString &n) {
-                return n.startsWith(u"the limits are"_s);
+                return n.startsWith(u"the limits hold"_s);
             });
         };
         QVERIFY2(limitsNote("memory"), qPrintable(report(u"dev"_s)));
@@ -1026,8 +1026,8 @@ private Q_SLOTS:
         QTest::addColumn<QString>("text");
         QTest::addColumn<bool>("sentence");
         QTest::addColumn<QString>("markup");
-        QTest::newRow("quoted word") << u"the limits are podman flags — kdos-oomd holds it to `memory`"_s << true
-                                     << u"<span>The limits are podman flags — kdos-oomd holds it to <code>memory</code></span>"_s;
+        QTest::newRow("quoted word") << u"the limits hold in the cgroup crun makes the box beside the `session` cgroup"_s << true
+                                     << u"<span>The limits hold in the cgroup crun makes the box beside the <code>session</code> cgroup</span>"_s;
         QTest::newRow("setting first") << u"audio=no gpu=yes cannot be enforced."_s << true
                                        << u"<span><code>audio=no</code> <code>gpu=yes</code> cannot be enforced.</span>"_s;
         QTest::newRow("path first") << u"boxes/dev.conf: unknown key 'bogus'"_s << true << u"<span>boxes/dev.conf: unknown key 'bogus'</span>"_s;
@@ -1129,6 +1129,42 @@ private Q_SLOTS:
         QVERIFY(Kdos::BoxTool::isValidBoxName(u"app.maxima.wxmaxima"_s));
         QVERIFY(!Kdos::BoxTool::isValidBoxName(QString(64, u'a')));
         QVERIFY(!Kdos::BoxTool::isValidBoxName(u".hidden"_s));
+    }
+
+    /* `processes` defaults to the box's lane, as kdos-box's does: a pack
+     * box and a store box have a PID namespace of their own, a development
+     * box shares the host's. A profile that does not say is at defaults
+     * either way, and Defaults gives each box its lane's value. */
+    void processesDefaultFollowsTheLane()
+    {
+        put(u"home/.config/kdos/boxes/app.there.conf"_s, u"base=image:kdos/app.there\n"_s);
+        put(u"home/.config/kdos/boxes/old.conf"_s, u"image=docker.io/library/debian:trixie\n"_s);
+        put(u"home/.config/kdos/boxes/late.conf"_s, u"processes=shared\nbase=pack:app.later\n"_s);
+        module();
+        Kdos::BoxProfile *p = m_kcm->profile();
+        const QList<std::pair<QString, QString>> lanes{{u"app.later"_s, u"private"_s},
+                                                       {u"app.there"_s, u"private"_s},
+                                                       {u"dev"_s, u"shared"_s},
+                                                       {u"old"_s, u"shared"_s}};
+        for (const auto &[box, want] : lanes) {
+            QTRY_VERIFY(m_kcm->boxes()->indexOf(box) >= 0);
+            open(box);
+            QCOMPARE(p->values()->value(u"processes"_s).toString(), want);
+            QVERIFY2(p->isAtDefaults(), qPrintable(box));
+            const QString rep = report(box);
+            QVERIFY2(rep.contains(u"processes   = "_s + want), qPrintable(rep));
+        }
+
+        /* A pack box set to shared, with its base after the key, is off
+         * its defaults, and Defaults gives it its own namespace back. */
+        QTRY_VERIFY(m_kcm->boxes()->indexOf(u"late"_s) >= 0);
+        open(u"late"_s);
+        QCOMPARE(p->values()->value(u"processes"_s).toString(), u"shared"_s);
+        QVERIFY(!p->isAtDefaults());
+        m_kcm->defaults();
+        QCOMPARE(p->values()->value(u"processes"_s).toString(), u"private"_s);
+        QVERIFY(p->isAtDefaults());
+        QVERIFY(p->isDirty());
     }
 
     void defaultsKeepGrantsThePageDoesNotShow()

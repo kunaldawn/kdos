@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = vpl-gpu-rt
+version     = 26.4.3
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/intel/vpl-gpu-rt/archive/refs/tags/intel-onevpl-$version.tar.gz
+sha256      = 7f791492a8ee789240f6ce0021a8c464d348d28437905d8178c50ecc5fb89578  vpl-gpu-rt-26.4.3.tar.gz
+description = Intel oneVPL GPU runtime — Quick Sync decode, encode and video processing on Tiger Lake and newer
+homepage    = https://github.com/intel/vpl-gpu-rt
+license     = MIT
+runtime     = intel-media-driver
+depends     = libva libdrm cmake ninja pkgconf

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libplist
-version     = 2.7.0
+version     = 2.8.1
 release     = 1
 source      = https://github.com/libimobiledevice/libplist/releases/download/$version/libplist-$version.tar.bz2
-sha256      = 7ac42301e896b1ebe3c654634780c82baa7cb70df8554e683ff89f7c2643eb8b  libplist-2.7.0.tar.bz2
+sha256      = 2a1792e5820e1657c173735fde75baeebd6dd967d2ac47be1e3891ddc64ebefa  libplist-2.8.1.tar.bz2
 description = Apple property list library and plistutil — binary, XML, JSON and OpenStep plists
 homepage    = https://libimobiledevice.org
 license     = LGPL-2.1-or-later AND GPL-2.0-or-later

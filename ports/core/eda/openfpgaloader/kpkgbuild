@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = openfpgaloader
-version     = 1.1.1
+version     = 1.2.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/trabucayre/openFPGALoader/archive/refs/tags/v$version.tar.gz
-sha256      = ca965f933c52a2a9dbb318df4d4de70fac5f095a8e64523f81036ab467a4b567  openfpgaloader-1.1.1.tar.gz
+sha256      = f75e9896bd8c6310f98ecd629ed260ecaa83329c31e0f8f831b07531aa64d30a  openfpgaloader-1.2.0.tar.gz
 description = FPGA programming tool for the boards the FPGA flow targets
 homepage    = https://trabucayre.github.io/openFPGALoader/
 license     = Apache-2.0

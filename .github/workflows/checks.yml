@@ -1,0 +1,135 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   checks — the checks that need no build, on every push and pull request
+# ---------------------------------
+#
+# The pre-push hook (script/hooks/pre-push) runs only in a clone that turned
+# it on, and nothing makes a contributor run `make check`. This runs the
+# same checks on GitHub, for every push to any branch and every pull
+# request, so a change that breaks the wiring, the libraries, either book or
+# the README is marked on the commit and the pull request whoever pushed it.
+# A red run refuses nothing: the commit is pushed and the owner decides.
+#
+# EVERY STEP NEEDS ONLY THE TREE, never a build of it, so it runs on a
+# hosted runner in minutes, with no SDK image, no container and no network
+# beyond the tools below. build/ does not exist here: preflight reports
+# each of its checks that reads build/fs as "skipped — no build tree", and
+# runs the rest. The checks a built tree is needed for (unowned, linkcheck,
+# debuginfo, depdrift, entrycheck), `make plasmatest` (the development
+# image), the AT-SPI gate and updatecompat (a release candidate) are not
+# here; testing.md says where each runs.
+#
+# THE STEPS RUN EVEN AFTER ONE FAILS, so a run names every check a change
+# broke, not the first. Each is the command `make check` runs.
+#
+# "NEW OR CHANGED" IS MEASURED AGAINST WHAT THE CHANGE IS ON TOP OF. The
+# patch-header rule (a .patch must open with Subject:) applies to patches
+# that are new or changed, which preflight and kfscheck measure against
+# every remote-tracking ref by default; on a runner the pushed commit is
+# itself a remote ref, so KDOS_CHECK_BASE names the base instead: the pull
+# request's target branch, or the commit the push moved the branch from
+# (origin/main for a new branch). The checkout is whole, for that history.
+#
+# Python is 3.14, the python3 port's series, as books.yml has it. The apt
+# packages are what selftest builds against or drives, each optional there:
+# sd-bus for the daemons' bus blocks, wayland for kdos-boxsock, libpng and
+# sqlite for the theme and runner blocks, D-Bus for the fake session bus, zsh
+# for the zsh completion's block.
+# ---------------------------------
+
+name: checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libsystemd-dev libpng-dev libsqlite3-dev \
+            libwayland-dev wayland-protocols dbus dbus-bin dbus-daemon libglib2.0-bin \
+            cpio zstd xz-utils zsh
+          cc --version | head -1
+          python3 --version
+
+      - name: Base for new and changed files
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=origin/main
+          if [ "$EVENT" = pull_request ]; then
+            base=origin/$PR_BASE
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] &&
+               git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base=$BEFORE
+          fi
+          echo "KDOS_CHECK_BASE=$base" >> "$GITHUB_ENV"
+          echo "new and changed files are measured against $base"
+
+      - name: selftest
+        if: ${{ !cancelled() }}
+        run: testing/selftest.sh
+
+      - name: preflight
+        if: ${{ !cancelled() }}
+        run: testing/preflight.sh
+
+      - name: docscheck
+        if: ${{ !cancelled() }}
+        run: bash testing/docscheck.sh
+
+      - name: anchorcheck
+        if: ${{ !cancelled() }}
+        run: python3 testing/anchorcheck.py
+
+      - name: booknav
+        if: ${{ !cancelled() }}
+        run: python3 testing/booknav.py
+
+      - name: kfscheck
+        if: ${{ !cancelled() }}
+        run: python3 testing/kfscheck.py
+
+      - name: sitecheck
+        if: ${{ !cancelled() }}
+        run: python3 -B script/site/mksite.py --check
+
+      - name: phaseclosure
+        if: ${{ !cancelled() }}
+        run: python3 testing/phaseclosure.py
+
+      - name: clicheck
+        if: ${{ !cancelled() }}
+        run: |
+          python3 testing/clicheck.py --self-test
+          python3 testing/clicheck.py

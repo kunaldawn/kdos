@@ -1,11 +1,16 @@
-Description: Don't add executables to cmake exports
- CMake exports are used by other packages that compile
- and link against dcmtk. Because Debian moves some of
- these executables and also doesn't install the test
- executables, this import may fail leading to failure
- to configure the according package. 
-Bug-Debian: https://bugs.debian.org/803304
+Subject: Don't add executables to cmake exports
 Author: Gert Wollny <gw.fossdev@gmail.com>
+Bug-Debian: https://bugs.debian.org/803304
+
+Debian's patch. It takes the tools out of DCMTK's exported CMake targets, so
+`DCMTKTargets.cmake` names only libraries, and a consumer's
+`find_package(DCMTK)` does not check for tool files.
+
+Debian's description: CMake exports are used by other packages that compile
+and link against dcmtk. Because Debian moves some of these executables and
+also doesn't install the test executables, this import may fail leading to
+failure to configure the according package.
+
 --- a/CMake/dcmtkMacros.cmake
 +++ b/CMake/dcmtkMacros.cmake
 @@ -55,11 +55,11 @@

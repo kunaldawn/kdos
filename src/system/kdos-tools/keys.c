@@ -440,6 +440,42 @@ static int by_group(const void *a, const void *b)
 		      y->label ? y->label : y->action);
 }
 
+/*
+ * A DESCRIPTION WRAPS AT A SPACE BEFORE COLUMN 80, and each line after the
+ * first starts at the description column. An 80-column console otherwise
+ * breaks a long label wherever the column runs out, through a word and back
+ * at column 1, under the chords. A word longer than the whole column is
+ * printed whole rather than cut.
+ */
+#define DESC_COL  (KEY_FIELD + 3)
+#define LINE_COLS 80
+
+static void put_wrapped(FILE *o, const char *s)
+{
+	int width = LINE_COLS - DESC_COL, used = 0;
+
+	while (*s) {
+		size_t w;
+
+		while (*s == ' ')
+			s++;
+		w = strcspn(s, " ");
+		if (!w)
+			break;
+		if (used && used + 1 + (int)w > width) {
+			fprintf(o, "\n%*s", DESC_COL, "");
+			used = 0;
+		} else if (used) {
+			fputc(' ', o);
+			used++;
+		}
+		fwrite(s, 1, w, o);
+		used += (int)w;
+		s += w;
+	}
+	fputc('\n', o);
+}
+
 int kdt_keys_print(FILE *o, const char *head, const char *key,
 		   const char *reset)
 {
@@ -452,7 +488,8 @@ int kdt_keys_print(FILE *o, const char *head, const char *key,
 	for (int i = 0; i < k.n; i++)
 		k.k[i].group = nr ? place(r, nr, k.k[i].component,
 					  k.k[i].action) : -1;
-	qsort(k.k, (size_t)k.n, sizeof(*k.k), by_group);
+	if (k.n)
+		qsort(k.k, (size_t)k.n, sizeof(*k.k), by_group);
 	for (int i = 0; i < k.n; i++) {
 		const Key *x = &k.k[i];
 		int launch = !strcmp(x->action, "_launch");
@@ -470,7 +507,7 @@ int kdt_keys_print(FILE *o, const char *head, const char *key,
 		 * column, so no description runs into a chord. */
 		if (strlen(x->keys) > KEY_FIELD)
 			fprintf(o, "  %s%s%s\n%*s", key, x->keys, reset,
-				KEY_FIELD + 3, "");
+				DESC_COL, "");
 		else
 			fprintf(o, "  %s%-*s%s ", key, KEY_FIELD, x->keys,
 				reset);
@@ -479,14 +516,20 @@ int kdt_keys_print(FILE *o, const char *head, const char *key,
 		 * "Toggle Auto-Tiling", and print as named. The component is
 		 * shown only on a row the table placed nowhere, to say whose
 		 * shortcut an unfamiliar action is. */
-		if (launch && strncmp(x->component, "org.kdos.", 9))
-			fprintf(o, "Start %s", x->label ? x->label
-						       : x->component);
-		else
-			fputs(x->label ? x->label : x->action, o);
-		if (x->group < 0 && !launch)
-			fprintf(o, " (%s)", x->component);
-		fputc('\n', o);
+		{
+			const char *name = x->label ? x->label : x->action;
+			char d[1024];
+
+			if (launch && strncmp(x->component, "org.kdos.", 9))
+				snprintf(d, sizeof(d), "Start %s",
+					 x->label ? x->label : x->component);
+			else if (x->group < 0 && !launch)
+				snprintf(d, sizeof(d), "%s (%s)", name,
+					 x->component);
+			else
+				snprintf(d, sizeof(d), "%s", name);
+			put_wrapped(o, d);
+		}
 		shown++;
 	}
 	for (int i = 0; i < k.n; i++) {

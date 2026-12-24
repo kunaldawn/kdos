@@ -1,5 +1,7 @@
 Subject: set the desktop entry's StartupWMClass to the Wayland app_id, org.kde.kompare
 
+To offer upstream: sdk/kompare.
+
 --- a/src/app/org.kde.kompare.desktop
 +++ b/src/app/org.kde.kompare.desktop
 @@ -136,7 +136,7 @@

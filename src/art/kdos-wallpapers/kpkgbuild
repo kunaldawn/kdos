@@ -10,7 +10,7 @@
 
 name        = kdos-wallpapers
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS wallpapers — the mark in each accent, dark and light, as Plasma wallpaper packages
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

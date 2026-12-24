@@ -3,6 +3,8 @@ Subject: name the desktop entry Kalk, with Calculator as its generic name
 numbat's entry is already named Calculator, and two visible entries that share
 a name cannot be told apart in the launcher.
 
+KDOS-only: the name tells Kalk apart from the image's other calculators, and preflight refuses two visible entries with one name.
+
 --- a/org.kde.kalk.desktop
 +++ b/org.kde.kalk.desktop
 @@ -2,7 +2,8 @@

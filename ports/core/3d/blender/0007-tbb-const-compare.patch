@@ -1,0 +1,16 @@
+Subject: Take const references in the stroke-order sort comparator
+
+oneTBB 2023.2 parallel_sort calls the comparator on const elements, so a
+comparator taking non-const references does not compile.
+
+--- a/source/blender/modifiers/intern/MOD_grease_pencil_build.cc
++++ b/source/blender/modifiers/intern/MOD_grease_pencil_build.cc
+@@ -492,7 +492,7 @@
+   }
+ 
+   parallel_sort(
+-      distances.begin(), distances.end(), [](Pair &a, Pair &b) { return a.value < b.value; });
++      distances.begin(), distances.end(), [](const Pair &a, const Pair &b) { return a.value < b.value; });
+ 
+   Array<int> new_order(curves.curves_num());
+   for (const int i : curves.curves_range()) {

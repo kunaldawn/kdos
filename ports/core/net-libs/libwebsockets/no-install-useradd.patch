@@ -1,0 +1,24 @@
+Subject: Create no system accounts at install time
+
+The install step runs `useradd -r -M` for lwsws-priv and lwsws, the
+accounts of upstream's lwsws web server, on every install, whether lwsws
+is built or not; KDOS builds it with LWS_WITH_LWSWS off. No option turns
+the block off. The install runs in the build chroot, so useradd would
+write both accounts into the image's own /etc/passwd and /etc/group, with
+/bin/bash as their shell, where no package records them and no removal
+takes them away. testing/accountcheck.py fails the image on such an
+account.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1686,10 +1686,6 @@
+ endif()
+ install(FILES ${PROJECT_BINARY_DIR}/include/libwebsockets.h ${PROJECT_BINARY_DIR}/include/lws_config.h
+ 	DESTINATION "${LWS_INSTALL_INCLUDE_DIR}" COMPONENT dev)
+-install(CODE "
+-	execute_process(COMMAND useradd -r -M lwsws-priv ERROR_QUIET)
+-	execute_process(COMMAND useradd -r -M lwsws ERROR_QUIET)
+-")
+ 
+ # Generate the config file for the installation tree.
+ get_filename_component(LWS_ABSOLUTE_INSTALL_CMAKE_DIR ${LWS_INSTALL_CMAKE_DIR} ABSOLUTE)

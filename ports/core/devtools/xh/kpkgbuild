@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = xh
-version     = 0.26.2
+version     = 0.26.3
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/ducaale/xh/archive/refs/tags/v$version.tar.gz
-sha256      = 61a88a5b3beac225b75a11d6ed32659af78db7ff29c825def0ab7f4a2906cbd7  xh-0.26.2.tar.gz
-sha256      = f438568ab4ead8b94c48900f389ea6e8d9c7a96c83cebd83b335ee94fcbd4c20  xh-vendor-0.26.2.tar.xz
+sha256      = 8c54c7e8e878600d1a322151e0158c4fa6e6793283a45e355d0c1f87ca6d5640  xh-0.26.3.tar.gz
+sha256      = b67916249d87f4bdfcfda1ab7a9eb11aca4e89df80b637c7f0f7966f5577cc7f  xh-vendor-0.26.3.tar.xz
 description = Command-line HTTP client
 homepage    = https://github.com/ducaale/xh
 license     = MIT

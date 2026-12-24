@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libopenmpt
-version     = 0.8.9
+version     = 0.8.10
 release     = 1
 source      = $name-$version.tar.gz::https://lib.openmpt.org/files/libopenmpt/src/libopenmpt-$version+release.autotools.tar.gz
-sha256      = d7ce84fd05d686c4bcf66af40eae857afa371442db60eeda3f874bd6cf6fc318  libopenmpt-0.8.9.tar.gz
+sha256      = 976d259288c40cd285771f77d09eff3d02514511d5677ecfcfb53be5013317e2  libopenmpt-0.8.10.tar.gz
 description = Tracker module playback library (MOD, S3M, XM, IT, MPTM and more) and openmpt123
 homepage    = https://lib.openmpt.org/libopenmpt/
 license     = BSD-3-Clause

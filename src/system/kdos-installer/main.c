@@ -277,6 +277,15 @@ static void global_keys(KtuiEvent *ev)
 static void render(KtuiEvent *ev)
 {
 	if (ktui_w < MIN_W || ktui_h < MIN_H) {
+		/* Ctrl+Q and Ctrl+C still leave from the notice: a Linux
+		 * console cannot be resized from inside it, so without them a
+		 * too-small VT holds the installer until another console
+		 * resizes it. No confirmation fits, so the key quits at once
+		 * with no install running and waits for a running one, which
+		 * is never stopped unasked. */
+		if (ev->type == KT_EVT_KEY && (ev->mods & KT_MOD_CTRL) &&
+		    (ev->key == 'q' || ev->key == 'c') && !inst.running)
+			ki_quit = 1;
 		ktui_toosmall("KDOS INSTALLER", MIN_W, MIN_H);
 		return;
 	}
@@ -396,7 +405,11 @@ static void usage(void)
 	       "  --dump probe      what the installer sees on this machine\n"
 	       "  --dump plan       the steps these answers would run\n"
 	       "  --dump apps       the application groups, ticked as answered\n"
+	       "  --dump resolve    the packages the chosen groups and ports\n"
+	       "                    bring, why each comes and what it costs\n"
 	       "  --dump look       the accents and desks the answers may name\n"
+	       "  --dump keymap     the boot prompt's console keymap for the\n"
+	       "                    answers' layout, and the keys it types alike\n"
 	       "  --json            render --dump as JSON instead of text\n"
 	       "  --payload-kb N    with --dump: take N KiB as the size of the\n"
 	       "                    tree an install copies, instead of measuring\n"
@@ -493,8 +506,16 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (save_to)
-		return conf_save(save_to) == 0 ? 0 : 1;
+	/* A refused write is named with its cause: an exit status alone leaves
+	 * a script, or the person at the prompt, with an answer file that does
+	 * not exist and nothing saying so. */
+	if (save_to) {
+		if (conf_save(save_to) == 0)
+			return 0;
+		fprintf(stderr, "kinstall: cannot write %s: %s\n", save_to,
+			strerror(errno));
+		return 1;
+	}
 
 	/* A front end's own measurement, for a dump alone: an install that took
 	 * a size it did not measure would check the disk against a number
@@ -540,6 +561,16 @@ int main(int argc, char **argv)
 	probe_system();
 	probe_payload();
 	probe_disks();
+	/* The answer file's applications, groups and ports, taken before the
+	 * screen is: a name the catalogue or the tree has not is named on
+	 * standard error here, where it can be read, and every later call
+	 * finds nothing to drop. Groups only when the file names them: with
+	 * none the language rule ticks them when the Applications page is
+	 * reached, from the keyboard chosen by then. */
+	ki_apps_enter();
+	if (cfg.groups_set)
+		ki_groups_enter();
+	ki_ports_enter();
 
 	ktui_term_init(want_mouse);
 	ktui_draw_init();
@@ -555,6 +586,7 @@ int main(int argc, char **argv)
 		 * all with an answer file that named some. */
 		ki_apps_enter();
 		ki_groups_enter();
+		ki_ports_enter();
 		install_plan();
 		install_start(0);
 		ki_page = page_index("install");

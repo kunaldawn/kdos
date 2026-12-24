@@ -8,6 +8,8 @@ application/vnd.rar in the read-only libarchive plugin lets Ark open,
 browse and extract RAR archives wherever libarchive is built; the unrar
 plugin's higher priority keeps it the choice when unrar is installed.
 
+To offer upstream: utilities/ark.
+
 --- a/plugins/libarchive/kerfuffle_libarchive_readonly.json.cmake
 +++ b/plugins/libarchive/kerfuffle_libarchive_readonly.json.cmake
 @@ -77,7 +77,8 @@

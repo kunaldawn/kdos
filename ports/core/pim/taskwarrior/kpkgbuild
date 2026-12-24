@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = taskwarrior
-version     = 3.5.0
+version     = 3.6.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/GothenburgBitFactory/taskwarrior/releases/download/v$version/task-$version.tar.gz
-sha256      = 9ea64b411f8314414f440ec765dfdf5a86c9f6159df47e2f60cff3db6b31157a  taskwarrior-3.5.0.tar.gz
-sha256      = 09b0766528db061730af57a65a05187c0a51d44d14789e29020fe60d71f9c4ad  taskwarrior-vendor-3.5.0.tar.xz
+sha256      = 2873ca80feb03ac202816d69a57f06403bf1c2d7ca082ac9f3aa06ad9f1d7a8a  taskwarrior-3.6.0.tar.gz
+sha256      = f9a8d9cba4802ff135e4258c866a08887b3687db6adf590bda262e14d6f303ba  taskwarrior-vendor-3.6.0.tar.xz
 description = Tasks with dates, dependencies and a query language
 homepage    = https://taskwarrior.org/
 license     = MIT

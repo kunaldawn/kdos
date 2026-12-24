@@ -16,4 +16,5 @@ sha256      = 8466a05f19f60b7568641a449704666308848f7bcaf8335f92ee9474a451e4cd  
 description = Threaded spreadsheet formula engine, the calculation half of orcus
 homepage    = https://gitlab.com/ixion/ixion
 license     = MPL-2.0
+series      = 0.20
 depends     = autoconf automake libtool boost mdds python3

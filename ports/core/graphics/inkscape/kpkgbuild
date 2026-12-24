@@ -10,7 +10,7 @@
 
 name        = inkscape
 version     = 1.4.4
-release     = 1
+release     = 2
 source      = https://media.inkscape.org/dl/resources/file/$name-$version.tar.xz
 sha256      = bbce5753a1e08b871a5cf16c665eb060700aaab9a6a379dc63f4c4d9b3b8856e  inkscape-1.4.4.tar.xz
 description = Vector graphics editor — SVG drawing, PDF import, CorelDRAW and Visio files

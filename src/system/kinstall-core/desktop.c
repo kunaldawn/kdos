@@ -19,8 +19,9 @@
  * THE /etc/xdg FILES ARE THE INSTALLER'S AND NOBODY ELSE'S. KDOS's defaults
  * live in /usr/share/kdos/xdg, last in XDG_CONFIG_DIRS; /etc/xdg is the
  * machine owner's, and the installer is the one writer that puts the owner's
- * answers there — the accent, the desk and the keyboard — where they outrank
- * the distribution's and are themselves outranked by each person's own.
+ * answers there — the accent, the desk, the keyboard and the formats — where
+ * they outrank the distribution's and are themselves outranked by each
+ * person's own.
  * ---------------------------------
  */
 
@@ -520,6 +521,124 @@ static void greeter_set(const char *root, const KcolScheme *sc)
 		say("cannot copy %s: %s", src, strerror(errno));
 }
 
+/* ── the screen reader ─────────────────────────────────────────────────── */
+
+#define KACCESSRC "/.config/kaccessrc"
+
+/* Whether `key` in group `g` of an INI text reads `true`, as KConfig writes
+ * a boolean; the last line that sets it wins, as KConfig reads it. */
+static int ini_true(const char *text, const char *g, const char *k)
+{
+	const char *s = text, *line;
+	size_t len;
+	int in = 0, on = 0;
+
+	while (next_line(&s, &line, &len)) {
+		if (is_any_header(line, len)) {
+			in = is_header(line, len, g);
+			continue;
+		}
+		if (in && is_key(line, len, k)) {
+			const char *v = memchr(line, '=', len) + 1;
+			size_t vl = len - (size_t)(v - line);
+
+			while (vl && (*v == ' ' || *v == '\t')) {
+				v++;
+				vl--;
+			}
+			while (vl && (v[vl - 1] == ' ' || v[vl - 1] == '\t' ||
+				      v[vl - 1] == '\r'))
+				vl--;
+			on = vl == 4 && !strncmp(v, "true", 4);
+		}
+	}
+	return on;
+}
+
+int ki_live_screen_reader(const char *root)
+{
+	char home[256], rel[300];
+	char *text;
+	uid_t uid;
+	gid_t gid;
+	int on;
+
+	if (target_account(root, KI_LIVE_USER, &uid, &gid, home,
+			   sizeof(home)) < 0 || home[0] != '/')
+		return 0;
+	snprintf(rel, sizeof(rel), "%s" KACCESSRC, home);
+	text = slurp(root, rel);
+	on = ini_true(text, "ScreenReader", "Enabled");
+	free(text);
+	return on;
+}
+
+/* [ScreenReader] Enabled=true into <root><home>/.config/kaccessrc, the
+ * file's other keys kept, handed to uid:gid unless `own` is 0. */
+static int reader_on(const char *root, const char *home, int own, uid_t uid,
+		     gid_t gid, char *err, size_t n)
+{
+	char rel[300], path[1400];
+	char *old;
+	KbBuf out = { 0 };
+	int rc;
+
+	snprintf(rel, sizeof(rel), "%s" KACCESSRC, home);
+	old = slurp(root, rel);
+	ini_key(old, "ScreenReader", "Enabled", "true", &out);
+	free(old);
+	rc = put(root, rel, out.p, 0644, err, n);
+	kb_buf_free(&out);
+	if (rc || cfg.dry_run || !own)
+		return rc;
+	if (under(path, sizeof(path), root, rel) < 0 ||
+	    hand_over(path, uid, gid) < 0)
+		return oops(err, n, "cannot hand %s%s to its account: %s", root,
+			    rel, strerror(errno));
+	snprintf(rel, sizeof(rel), "%s/.config", home);
+	if (under(path, sizeof(path), root, rel) == 0 &&
+	    hand_over(path, uid, gid) < 0)
+		return oops(err, n, "cannot hand %s to its account: %s", path,
+			    strerror(errno));
+	return 0;
+}
+
+/*
+ * THE MACHINE SPEAKS FROM ITS FIRST SCREEN when the install was made with Orca
+ * on. The greeter has no session of its own to remember the setting in: the
+ * KDOS login screen reads the sddm account's kaccessrc and starts Orca as it
+ * appears, as Meta+Alt+S there would. The person's account takes the same key
+ * a session's chord writes, so Plasma's screen reader module starts Orca at
+ * the first login; an OEM install has no account yet, and /etc/skel carries
+ * the key to the one plasma-setup makes. Meta+Alt+S turns either off as on any
+ * machine. A DRY RUN ASKS THE LIVE ROOT for the greeter's account, as the
+ * look's set does.
+ */
+int ki_write_screen_reader(const char *root, char *err, size_t n)
+{
+	const char *facts = cfg.dry_run ? "" : root;
+	char home[256];
+	uid_t uid = 0;
+	gid_t gid = 0;
+
+	if (!cfg.screen_reader)
+		return 0;
+	if (target_account(facts, GREETER_USER, &uid, &gid, home,
+			   sizeof(home)) == 0 &&
+	    uid && greeter_home_ok(home)) {
+		if (reader_on(root, home, 1, uid, gid, err, n))
+			return -1;
+	} else {
+		say("no %s account with a home under /var/lib; the login "
+		    "screen does not start Orca by itself", GREETER_USER);
+	}
+	if (cfg.oem)
+		return reader_on(root, "/etc/skel", 0, 0, 0, err, n);
+	snprintf(home, sizeof(home), "/home/%s", cfg.username);
+	ki_account_ids(root, cfg.username, &uid, &gid);
+	return reader_on(root, home, 1, uid, gid, err, n);
+}
+
 /*
  * THE ACCENT AND THE DESK, as the first login takes them.
  *
@@ -687,6 +806,33 @@ void ki_account_ids(const char *root, const char *user, uid_t *uid,
 	}
 }
 
+const char *ki_account_clash(const char *root, const char *oldu,
+			     const char *newu)
+{
+	static const char *const dbs[] = { "/etc/passwd", "/etc/group" };
+	size_t nl = strlen(newu);
+
+	if (!strcmp(oldu, newu))
+		return NULL;
+	for (size_t i = 0; i < sizeof(dbs) / sizeof(dbs[0]); i++) {
+		char path[1024], *text, *save = NULL;
+		int found = 0;
+
+		if (under(path, sizeof(path), root, dbs[i]) < 0)
+			continue;
+		text = kb_read_whole(path, NULL);
+		if (!text)
+			continue;
+		for (char *l = strtok_r(text, "\n", &save); l && !found;
+		     l = strtok_r(NULL, "\n", &save))
+			found = !strncmp(l, newu, nl) && l[nl] == ':';
+		free(text);
+		if (found)
+			return dbs[i];
+	}
+	return NULL;
+}
+
 /*
  * ONE HOME IN THE ACCENT: the ki_theme_argv run into <root><home>, then, for
  * an account's home, its three XDG trees handed to it by number: the run is
@@ -740,7 +886,8 @@ int ki_seed_accent(const char *root, const char *kdos,
  * THE CONSOLE AND THE SESSION, FROM ONE CHOICE.
  *
  * /etc/keymap is the console's, which kdos-getty loads on every text console.
- * An answer that named only an XKB layout gets the console map nearest it.
+ * An answer that named only an XKB layout gets its console map from
+ * libkbase's table (ki_xkb_to_vt).
  *
  * With an XKB layout, /etc/kdos/xkb.conf is kdos-settingsd's store for
  * locale1, which the login screen's KWin reads before anybody types and which
@@ -762,7 +909,7 @@ int ki_write_keyboard(const char *root, char *err, size_t n)
 			return oops(err, n, "%s: path too long", root);
 		ki_xkb_to_vt(share, cfg.xkb_layout, cfg.xkb_variant, cfg.keymap,
 			     sizeof(cfg.keymap));
-		say("console keymap %s, nearest the layout %s%s%s%s",
+		say("console keymap %s, for the layout %s%s%s%s",
 		    cfg.keymap, cfg.xkb_layout, cfg.xkb_variant[0] ? " (" : "",
 		    cfg.xkb_variant, cfg.xkb_variant[0] ? ")" : "");
 	}
@@ -806,5 +953,86 @@ int ki_write_keyboard(const char *root, char *err, size_t n)
 		rc = put(root, "/etc/xdg/kxkbrc", k.p, 0644, err, n);
 		kb_buf_free(&k);
 	}
+	return rc;
+}
+
+/* One table's row for `zone`: its first country code, two capital letters,
+ * whether the column holds one code (zone.tab) or a comma-separated list
+ * whose first is the zone's main country (zone1970.tab). 1 when found. */
+static int zone_row(const char *path, const char *zone, char cc[3])
+{
+	FILE *f = fopen(path, "r");
+	char line[1024];
+	size_t zl = strlen(zone);
+	int found = 0;
+
+	if (!f)
+		return 0;
+	while (!found && fgets(line, sizeof(line), f)) {
+		char *coord, *name;
+		size_t len;
+
+		if (line[0] == '#' || !(coord = strchr(line, '\t')) ||
+		    !(name = strchr(coord + 1, '\t')))
+			continue;
+		name++;
+		len = strcspn(name, "\t\n");
+		if (len != zl || strncmp(name, zone, zl))
+			continue;
+		if (line[0] >= 'A' && line[0] <= 'Z' && line[1] >= 'A' &&
+		    line[1] <= 'Z' && (line[2] == '\t' || line[2] == ',')) {
+			cc[0] = line[0];
+			cc[1] = line[1];
+			cc[2] = 0;
+			found = 1;
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+int ki_zone_country(const char *zoneinfo, const char *zone, char cc[3])
+{
+	char p[1024];
+	int w;
+
+	cc[0] = 0;
+	if (!zone || !zone[0])
+		return 0;
+	w = snprintf(p, sizeof(p), "%s/zone.tab", zoneinfo);
+	if (w > 0 && (size_t)w < sizeof(p) && zone_row(p, zone, cc))
+		return 1;
+	w = snprintf(p, sizeof(p), "%s/zone1970.tab", zoneinfo);
+	return w > 0 && (size_t)w < sizeof(p) && zone_row(p, zone, cc);
+}
+
+/*
+ * THE FORMATS, FROM THE TIME ZONE'S COUNTRY. startplasma exports every key of
+ * plasma-localerc's [Formats] as the variable of that name, so LANG there sets
+ * the session's dates, times, numbers, currency, units and paper size, while
+ * the text stays English: the image carries no translation for any other
+ * language to load. `en_<CC>` is English as written in that country. Qt
+ * formats by its own locale data, and for a country it has no English data
+ * for it uses the United States' formats, as with no file at all. A zone with
+ * no country (UTC) removes the file, which leaves the image's en_US.
+ */
+int ki_write_formats(const char *root, char *err, size_t n)
+{
+	char zi[1024], cc[3];
+	KbBuf k = {0};
+	int rc;
+
+	if (under(zi, sizeof(zi), root, "/usr/share/zoneinfo") < 0)
+		return oops(err, n, "%s: path too long", root);
+	if (!ki_zone_country(zi, cfg.tz_label, cc)) {
+		drop(root, "/etc/xdg/plasma-localerc");
+		return 0;
+	}
+	kb_buf_printf(&k, "[Formats]\nLANG=en_%s.UTF-8\n", cc);
+	rc = put(root, "/etc/xdg/plasma-localerc", k.p, 0644, err, n);
+	kb_buf_free(&k);
+	if (!rc)
+		say("formats en_%s.UTF-8, from the time zone %s", cc,
+		    cfg.tz_label);
 	return rc;
 }

@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = qt6-qtserialport
-version     = 6.12.0
+version     = 6.12.1
 release     = 1
 _module     = qtserialport
 source      = $name-$version.tar.xz::https://download.qt.io/official_releases/qt/${version%.*}/$version/submodules/$_module-everywhere-src-$version.tar.xz
-sha256      = ba8886a54eee466e57c9fa1341255cc09c462c84baab3ee7b19d67cdbcbd71c3  qt6-qtserialport-6.12.0.tar.xz
+sha256      = ee05511d4993438b6b2babd8df8f8fae8c5e7aab563090dd81f1f0be9bbb3374  qt6-qtserialport-6.12.1.tar.xz
 description = Qt 6 SerialPort — serial and USB-serial device access
 homepage    = https://www.qt.io
 license     = LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = elfutils
-version     = 0.196
+version     = 0.197
 release     = 1
 source      = https://sourceware.org/ftp/$name/$version/$name-$version.tar.bz2
-sha256      = fd5cc6b77ad6773cac93cb3f415f9318ac3b3455eecf801f6b4a742c4f6c7209  elfutils-0.196.tar.bz2
+sha256      = 1fdf525f22dcf796d99a99ba3ea00a1f7b1ae5421bc62e8443a708920b99b904  elfutils-0.197.tar.bz2
 description = utilities and libraries for handling ELF files
 homepage    = https://sourceware.org/elfutils/
 license     = GPL-3.0-or-later AND (GPL-2.0-or-later OR LGPL-3.0-or-later)

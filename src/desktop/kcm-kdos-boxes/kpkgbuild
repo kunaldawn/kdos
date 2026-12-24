@@ -10,7 +10,7 @@
 
 name        = kcm-kdos-boxes
 version     = 1.0.0
-release     = 1
+release     = 2
 description = System Settings page for boxes — per-box permissions, grants, colour and lifecycle over kdos-box
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

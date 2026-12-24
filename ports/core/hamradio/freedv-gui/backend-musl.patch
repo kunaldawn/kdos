@@ -1,3 +1,11 @@
+Subject: [PATCH] Build freedv-backend's semaphore, rtkit and error-text code on musl
+
+In freedv-backend, take the deadline of a semaphore wait from
+`CLOCK_REALTIME`, the clock `sem_timedwait` measures it against, instead of
+`CLOCK_MONOTONIC`; take error text from `strerror` in the real-time helper;
+and use the POSIX `strerror_r`, which returns an int, whenever the C library
+is not glibc.
+
 diff -ru a/src/pipeline/MinimalRealTimeHelper.cpp b/src/pipeline/MinimalRealTimeHelper.cpp
 --- a/src/pipeline/MinimalRealTimeHelper.cpp
 +++ b/src/pipeline/MinimalRealTimeHelper.cpp
@@ -22,16 +30,16 @@ diff -ru a/src/pipeline/MinimalRealTimeHelper.cpp b/src/pipeline/MinimalRealTime
 diff -ru a/src/util/Semaphore.cpp b/src/util/Semaphore.cpp
 --- a/src/util/Semaphore.cpp
 +++ b/src/util/Semaphore.cpp
-@@ -114,7 +114,7 @@
+@@ -121,7 +121,7 @@
      }
  #else
      struct timespec ts;
--    if (clock_gettime(CLOCK_MONOTONIC, &ts) == -1)
-+    if (clock_gettime(CLOCK_REALTIME, &ts) == -1)
+-    if (!valid_ || clock_gettime(CLOCK_MONOTONIC, &ts) == -1)
++    if (!valid_ || clock_gettime(CLOCK_REALTIME, &ts) == -1)
      {
          return;
      }
-@@ -122,7 +122,7 @@
+@@ -129,7 +129,7 @@
      // Skip wait if we spent too much time last time
      ts = timespec_add(ts, timespec_from_ms(timeMilliseconds));
      int rv = 0;
@@ -43,7 +51,7 @@ diff -ru a/src/util/Semaphore.cpp b/src/util/Semaphore.cpp
 diff -ru a/src/util/TcpConnectionHandler.cpp b/src/util/TcpConnectionHandler.cpp
 --- a/src/util/TcpConnectionHandler.cpp
 +++ b/src/util/TcpConnectionHandler.cpp
-@@ -362,7 +362,7 @@
+@@ -397,7 +397,7 @@
              int err = errno;
              constexpr int ERROR_BUFFER_LEN = 1024;
              char tmpBuf[ERROR_BUFFER_LEN];
@@ -52,7 +60,7 @@ diff -ru a/src/util/TcpConnectionHandler.cpp b/src/util/TcpConnectionHandler.cpp
              auto rv = strerror_r(err, tmpBuf, ERROR_BUFFER_LEN);
              if (rv != 0)
              {
-@@ -380,7 +380,7 @@
+@@ -415,7 +415,7 @@
                  memmove(tmpBuf, ptr, strlen(ptr) + 1);
              }
              log_warn("cannot start connection to %s (err=%d: %s)", buf, err, tmpBuf);
@@ -61,7 +69,7 @@ diff -ru a/src/util/TcpConnectionHandler.cpp b/src/util/TcpConnectionHandler.cpp
              close(fd);
              pendingSockets.pop_back();
              goto next_fd;
-@@ -1031,7 +1031,7 @@
+@@ -1266,7 +1266,7 @@
                  log_warn("Got socket error %d (%s) while connecting", err, tmpBuf);
                  closesocket(sock);
  #else
@@ -70,7 +78,7 @@ diff -ru a/src/util/TcpConnectionHandler.cpp b/src/util/TcpConnectionHandler.cpp
                  auto rv = strerror_r(err, tmpBuf, ERROR_BUFFER_LEN);
                  if (rv != 0)
                  {
-@@ -1049,7 +1049,7 @@
+@@ -1284,7 +1284,7 @@
                      memmove(tmpBuf, ptr, strlen(ptr) + 1);
                  }
                  log_warn("Got socket error %d (%s) while connecting", err, tmpBuf);

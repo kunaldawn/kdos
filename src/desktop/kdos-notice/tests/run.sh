@@ -24,6 +24,12 @@ rm -rf "$D"
 mkdir -p "$D/state" "$D/data/applications"
 export XDG_STATE_HOME=$D/state XDG_DATA_HOME=$D/data XDG_DATA_DIRS=$D/none
 export KDOS_NOTICE_BOOT_ID=boot-1
+# An installed system's mount table unless a step says otherwise: a test run
+# in a container has an overlay root, which is the live medium's test.
+printf '/dev/sda2 / ext4 rw,relatime 0 0\nproc /proc proc rw 0 0\n' > "$D/mounts-installed"
+printf '/dev/loop0 /run/kdos/medium squashfs ro 0 0\noverlay / overlay rw,lowerdir=/run/kdos/medium,upperdir=/run/kdos/upper/upper,workdir=/run/kdos/upper/work 0 0\n' \
+	> "$D/mounts-live"
+export KDOS_MOUNTS=$D/mounts-installed
 # An administrator's notices unless a step says otherwise: the account's own
 # primary group stands for wheel, whatever groups the host gives it.
 ADMIN=$(id -gn) NOADMIN=kdos-notice-nosuch-group
@@ -93,7 +99,23 @@ step cve "$D/missing.json"
 has "none cve" "a missing secdb withdraws nothing"
 step cve "$F/cve-none.json"
 has "close cve" "no findings withdraw it"
-ok "cve: once per set of findings, replaced, withdrawn"
+step cve "$F/cve-long.json"
+has "cves 112 in 2" "every id of a finding longer than its stored copy"
+has "summary 112 known vulnerabilities" "the count of a long finding"
+step cve "$F/cve-long-more.json"
+has "post cve replaces=1" "an id added past the first 511 bytes of a finding's list"
+has "summary 113 known vulnerabilities" "the count with the added id"
+ok "cve: once per set of findings, replaced, withdrawn, every id counted and compared"
+KDOS_MOUNTS=$D/mounts-live step cve "$F/cve-3.json"
+has "close cve" "the live medium withdraws a CVE notice already posted"
+KDOS_MOUNTS=$D/mounts-live step cve "$F/cve-3.json"
+has "none cve" "the live medium posts no CVE notice"
+hasnt "cves 3" "the live medium reads no findings"
+step cve "$F/cve-3.json"
+has "post cve" "an installed root posts the same findings"
+KDOS_MOUNTS=$D/missing-mounts step cve "$F/cve-2.json"
+has "post cve replaces=" "an unreadable mount table is an installed system's"
+ok "cve: none on the live medium, whatever the findings; an installed root still posts them"
 
 # ── the trial and the rollback ─────────────────────────────────────────
 step boot "$F/boot-trial.json"
@@ -193,8 +215,8 @@ pend() { printf '%s\n' $1 > "$D/apps"; printf '%s\n' $2 > "$D/groups"
 	step pending "$D/apps" "$D/groups" "$TREE"; }
 export LC_ALL=C.UTF-8
 pend org.kde.kate "kde-games nosuch-group kde-artwork"
-fits "1 boxed app also waits in Discover." "three groups, one unknown, and an app"
-has "body 3 KDOS application groups:" "a one-line header"
+fits "1 boxed app also waits in Discover." "two groups, a program, and an app"
+has "body 3 application groups and programs:" "a one-line header"
 pend essential "kde-games kde-system kde-artwork"
 fits "1 boxed app also waits in Discover." "a long title among three, and an app"
 pend "org.kde.kate app.kcalc" "kde-system kde-network"
@@ -252,6 +274,31 @@ step action firmware details
 [ "$(tr '\n' ' ' < "$D/out")" = "[konsole] [--hold] [-e] [sudo] [kdos] [firmware] [sync] " ] \
 	|| fail "firmware details"
 ok "firmware: said once per set of ports, withdrawn when they are installed"
+
+# ── the holiday look, past its season ─────────────────────────────────
+step season "$F/season-on.json" 2026-12-24
+has "none season" "December says nothing"
+step season "$F/season-on.json" 2027-01-06
+has "none season" "nor does Twelfth Night"
+step season "$F/season-on.json" 2027-01-07
+has "post season replaces=0 persistent=1" "the day after posts, persistently"
+has "summary Put the holiday look away?" "the question"
+has "click none" "a click on the question offers no default"
+step season "$F/season-on.json" 2027-03-01
+has "none season" "once a year"
+step action season details
+[ "$(tr '\n' ' ' < "$D/out")" = "[kdos] [season] [off] " ] || fail "season details"
+step action season default
+has "no action" "a default that reaches the question runs nothing"
+step season "$F/season-off.json" 2027-03-02
+has "close season" "the look put away withdraws it"
+step season "$F/season-off.json" 2027-03-03
+has "none season" "and withdraws it once"
+step season "$D/missing" 2027-03-04
+has "none season" "a command that did not answer changes nothing"
+step season "$F/season-on.json" 2028-01-07
+has "post season" "the next year's look outlasting its season asks again"
+ok "season: asked once a year after Twelfth Night, Put Away alone runs kdos season off"
 
 # ── an account outside wheel, which sudo refuses ──────────────────────
 export KDOS_NOTICE_ADMIN_GROUP=$NOADMIN

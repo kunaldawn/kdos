@@ -10,7 +10,7 @@
 
 name        = plasmoid-kdos-checklist
 version     = 1.0.0
-release     = 1
+release     = 2
 description = First-run checklist that ticks itself: the org.kdos.checklist QML module and its tray entry
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

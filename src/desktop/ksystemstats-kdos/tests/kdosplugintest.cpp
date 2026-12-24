@@ -9,7 +9,8 @@
  *
  * The plugin is built into the test, pointed at an empty cgroup root, no
  * bootstate and no energy daemon, so what it publishes is its shape alone,
- * and the one-root or live-medium reading of the slots.
+ * the one-root or live-medium reading of the slots, and, from a cgroup tree
+ * made here, which boxes it counts as running.
  */
 
 #include "plugin.h"
@@ -17,6 +18,7 @@
 #include <formatter/Formatter.h>
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -130,6 +132,32 @@ private Q_SLOTS:
         QVERIFY(value(slot, "otherVersion").isEmpty());
     }
 
+    /* A one-root install has a boot state with slot A alone: kdos-bootctl
+     * publishes it configured, and the second slot empty. That is still one
+     * system, said as About says it, never "Running slot A, confirmed". */
+    void slotStatusOnOneRootInstall()
+    {
+        writeFile(QStringLiteral("bootstate-single.json"),
+                  "{\"configured\": true, \"active\": \"a\", \"trying\": null, \"attempts\": 0, \"bootnext\": false, "
+                  "\"slot_a\": \"AAAA-1111\", \"slot_b\": \"\", \"crypt_a\": \"\", \"crypt_b\": \"\", "
+                  "\"running\": \"a\", \"next\": \"a\", \"failed\": null, \"entry\": null, \"slots\": {"
+                  "\"a\": {\"state\": \"running\", \"title\": \"KDOS 0.2.14 (slot A)\", \"version\": \"0.2.14\"}, "
+                  "\"b\": {\"state\": \"empty\", \"title\": \"KDOS (slot B)\", \"version\": null}}}\n");
+        qputenv("KDOS_BOOTSTATE_PUB", m_dir.filePath(QStringLiteral("bootstate-single.json")).toUtf8());
+        auto *single = new KdosPlugin(this, {});
+        /* The plugin took the path as it was made; a failed comparison
+         * below must not leave it set for the cases after this one. */
+        qputenv("KDOS_BOOTSTATE_PUB", m_dir.filePath(QStringLiteral("no-bootstate.json")).toUtf8());
+        QCoreApplication::processEvents();
+        const KSysGuard::SensorObject *slot = single->containers().first()->object(QStringLiteral("slot"));
+        QVERIFY(slot);
+        QCOMPARE(value(slot, "status"), QStringLiteral("This machine boots one system; it has no A/B slots"));
+        QCOMPARE(value(slot, "running"), QStringLiteral("One root"));
+        QVERIFY(value(slot, "other").isEmpty());
+        QVERIFY(value(slot, "otherVersion").isEmpty());
+        delete single;
+    }
+
     /* The live medium has no boot state either, and says so as itself. */
     void slotStatusOnTheLiveMedium()
     {
@@ -153,6 +181,31 @@ private Q_SLOTS:
         QVERIFY(look);
         QCOMPARE(value(look, "phosphorState"), QStringLiteral("Off"));
         QCOMPARE(look->sensor(QStringLiteral("phosphor"))->value().toInt(), 0);
+    }
+
+    /* A stopped box with a scope left behind is listed with its figures,
+     * but "Running Boxes" counts only the boxes with a process in them. */
+    void runningBoxesCountsOnlyRunning()
+    {
+        const QString root = m_dir.filePath(QStringLiteral("cgroup-two"));
+        const QString running = root + QStringLiteral("/c2/delegated/app-kdos-www-100.scope");
+        const QString stopped = root + QStringLiteral("/c2/delegated/app-kdos-office-100.scope");
+        QVERIFY(QDir().mkpath(running));
+        QVERIFY(QDir().mkpath(stopped));
+        writeFile(QStringLiteral("cgroup-two/c2/delegated/app-kdos-www-100.scope/cgroup.events"), "populated 1\nfrozen 0\n");
+        writeFile(QStringLiteral("cgroup-two/c2/delegated/app-kdos-office-100.scope/cgroup.events"), "populated 0\nfrozen 0\n");
+        QVERIFY(QDir().mkpath(m_dir.filePath(QStringLiteral("proc-empty"))));
+        qputenv("KDOS_CGROUP_ROOT", root.toUtf8());
+        qputenv("KDOS_PROC_ROOT", m_dir.filePath(QStringLiteral("proc-empty")).toUtf8());
+        auto *two = new KdosPlugin(this, {});
+        qputenv("KDOS_CGROUP_ROOT", m_dir.filePath(QStringLiteral("cgroup")).toUtf8());
+        qunsetenv("KDOS_PROC_ROOT");
+        QCoreApplication::processEvents();
+        const KSysGuard::SensorContainer *c = two->containers().first();
+        QVERIFY(c->object(QStringLiteral("box/www")));
+        QVERIFY(c->object(QStringLiteral("box/office")));
+        QCOMPARE(c->object(QStringLiteral("box/all"))->sensor(QStringLiteral("boxes"))->value().toInt(), 1);
+        delete two;
     }
 
     /* Counts keep a numeric unit, which the formatter shows as a number. */

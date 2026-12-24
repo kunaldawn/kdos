@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = gst-libav
-version     = 1.28.8
+version     = 1.28.9
 release     = 1
 source      = https://gstreamer.freedesktop.org/src/$name/$name-$version.tar.xz
-sha256      = 98ad3d7f8932c495e268708903f1c3388d5f26a0db34727a9f861ee23b724177  gst-libav-1.28.8.tar.xz
+sha256      = 4b3df21fa70972a80891d2298cf32c14a62c3db4483d545c7ac018230399186b  gst-libav-1.28.9.tar.xz
 description = GStreamer FFmpeg-based codec plugins
 homepage    = https://gstreamer.freedesktop.org/
 license     = LGPL-2.1-or-later

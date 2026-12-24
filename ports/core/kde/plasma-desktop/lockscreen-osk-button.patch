@@ -1,0 +1,22 @@
+Subject: lock screen: hide the Virtual Keyboard button where it cannot show one
+
+The button is shown only while KWin has an input method and that
+input method draws a keyboard (KWinVirtualKeyboard.drawsKeyboard, which
+plasma-workspace's osk-draws-keyboard.patch adds). With fcitx5 as the
+input method a press activates it and nothing appears.
+
+To offer upstream: plasma/plasma-desktop, with plasma-workspace's osk-draws-keyboard.patch.
+
+diff -ruN a/desktoppackage/contents/lockscreen/LockScreenUi.qml b/desktoppackage/contents/lockscreen/LockScreenUi.qml
+--- a/desktoppackage/contents/lockscreen/LockScreenUi.qml
++++ b/desktoppackage/contents/lockscreen/LockScreenUi.qml
+@@ -479,6 +479,9 @@
+             PlasmaComponents3.ToolButton {
+                 id: virtualKeyboardButton
+ 
++                // Shown only where pressing it can show a keyboard: KWin
++                // has an input method, and that input method draws one.
++                visible: Keyboards.KWinVirtualKeyboard.available && Keyboards.KWinVirtualKeyboard.drawsKeyboard
+                 focusPolicy: Qt.TabFocus
+                 text: i18ndc("plasma_shell_org.kde.plasma.desktop", "Button to show/hide virtual keyboard", "Virtual Keyboard")
+                 icon.name: Keyboards.KWinVirtualKeyboard.visible ? "input-keyboard-virtual-on" : "input-keyboard-virtual-off"

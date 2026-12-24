@@ -14,9 +14,11 @@
  * A phase is a directory `<script>/phases/<NN>_<name>/`, and its environment
  * is the `phase.env` inside it.
  *
- * THE ENV FILES ARE PARSED, NEVER SOURCED. A chroot phase's environment ends
- * with `rm -rf /var/cache/kpkg/work`, which at source time hits the BUILD
- * CONTAINER's own filesystem rather than the target's. That is why only
+ * THE ENV FILES ARE PARSED, NEVER SOURCED. They are shell with effects: the
+ * host phases' script/env/host.env makes the build directories and runs
+ * `rm -rf $BUILD_DIR/tmp`, and chroot.env runs gcc to key the compiler
+ * cache, all of which sourcing would run in this process rather than in the
+ * phase's steps. That is why only
  * `export NAME=VALUE` lines are read, why only five keys are honoured, and
  * why a value has to be a literal — no expansion is performed and anything
  * that is not a plain literal reads as empty. Only the file's own text is

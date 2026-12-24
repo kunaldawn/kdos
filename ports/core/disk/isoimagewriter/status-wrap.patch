@@ -8,6 +8,8 @@ stretch so the button keeps its own width on the right, and reserve two
 lines of height so a wrapped sentence is not cut at the bottom of a row
 sized for the button.
 
+To offer upstream: utilities/isoimagewriter.
+
 --- a/isoimagewriter/mainwindow.cpp
 +++ b/isoimagewriter/mainwindow.cpp
 @@ -125,6 +125,8 @@

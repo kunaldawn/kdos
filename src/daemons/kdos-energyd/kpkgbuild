@@ -10,7 +10,7 @@
 
 name        = kdos-energyd
 version     = 0.2.0
-release     = 1
+release     = 2
 description = Relative per-app Energy Impact from RAPL, attributed by container
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

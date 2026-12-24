@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kid3
+version     = 3.10.2
+release     = 1
+source      = https://download.kde.org/stable/$name/$version/$name-$version.tar.xz
+sha256      = ce776b87de4f7f35cc5223bc85c16c76c2afb9298b1a73fa795738be165037bb  kid3-3.10.2.tar.xz
+description = Audio tag editor — MP3, FLAC, Ogg, Opus, MP4 and more, with online lookup and a kid3-cli command
+homepage    = https://kid3.kde.org/
+license     = GPL-2.0-or-later
+depends     = cmake ninja extra-cmake-modules python3 qt6-qtbase qt6-qtdeclarative qt6-qtmultimedia qt6-qttools kconfig kconfigwidgets kcoreaddons kdoctools ki18n kio kwidgetsaddons kxmlgui taglib flac libogg libvorbis chromaprint ffmpeg readline

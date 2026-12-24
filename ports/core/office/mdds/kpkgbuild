@@ -16,4 +16,5 @@ sha256      = 673f5bb94612dbba581fc92b99b5e5dd1a53e29496a5dbc936432f6b0687c112  
 description = Header-only multi-dimensional data structures for ixion and orcus
 homepage    = https://gitlab.com/mdds/mdds
 license     = MIT
+series      = 3
 depends     = boost

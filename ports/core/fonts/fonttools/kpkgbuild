@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = fonttools
-version     = 4.66.0
+version     = 4.69.1
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/f/fonttools/fonttools-$version.tar.gz
-sha256      = ef0610dfe7bb5bf574d9bdad6f597403ebc9807d124ac6f148d7604b2609be98  fonttools-4.66.0.tar.gz
+sha256      = d09a2ea8ed4c71ac52e789ba9313da3e26cee3f812400d7e8a8b3a38d0f98dfe  fonttools-4.69.1.tar.gz
 description = Inspect, subset and convert font files from a prompt
 homepage    = https://pypi.org/project/fonttools/
 license     = MIT

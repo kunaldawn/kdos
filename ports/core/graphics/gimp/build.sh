@@ -29,7 +29,6 @@ meson setup build \
 	-Dghostscript=enabled \
 	-Dgudev=enabled \
 	-Dheif=enabled \
-	-Dilbm=disabled \
 	-Djpeg2000=enabled \
 	-Djpeg-xl=enabled \
 	-Dmng=disabled \

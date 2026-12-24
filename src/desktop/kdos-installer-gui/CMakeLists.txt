@@ -42,7 +42,9 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 add_library(kdosinstaller STATIC
     answers.cpp answers.h
+    apptreemodel.cpp apptreemodel.h
     eventstream.cpp eventstream.h
+    logmodel.cpp logmodel.h
     keyboardmodel.cpp keyboardmodel.h
     backend.cpp backend.h
 )
@@ -69,7 +71,7 @@ qt_add_qml_module(kdos-installer-gui
     URI org.kdos.installer
     VERSION 1.0
     NO_IMPORT_SCAN
-    SOURCES answers.h eventstream.h keyboardmodel.h backend.h
+    SOURCES answers.h apptreemodel.h eventstream.h logmodel.h keyboardmodel.h backend.h
     QML_FILES
         qml/Main.qml
         qml/WizardPage.qml
@@ -85,6 +87,10 @@ qt_add_qml_module(kdos-installer-gui
         qml/InstallPage.qml
         qml/DonePage.qml
         qml/WarningList.qml
+        qml/ConsoleView.qml
+        qml/StepMark.qml
+        qml/Readout.qml
+        qml/TerminalBanner.qml
 )
 
 target_link_libraries(kdos-installer-gui PRIVATE

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libggml
-version     = 0.25.3
+version     = 1.1.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/ggml-org/ggml/archive/refs/tags/v$version.tar.gz
-sha256      = cd9b92d5652f5e4abb41603bf59e269f8fec1b2d05ce22fded981064dd25fb89  libggml-0.25.3.tar.gz
+sha256      = ee3f83e4839e4be8201fd87019855d70713362b7b657d2fde283d95274a7b8b3  libggml-1.1.1.tar.gz
 description = ggml, the tensor library under llama.cpp and whisper.cpp: CPU variants, OpenBLAS and Vulkan backends as loadable modules
 homepage    = https://github.com/ggml-org/ggml
 license     = MIT

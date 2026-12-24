@@ -10,7 +10,7 @@
 
 name        = kcm-kdos-system
 version     = 1.0.0
-release     = 1
+release     = 2
 description = System Settings page for the A/B system slots — which version starts, its trial, and where updates come from
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

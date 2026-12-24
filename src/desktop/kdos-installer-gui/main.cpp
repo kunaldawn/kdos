@@ -90,7 +90,7 @@ int main(int argc, char *argv[])
     about.setOrganizationDomain(QByteArrayLiteral("kdos.io"));
     about.setDesktopFileName(QStringLiteral("kdos-installer"));
     KAboutData::setApplicationData(about);
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("system-software-install")));
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("kdos-install")));
     KDBusService service(KDBusService::Unique);
 
     /* The desktop style, so the controls are the session's own Breeze and

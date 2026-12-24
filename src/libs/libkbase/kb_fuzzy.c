@@ -7,12 +7,12 @@
  * ---------------------------------
  *   kb_fuzzy — one answer to "does this row match what was typed"
  *
- * THE POINT IS THAT THERE IS ONE OF THESE. Three surfaces search the same
- * applications — the palette, the launcher and the Start menu — and each must
- * rank a query through this one function. A person who learns that `sm` finds
- * the system monitor in one of them and then finds nothing in another has
- * learned that the desktop's search is unreliable, which is worse than any
- * particular ranking being wrong.
+ * THE POINT IS THAT THERE IS ONE OF THESE. Two surfaces that search the same
+ * rows must rank a query through this one function: a person who learns that
+ * `sm` finds the system monitor in one of them and then finds nothing in
+ * another has learned that the search is unreliable, which is worse than any
+ * particular ranking being wrong. No program outside the self-test calls
+ * it; KRunner does the desktop's searching.
  *
  * SUBSEQUENCE, NOT SUBSTRING. `sm` has to find `System Monitor`, which no
  * substring search can do.

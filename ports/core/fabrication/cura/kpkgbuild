@@ -11,6 +11,7 @@
 name        = cura
 version     = 5.13.0
 release     = 1
+series      = 5
 _charon     = 0decd60531dcdde31b519fdad0cd14102e63c25f
 source      = $name-$version.tar.gz::https://github.com/Ultimaker/Cura/archive/refs/tags/$version.tar.gz
 source      = fdm_materials-$version.tar.gz::https://github.com/Ultimaker/fdm_materials/archive/refs/tags/$version.tar.gz

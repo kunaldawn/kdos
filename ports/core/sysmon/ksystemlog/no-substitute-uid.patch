@@ -6,6 +6,8 @@ DISPLAY, so on a Wayland session the root process reaches no display
 and Qt aborts. Without the key the viewer runs as the user and reads the
 logs that user may read.
 
+To offer upstream: system/ksystemlog.
+
 --- a/src/org.kde.ksystemlog.desktop
 +++ b/src/org.kde.ksystemlog.desktop
 @@ -4,7 +4,6 @@

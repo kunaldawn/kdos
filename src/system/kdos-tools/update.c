@@ -143,6 +143,8 @@
 #define BINHOST_SIG   "PACKAGES.sig"
 #define BUILD_ENV    "/etc/kdos/chroot.env"
 #define WORLD_FILE   "/var/lib/kdos/world"
+/* In a slot an image filled: the world packages it was written without. */
+#define DROPPED_FILE "/var/lib/kdos/dropped"
 #define RELEASE_FILE "/etc/kdos-release"
 /* The slot image manifest last fetched and verified, and where it came
  * from; a root's own image record is IMAGE_RECORD. */
@@ -175,9 +177,13 @@ void bootctl_root_version(const char *root, char *out, size_t n);
 
 /* ── where things are ──────────────────────────────────────────────────── */
 
-/* $KDOS_UPDATE_STATE beats the default, so a test run records its outcome
- * away from the machine's own and leaves the update document alone
- * (doc_refresh). The lock and the last tree's signature live beside it. */
+/* $KDOS_UPDATE_STATE beats the default: the selftest, kinstall's resolution
+ * on the live medium (resolve.c) and its Packs and Firmware steps (install.c,
+ * into the target's own) record the outcome away from the running machine's
+ * and leave the update document alone (doc_refresh). The lock and the last
+ * tree's signature live beside it. Removing the variable puts the installer's
+ * fetches on the live root's state, where a `binhost ok` with no index beside
+ * it stops kdos-sysupdated fetching one. */
 static const char *state_path(void)
 {
 	const char *e = getenv("KDOS_UPDATE_STATE");
@@ -186,15 +192,17 @@ static const char *state_path(void)
 
 /* The binhost cache: the verified index, the packages downloaded for an
  * apply, and the keyring copy a slot's kpkg verifies them with.
- * $KDOS_UPDATE_CACHE moves it for a test. */
+ * $KDOS_UPDATE_CACHE moves it, as the selftest does and as kinstall's
+ * resolution does to keep everything in its RAM cache under /run; without it
+ * the installer's resolutions, run as the user, find no index. */
 static const char *cache_dir(void)
 {
 	const char *e = getenv("KDOS_UPDATE_CACHE");
 	return e && *e ? e : BINHOST_CACHE;
 }
 
-/* The verified image manifest and its origin. Beside the binhost cache under
- * $KDOS_UPDATE_CACHE, for a test. */
+/* The verified image manifest and its origin, beside the binhost cache when
+ * $KDOS_UPDATE_CACHE moves it. */
 static void image_dir(char *out, size_t cap)
 {
 	const char *e = getenv("KDOS_UPDATE_CACHE");
@@ -241,8 +249,9 @@ static int host_keyed(void)
 }
 
 /* The running root, for the files that say what it is: kdos-release,
- * os-release, the build environment record and the world set.
- * $KDOS_UPDATE_SYSROOT moves all four for a test. */
+ * os-release, the build environment record and the world set, and for the
+ * slot check's log (check_log). $KDOS_UPDATE_SYSROOT moves all five for a
+ * test. */
 static const char *sys_root(void)
 {
 	const char *e = getenv("KDOS_UPDATE_SYSROOT");
@@ -253,6 +262,13 @@ static void sys_path(const char *rel, char *out, size_t cap)
 {
 	const char *r = sys_root();
 	snprintf(out, cap, "%s%s", strcmp(r, "/") ? r : "", rel);
+}
+
+static const char *check_log(void)
+{
+	static char p[1100];
+	sys_path(CHECK_LOG, p, sizeof(p));
+	return p;
 }
 
 /*
@@ -478,7 +494,11 @@ static int same_commit(const char *a, const char *b)
  * `no-key` (as for `binhost`), `no-network`, `fetch-failed`, `unverified`.
  * `apply` codes: `ok`, `acquired` (a slot filled and checked, detail
  * `slot <x> <version>`, waiting for `--arm`), `cancelled`, `needs-source`,
- * `unverified`, `no-network`, `fetch-failed`, `build-failed`.
+ * `unverified` (as for `binhost`, and a package file whose hash is not the
+ * one the signed indexes name), `no-network`, `fetch-failed` (a package
+ * file or a source that did not arrive), `build-failed` (a package that did
+ * not build or install), `slot-check-failed` (the filled slot failed `kpkg
+ * check`; the detail names the slot and the packages it found damaged).
  *
  * Each step replaces only its own line, so a fetch tonight does not erase
  * the build that failed yesterday. kdos-sysupdated reads the `fetch` line's
@@ -850,6 +870,39 @@ static char **world_load(int *n)
 	return v;
 }
 
+static void name_list(char *out, size_t cap, const char *const *names, int n);
+
+/*
+ * WHAT A RELEASE DROPS: the world packages the tree `c` reads has no port
+ * for. Nothing installs them again: a slot image is written without them
+ * and the world step has no recipe to take, and where they stay installed
+ * nothing updates them. libkpkg has no `provides` or `replaces`, so a port
+ * renamed is a port dropped. The name stays in the world file, which is
+ * the machine's statement of what it wants, so a release that brings the
+ * port back installs it again. NULL-terminated, in world order; NULL with
+ * *n = 0 when none is dropped.
+ */
+static char **world_dropped(const KpConf *c, int *n)
+{
+	int nw = 0;
+	char **world = world_load(&nw);
+	char **v = NULL;
+
+	*n = 0;
+	for (int i = 0; i < nw; i++) {
+		char *pd = kp_port_dir(c, world[i]);
+		if (pd) {
+			free(pd);
+			continue;
+		}
+		v = kb_realloc(v, (size_t)(*n + 2) * sizeof(*v));
+		v[(*n)++] = kb_strdup(world[i]);
+		v[*n] = NULL;
+	}
+	kb_strv_free(world);
+	return v;
+}
+
 /*
  * HOW EACH PACKAGE ARRIVED: one `<package> prebuilt|source` line per package
  * an install brought, in /var/lib/kdos/origin. An update keeps the route: a
@@ -1066,6 +1119,9 @@ typedef struct {
 	char who[KSIG_ID_HEX];	/* the key that verified it */
 	char keyname[64];
 	char origin[1024];	/* where it was fetched from */
+	/* The header's `B:`, the build-config hash the release was built
+	 * under; empty when the header carries none. */
+	char bhash[65];
 	KdtRelIdx *rel;		/* the release index every file is found by */
 } BhIndex;
 
@@ -1086,7 +1142,7 @@ static void bh_free(BhIndex *ix)
 static int bh_parse(const char *data, BhIndex *ix)
 {
 	BhStanza cur;
-	int have = 0, cap = 0;
+	int have = 0, cap = 0, first = 1, header = 0;
 
 	memset(&cur, 0, sizeof(cur));
 	cur.isize = -1;
@@ -1104,6 +1160,11 @@ static int bh_parse(const char *data, BhIndex *ix)
 			buf[--len] = 0;
 
 		if (!buf[0]) {
+			/* The first block, `K:` with no `P:`, is the header. */
+			if (first && header && !have)
+				kb_strlcpy(ix->bhash, cur.bhash,
+					   sizeof(ix->bhash));
+			first = 0;
 			if (have) {
 				if (ix->n + 1 > cap) {
 					cap = cap ? cap * 2 : 256;
@@ -1125,6 +1186,7 @@ static int bh_parse(const char *data, BhIndex *ix)
 			continue;
 		const char *v = buf + 2;
 		switch (buf[0]) {
+		case 'K': header = 1; break;
 		case 'P': kb_strlcpy(cur.name, v, sizeof(cur.name)); have = 1; break;
 		case 'V': kb_strlcpy(cur.version, v, sizeof(cur.version)); break;
 		case 'R': kb_strlcpy(cur.release, v, sizeof(cur.release)); break;
@@ -1231,18 +1293,21 @@ static int bh_load_at(BhIndex *ix, char *why, size_t wcap)
 
 /*
  * The stanza that covers `name`, by kpkg's three tests: this machine's
- * architecture, the build-config hash of the environment build_env_for() set,
- * and the recipe hash of the port in the tree. -1, with which test failed in
- * `why`, otherwise.
+ * architecture, the build-config hash `as` (NULL: the hash of the
+ * environment build_env_for() set), and the recipe hash of the port in the
+ * tree. -1, with which test failed in `why`, otherwise.
  */
-static int bh_match(const KpConf *c, const BhIndex *ix, const char *name,
-		    char *why, size_t wcap)
+static int bh_match_as(const KpConf *c, const BhIndex *ix, const char *name,
+		       const char *as, char *why, size_t wcap)
 {
 	char arch[32], bhash[65], ehash[65] = "";
 	const BhStanza *near = NULL;
 
 	kp_arch(arch, sizeof(arch));
-	kp_buildconfig_hash(bhash, NULL, 0);
+	if (as && *as)
+		kb_strlcpy(bhash, as, sizeof(bhash));
+	else
+		kp_buildconfig_hash(bhash, NULL, 0);
 	char *pd = kp_port_dir(c, name);
 	if (pd) {
 		kp_recipe_hash(pd, ehash);
@@ -1268,6 +1333,32 @@ static int bh_match(const KpConf *c, const BhIndex *ix, const char *name,
 	else
 		snprintf(why, wcap, "different recipe");
 	return -1;
+}
+
+static int bh_match(const KpConf *c, const BhIndex *ix, const char *name,
+		    char *why, size_t wcap)
+{
+	return bh_match_as(c, ix, name, NULL, why, wcap);
+}
+
+/*
+ * THE BUILD CONFIG A SLOT IMAGE'S WORLD STEP RUNS UNDER is the release's,
+ * not this root's: the step loads the slot's /etc/kdos/chroot.env, which
+ * the image wrote, and `kpkg binhost` there tests every package against
+ * its hash. Before the image is written that file is not on the machine,
+ * so the signed index's own `B:`, the hash the release was built and
+ * indexed under, stands for it. Judged under this root's chroot.env
+ * instead, a release that changed CC, CFLAGS, CXXFLAGS or LDFLAGS would
+ * refuse every machine with an app installed although the slot covers
+ * them. NULL, the running root's environment, for an index whose header
+ * names no hash.
+ */
+static const char *bh_target_bhash(const BhIndex *ix)
+{
+	if (strlen(ix->bhash) == 64)
+		return ix->bhash;
+	build_env_for(NULL);
+	return NULL;
 }
 
 /* 1 when the cache already holds `s`'s file, whole and with its hash. */
@@ -1589,6 +1680,8 @@ static char *tree_notes(const char *root)
  *   image                         where the offered image is fetched from
  *   channel, notes, checked       the tree source in effect, the tree's
  *                                 release notes, the time of this check
+ *   dropped[]                     the world packages the tree has no port
+ *                                 for (world_dropped), each a name
  *   problem, detail               the worst recorded problem
  *
  * IT ANSWERS IN JSON EVEN WHEN IT CANNOT ANSWER: no tree is `"behind":0` with
@@ -1762,6 +1855,15 @@ static int check_json(const KpConf *c, FILE *o)
 			      v[i].want_rel[0] ? v[i].want_rel : "1",
 			      v[i].stanza >= 0 ? "true" : "false");
 	}
+	kb_buf_str(&b, "],\"dropped\":[");
+	int nd = 0;
+	char **dropped = strcmp(pc, "no-tree") ? world_dropped(c, &nd) : NULL;
+	for (int i = 0; i < nd; i++) {
+		if (i)
+			kb_buf_str(&b, ",");
+		kb_json_str(&b, dropped[i]);
+	}
+	kb_strv_free(dropped);
 	kb_buf_str(&b, "]}\n");
 	fputs(b.p, o);
 	kb_buf_free(&b);
@@ -1849,6 +1951,7 @@ static const char *binhost_step(const KpConf *c);
 static const char *binhost_step_why(const KpConf *c, const char *why);
 static const char *binhost_step_last(const KpConf *c);
 static int binhost_named_http(const KpConf *c);
+static int base_is_medium(const char *base);
 static const char *host_key_step(const KpConf *c, const char *why);
 static const char *tree_key_step(void);
 static int key_refusal(const char *det);
@@ -1864,7 +1967,8 @@ static void binhost_other_line(const KpConf *c, const char *origin,
 	char code[20], det[256], *conf = conf_value("binhost");
 	const char *by = conf ? UPDATE_CONF
 			      : binhost_explicit() ? "$KDOS_UPDATE_BINHOST"
-						   : "this tree's release";
+			      : base_is_medium(base) ? "the boot medium"
+						     : "this tree's release";
 	free(conf);
 	int rec = state_get("binhost", code, sizeof(code), det, sizeof(det)) &&
 		  binhost_rec_current(c);
@@ -1941,6 +2045,18 @@ static int cmd_check_human(const KpConf *c)
 		       "(or `sudo kdos update check --fetch`) asks the release "
 		       "server%s\n", W, O);
 	printf("  %d behind, %d with no recipe on this machine\n", n, orphans);
+	int nd = 0;
+	char **dropped = world_dropped(c, &nd);
+	if (nd) {
+		char dl[400];
+		name_list(dl, sizeof(dl), (const char *const *)dropped, nd);
+		printf("  %sdropped: %d package%s installed on purpose %s no "
+		       "port in this tree (%s): nothing updates %s, and a slot "
+		       "image is written without %s%s\n", W, nd,
+		       nd == 1 ? "" : "s", nd == 1 ? "has" : "have", dl,
+		       nd == 1 ? "it" : "them", nd == 1 ? "it" : "them", O);
+	}
+	kb_strv_free(dropped);
 	ports_root(c, root, sizeof(root));
 	int named = 0;
 	tree_version(root, ver, sizeof(ver), &named);
@@ -2318,11 +2434,60 @@ static int tree_fetch(const KpConf *c, const char *from, int quiet)
 }
 
 /*
+ * THE BOOT MEDIUM'S BINHOST. The full offline ISO (an image built with
+ * KDOS_ISO_SOURCES=1) carries its release's binhost at
+ * /mnt/iso/sources/binhost, its own kdos-update.idx beside the files, so
+ * the live session, the installer and an installed machine with that
+ * medium mounted at /mnt/iso install from it with no network. 1 with its
+ * file:// URL in `out` when the index there names `version`, the release
+ * the tree in place names; 0 otherwise. A medium of another release is
+ * passed over rather than taken, since binhost_fetch() would refuse its
+ * index for naming another version and leave nothing to install from. Only
+ * the `version` line is read here; the fetch verifies the whole index
+ * against the host keyring like any other.
+ */
+#define MEDIUM_BINHOST "/mnt/iso/sources/binhost"
+static int medium_binhost(const char *version, char *out, size_t cap)
+{
+	char dir[512], p[600], line[128];
+	int hit = 0;
+
+	sys_path(MEDIUM_BINHOST, dir, sizeof(dir));
+	snprintf(p, sizeof(p), "%s/" KDT_RELIDX_FILE, dir);
+	FILE *f = fopen(p, "r");
+	if (!f)
+		return 0;
+	/* The header and `version` lead the index; the entries follow. */
+	for (int i = 0; i < 4 && fgets(line, sizeof(line), f); i++) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strncmp(line, "version ", 8)) {
+			hit = !strcmp(line + 8, version);
+			break;
+		}
+	}
+	fclose(f);
+	if (hit)
+		as_url(dir, out, cap);
+	return hit;
+}
+
+/* 1 when `base` is the boot medium's binhost. */
+static int base_is_medium(const char *base)
+{
+	char dir[512], url[600];
+
+	sys_path(MEDIUM_BINHOST, dir, sizeof(dir));
+	as_url(dir, url, sizeof(url));
+	return !strcmp(base, url);
+}
+
+/*
  * Where the release index of the tree in place is: `binhost =` in
- * update.conf, then $KDOS_UPDATE_BINHOST, then the release `<version>` of a
- * tree whose TREE names its release, which carries kdos-update.idx beside
- * the tree. 0 with the URL in `out`; -1 when nothing names one, which is
- * every tree that is not a published release's.
+ * update.conf, then $KDOS_UPDATE_BINHOST, then, for a tree whose TREE
+ * names its release, the boot medium's binhost when it is that release's
+ * (medium_binhost), else the release `<version>`, which carries
+ * kdos-update.idx beside the tree. 0 with the URL in `out`; -1 when nothing
+ * names one, which is every tree that is not a published release's.
  */
 static int binhost_base(const char *version, int named, char *out, size_t cap)
 {
@@ -2334,6 +2499,9 @@ static int binhost_base(const char *version, int named, char *out, size_t cap)
 		as_url(conf, out, cap);
 	else if (e && *e)
 		as_url(e, out, cap);
+	else if (named && version_ok(version) &&
+		 medium_binhost(version, out, cap))
+		;
 	else if (named && version_ok(version))
 		snprintf(out, cap, "%s/%s", BINHOST_BASE, version);
 	else
@@ -3048,19 +3216,16 @@ static char *slot_mountpoint(const char *uuid)
 	if (!uuid || !*uuid)
 		return NULL;
 
-	char link[512];
+	/* Matched by device number, never by name: one block device has
+	 * several names (/dev/dm-1 behind by-uuid, /dev/mapper/kdos-root_b in
+	 * /proc/mounts for an LVM slot), and a name compare misses the slot
+	 * however it was mounted. */
+	struct stat want;
 	char *by = kb_path_join("/dev/disk/by-uuid", uuid);
-	ssize_t ln = readlink(by, link, sizeof(link) - 1);
+	int ok = stat(by, &want) == 0 && S_ISBLK(want.st_mode);
 	free(by);
-	if (ln <= 0)
+	if (!ok)
 		return NULL;
-	link[ln] = 0;
-
-	/* readlink gives ../../sda3; only the leaf is needed to match
-	 * /proc/mounts, which spells devices absolutely. */
-	const char *leaf = kb_basename(link);
-	char devpath[128];
-	snprintf(devpath, sizeof(devpath), "/dev/%s", leaf);
 
 	char *mounts = kb_read_all("/proc/mounts", NULL);
 	if (!mounts)
@@ -3073,7 +3238,9 @@ static char *slot_mountpoint(const char *uuid)
 		char *sp = strchr(l, ' ');
 		if (sp) {
 			*sp = 0;
-			if (!strcmp(l, devpath)) {
+			struct stat st;
+			if (!strncmp(l, "/dev/", 5) && stat(l, &st) == 0 &&
+			    S_ISBLK(st.st_mode) && st.st_rdev == want.st_rdev) {
 				char *mp = sp + 1;
 				mp[strcspn(mp, " ")] = 0;
 				if (strcmp(mp, "/"))	/* not the running root */
@@ -3350,7 +3517,8 @@ static int tree_into_slot(const char *root, const char *mnt)
  * the root holds every package of the tree, or every file of the image, it
  * was filled from — never before. A release's name is written without its
  * tag's `v` (`v0.2.1` as `0.2.1`), the form 70_image/045_identity.sh gives
- * the image's own record; an image's manifest names the release by the tag.
+ * the image's own record; an image's manifest names a release by its tag
+ * and any other build by its commit, which release_form turns into `ver`.
  */
 static int release_fields(const char *mnt, const char *ver, const char *commit,
 			  const char *build_id, long long t, const char *how)
@@ -3415,15 +3583,15 @@ static void os_version_id(const char *root, char *out, size_t cap)
  * of one machine differently in System Versions and on the logout screen.
  * A tree records no dirty state of its own, so this form never carries
  * `-dirty`; release_record_name gives a slot of the running root's own
- * unnamed tree the running root's name instead.
+ * unnamed tree the running root's name instead. `raw` is the release's tag
+ * when `named`, else the commit's first twelve characters; a slot image's
+ * manifest names it the same way, so the image route records this form too.
  */
-static void release_version(const char *mnt, const char *tree, char *out,
-			    size_t cap)
+static void release_form(const char *mnt, const char *raw, int named,
+			 char *out, size_t cap)
 {
-	char raw[64], vid[48];
-	int named = 0;
+	char vid[48];
 
-	tree_version(tree, raw, sizeof(raw), &named);
 	if (named) {
 		kb_strlcpy(out, raw, cap);
 		return;
@@ -3435,6 +3603,17 @@ static void release_version(const char *mnt, const char *tree, char *out,
 		snprintf(out, cap, "%s+%s", vid, raw);
 	else
 		kb_strlcpy(out, raw, cap);
+}
+
+/* release_form's VERSION for a root filled from the ports tree `tree`. */
+static void release_version(const char *mnt, const char *tree, char *out,
+			    size_t cap)
+{
+	char raw[64];
+	int named = 0;
+
+	tree_version(tree, raw, sizeof(raw), &named);
+	release_form(mnt, raw, named, out, cap);
 }
 
 /*
@@ -3566,6 +3745,14 @@ enum { AB_CACHE = 1, AB_SOURCES = 2 };
 static int ab_enter(const char *mnt, const char *tree, const KpConf *c,
 		    int binds)
 {
+	/* A cache is made the first time something is downloaded into it, so
+	 * a machine that has never downloaded anything has none, and a bind
+	 * with no source fails the whole step: both sides of each cache bind
+	 * are made first. */
+	if (binds & AB_CACHE)
+		kb_mkdir_p(cache_dir());
+	if (binds & AB_SOURCES)
+		kb_mkdir_p(c->source_dir);
 	if (ab_bind(mnt, "/proc", "proc", 0) || ab_bind(mnt, "/sys", NULL, 0) ||
 	    ab_bind(mnt, "/dev", NULL, 0) || ab_bind(mnt, tree, NULL, 0) ||
 	    ((binds & AB_CACHE) && ab_bind(mnt, cache_dir(), NULL, 0)) ||
@@ -4016,21 +4203,29 @@ static int slot_ahead(const Apply *ap)
  * The slot is named by the version its record gives (release_record_name),
  * as System Versions and `kdos-bootctl status` name it; the progress line keeps
  * the tree's version, which kdos-sysupdated matches. 1 when the run goes on;
- * a dry run says the same and goes no further.
+ * a dry run says the same and goes no further. slot_finish says it and sets
+ * `refill`; the binhost and source lanes call it alone for a slot that holds
+ * every package while slot_damaged found some to install again, and their
+ * own progress line then counts those.
  */
-static int slot_refill(Apply *ap, const char *who)
+static void slot_finish(Apply *ap)
 {
 	char ver[128], rid[64];
 
-	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
-		return 0;
 	release_record_name(ap->root, ap->tree, ver, sizeof(ver), rid,
 			    sizeof(rid));
 	printf("slot %s holds every package of %s but was left incomplete; "
 	       "finishing it\n", ap->L.slot,
 	       release_name(ver[0] ? ver : ap->version));
-	prog("verified %s %s 0 0", who, ap->version);
 	ap->refill = 1;
+}
+
+static int slot_refill(Apply *ap, const char *who)
+{
+	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
+		return 0;
+	slot_finish(ap);
+	prog("verified %s %s 0 0", who, ap->version);
 	return 1;
 }
 
@@ -4113,6 +4308,169 @@ static int nothing_behind(Apply *ap)
 		state_set("apply", "ok", "nothing behind");
 	apply_end(ap);
 	return AP_OK;
+}
+
+/*
+ * `kpkg check` OF THE SLOT: every file the slot's database records against
+ * what is on its disk. It prints its faults and its summary, and the whole
+ * list, every `config` and `unowned` file included, goes to CHECK_LOG on the
+ * running root (`--brief --log`): an image's own unowned files (kpkg, the
+ * fs/ skeleton) number in the dozens on every slot and are not findings.
+ * Edited configuration under etc/ is counted and passes: failing on it would
+ * refuse every configured machine. kpkg's exit status.
+ *
+ * THE PACK STORE IS BOUND IN FOR THE CHECK, as the slot's fstab binds
+ * /home/.kdos/packs over /var/lib/kdos/packs at every boot: a slot image
+ * leaves the store's contents out, so the unbooted slot holds an empty
+ * directory where kdos-packd's mnt/ and staging/ are, and without the bind
+ * every slot would fail on them. The bind is made private before the check
+ * runs, so unmounting it cannot propagate to the running root's store; one
+ * that cannot be made private is left mounted, and with it the slot.
+ */
+static int slot_check_run(const Apply *ap)
+{
+	char store[1100];
+	int bound = 0;
+	snprintf(store, sizeof(store), "%s" PACK_STORE, ap->root);
+	if (strcmp(ap->root, "/") && kb_is_dir(PACK_STORE) &&
+	    kb_is_dir(store) &&
+	    mount(PACK_STORE, store, NULL, MS_BIND, NULL) == 0) {
+		if (ab_isolate(store, MS_PRIVATE) == 0)
+			bound = 1;
+	}
+	KbArgv k = {0};
+	kb_argv_add(&k, "kpkg");
+	kb_argv_add(&k, "check");
+	kb_argv_add(&k, "--all");
+	kb_argv_add(&k, "--brief");
+	kb_argv_add(&k, "--log");
+	kb_argv_add(&k, check_log());
+	kb_argv_add(&k, "--root");
+	kb_argv_add(&k, ap->root);
+	kb_argv_end(&k);
+	unlink(check_log());
+	int rc = kb_run_tty(&k);
+	if (access(check_log(), R_OK) == 0)
+		printf("kdos update: the slot check's file list is in %s\n",
+		       check_log());
+	if (bound && umount2(store, 0) != 0)
+		umount2(store, MNT_DETACH);
+	return rc;
+}
+
+static int strv_has(char *const *v, const char *name);
+
+/* The packages CHECK_LOG names with a line that fails the check (`<name>:
+ * missing|changed|mode|unreadable <path>`, kdos-kpkg's check.c), each once,
+ * into a NULL-ended list; an unreadable file under etc/ is reported like
+ * `config` and fails nothing. The count; 0 with no log. */
+static int check_faults(char ***out)
+{
+	static const char *const kinds[] = { "missing", "changed", "mode",
+					     "unreadable" };
+	char **v = kb_calloc(1, sizeof(*v));
+	int n = 0;
+	FILE *f = fopen(check_log(), "r");
+	char line[2048];
+
+	while (f && fgets(line, sizeof(line), f)) {
+		char *colon = strstr(line, ": ");
+		if (!colon || colon == line ||
+		    memchr(line, ' ', (size_t)(colon - line)))
+			continue;
+		*colon = 0;
+		const char *kind = colon + 2;
+		size_t kl = strcspn(kind, " ");
+		int fails = 0;
+		for (size_t i = 0; i < sizeof(kinds) / sizeof(*kinds); i++)
+			if (kl == strlen(kinds[i]) &&
+			    !strncmp(kind, kinds[i], kl))
+				fails = 1;
+		if (!fails || !kind[kl])
+			continue;
+		const char *path = kind + kl + 1;
+		if (!strncmp(kind, "unreadable", kl) &&
+		    (!strncmp(path, "./etc/", 6) || !strncmp(path, "etc/", 4)))
+			continue;
+		if (strv_has(v, line))
+			continue;
+		v = kb_realloc(v, (size_t)(n + 2) * sizeof(*v));
+		v[n++] = kb_strdup(line);
+		v[n] = NULL;
+	}
+	if (f)
+		fclose(f);
+	*out = v;
+	return n;
+}
+
+/*
+ * A SLOT LEFT INCOMPLETE IS CHECKED BEFORE IT IS WRITTEN AGAIN. An earlier
+ * run stopped in it, or it failed its check, and it still holds what that run
+ * left: a file outside etc/ that is missing or changed, in a package nothing
+ * here would install again, would fail every later check of the same slot,
+ * and the slot, holding every package of the tree, would be taken as the
+ * candidate and refused on every retry. The binhost and source lanes check
+ * such a slot first and add each package the check finds damaged to the `n`
+ * items of `v`, at the version the slot holds, installed again by its route
+ * as a package behind is; a package of no port in the tree is left, and the
+ * check after the fill fails on it again. The image lane writes every file
+ * of the slot and does not come here. The new count, or -1 when a stop came
+ * during the check. A dry run says it and checks nothing.
+ */
+static int slot_damaged(Apply *ap, Behind **v, int n)
+{
+	if (!ap->ab || !ap->L.unfilled[0] || strcmp(ap->L.unfilled, ap->L.slot))
+		return n;
+	if (ap->dry) {
+		printf("slot %s was left incomplete: without --dry-run it is "
+		       "checked first, and every package the check finds "
+		       "damaged is installed again\n", ap->L.slot);
+		return n;
+	}
+	printf("slot %s was left incomplete; checking it before it is "
+	       "written again\n", ap->L.slot);
+	if (slot_check_run(ap) == 0)
+		return n;
+	if (g_stop)
+		return -1;
+	char **bad = NULL;
+	int nb = check_faults(&bad), k = n, na = 0;
+	const char **again = kb_calloc((size_t)nb + 1, sizeof(*again));
+	for (int i = 0; i < nb; i++) {
+		int j;
+		for (j = 0; j < k && strcmp((*v)[j].name, bad[i]); j++)
+			;
+		if (j < k)
+			continue;
+		char *pd = kp_port_dir(&ap->tconf, bad[i]);
+		if (!pd)
+			continue;
+		*v = kb_realloc(*v, (size_t)(k + 1) * sizeof(**v));
+		Behind *b = &(*v)[k++];
+		memset(b, 0, sizeof(*b));
+		kb_strlcpy(b->name, bad[i], sizeof(b->name));
+		kp_recipe_key(pd, "version", b->want, sizeof(b->want));
+		kp_recipe_key(pd, "release", b->want_rel, sizeof(b->want_rel));
+		free(pd);
+		kp_installed_version(&ap->tconf, bad[i], b->have,
+				     sizeof(b->have), b->have_rel,
+				     sizeof(b->have_rel));
+		if (!b->have[0])
+			kb_strlcpy(b->have, "?", sizeof(b->have));
+		b->stanza = -1;
+		again[na++] = bad[i];
+	}
+	if (na) {
+		char list[200];
+		name_list(list, sizeof(list), again, na);
+		printf("slot %s: `kpkg check` finds %d package%s damaged (%s); "
+		       "installing %s again\n", ap->L.slot, na,
+		       na == 1 ? "" : "s", list, na == 1 ? "it" : "them");
+	}
+	free(again);
+	kb_strv_free(bad);
+	return k;
 }
 
 /*
@@ -4264,15 +4622,17 @@ static void runtime_set(const KpConf *c, const BhIndex *ix,
  * target does not hold at all, each after what it depends on, so nothing is
  * installed before a dependency it was built against.
  *
- * kp_resolve finds the missing dependencies but CANNOT be the list: it passes
- * over every name the target has an entry for, and a package that is behind
- * has one, so a list taken from it holds nothing that is merely out of date
- * and an update installs nothing. The behind set is added to what it found,
- * and the union is ordered here.
+ * The missing dependencies come from kp_resolve_forced, never kp_resolve:
+ * kp_resolve passes over every name the target has an entry for, and a
+ * package that is behind has one, so it would never walk the dependencies
+ * the newer recipe gained, and a package that gained one would be installed
+ * without it. A port whose files moved into a new port it now depends on
+ * would lose them, since its upgrade deletes what it no longer ships. The
+ * behind set is added to what the walk found, and the union is ordered here.
  *
  * A PREBUILT APPLY CARRIES WHAT THE WORLD PACKAGES RUN WITH. With a binhost
  * index (ix, the binhost lane and the image lane's world step), the
- * dependencies kp_resolve found are cut to what order_runtime_set reaches
+ * dependencies the walk found are cut to what order_runtime_set reaches
  * from the behind set and the missing world packages, as `kdos update
  * install` cuts one port's: a ports/buildonly port goes in only where a
  * package's `N:` line names it, or as a direct dependency of a package of
@@ -4298,7 +4658,7 @@ static int worklist(Apply *ap, const BhIndex *ix, Behind **out)
 		if (!kp_installed(&ap->tconf, world[i]))
 			names[m++] = world[i];
 	KpOrder *ord = kb_calloc(1, sizeof(*ord));
-	kp_resolve(&ap->tconf, names, m, ord);
+	kp_resolve_forced(&ap->tconf, names, m, ord);
 	if (ix)
 		order_runtime_set(&ap->tconf, ix, names, m, 1, ord);
 
@@ -4447,6 +4807,12 @@ static int fetch_delta(const BhIndex *ix, const BhStanza *s, int say)
 	return -1;
 }
 
+/* Set when fetch_package last failed because the binhost's place is not
+ * there (kdt_relidx_unreached), which every later file from it would fail
+ * alike; a group install stops at it. Cleared by the group before each
+ * member. */
+static int bh_unreached;
+
 /* One package file and its signature, into the cache, each from where the
  * release index says and kept only with its hash there; the package is
  * checked against the binhost index's hash too. A file that does not match
@@ -4454,7 +4820,8 @@ static int fetch_delta(const BhIndex *ix, const BhStanza *s, int say)
  * file the cache lacks is announced on stdout before its download starts,
  * and a cut download's words end by saying the same command continues it,
  * or, under front_discover(), pressing Install again.
- * 0, -1 with `why` set, -2 when the network could not be reached. */
+ * 0, -1 with `why` set, -2 when the network could not be reached, -3 with
+ * `why` set when a file is not the one the signed indexes name. */
 static int fetch_package(const BhIndex *ix, const BhStanza *s, int say,
 			 char *why, size_t wcap)
 {
@@ -4493,14 +4860,16 @@ static int fetch_package(const BhIndex *ix, const BhStanza *s, int say,
 				 : "run the same command again to continue the "
 				   "download");
 		unlink(sig);
-		return got == KDT_GOT_OFFLINE ? -2 : -1;
+		bh_unreached = kdt_relidx_unreached();
+		return got == KDT_GOT_OFFLINE ? -2
+		       : got == KDT_GOT_UNVERIFIED ? -3 : -1;
 	}
 	if (kb_sha256_file(dst, sha) != 0 || strcmp(sha, s->sha)) {
 		unlink(dst);
 		unlink(sig);
 		snprintf(why, wcap, "%s does not match the signed index",
 			 s->file);
-		return -1;
+		return -3;
 	}
 	return 0;
 }
@@ -4537,12 +4906,16 @@ static int keyring_into_cache(void)
  * A SLOT WRITTEN BY PACKAGES NO LONGER HOLDS AN IMAGE. The record an earlier
  * image fill left would name a release the slot is no longer exactly, and an
  * arm would take the slot for that image; it goes before the first package
- * is written.
+ * is written, and with it that fill's DROPPED_FILE, which would name what an
+ * image left out of a slot no image wrote.
  */
 static int slot_forget_image(const Apply *ap)
 {
-	char p[1024];
+	char p[1024], d[1024];
 	snprintf(p, sizeof(p), "%s%s", ap->root, IMAGE_RECORD);
+	snprintf(d, sizeof(d), "%s%s", ap->root, DROPPED_FILE);
+	if (unlink(d) != 0 && errno != ENOENT)
+		return -1;
 	return unlink(p) == 0 || errno == ENOENT ? 0 : -1;
 }
 
@@ -4581,7 +4954,7 @@ static int world_uncovered(Apply *ap, char *list, size_t lcap)
 	BhIndex ix;
 	char why[256];
 	int have_ix = bh_load(&ix, why, sizeof(why)) == 0;
-	build_env_for(NULL);
+	const char *as = have_ix ? bh_target_bhash(&ix) : NULL;
 	BhIndex none;
 	memset(&none, 0, sizeof(none));
 	char (*seen)[128] = kb_calloc(KP_MAX_ORDER, sizeof(*seen));
@@ -4598,7 +4971,8 @@ static int world_uncovered(Apply *ap, char *list, size_t lcap)
 		if (origin_of(nm) == ROUTE_SOURCE)
 			continue;
 		char w[96];
-		if (!have_ix || bh_match(&ap->tconf, &ix, nm, w, sizeof(w)) < 0)
+		if (!have_ix ||
+		    bh_match_as(&ap->tconf, &ix, nm, as, w, sizeof(w)) < 0)
 			bad[nbad++] = nm;
 	}
 	name_list(list, lcap, bad, nbad);
@@ -4719,15 +5093,15 @@ static int whole_uncovered(Apply *ap, int print, char *list, size_t lcap)
 	BhIndex ix;
 	char why[256];
 	int have_ix = bh_load(&ix, why, sizeof(why)) == 0;
-	build_env_for(NULL);
+	const char *as = have_ix ? bh_target_bhash(&ix) : NULL;
 	const char **bad = kb_calloc((size_t)nwh + 1, sizeof(*bad));
 	int nbad = 0;
 	for (int i = 0; i < nwh; i++) {
 		char w[96] = "not in the binhost";
 		int src = origin_of(whole[i]) == ROUTE_SOURCE;
 		int st = src || !have_ix ? -1
-					 : bh_match(&ap->tconf, &ix, whole[i], w,
-						    sizeof(w));
+					 : bh_match_as(&ap->tconf, &ix, whole[i],
+						       as, w, sizeof(w));
 		if (!src && st < 0)
 			bad[nbad++] = whole[i];
 		if (print)
@@ -4742,6 +5116,33 @@ static int whole_uncovered(Apply *ap, int print, char *list, size_t lcap)
 		bh_free(&ix);
 	kb_strv_free(whole);
 	return nbad;
+}
+
+/*
+ * THE RECORD OF WHAT AN IMAGE FILL LEFT OUT, in the slot it wrote
+ * (DROPPED_FILE): the world packages world_dropped names, one per line,
+ * which the slot does not hold. It is the slot's own, never carried, so
+ * the system that boots it says what its update did not bring; a fill
+ * that leaves nothing out removes it, and slot_forget_image does when
+ * packages write the slot. The lines are printed as the fill
+ * starts, and `kdos update check` and Discover name the same packages from
+ * the world file and the tree.
+ */
+static void dropped_record(const Apply *ap, char *const *dropped, int nd)
+{
+	char p[1024];
+	snprintf(p, sizeof(p), "%s%s", ap->root, DROPPED_FILE);
+	if (!nd) {
+		unlink(p);
+		return;
+	}
+	KbBuf b = {0};
+	for (int i = 0; i < nd; i++)
+		kb_buf_printf(&b, "%s\n", dropped[i]);
+	if (kb_write_file_atomic(p, b.p) != 0)
+		fprintf(stderr, "kdos update: cannot record what the slot left "
+			"out in %s: %s\n", p, strerror(errno));
+	kb_buf_free(&b);
 }
 
 /*
@@ -4791,6 +5192,18 @@ static int fill_image(Apply *ap)
 			      hbad == 1 ? "it" : "them",
 			      hbad == 1 ? "its" : "their");
 	}
+	int nd = 0;
+	char **dropped = world_dropped(&ap->tconf, &nd);
+	if (nd) {
+		name_list(wlist, sizeof(wlist), (const char *const *)dropped,
+			  nd);
+		printf("%s==>%s left out: %d package%s installed on purpose "
+		       "%s no port in release %s (%s); the slot is written "
+		       "without %s\n", W, O, nd, nd == 1 ? "" : "s",
+		       nd == 1 ? "has" : "have", ap->version, wlist,
+		       nd == 1 ? "it" : "them");
+	}
+	kb_strv_free(dropped);
 	image_installed(sys_root(), from, sizeof(from));
 	long long bytes = kdt_image_download_size(ap->img, from);
 	int delta = 0;
@@ -4838,6 +5251,9 @@ static int fill_image(Apply *ap)
 								 : "build-failed",
 			    why);
 	}
+	dropped = world_dropped(&ap->tconf, &nd);
+	dropped_record(ap, dropped, nd);
+	kb_strv_free(dropped);
 	int nw = 0, nwh = 0;
 	char **world = world_load(&nw);
 	kb_strv_free(world);
@@ -5208,6 +5624,28 @@ static int dev_prepare(const KpConf *c, const BhIndex *ix, int have_ix,
 	return p->bad[0] ? -1 : 0;
 }
 
+/*
+ * The dry run's line for a person, in the words Discover labels a port with
+ * and repeats in its confirmation: the route asked for, then what the plan
+ * does by each route, as `method Prebuilt: installs 12 prebuilt, builds 2
+ * from source`. A reader of the machine lines skips it: it is the one line
+ * whose first word is `method`.
+ */
+static void method_line(int mode, int npre, int nsrc)
+{
+	printf("method %s: ", mode == ROUTE_SOURCE ? KDT_METHOD_SOURCE
+						  : KDT_METHOD_PREBUILT);
+	if (npre)
+		printf("installs %d prebuilt", npre);
+	if (npre && nsrc)
+		printf(", ");
+	if (nsrc)
+		printf("builds %d from source", nsrc);
+	if (!npre && !nsrc)
+		printf("nothing to install");
+	printf("\n");
+}
+
 /* The `kdos update install --dry-run` lines of a plan. */
 static void dev_print(const KpConf *c, const BhIndex *ix, const DevPlan *p)
 {
@@ -5243,7 +5681,7 @@ static void dev_lines(const BhIndex *ix, const DevPlan *p)
 
 /* Every package file of the plan into the cache, each the cache lacks
  * announced on stdout as its download starts, and the keyring beside them.
- * 0, -1 with `why` set, -2 when the network could not be reached. */
+ * fetch_package's 0, -1, -2 and -3. */
 static int dev_fetch(const BhIndex *ix, const DevPlan *p, char *why,
 		     size_t wcap)
 {
@@ -5440,6 +5878,18 @@ static int bh_fill(Apply *ap, int after_image)
 		return refuse(ap, "build-failed", "no package database in %s",
 			      ap->root ? ap->root : "/");
 	}
+	if (!after_image) {
+		int behind = n;
+		if ((n = slot_damaged(ap, &v, n)) < 0) {
+			free(v);
+			if (have_ix)
+				bh_free(&ix);
+			return cancelled(ap, "stopped before anything was "
+					 "written");
+		}
+		if (!behind && n && !slot_ahead(ap))
+			slot_finish(ap);
+	}
 	int nwh = 0;
 	char **whole = ap->ab ? whole_load(ap->run, &nwh) : NULL;
 	if (n == 0 && !(after_image && nwh)) {
@@ -5625,6 +6075,11 @@ static int bh_fill(Apply *ap, int after_image)
 
 	int total = 2 * n, done = 0, rc = AP_OK;
 	char msg[512] = "";
+	/* A package file that did not arrive is a fetch that failed, and one
+	 * the signed indexes do not vouch for an update that did not verify;
+	 * neither is a build that failed, which is what Discover would then
+	 * say. */
+	const char *fcode = NULL;
 	for (int i = 0; i < n && rc == AP_OK; i++) {
 		if (g_stop) {
 			rc = AP_CANCELLED;
@@ -5665,6 +6120,7 @@ static int bh_fill(Apply *ap, int after_image)
 				return fail(ap, "no-network", msg);
 			}
 			if (fr != 0) {
+				fcode = fr == -3 ? "unverified" : "fetch-failed";
 				rc = AP_FAIL;
 				break;
 			}
@@ -5686,8 +6142,10 @@ static int bh_fill(Apply *ap, int after_image)
 			bh_free(&ix);
 			return fail(ap, "no-network", msg);
 		}
-		if (fr != 0)
+		if (fr != 0) {
+			fcode = fr == -3 ? "unverified" : "fetch-failed";
 			rc = AP_FAIL;
+		}
 	}
 	if (rc == AP_OK && apply_build_fit(ap, v, route, n, &dp, &rp, 0, bwhy,
 					   sizeof(bwhy)) != 0) {
@@ -5803,8 +6261,9 @@ static int bh_fill(Apply *ap, int after_image)
 	if (rc == AP_CANCELLED)
 		return cancelled(ap, "stopped between packages");
 	if (rc != AP_OK)
-		return fail(ap, msg[0] && strstr(msg, "fetched") ? "fetch-failed"
-							       : "build-failed",
+		return fail(ap, fcode ? fcode
+				: msg[0] && strstr(msg, "fetched") ? "fetch-failed"
+								   : "build-failed",
 			    msg);
 	return AP_OK;
 }
@@ -5833,6 +6292,13 @@ static int fill_source(Apply *ap)
 		apply_end(ap);
 		return AP_USAGE;
 	}
+	int behind = n;
+	if ((n = slot_damaged(ap, &v, n)) < 0) {
+		free(v);
+		return cancelled(ap, "stopped before anything was written");
+	}
+	if (!behind && n && !slot_ahead(ap))
+		slot_finish(ap);
 	if (n == 0) {
 		free(v);
 		if (slot_ahead(ap)) {
@@ -5920,11 +6386,11 @@ static int fill_source(Apply *ap)
 		offline = 1;
 	if (have_ix)
 		bh_free(&ix);
-	if (dfr == -1) {
+	if (dfr != 0 && dfr != -2) {
 		dev_free(&dp);
 		free(bad);
 		free(v);
-		return fail(ap, "fetch-failed", dwhy);
+		return fail(ap, dfr == -3 ? "unverified" : "fetch-failed", dwhy);
 	}
 	if (offline || nbad) {
 		dev_free(&dp);
@@ -6084,60 +6550,33 @@ static int fill_source(Apply *ap)
 }
 
 /*
- * THE SLOT IS CHECKED BEFORE IT IS ACQUIRED: `kpkg check` compares every file
- * the slot's database records with what is on its disk, and a root with a
+ * THE SLOT IS CHECKED BEFORE IT IS ACQUIRED (slot_check_run): a root with a
  * missing file, or a changed one outside etc/, is not a candidate, whatever
- * every install reported. Edited configuration under etc/ is counted and
- * passes: failing on it would refuse every configured machine.
- *
- * THE CHECK PRINTS ITS FAULTS AND ITS SUMMARY, and the whole list, every
- * `config` and `unowned` file included, goes to CHECK_LOG on the running
- * root (`--brief --log`): an image's own unowned files (kpkg, the fs/
- * skeleton) number in the dozens on every slot and are not findings.
- *
- * THE PACK STORE IS BOUND IN FOR THE CHECK, as the slot's fstab binds
- * /home/.kdos/packs over /var/lib/kdos/packs at every boot: a slot image
- * leaves the store's contents out, so the unbooted slot holds an empty
- * directory where kdos-packd's mnt/ and staging/ are, and without the bind
- * every slot would fail on them. The bind is made private before the check
- * runs, so unmounting it cannot propagate to the running root's store; one
- * that cannot be made private is left mounted, and with it the slot.
+ * every install reported. A slot that fails is recorded `slot-check-failed`,
+ * with the packages the check found damaged, never `build-failed`: nothing
+ * may have been built, and Discover says what the code says. The slot is
+ * disarmed and marked `unfilled`, as a fill marks it, also when this run
+ * took it whole (slot_ahead): a slot that failed its check is no candidate
+ * and keeps no boot-menu entry, and the next apply checks it first and
+ * installs those packages again (slot_damaged) rather than taking it as it
+ * is.
  */
 static int check_slot(Apply *ap)
 {
-	char store[1100];
-	int bound = 0;
-	snprintf(store, sizeof(store), "%s" PACK_STORE, ap->root);
-	if (strcmp(ap->root, "/") && kb_is_dir(PACK_STORE) &&
-	    kb_is_dir(store) &&
-	    mount(PACK_STORE, store, NULL, MS_BIND, NULL) == 0) {
-		if (ab_isolate(store, MS_PRIVATE) == 0)
-			bound = 1;
-	}
-	KbArgv k = {0};
-	kb_argv_add(&k, "kpkg");
-	kb_argv_add(&k, "check");
-	kb_argv_add(&k, "--all");
-	kb_argv_add(&k, "--brief");
-	kb_argv_add(&k, "--log");
-	kb_argv_add(&k, CHECK_LOG);
-	kb_argv_add(&k, "--root");
-	kb_argv_add(&k, ap->root);
-	kb_argv_end(&k);
-	unlink(CHECK_LOG);
-	int rc = kb_run_tty(&k);
-	if (access(CHECK_LOG, R_OK) == 0)
-		printf("kdos update: the slot check's file list is in %s\n",
-		       CHECK_LOG);
-	if (bound && umount2(store, 0) != 0)
-		umount2(store, MNT_DETACH);
+	int rc = slot_check_run(ap);
 	if (rc != 0 && g_stop)
 		return cancelled(ap, STOP_UNARMED);
 	if (rc != 0) {
-		char why[128];
-		snprintf(why, sizeof(why), "slot %s failed `kpkg check`",
-			 ap->L.slot);
-		return fail(ap, "build-failed", why);
+		char **bad = NULL, list[200] = "", why[256];
+		int nb = check_faults(&bad);
+		name_list(list, sizeof(list), (const char *const *)bad, nb);
+		snprintf(why, sizeof(why), "slot %s failed `kpkg check`%s%s",
+			 ap->L.slot, nb ? " on " : "", list);
+		kb_strv_free(bad);
+		if (slot_disarm(&ap->L) != 0 || slot_unfill(&ap->L) != 0)
+			fprintf(stderr, "kdos update: slot %s could not be "
+				"marked incomplete\n", ap->L.slot);
+		return fail(ap, "slot-check-failed", why);
 	}
 	return AP_OK;
 }
@@ -6154,6 +6593,21 @@ static int stop_deployed(Apply *ap)
 		fprintf(stderr, "kdos update: slot %s could not be marked "
 			"incomplete\n", ap->L.slot);
 	return cancelled(ap, STOP_UNARMED);
+}
+
+/*
+ * The record of a root written from the slot image, in a slot or under
+ * --root. The manifest names an unnamed build by its tree's commit, which
+ * release_form turns into the record a fresh install of that image carries
+ * (`0.3+f556640ec2e5`); a release's tag is kept.
+ */
+static int image_release_fields(Apply *ap, const char *how)
+{
+	char iver[128];
+
+	release_form(ap->root, ap->version,
+		     !same_commit(ap->version, ap->itree), iver, sizeof(iver));
+	return release_fields(ap->root, iver, ap->itree, NULL, ap->itime, how);
 }
 
 /*
@@ -6217,10 +6671,8 @@ static int arm_slot(Apply *ap, const char *how, int check_acquired, int try)
 		if (crc != 0)
 			return fail(ap, "build-failed", cwhy);
 	}
-	if (ap->from_image
-		? release_fields(ap->root, ap->version, ap->itree, NULL, ap->itime,
-				 how) != 0
-		: release_write(ap->root, ap->tree, how) != 0) {
+	if (ap->from_image ? image_release_fields(ap, how) != 0
+			   : release_write(ap->root, ap->tree, how) != 0) {
 		snprintf(why, sizeof(why), "slot %s's /etc/kdos-release could "
 			 "not be written", ap->L.slot);
 		return fail(ap, "build-failed", why);
@@ -6449,8 +6901,14 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 		return cancelled(&ap, "stopped before anything was written");
 	rc = ap.source ? fill_source(&ap)
 	     : ap.img ? fill_image(&ap) : fill_binhost(&ap);
-	if (rc != AP_OK || ap.dry || ap.lock < 0)
+	/* A lane that stops here may return without apply_end (a dry run,
+	 * or a slot that already holds the update), which owns the slot's
+	 * mountpoint, the image and the lock: ended here, once more is
+	 * harmless. */
+	if (rc != AP_OK || ap.dry || ap.lock < 0) {
+		apply_end(&ap);
 		return rc;
+	}
 	if (ap.ab && g_stop)
 		return cancelled(&ap, STOP_UNARMED);
 
@@ -6459,8 +6917,7 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 		 * or this image. */
 		if (ap.from_image) {
 			state_set("apply", "ok", "written from the slot image");
-			release_fields(ap.root, ap.version, ap.itree, NULL, ap.itime,
-				       "image");
+			image_release_fields(&ap, "image");
 		} else {
 			if (!ap.source)
 				state_set("apply", "ok",
@@ -6611,19 +7068,36 @@ static void notes_previous(const char *run, char *prev, size_t pcap,
 		*back = kp_vercmp(prev, run) > 0;
 }
 
+/* /var/lib/kdos/etc-kept of the root this boot runs: the /etc files
+ * `kdos-bootctl settle` found kept from the system this one was updated
+ * from, each with the new default beside it as .kdos-new; NULL for none. */
+static char *notes_kept(void)
+{
+	char p[1024];
+	sys_path("/var/lib/kdos/etc-kept", p, sizeof(p));
+	char *d = kb_read_all(p, NULL);
+	if (d && !*d) {
+		free(d);
+		d = NULL;
+	}
+	return d;
+}
+
 /*
  * `kdos update notes --json`: the release notes of the slot this boot runs,
  * for the What's New page plasma-welcome shows whenever the running version
  * changes. One object, {"version", "previous", "went_back", "live",
- * "notes"}: the version running (the name `check` calls "installed"); the
- * version the other slot holds when this boot came from it or went back from
- * it, "" when it is neither (notes_previous above: a fresh install, the live
- * medium, a slot not yet booted); true in went_back when this slot is the
- * older one and the later version in the other slot did not start or was not
- * kept; true in live on the live medium, which has no slots and so no other
- * version to name; and the RELEASE file of the tree this slot carries, as
- * Markdown. 1 with no document when the slot carries no notes, which the
- * page shows as such.
+ * "notes", "kept"}: the version running (the name `check` calls
+ * "installed"); the version the other slot holds when this boot came from it
+ * or went back from it, "" when it is neither (notes_previous above: a fresh
+ * install, the live medium, a slot not yet booted); true in went_back when
+ * this slot is the older one and the later version in the other slot did not
+ * start or was not kept; true in live on the live medium, which has no slots
+ * and so no other version to name; the RELEASE file of the tree this slot
+ * carries, as Markdown; and the paths of notes_kept, an array, empty when
+ * there are none. 1 with no document when the slot carries no notes, which
+ * the page shows as such. The text form prints the kept paths after the
+ * notes.
  */
 static int cmd_notes(const KpConf *c, int argc, char **argv)
 {
@@ -6651,10 +7125,25 @@ static int cmd_notes(const KpConf *c, int argc, char **argv)
 	notes_previous(run, prev, sizeof(prev), &back, &live);
 	if (live)
 		prev[0] = 0;
+	char *kept = notes_kept();
 	if (!json) {
 		printf("%sKDOS %s%s%s%s\n\n%s", A, run, O,
 		       !prev[0] ? "" : back ? ", went back from "
 					    : ", updated from ", prev, notes);
+		if (kept) {
+			size_t nl = strlen(notes);
+			printf("%s\n%sKept from the system this one was "
+			       "updated from%s, the new default beside each as "
+			       ".kdos-new:\n", nl && notes[nl - 1] != '\n'
+			       ? "\n" : "", A, O);
+			for (char *l = kept; *l;) {
+				size_t n = strcspn(l, "\n");
+				if (n)
+					printf("  %.*s\n", (int)n, l);
+				l += n + (l[n] == '\n');
+			}
+		}
+		free(kept);
 		free(notes);
 		return 0;
 	}
@@ -6667,9 +7156,24 @@ static int cmd_notes(const KpConf *c, int argc, char **argv)
 	kb_buf_printf(&b, ",\"live\":%s", live ? "true" : "false");
 	kb_buf_str(&b, ",\"notes\":");
 	kb_json_str(&b, notes);
-	kb_buf_str(&b, "}\n");
+	kb_buf_str(&b, ",\"kept\":[");
+	int first = 1;
+	for (char *l = kept; l && *l;) {
+		size_t n = strcspn(l, "\n");
+		if (n) {
+			char path[1024];
+			snprintf(path, sizeof(path), "%.*s", (int)n, l);
+			if (!first)
+				kb_buf_str(&b, ",");
+			kb_json_str(&b, path);
+			first = 0;
+		}
+		l += n + (l[n] == '\n');
+	}
+	kb_buf_str(&b, "]}\n");
 	fwrite(b.p, 1, b.n, stdout);
 	kb_buf_free(&b);
+	free(kept);
 	free(notes);
 	return 0;
 }
@@ -6768,24 +7272,23 @@ static int stale_dep(const KpConf *c, const char *name, const Behind *v,
  * libkpkg's kp_facet_implicit, so the group restores the set a build does.
  */
 #define GROUPS_MAX 64
-typedef struct {
-	char id[64];
-	char title[160];
-	char **ports;
-	int n;
-} Group;
+typedef KdtGroup Group;
 
-static void groups_free(Group *g, int n)
+void kdt_groups_free(KdtGroup *g, int n)
 {
 	for (int i = 0; i < n; i++)
 		kb_strv_free(g[i].ports);
 	free(g);
 }
 
-static int groups_load(const KpConf *c, Group **out)
+static void groups_free(Group *g, int n)
 {
-	char root[512], p[600];
-	ports_root(c, root, sizeof(root));
+	kdt_groups_free(g, n);
+}
+
+int kdt_groups_read(const char *root, KdtGroup **out)
+{
+	char p[600];
 	snprintf(p, sizeof(p), "%s/groups", root);
 	char *data = kb_read_all(p, NULL);
 	Group *g = kb_calloc(GROUPS_MAX, sizeof(*g));
@@ -6836,6 +7339,13 @@ static int groups_load(const KpConf *c, Group **out)
 	free(data);
 	*out = g;
 	return n;
+}
+
+static int groups_load(const KpConf *c, Group **out)
+{
+	char root[512];
+	ports_root(c, root, sizeof(root));
+	return kdt_groups_read(root, out);
 }
 
 static const Group *group_find(const Group *g, int n, const char *id)
@@ -7254,14 +7764,16 @@ static int install_dev(const KpConf *c, char **names, int nnames, int dry,
 		int nb;
 		const char **bn = built_names(&dp, NULL, 0, &nb);
 		const char *tail = "; nothing was built";
-		int fr = build_check(c, bn, nb, 0, tail) != 0 ? -3
-			 : dev_fetch(&ix, &dp, why, sizeof(why));
-		if (fr == 0 && build_check(c, bn, nb, 0, tail) != 0)
-			fr = -3;
+		/* build_check prints its own refusal; every other failure is
+		 * said from `why`. */
+		int refused = build_check(c, bn, nb, 0, tail) != 0;
+		int fr = refused ? 0 : dev_fetch(&ix, &dp, why, sizeof(why));
+		if (!refused && fr == 0 && build_check(c, bn, nb, 0, tail) != 0)
+			refused = 1;
 		free(bn);
-		if (fr == 0 && dp.nsrc)
+		if (!refused && fr == 0 && dp.nsrc)
 			setenv("KPKG_FETCH", "1", 1);
-		if (fr == -3)
+		if (refused)
 			rc = 1;
 		else if (fr != 0 ||
 			 dev_install(&dp, root, why, sizeof(why)) != 0) {
@@ -7330,7 +7842,7 @@ static int cache_room(long long need, char *why, size_t cap)
 /*
  * 0 when the root an install writes (`root`, or /) has room for `inst` bytes
  * of installed packages, and for the `dl` bytes of their downloads too when
- * the cache is on the same filesystem, with ROOT_KEEP left over; -1 with the
+ * the cache is on the same filesystem, with root_keep left over; -1 with the
  * reason in `why` when it has not. `inst` is the packages' `I:` sizes, the
  * build tools a run that builds installs first among them; a development
  * facet restored to an installed package is counted by its download alone,
@@ -7344,6 +7856,12 @@ static int cache_room(long long need, char *why, size_t cap)
  * session is not root.
  */
 #define ROOT_KEEP (128LL << 20)
+/* What this run keeps free: ROOT_KEEP, or `install --keep <MiB>`, which the
+ * installer passes with its swap file's size on top, since the swap file is
+ * made after the groups and a group that took its room would leave the
+ * machine with no swap. A group's members, run within the group's
+ * cmd_install, keep the same. */
+static long long root_keep = ROOT_KEEP;
 
 static int nearest_stat(const char *path, struct stat *st, struct statvfs *sv)
 {
@@ -7372,7 +7890,8 @@ static int root_room(const char *root, long long inst, long long dl,
 	shared = nearest_stat(cache_dir(), &cs, NULL) == 0 &&
 		 cs.st_dev == rs.st_dev && dl > 0;
 	unsigned long long avail = (unsigned long long)sv.f_bavail * sv.f_frsize;
-	unsigned long long need = (unsigned long long)inst + ROOT_KEEP +
+	unsigned long long need = (unsigned long long)inst +
+				  (unsigned long long)root_keep +
 				  (shared ? (unsigned long long)dl : 0);
 	if (need <= avail)
 		return 0;
@@ -7614,9 +8133,9 @@ static void order_build_set(const KpConf *c, const BhIndex *ix,
 
 /*
  * `kdos update install [--dry-run] [--prebuilt | --source]
- *  [--build-deps=prebuilt|source] <port>`: one port, and every package it
- * lacks, into the RUNNING root. Discover's ports helper runs it as root
- * through pkexec.
+ *  [--build-deps=prebuilt|source] [--keep MiB] <port>`: one port, and every
+ * package it lacks, into the RUNNING root. Discover's ports helper runs it
+ * as root through pkexec.
  *
  * THE ROUTE. --prebuilt takes the port and everything it lacks to run from
  * the release binhost `kdos update fetch` keeps in /var/lib/kdos/binhost —
@@ -7652,7 +8171,8 @@ static void order_build_set(const KpConf *c, const BhIndex *ix,
  * package goes in through `kpkg binhost` under KPKG_REQUIRE_SIG with the
  * keyring copied into the cache. The bytes to download are measured against
  * the free space where the cache is before the first one, and an install
- * they would not fit is refused, dry run included, naming both. Each package
+ * they would not fit is refused, dry run included, naming both; so is one
+ * the root has no room for with root_keep (--keep) left over. Each package
  * records its route in the origin
  * file as it is installed, so an install stopped half way keeps what
  * finished; the port joins the world set only after everything installed.
@@ -7768,6 +8288,12 @@ static void install_index_advice(const KpConf *c, int refused,
  * closure, as order_runtime routes each one, less what is installed and
  * what the index does not hold, against root_room(). 0 when it fits or
  * nothing is sized, -1 with the reason in `why`.
+ *
+ * Each package is matched under the build's recorded environment
+ * (build_env_for), as its member's own install matches it; with no record,
+ * under this process's. Matched under the installer's or a terminal's
+ * environment while a record exists, no stanza matches, nothing is counted
+ * and every group fits.
  */
 static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 		      const char *root, char *why, size_t cap)
@@ -7776,6 +8302,7 @@ static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 	long long inst = 0, dl = 0;
 	int r;
 
+	build_env_for(NULL);
 	kp_resolve(c, gr->ports, gr->n, ord);
 	order_runtime_set(c, ix, gr->ports, gr->n, 0, ord);
 	for (int i = 0; i < ord->n; i++) {
@@ -7801,6 +8328,21 @@ static int group_room(const KpConf *c, const BhIndex *ix, const Group *gr,
 	return r;
 }
 
+/* `--keep`'s word as bytes: a whole number of MiB up to 16 TiB, or -1. */
+static long long keep_parse(const char *s)
+{
+	char *end;
+	long long mb;
+
+	if (!isdigit((unsigned char)s[0]))
+		return -1;
+	errno = 0;
+	mb = strtoll(s, &end, 10);
+	if (errno || *end || mb > (16LL << 20))
+		return -1;
+	return mb << 20;
+}
+
 static int cmd_install(const KpConf *c, int argc, char **argv)
 {
 	int dry = 0, mode = -1, deps = -1, pending = 0, dev = 0, ndev = 0;
@@ -7821,6 +8363,9 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 		else if (!strcmp(argv[i], "--root") && i + 1 < argc &&
 			 argv[i + 1][0] == '/')
 			root = argv[++i];
+		else if (!strcmp(argv[i], "--keep") && i + 1 < argc &&
+			 keep_parse(argv[i + 1]) >= 0)
+			root_keep = keep_parse(argv[++i]);
 		else if (!strcmp(argv[i], "--prebuilt"))
 			mode = ROUTE_PREBUILT;
 		else if (!strcmp(argv[i], "--source"))
@@ -7843,8 +8388,8 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 	    (devdeps && !dev)) {
 		fprintf(stderr, "usage: kdos update install [--dry-run] "
 				"[--prebuilt | --source] "
-				"[--build-deps=prebuilt|source] [--root DIR] "
-				"<port|group>\n"
+				"[--build-deps=prebuilt|source] [--keep MiB] "
+				"[--root DIR] <port|group>\n"
 				"       kdos update install [--dry-run] "
 				"[--prebuilt | --source] --pending\n"
 				"       kdos update install [--dry-run] --dev "
@@ -7965,13 +8510,25 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 			printf("==> %s: %s (%d of %d)\n", gr->id, gr->ports[k],
 			       k + 1, gr->n);
 			fflush(stdout);
+			bh_unreached = 0;
 			int r = cmd_install(c, an, av);
 			if (r > worst)
 				worst = r;
+			/* THE FIRST MEMBER THAT FINDS THE BINHOST GONE ENDS THE
+			 * GROUP: every later member, and the development files,
+			 * download from the same place and would each repeat
+			 * the same failure. */
+			if (r != 0 && bh_unreached) {
+				fprintf(stderr, "kdos update: the binary host "
+						"could not be reached; the rest "
+						"of %s was not tried\n",
+					gr->id);
+				break;
+			}
 		}
 		installing_group = 0;
 		installing_toolchain = 0;
-		if (toolchain) {
+		if (toolchain && !bh_unreached) {
 			int ni = 0;
 			while (kp_facet_implicit[ni])
 				ni++;
@@ -8197,6 +8754,7 @@ static int cmd_install(const KpConf *c, int argc, char **argv)
 			}
 		}
 		printf("total %d %lld %d\n", npre, bytes, nsrc);
+		method_line(mode, npre, nsrc);
 		printf("installed %lld\n", inst);
 		if (!need)
 			printf("%s is already installed\n", name);
@@ -8796,6 +9354,116 @@ static void cache_prune_removed(const RmGraph *g, char **gone)
 }
 
 /*
+ * `kdos update prune [--dry-run]`: the binhost cache's files that this root
+ * no longer reads. The fetch keeps the files the current index names; of
+ * those, this also removes a package (with its signature and any cut
+ * download) that is installed here at the version the index names, a delta
+ * whose package is, and an older package that is only the base of such a
+ * delta. What stays is what an install or an apply here would still read: a
+ * package not installed, or installed at another version. The cost is the
+ * one the fetch's rule exists for: a later release's delta from a removed
+ * package downloads the whole package instead, and `install --dev` downloads
+ * the package again. A file the index does not name goes too. With no index
+ * in place nothing can be told apart, and nothing is removed.
+ *
+ * Needs root but for --dry-run, which lists what would go. 0 done, 1 refused
+ * or locked, 2 usage.
+ */
+static int prune_installed(const KpConf *c, const char *name,
+			   const char *version, const char *release)
+{
+	char iv[64], ir[32];
+	return kp_installed_version(c, name, iv, sizeof(iv), ir,
+				    sizeof(ir)) == 0 &&
+	       !strcmp(iv, version) && !strcmp(ir, release);
+}
+
+static int cmd_prune(const KpConf *c, int argc, char **argv)
+{
+	int dry = 0;
+	for (int i = 0; i < argc; i++) {
+		if (strcmp(argv[i], "--dry-run")) {
+			fprintf(stderr, "usage: kdos update prune "
+					"[--dry-run]\n");
+			return 2;
+		}
+		dry = 1;
+	}
+	if (!dry && geteuid() != 0) {
+		fprintf(stderr, "kdos update prune removes files from %s and "
+				"needs root; --dry-run lists them\n",
+			cache_dir());
+		return 1;
+	}
+	int lock = dry ? -1 : update_lock();
+	if (!dry && lock < 0)
+		return 1;
+	BhIndex ix;
+	char why[256];
+	if (bh_load(&ix, why, sizeof(why)) != 0) {
+		printf("kdos update prune: no binhost index is in place (%s); "
+		       "nothing removed\n", why);
+		if (lock >= 0)
+			close(lock);
+		return 0;
+	}
+	int n = 0, gone = 0;
+	long long bytes = 0;
+	char **names = kb_listdir(cache_dir(), &n);
+	for (int i = 0; names && i < n; i++) {
+		const char *f = names[i];
+		char base[256];
+		if (!strcmp(f, BINHOST_INDEX) || !strcmp(f, BINHOST_SIG) ||
+		    !strcmp(f, "INDEX") || !strcmp(f, "INDEX.sig") ||
+		    !strcmp(f, "ORIGIN") || !strcmp(f, "keys"))
+			continue;
+		char *p = kb_path_join(cache_dir(), f);
+		struct stat st;
+		if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) {
+			free(p);
+			continue;
+		}
+		kb_strlcpy(base, f, sizeof(base));
+		size_t bl = strlen(base);
+		if (bl > 5 && !strcmp(base + bl - 5, ".part"))
+			base[bl -= 5] = 0;
+		if (bl > 4 && !strcmp(base + bl - 4, ".sig"))
+			base[bl - 4] = 0;
+		int named = 0, needed = 0;
+		for (int k = 0; k < ix.n && !needed; k++) {
+			const BhStanza *s = &ix.st[k];
+			if (strcmp(s->file, base) && strcmp(s->from, base))
+				continue;
+			named = 1;
+			needed = !prune_installed(c, s->name, s->version,
+						  s->release);
+		}
+		if (!named || !needed) {
+			if (dry || unlink(p) == 0) {
+				printf("%s %s (%s)\n", dry ? "would remove"
+							   : "removed",
+				       f, kb_human_size((unsigned long long)
+							st.st_size));
+				gone++;
+				bytes += st.st_size;
+			} else {
+				fprintf(stderr, "kdos update prune: %s: %s\n",
+					p, strerror(errno));
+			}
+		}
+		free(p);
+	}
+	kb_strv_free(names);
+	bh_free(&ix);
+	if (lock >= 0)
+		close(lock);
+	printf("==> %d file%s, %s %s\n", gone, gone == 1 ? "" : "s",
+	       kb_human_size((unsigned long long)bytes),
+	       dry ? "would be freed" : "freed");
+	return 0;
+}
+
+/*
  * `kdos update removable [--json]`: each installed world package no
  * installed package depends on, one a line; then, under a `kept, needed by
  * an installed package:` line, each other installed world package as
@@ -8908,13 +9576,13 @@ static int rm_refused(const RmGraph *g, char **origin, char **image,
  * nothing else installed needs (rm_closure), each by `kpkg remove`, which
  * also takes it off the world set and the origin record so the next update
  * does not install it again; then the cached files of every package no
- * longer installed out of the binhost cache (cache_prune_removed). Refused, before anything is touched, for a package
- * that is not installed, one of the system, and one an installed package
- * depends on (`needed by <pkg>`). The dry run says `remove <pkg>` for each
- * package the removal takes and changes nothing. What is taken is decided
- * again under the update lock, so an install that finished in between keeps
- * what it needs. Exit 0 removed (or would be), 1 refused or failed, 2 a
- * usage error.
+ * longer installed out of the binhost cache (cache_prune_removed). Refused,
+ * before anything is touched, for a package that is not installed, one of
+ * the system, and one an installed package depends on (`needed by <pkg>`).
+ * The dry run says `remove <pkg>` for each package the removal takes and
+ * changes nothing. What is taken is decided again under the update lock, so
+ * an install that finished in between keeps what it needs. Exit 0 removed
+ * (or would be), 1 refused or failed, 2 a usage error.
  */
 static int cmd_remove(const KpConf *c, int argc, char **argv)
 {
@@ -9086,9 +9754,11 @@ int kdt_update(int argc, char **argv, int (*theme)(int, char **))
 		return cmd_removable(&c, rest, restv);
 	if (!strcmp(what, "remove"))
 		return cmd_remove(&c, rest, restv);
+	if (!strcmp(what, "prune"))
+		return cmd_prune(&c, rest, restv);
 
 	fprintf(stderr, "usage: kdos update {check|fetch|apply|install|remove|"
-			"removable|groups|notes|theme}\n"
+			"removable|prune|groups|notes|theme}\n"
 			"  check   installed packages older than their "
 			"recipe, which of them the binhost\n"
 			"          holds, and what is offered; --json for a "
@@ -9128,6 +9798,10 @@ int kdt_update(int argc, char **argv, int (*theme)(int, char **))
 			"  removable  the installed ports `remove` takes, and "
 			"those left by removals;\n"
 			"          --json for a program\n"
+			"  prune   the binhost cache's packages this root has "
+			"installed, and what\n"
+			"          the index no longer names; --dry-run lists "
+			"them\n"
 			"  groups  every group of ports, installed or not, "
 			"and its download; --json\n"
 			"  notes   the release notes of the slot this boot "

@@ -52,3 +52,4 @@ futuresql
 libqaccessibilityclient
 kdsoap
 kdsoap-ws-discovery-client
+dragon-media-backend

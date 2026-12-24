@@ -8,8 +8,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/fix-neqn-wrapper.patch"
-
 ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib \
 	--disable-rpath \
 	--without-x \

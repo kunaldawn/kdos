@@ -29,16 +29,24 @@
  *   kdos-bootctl select [<slot>]       DECIDE and count down (the initramfs);
  *                                      the slot is the menu entry's kdos_slot=
  *   kdos-bootctl mark-good             this boot worked (kdos-sysupdated, once
- *                                      rcS and the session have both said so)
+ *                                      rcS and the session have both said so);
+ *                                      a root's first also runs `loaders`
  *   kdos-bootctl theme <accent>        repaint the boot menu and the text
  *                                      consoles in that scheme
  *   kdos-bootctl theme --print <name>  the theme block, to stdout
- *   kdos-bootctl splash phosphor|modern
+ *   kdos-bootctl splash phosphor|snow|modern
  *                                      the boot splash's motion, as
  *                                      kdos.splash= on every KDOS entry
+ *   kdos-bootctl loaders [--print] [<limine.conf>]
+ *                                      an entry for each other system's EFI
+ *                                      loader on any ESP (loaders.c)
  *   kdos-bootctl palette [<name>]      that scheme's setvtrgb table, to
  *                                      stdout — the default scheme's is what
  *                                      `fs/etc/vtrgb` has to be
+ *   kdos-bootctl settle <root>         the new default in place of every
+ *                                      /etc file of that root an earlier
+ *                                      release shipped and nobody edited
+ *                                      (the initramfs; image.c)
  *
  * The shape is RAUC's state machine and none of its dependencies: a file with
  * `active`, `try` and `attempts` in it, one decision, and one place that
@@ -568,8 +576,9 @@ static int limine_restamp(const char *path, const KcolScheme *sc)
 
 	/* The ESP is FAT and has no journal, so this is the same temp, fsync,
 	 * rename and settle the boot state gets: a zero-length limine.conf is
-	 * a machine that shows no menu. */
-	int rc = esp_write(path, out.p);
+	 * a machine that shows no menu. A menu that already carries the accent
+	 * is not written at all. */
+	int rc = esp_write_if_changed(path, out.p);
 	kb_buf_free(&out);
 	return rc;
 }
@@ -614,9 +623,9 @@ static int cmd_theme(int argc, char **argv)
 	 * accent is a boot that changes colour halfway through.
 	 *
 	 * BEFORE THE ESP TEST AND NOT AFTER IT. The live medium has no
-	 * writable limine.conf and returns success below; the console there
-	 * is as retintable as anywhere else, and a return placed first would
-	 * make `kdos theme` a no-op on the ISO.
+	 * writable limine.conf and returns below; the console there is as
+	 * retintable as anywhere else, and a return placed first would leave
+	 * it in the old accent on the ISO.
 	 */
 	{
 		char vt[512];
@@ -635,16 +644,17 @@ static int cmd_theme(int argc, char **argv)
 	}
 
 	/*
-	 * A MACHINE WITH NO WRITABLE ESP IS NOT A FAILURE. The live medium is
-	 * read-only and a machine installed without one has no limine.conf at
-	 * all; refusing here would make `kdos theme` fail on the ISO, where
-	 * every other surface retints perfectly. Reported and exit 0.
+	 * NO limine.conf IS AN UNCHANGED MENU: 1, with one line on stderr, the
+	 * way `splash` answers. The live medium has none to write and a machine
+	 * may have no ESP. kdos-powerd reads the status alone, and turns 1 into
+	 * an `ok` that says "boot menu unchanged", so `kdos theme` still
+	 * succeeds there; a 0 here would be a menu it reports as retinted.
 	 */
 	const char *path = limine_path();
 	if (!kb_path_exists(path)) {
-		printf("no bootloader configuration at %s — boot menu "
-		       "unchanged\n", path);
-		return 0;
+		fprintf(stderr, "bootctl: no bootloader configuration at %s — "
+			"boot menu unchanged\n", path);
+		return 1;
 	}
 	if (limine_restamp(path, sc) != 0) {
 		fprintf(stderr, "bootctl: cannot rewrite %s: %s\n", path,
@@ -1125,12 +1135,15 @@ static int write_if_changed(const char *path, const char *text)
 /*
  * `kdos.splash=<motion>` on the command line of every /KDOS entry of one
  * limine.conf: dropped wherever it stands, then added at the end of the line
- * for `phosphor`; Modern is its absence. kdos-splash reads the LAST such word
- * of /proc/cmdline, so one per line keeps the file and the boot in step.
+ * for `phosphor` or `snow`; Modern is its absence. A word Limine passes on
+ * untouched, so a 12.9.0 menu parses it like any other, and a splash that
+ * does not know `snow` (an older slot's) draws Modern. kdos-splash reads the
+ * LAST such word of /proc/cmdline, so one per line keeps the file and the
+ * boot in step.
  * menu_template carries the word into every regenerated entry, which is what
  * keeps it across `try`, `deploy` and the slot entries.
  */
-static int splash_rewrite(const char *path, int phosphor)
+static int splash_rewrite(const char *path, const char *motion)
 {
 	char *data = kb_read_all(path, NULL);
 	const char *cur = data;
@@ -1167,8 +1180,10 @@ static int splash_rewrite(const char *path, int phosphor)
 			kb_buf_str(&out, " ");
 			kb_buf_add(&out, w, wn);
 		}
-		if (phosphor)
-			kb_buf_str(&out, " kdos.splash=phosphor");
+		if (motion) {
+			kb_buf_str(&out, " kdos.splash=");
+			kb_buf_str(&out, motion);
+		}
 		if (l.full > l.n)
 			kb_buf_str(&out, "\n");
 	}
@@ -1180,7 +1195,7 @@ static int splash_rewrite(const char *path, int phosphor)
 }
 
 /*
- * `kdos-bootctl splash phosphor|modern`: the boot splash's motion, machine
+ * `kdos-bootctl splash phosphor|snow|modern`: the boot splash's motion, machine
  * wide, because the splash runs before any user exists. The ESP's menu and a
  * pending trial's copy beside the trial binary both carry it, or a trial boot
  * would play the other motion. 1 with one line on stderr when the menu cannot
@@ -1190,10 +1205,12 @@ static int splash_rewrite(const char *path, int phosphor)
 static int cmd_splash(int argc, char **argv)
 {
 	const char *m = argc > 2 ? argv[2] : "";
-	int phosphor = !strcmp(m, "phosphor");
+	const char *word = !strcmp(m, "phosphor") || !strcmp(m, "snow") ? m
+			   : NULL;
 
-	if (!phosphor && strcmp(m, "modern")) {
-		fprintf(stderr, "usage: kdos-bootctl splash phosphor|modern\n");
+	if (!word && strcmp(m, "modern")) {
+		fprintf(stderr, "usage: kdos-bootctl splash "
+				"phosphor|snow|modern\n");
 		return 2;
 	}
 	const char *path = limine_path();
@@ -1202,7 +1219,7 @@ static int cmd_splash(int argc, char **argv)
 			"the boot splash is unchanged\n", path);
 		return 1;
 	}
-	if (splash_rewrite(path, phosphor) != 0) {
+	if (splash_rewrite(path, word) != 0) {
 		fprintf(stderr, "bootctl: cannot rewrite %s: %s\n", path,
 			strerror(errno));
 		return 1;
@@ -1214,14 +1231,152 @@ static int cmd_splash(int argc, char **argv)
 		*slash = 0;
 		snprintf(trial, sizeof(trial), "%s/" TRIAL_DIR "/limine.conf",
 			 dir);
-		if (kb_path_exists(trial) && splash_rewrite(trial, phosphor)) {
+		if (kb_path_exists(trial) && splash_rewrite(trial, word)) {
 			fprintf(stderr, "bootctl: cannot rewrite %s: %s\n",
 				trial, strerror(errno));
 			return 1;
 		}
 	}
-	printf("boot splash is now %s\n", phosphor ? "phosphor" : "modern");
+	printf("boot splash is now %s\n", word ? word : "modern");
 	return 0;
+}
+
+/* The ESP a limine.conf is on: the directory that holds it. */
+static void esp_of(const char *path, char *esp, size_t n)
+{
+	kb_strlcpy(esp, path, n);
+	char *slash = strrchr(esp, '/');
+	if (slash == esp)
+		esp[1] = 0;
+	else if (slash)
+		*slash = 0;
+	else
+		kb_strlcpy(esp, ".", n);
+}
+
+/* The other systems' entries merged into the limine.conf at `path`, the
+ * file written only when that changed it; *n is how many entries there are.
+ * 0 done, -1 the file cannot be read, -2 it cannot be written. */
+static int loaders_sync(const char *path, int *n, int *changed)
+{
+	char esp[PATH_MAX];
+	KbBuf block = {0}, out = {0};
+
+	esp_of(path, esp, sizeof(esp));
+	*n = kdt_loaders_block(esp, &block);
+	*changed = 0;
+	char *conf = kb_read_all(path, NULL);
+	if (!conf) {
+		kb_buf_free(&block);
+		return -1;
+	}
+	kdt_loaders_merge(conf, block.p, &out);
+	*changed = strcmp(out.p, conf) != 0;
+	int rc = *changed && esp_write(path, out.p) != 0 ? -2 : 0;
+	kb_buf_free(&out);
+	kb_buf_free(&block);
+	free(conf);
+	return rc;
+}
+
+/*
+ * THE OTHER SYSTEMS' ENTRIES (loaders.c), into the limine.conf named, else
+ * the one at the root of the ESP. The ESP searched first is the directory
+ * that file is in, so the installer names the target's own. Nothing is
+ * written when nothing changed; --print writes only the block, to stdout.
+ * The A/B rewrite above leaves these entries where this puts them.
+ */
+static int cmd_loaders(int argc, char **argv)
+{
+	int print = 0, n = 0, changed = 0;
+	const char *path = NULL;
+
+	for (int i = 2; i < argc; i++) {
+		if (!strcmp(argv[i], "--print"))
+			print = 1;
+		else if (!path && argv[i][0] != '-')
+			path = argv[i];
+		else {
+			fprintf(stderr, "usage: kdos-bootctl loaders [--print] "
+					"[<limine.conf>]\n");
+			return 2;
+		}
+	}
+	if (!path)
+		path = limine_path();
+	if (print) {
+		char esp[PATH_MAX];
+		KbBuf block = {0};
+
+		esp_of(path, esp, sizeof(esp));
+		kdt_loaders_block(esp, &block);
+		fputs(block.p, stdout);
+		kb_buf_free(&block);
+		return 0;
+	}
+	int rc = loaders_sync(path, &n, &changed);
+	if (rc != 0) {
+		fprintf(stderr, "bootctl: cannot %s %s\n",
+			rc == -1 ? "read" : "write", path);
+		return 1;
+	}
+	printf("%d other system%s in the boot menu\n", n, n == 1 ? "" : "s");
+	return 0;
+}
+
+/*
+ * THE OTHER SYSTEMS' ENTRIES, SEARCHED ONCE PER ROOT, at the first boot of it
+ * that mark-good confirms. kinstall writes them at an install, and that
+ * root's own search finds the same set again; a root that came another way
+ * gets them only here: a slot an update applied, and a machine installed
+ * from v0.2, whose installer had no search and whose update client, frozen,
+ * never runs one. The menu is the one menu_sync keeps, the limine.conf beside
+ * the boot state's ESP. The record is a file of the root's own, LOADERS_MARK
+ * under the running root, holding the search's line; no update carries it
+ * into a new slot, so each newly applied slot searches once. It is written
+ * only after a search that read the menu, so a boot whose ESP was not
+ * mounted searches at the next one.
+ *
+ * Never on the live medium, whose menu is the ISO's own, nor where that menu
+ * is missing, since the search mounts the other ESPs read-only and a machine
+ * with no menu has nothing for it to go into. Against a fixture boot state
+ * it searches only with KDOS_SYSROOT, a root to record in, and
+ * KDOS_BOOTCTL_ESPS, the other ESPs, set: a test never mounts this
+ * machine's partitions. On a machine with no other system the merge changes
+ * nothing, and nothing is written to the ESP.
+ */
+#define LOADERS_MARK "var/lib/kdos/loaders-searched"
+
+static void loaders_once(void)
+{
+	const char *root = sysroot(), *s = getenv("KDOS_BOOTSTATE");
+	char esp[1024], conf[PATH_MAX], mark[PATH_MAX], line[64];
+	struct stat st;
+	int n = 0, changed = 0;
+
+	if (!root || (s && *s && strcmp(s, BOOTSTATE_DEFAULT) &&
+		      !getenv("KDOS_BOOTCTL_ESPS")))
+		return;
+	if (kdt_root_is_live() || esp_root(esp, sizeof(esp)) != 0)
+		return;
+	menu_path(esp, conf, sizeof(conf));
+	if (stat(conf, &st) != 0 || !S_ISREG(st.st_mode))
+		return;
+	snprintf(mark, sizeof(mark), "%s%s" LOADERS_MARK, root,
+		 root[0] && root[strlen(root) - 1] == '/' ? "" : "/");
+	if (kb_path_exists(mark))
+		return;
+	int rc = loaders_sync(conf, &n, &changed);
+	if (rc == -2)
+		fprintf(stderr, "bootctl: cannot write %s\n", conf);
+	if (rc != 0)
+		return;
+	snprintf(line, sizeof(line), "%d other system%s in the boot menu\n", n,
+		 n == 1 ? "" : "s");
+	if (changed)
+		fputs(line, stdout);
+	if (kb_write_file(mark, line) != 0)
+		fprintf(stderr, "bootctl: cannot write %s\n", mark);
 }
 
 static int ident_from_esp(const char *esp, int i, SlotIdent *id);
@@ -1480,6 +1635,58 @@ done:
 		return -1;
 	}
 	return esp_settle(dst);
+}
+
+/* Up to `n` bytes of `fd` into `buf`, short only at the end of the file;
+ * -1 on a read error. */
+static ssize_t read_fill(int fd, char *buf, size_t n)
+{
+	size_t got = 0;
+
+	while (got < n) {
+		ssize_t r = read(fd, buf + got, n - got);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r < 0)
+			return -1;
+		if (r == 0)
+			break;
+		got += (size_t)r;
+	}
+	return (ssize_t)got;
+}
+
+/* 1 when `dst` exists and holds the bytes of `src` exactly. Anything that
+ * cannot be read counts as different, so the caller copies. */
+static int same_bytes(const char *src, const char *dst)
+{
+	char a[1 << 16], b[1 << 16];
+	struct stat sa, sb;
+	int fa, fb, same = 0;
+	ssize_t ra, rb;
+
+	if (stat(src, &sa) != 0 || stat(dst, &sb) != 0 ||
+	    sa.st_size != sb.st_size)
+		return 0;
+	fa = open(src, O_RDONLY | O_CLOEXEC);
+	fb = fa < 0 ? -1 : open(dst, O_RDONLY | O_CLOEXEC);
+	if (fa < 0 || fb < 0)
+		goto out;
+	for (;;) {
+		ra = read_fill(fa, a, sizeof(a));
+		rb = read_fill(fb, b, sizeof(b));
+		if (ra < 0 || ra != rb || memcmp(a, b, (size_t)ra) != 0)
+			goto out;
+		if (ra == 0)
+			break;
+	}
+	same = 1;
+out:
+	if (fa >= 0)
+		close(fa);
+	if (fb >= 0)
+		close(fb);
+	return same;
 }
 
 /* The source the mount table names for the filesystem mounted at `path`, the
@@ -1775,15 +1982,14 @@ static int ident_write_esp(const char *esp, int i, const SlotIdent *id)
 	KbBuf b = {0};
 
 	release_path(esp, i, p, sizeof(p));
+	kb_buf_printf(&b, KB_SLOT_RELEASE_HEAD, slot_name(i));
 	kb_buf_printf(&b,
-		      "# What slot %s holds. Written by kdos-bootctl deploy from\n"
-		      "# that root's /etc/kdos-release.\n"
 		      "VERSION=\"%s\"\n"
 		      "BUILD_ID=\"%s\"\n"
 		      "BUILD_DATE=\"%s\"\n"
 		      "TREE=\"%s\"\n"
 		      "TREE_TIME=\"%lld\"\n",
-		      slot_name(i), id->version, id->build, id->date, id->tree,
+		      id->version, id->build, id->date, id->tree,
 		      id->tree_time);
 	int rc = esp_write_if_changed(p, b.p);
 	kb_buf_free(&b);
@@ -1881,7 +2087,10 @@ static void slot_title(int i, const SlotIdent *id, char *out, size_t n)
  *
  * The initramfs goes first and the kernel last, so the directory never holds
  * a new kernel beside an initramfs that lacks its modules; then the menu is
- * regenerated, which is what makes the directory bootable at all.
+ * regenerated, which is what makes the directory bootable at all. A file the
+ * directory already holds byte for byte is not written again: the ESP is FAT
+ * and both together are tens of megabytes. When neither is written the line
+ * says the slot "already boots" its kernel.
  *
  * A machine with no boot state has one root and no slots; its kernel goes
  * where the menu's first /KDOS entry boots it from.
@@ -1956,9 +2165,15 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 	 * entries and the FAT itself. Refused before a byte is written: an
 	 * ESP that fills halfway through leaves a .new behind and the slot on
 	 * its old kernel, which is the outcome, but not a way to learn it. */
+	char rd_dst[PATH_MAX], k_dst[PATH_MAX];
+	snprintf(rd_dst, sizeof(rd_dst), "%s/initramfs.cpio.gz", dir);
+	snprintf(k_dst, sizeof(k_dst), "%s/vmlinuz", dir);
+	int rd_same = same_bytes(rd, rd_dst), k_same = same_bytes(kern, k_dst);
+
 	struct statvfs vf;
-	unsigned long long need = (unsigned long long)ks.st_size +
-				  (unsigned long long)is.st_size + (1ULL << 20);
+	unsigned long long need = (k_same ? 0 : (unsigned long long)ks.st_size) +
+				  (rd_same ? 0 : (unsigned long long)is.st_size) +
+				  (1ULL << 20);
 	if (statvfs(dir, &vf) == 0) {
 		unsigned long long avail =
 			(unsigned long long)vf.f_bavail * vf.f_frsize;
@@ -1971,16 +2186,13 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 		}
 	}
 
-	char dst[PATH_MAX];
-	snprintf(dst, sizeof(dst), "%s/initramfs.cpio.gz", dir);
-	if (copy_atomic(rd, dst) != 0) {
-		fprintf(stderr, "bootctl: cannot write %s: %s\n", dst,
+	if (!rd_same && copy_atomic(rd, rd_dst) != 0) {
+		fprintf(stderr, "bootctl: cannot write %s: %s\n", rd_dst,
 			strerror(errno));
 		return 1;
 	}
-	snprintf(dst, sizeof(dst), "%s/vmlinuz", dir);
-	if (copy_atomic(kern, dst) != 0) {
-		fprintf(stderr, "bootctl: cannot write %s: %s\n", dst,
+	if (!k_same && copy_atomic(kern, k_dst) != 0) {
+		fprintf(stderr, "bootctl: cannot write %s: %s\n", k_dst,
 			strerror(errno));
 		return 1;
 	}
@@ -2005,11 +2217,12 @@ static int cmd_deploy(BootState *st, int have, int argc, char **argv)
 		return 1;
 	}
 
+	const char *already = rd_same && k_same ? "already " : "";
 	if (have)
-		printf("slot %s boots %s from EFI/kdos/%s\n", slot_name(i),
-		       kver[0] ? kver : "its kernel", slot_name(i));
+		printf("slot %s %sboots %s from EFI/kdos/%s\n", slot_name(i),
+		       already, kver[0] ? kver : "its kernel", slot_name(i));
 	else
-		printf("this machine boots %s from %s\n",
+		printf("this machine %sboots %s from %s\n", already,
 		       kver[0] ? kver : "its kernel", dir + strlen(esp) + 1);
 	return 0;
 }
@@ -3325,7 +3538,7 @@ static int cmdline_bootstate(void)
  * only). Confirming earlier would confirm a system that has not yet failed
  * rather than one that has succeeded.
  */
-static int cmd_mark_good(BootState *st, int have)
+static int mark_good(BootState *st, int have, int *confirmed)
 {
 	/* No state is nothing to confirm, unless the kernel was told where
 	 * the state is: then it was there for the initramfs and is not here
@@ -3337,6 +3550,7 @@ static int cmd_mark_good(BootState *st, int have)
 			state_path());
 		return 1;
 	}
+	*confirmed = 1;
 	if (!have)
 		return 0;	/* nothing to confirm is not a failure */
 	/*
@@ -3352,6 +3566,7 @@ static int cmd_mark_good(BootState *st, int have)
 	    !strcmp(now, st->armed)) {
 		printf("slot %s is armed for the next boot; nothing in this "
 		       "boot to confirm\n", slot_name(st->trying));
+		*confirmed = 0;
 		return 0;
 	}
 	/* Every boot that gets here has had its BootNext, so the option that
@@ -3406,6 +3621,19 @@ static int cmd_mark_good(BootState *st, int have)
 	return 0;
 }
 
+/* A boot this confirms, with a boot state or with none, is also the one
+ * that searches for the other systems' loaders if its root never has
+ * (loaders_once); a boot that only armed a trial confirms nothing. */
+static int cmd_mark_good(BootState *st, int have)
+{
+	int confirmed = 0;
+	int rc = mark_good(st, have, &confirmed);
+
+	if (rc == 0 && confirmed)
+		loaders_once();
+	return rc;
+}
+
 static int bootctl_run(int argc, char **argv);
 
 /*
@@ -3420,6 +3648,15 @@ int bootctl_main(int argc, char **argv)
 					       "mark-good", "set-slot", "deploy",
 					       "unfill", NULL };
 	const char *cmd = argc > 1 ? argv[1] : "status";
+	/* A root's own files, before its init reads them: no boot state is
+	 * read or written. */
+	if (!strcmp(cmd, "settle")) {
+		if (argc != 3) {
+			fprintf(stderr, "usage: kdos-bootctl settle <root>\n");
+			return 2;
+		}
+		return kdt_image_settle_cmd(argv[2]);
+	}
 	int rc = bootctl_run(argc, argv);
 
 	for (int i = 0; touches[i]; i++)
@@ -3459,6 +3696,8 @@ static int bootctl_run(int argc, char **argv)
 		return cmd_theme(argc, argv);
 	if (!strcmp(cmd, "splash"))
 		return cmd_splash(argc, argv);
+	if (!strcmp(cmd, "loaders"))
+		return cmd_loaders(argc, argv);
 	/*
 	 * THE CONSOLE PALETTE ON ITS OWN, WRITTEN NOWHERE. `fs/etc/vtrgb` is
 	 * generated and committed, so the tree carries a second copy of the
@@ -3775,8 +4014,10 @@ static int bootctl_run(int argc, char **argv)
 		"                     try <a|b> [n]|\n"
 		"                     unfill <a|b>|\n"
 		"                     deploy <root> [<a|b>]|\n"
+		"                     settle <root>|\n"
 		"                     palette [<accent>]|\n"
-		"                     splash phosphor|modern|\n"
+		"                     splash phosphor|snow|modern|\n"
+		"                     loaders [--print] [<limine.conf>]|\n"
 		"                     theme [--print] <accent>}\n");
 	return 2;
 }

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = nco
-version     = 5.4.0
+version     = 5.4.2
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/nco/nco/archive/refs/tags/$version.tar.gz
-sha256      = c6e03cacbde7eae908eabfe65b2c1edc7b1754e07597b8f7fe2fc894f21b2dca  nco-5.4.0.tar.gz
+sha256      = 082a483ec08a8afe91a645cc2fcabae01c2070ae0cec9218c4ad43760dae4e5c  nco-5.4.2.tar.gz
 description = Subset, regrid and do arithmetic on gridded data without loading it
 homepage    = https://nco.sourceforge.net/
 license     = BSD-3-Clause

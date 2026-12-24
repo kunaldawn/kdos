@@ -1,9 +1,10 @@
 #!/bin/bash
 # kdos-sysupdated on a bus of its own, against fixture slots.
 #
-#   drive.sh OUT DAEMON CLIENT POLKITSTUB KDOS-TOOLS
+#   drive.sh OUT DAEMON CLIENT POLKITSTUB KDOS-TOOLS CLOCKSTEP
 #
-# Run by testing/selftest.sh, which builds the four binaries; runnable alone
+# Run by testing/selftest.sh, which builds the four binaries and the
+# clockstep.so preload that steps the daemon's wall clock; runnable alone
 # with the same arguments. The daemon serves a private session bus with
 # --session and keeps every file under OUT/root (--root), as Discover finds
 # it with DISCOVER_TEST_SYSUPDATE=1. `kdos` is the stub beside this script;
@@ -13,10 +14,12 @@
 # replies it acts on (sysupclient), the API Discover's proxies are generated
 # from (apidiff.py against the vendored XML), the polkit action each method
 # names and whether it lets the agent ask, the AppStream file, the two-mark
-# bless and the greeter's mark. Prints `FAIL` lines and exits 1 on the first
+# bless and the greeter's mark, also with the wall clock stepped back while
+# the greeter's minute runs. Prints `FAIL` lines and exits 1 on the first
 # failed group.
 set -u
-O=$1 DAEMON=$2 CLIENT=$3 PKSTUB=$4 KTOOLS=$5
+O=$1 DAEMON=$2 CLIENT=$3 PKSTUB=$4 KTOOLS=$5 CLOCKSTEP=$6
+DAEMON_ENV=()
 HERE=$(cd "$(dirname "$0")" && pwd)
 VENDORED=$HERE/../../../src/daemons/kdos-sysupdated/tests/org.freedesktop.sysupdate1.xml
 SLOTS_XML=$HERE/../../../src/desktop/kcm-kdos-system/io.kdos.Slots1.xml
@@ -30,6 +33,9 @@ cp "$HERE/kdos" "$BIN/kdos"
 chmod +x "$BIN/kdos"
 ln -s "$KTOOLS" "$BIN/kdos-bootctl"
 
+# A refusal's text on busctl's stderr, also as root where /dev/kmsg is
+# writable and would otherwise take it.
+export SYSTEMD_LOG_TARGET=console
 export SU_FIX=$F SU_ROOT=$R SU_ESP=$E
 export PATH="$BIN:$PATH"
 export KDOS_BOOTSTATE=$E/EFI/kdos/bootstate
@@ -99,7 +105,7 @@ wait_for() {   # <seconds> <command...>
     return 1
 }
 start_daemon() {   # extra arguments; a later option overrides an earlier one
-    "$DAEMON" --session --root "$R" --proc "$F/proc" --bless-after 2 \
+    env "${DAEMON_ENV[@]}" "$DAEMON" --session --root "$R" --proc "$F/proc" --bless-after 2 \
         --tick 1 --refresh-after 0 "$@" >> "$F/daemon.log" 2>&1 &
     DPID=$!
     owner org.freedesktop.sysupdate1 && owner io.kdos.Slots1 ||
@@ -260,7 +266,7 @@ dbus-send --session --print-reply=literal --dest=org.freedesktop.sysupdate1 \
     org.freedesktop.DBus.Introspectable.Introspect > "$F/job.xml"
 python3 -I "$HERE/apidiff.py" "$VENDORED" "$F/manager.xml" "$F/target.xml" \
     "$F/job.xml" > "$F/apidiff.txt" 2>&1 ||
-    { echo "  FAIL  the served API differs from Discover 6.8.2's:"; sed 's/^/          /' "$F/apidiff.txt"; fail=1; }
+    { echo "  FAIL  the served API differs from Discover 6.8.4's:"; sed 's/^/          /' "$F/apidiff.txt"; fail=1; }
 # io.kdos.Slots1 against the System Versions page's contract, where that
 # page is in the tree.
 if [ -f "$SLOTS_XML" ]; then
@@ -418,6 +424,23 @@ wait_for 8 test -e "$R/run/kdos/bless/graphical" ||
 wait_for 5 test -e "$R/run/kdos/bless/confirmed" ||
     { echo "  FAIL  the greeter's mark did not confirm the boot"; fail=1; }
 stop_daemon
+# The wall clock steps back 5.5 hours once the greeter is up, as chrony steps
+# a machine whose hardware clock keeps local time east of UTC: the minute is
+# timed on the boot clock and still ends.
+rm -f "$R/run/kdos/bless/"*
+echo 0 > "$F/clockstep"
+DAEMON_ENV=(LD_PRELOAD="$CLOCKSTEP" SU_CLOCKSTEP="$F/clockstep"
+            ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0")
+: > "$R/run/kdos/bless/userspace"
+start_daemon
+sleep 1.5
+echo 19800 > "$F/clockstep"
+wait_for 8 test -e "$R/run/kdos/bless/graphical" ||
+    { echo "  FAIL  a clock stepped back held the greeter's mark off"; cat "$F/daemon.log"; fail=1; }
+wait_for 5 test -e "$R/run/kdos/bless/confirmed" ||
+    { echo "  FAIL  a clock stepped back held the confirmation off"; fail=1; }
+stop_daemon
+DAEMON_ENV=()
 # Autologin configured: the session confirms, the greeter does not.
 rm -f "$R/run/kdos/bless/"*
 printf '[Autologin]\nUser=kdos\nSession=plasma\n' > "$R/etc/sddm.conf.d/kde_settings.conf"
@@ -438,9 +461,21 @@ sleep 4
 [ -e "$R/run/kdos/bless/graphical" ] &&
     { echo "  FAIL  the greeter confirmed a boot whose session had come and gone"; fail=1; }
 stop_daemon
+# A console login, on a text or serial terminal, is not that session: the
+# greeter still confirms the boot. elogind keeps a FIFO, <id>.ref, beside each
+# session file; the scan passes it by, and a daemon that waited on it for a
+# writer would answer nothing on the bus again.
+rm -f "$R/run/kdos/bless/"* "$R/run/systemd/sessions/2"
+printf 'UID=0\nUSER=root\nCLASS=user\nTYPE=tty\nTTY=ttyS0\n' > "$R/run/systemd/sessions/3"
+mkfifo "$R/run/systemd/sessions/3.ref"
+: > "$R/run/kdos/bless/userspace"
+start_daemon
+wait_for 8 test -e "$R/run/kdos/bless/graphical" ||
+    { echo "  FAIL  a console login stopped the greeter confirming the boot"; cat "$F/daemon.log"; fail=1; }
+stop_daemon
 rm -rf "$R/run/systemd/sessions"
 [ "$fail" = 0 ] || exit 1
-echo "  the greeter earns the mark after its minute, unless the machine logs in or a session existed"
+echo "  the greeter earns the mark after its minute, a clock stepped back included, unless the machine logs in or a graphical session existed"
 
 # ── a document another state of this root wrote ────────────────────────────
 # The first boot of a slot reads the document the slot's system wrote before
@@ -501,6 +536,19 @@ want "$F/calls" "update check --fetch --out $R/var/lib/kdos/update.json"
 grep -q '^fetch ok ' "$R/var/lib/kdos/update.state" ||
     { echo "  FAIL  a CheckNew after a no-network fetch inside the hour did not fetch"; fail=1; }
 stop_daemon
+# A fetch recorded ahead of the wall clock, before a step back, is not one
+# inside the hour.
+{ grep -v '^fetch ' "$R/var/lib/kdos/update.state"
+  printf 'fetch ok %s tree current\n' "$(( $(date +%s) + 19800 ))"; } > "$F/state.new"
+mv "$F/state.new" "$R/var/lib/kdos/update.state"
+: > "$F/calls"
+start_daemon --refresh-after 3600
+bc call org.freedesktop.sysupdate1 /org/freedesktop/sysupdate1/target/host \
+    org.freedesktop.sysupdate1.Target CheckNew > "$F/fetch.txt"
+want "$F/fetch.txt" 's "0.2.17"'
+grep -q -- '--fetch' "$F/calls" ||
+    { echo "  FAIL  a fetch recorded ahead of the clock held CheckNew off"; fail=1; }
+stop_daemon
 # A fetch the server answered with a refusal (a published tree older than
 # this machine's) holds the next CheckNew for the hour like an ok one.
 { grep -v '^fetch ' "$R/var/lib/kdos/update.state"
@@ -515,7 +563,7 @@ grep -q -- '--fetch' "$F/calls" &&
 stop_daemon
 rm -f "$F/next.json"
 [ "$fail" = 0 ] || exit 1
-echo "  a fetch that found no network does not hold the next CheckNew for the hour; a refused one does"
+echo "  a fetch that found no network or lies ahead of the clock does not hold the next CheckNew for the hour; a refused one does"
 
 # ── a trial boot: the slot an update would fill is the way back ────────────
 # Slot b is armed; booting it makes this boot its trial. Nothing is offered
@@ -696,4 +744,49 @@ want_re "$F/unfilled.txt" '"id" s "a" .* "incomplete" b false .* "id" s "b"'
 stop_daemon
 [ "$fail" = 0 ] || exit 1
 echo "  an unfilled slot is incomplete and not bootable"
+
+# ── a kdos-bootctl that never returns ──────────────────────────────────────
+# A waited-for run is killed at --sync-limit and reported: the bus answers
+# again, the boot stays unconfirmed, and a method whose run was killed is
+# refused in words that say so. The stand-in hangs in the subcommand named
+# in $F/hang and is the real one otherwise.
+kdos-bootctl cancel >/dev/null
+mkdir -p "$F/hangbin"
+cat > "$F/hangbin/kdos-bootctl" <<HANG
+#!/bin/sh
+[ "\$1" = "\$(cat "$F/hang" 2>/dev/null)" ] && exec sleep 600
+exec "$BIN/kdos-bootctl" "\$@"
+HANG
+chmod +x "$F/hangbin/kdos-bootctl"
+printf '1:2345:respawn:/sbin/agetty tty1 38400 linux\n' > "$R/etc/inittab"
+rm -f "$R/run/kdos/bless/"*
+: > "$R/run/kdos/bless/userspace"
+echo mark-good > "$F/hang"
+: > "$F/daemon.log"
+DAEMON_ENV=(PATH="$F/hangbin:$PATH")
+start_daemon --sync-limit 2
+_t0=$(date +%s)
+bc --timeout=15 call org.freedesktop.sysupdate1 /org/freedesktop/sysupdate1/target/host \
+    org.freedesktop.sysupdate1.Target GetVersion > "$F/hang.txt" 2>&1
+want_re "$F/hang.txt" '^s "0\.2\.13'
+[ $(( $(date +%s) - _t0 )) -le 6 ] ||
+    { echo "  FAIL  the bus answered $(( $(date +%s) - _t0 )) s after a hung mark-good started"; fail=1; }
+want_re "$F/daemon.log" 'kdos-bootctl mark-good did not finish within 2 seconds: killed'
+test ! -e "$R/run/kdos/bless/confirmed" ||
+    { echo "  FAIL  a mark-good killed at the limit confirmed the boot"; fail=1; }
+! grep -qs "^PPid:[[:space:]]*$DPID\$" /proc/[0-9]*/status ||
+    { echo "  FAIL  the killed mark-good is still running"; fail=1; }
+echo status > "$F/hang"
+bc --timeout=15 call io.kdos.Slots1 /io/kdos/Slots1 io.kdos.Slots1 ListSlots > "$F/hang.txt" 2>&1
+want "$F/hang.txt" 'aa{sv} 0'
+want_re "$F/daemon.log" 'kdos-bootctl status did not finish within 2 seconds: killed'
+echo try > "$F/hang"
+bc --timeout=15 call io.kdos.Slots1 /io/kdos/Slots1 io.kdos.Slots1 Try s b > "$F/hang.txt" 2>&1
+want_re "$F/hang.txt" 'kdos-bootctl try did not finish within 2 seconds'
+stop_daemon
+DAEMON_ENV=()
+rm -f "$F/hang"
+kdos-bootctl cancel >/dev/null
+[ "$fail" = 0 ] || exit 1
+echo "  a kdos-bootctl that never returns is killed at the limit, and the bus answers"
 exit 0

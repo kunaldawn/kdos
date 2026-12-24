@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = open-vm-tools
+version     = 13.1.0
+release     = 1
+_build      = 25218885
+source      = $name-$version.tar.gz::https://github.com/vmware/open-vm-tools/releases/download/stable-$version/$name-$version-$_build.tar.gz
+sha256      = 67a23d505aca77127b081445f758e269b1009e8824cf7f6f2d6efafb0b14d0fd  open-vm-tools-13.1.0.tar.gz
+description = Open VMware Tools — time sync, guest information, shared folders and display resizing for a VMware guest
+homepage    = https://github.com/vmware/open-vm-tools
+license     = LGPL-2.1-only
+depends     = autoconf automake libtool pkgconf rpcsvc-proto glib libtirpc fuse libdrm eudev openssl

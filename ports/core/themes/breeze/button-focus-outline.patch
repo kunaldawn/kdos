@@ -16,6 +16,8 @@ focus alone, and the frame is told when that one is fading out: the
 ring then fades from DecorationFocus to the resting frame instead of
 dropping to Highlight on the first frame of the fade.
 
+To offer upstream: plasma/breeze.
+
 --- a/kstyle/animations/breezeanimations.cpp
 +++ b/kstyle/animations/breezeanimations.cpp
 @@ -112,7 +112,7 @@

@@ -36,9 +36,6 @@ DESTDIR=$PKG cmake --install build
 
 find "$PKG/usr/share/games/supertux2" -name '*.po' -delete
 
-install -d "$PKG/usr/share/icons/hicolor/256x256/apps"
-rsvg-convert -w 256 -h 256 supertux2.svg \
-	-o "$PKG/usr/share/icons/hicolor/256x256/apps/supertux2.png"
 cat > "$PKG/usr/share/applications/supertux2.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

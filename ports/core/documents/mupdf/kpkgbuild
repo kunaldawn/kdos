@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = mupdf
-version     = 1.28.4
+version     = 1.28.7
 release     = 1
 source      = $name-$version.tar.gz::https://mupdf.com/downloads/archive/mupdf-$version-source.tar.gz
-sha256      = 2d97e043a616f96b148657c9c3d81ad71c4bd2052c59a2a3315ad842599340f9  mupdf-1.28.4.tar.gz
+sha256      = 4052527c5064dc15033f8c2d842665afd409be520c9f52945ef703e5dec9d3ea  mupdf-1.28.7.tar.gz
 description = mutool — the PDF the command line can take apart — and the mupdf-gl and mupdf-x11 viewers
 homepage    = https://mupdf.com/
 license     = AGPL-3.0-or-later

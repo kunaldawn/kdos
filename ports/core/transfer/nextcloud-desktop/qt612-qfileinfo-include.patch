@@ -1,0 +1,19 @@
+Subject: Include QFileInfo in asyncimageresponse.cpp
+
+asyncimageresponse.cpp constructs a QFileInfo for the tray's file icons
+and includes no header that defines it. Under Qt 6.12 the Qt headers it
+does include, QFileIconProvider's among them, only declare the class, and
+the file does not compile.
+
+To offer upstream: nextcloud/desktop
+---
+--- a/src/gui/tray/asyncimageresponse.cpp
++++ b/src/gui/tray/asyncimageresponse.cpp
+@@ -6,6 +6,7 @@
+ #include "asyncimageresponse.h"
+ #include "trayimageutils.h"
+ 
++#include <QFileInfo>
+ #include <QIcon>
+ #include <QMimeDatabase>
+ #include <QPainter>

@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = perf
+version     = 7.3.9
+release     = 1
+source      = $name-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/v${version:0:1}.x/linux-$version.tar.xz
+sha256      = 0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae  perf-7.3.9.tar.xz
+description = The kernel's own profiler: sampling, counters, tracepoints and BPF
+homepage    = https://perf.wiki.kernel.org/
+license     = GPL-2.0-only
+group       = linux
+depends     = elfutils zlib slang libtraceevent libbpf capstone numactl zstd xz openssl python3 clang llvm flex bison asciidoctor perl

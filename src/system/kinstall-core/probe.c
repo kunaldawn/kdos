@@ -1499,7 +1499,6 @@ void probe_disks(void)
 
 static unsigned long long walk_kb, walk_appbox_kb;
 static unsigned long long walk_link_bytes, walk_link_appbox_bytes;
-static size_t appbox_len;
 /* Whether the walk is of the live tree, whose live account's home is left
  * on the medium and whose box store is counted apart (walk_entry). */
 static int walk_live;
@@ -1548,9 +1547,22 @@ static int walk_ino_seen(dev_t dev, ino_t ino)
 	walk_ino_n++;
 	return 0;
 }
-static const char appbox_path[] = "/home/kdos/.local/share/containers";
-static const char livehome_path[] = "/home/kdos/";
-static const char batcache_path[] = "/home/kdos/.cache/bat";
+static const char livehome_path[] = "/home/" KI_LIVE_USER "/";
+static const char batcache_path[] = "/home/" KI_LIVE_USER "/.cache/bat";
+
+/* Whether `rel`, a path under the live home, is one of ki_store_paths or
+ * under one. */
+static int store_path(const char *rel)
+{
+	for (int i = 0; ki_store_paths[i]; i++) {
+		size_t n = strlen(ki_store_paths[i]);
+
+		if (!strncmp(rel, ki_store_paths[i], n) &&
+		    (rel[n] == '\0' || rel[n] == '/'))
+			return 1;
+	}
+	return 0;
+}
 
 /* The kind of each entry the copy carries, in rsync's order (KI_ENT_*). */
 static unsigned char *walk_kind;
@@ -1574,11 +1586,12 @@ static void walk_kind_add(unsigned char k)
 static void walk_entry(const char *path, const struct stat *st)
 {
 	unsigned long long kb = (unsigned long long)st->st_blocks / 2;
-	int store = walk_live && !strncmp(path, appbox_path, appbox_len);
+	int home = walk_live && !strncmp(path, livehome_path,
+					 sizeof(livehome_path) - 1);
+	int store = home && store_path(path + sizeof(livehome_path) - 1);
 	int later = 0;
 
-	if (walk_live && !store &&
-	    !strncmp(path, livehome_path, sizeof(livehome_path) - 1) &&
+	if (home && !store &&
 	    strncmp(path, batcache_path, sizeof(batcache_path) - 1))
 		return;
 	walk_kb += kb;
@@ -1684,7 +1697,6 @@ static void walk_tree(const char *root, int live)
 	walk_link_bytes = walk_link_appbox_bytes = 0;
 	walk_nkind = 0;
 	walk_live = live;
-	appbox_len = sizeof(appbox_path) - 1;
 	kb_strlcpy(path, root, sizeof(path));
 	fd = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	if (fd >= 0 && !fstat(fd, &st)) {
@@ -1797,6 +1809,11 @@ static int default_route(const char *root, int v6)
 	}
 	free(data);
 	return found;
+}
+
+int ki_mem_low(void)
+{
+	return ki_sys.mem_kb > 0 && ki_sys.mem_kb < KI_MEM_LOW_KB;
 }
 
 void ki_probe_network(void)
@@ -1957,17 +1974,45 @@ static const char *catalogue_path(void)
 }
 
 /*
- * THE GROUPS, out of the catalogue, with a size estimate per group.
+ * TEXT CUT TO A FIELD ENDS ON A WHOLE CHARACTER. A recipe's description and a
+ * catalogue name are UTF-8 ("GNU Image Manipulation Program — raster image
+ * editor…"), and a cut inside a character leaves a byte that is no UTF-8,
+ * which every JSON dump would then carry to a front end's parser.
+ */
+static void copy_text(char *dst, size_t cap, const char *src)
+{
+	size_t n = strlen(src);
+
+	if (n >= cap) {
+		n = cap - 1;
+		while (n > 0 && ((unsigned char)src[n] & 0xC0) == 0x80)
+			n--;
+	}
+	memcpy(dst, src, n);
+	dst[n] = 0;
+}
+
+/*
+ * THE GROUPS, out of the catalogue, with a size estimate per group and a row
+ * for each member.
  *
  * A group's estimate counts each member ONCE and counts no runtime at all: the
  * shared layers under two GTK applications are stored once on disk, so summing
  * the per-application figures already over-counts, and adding the runtimes
  * would over-count again. It is labelled an estimate everywhere it is shown.
+ *
+ * A member's runtime is the nearest `runtime` row of its chain, shown beside
+ * it as what it comes with; it is never a choice of its own.
  */
 void probe_apps(void)
 {
 	char err[256];
 
+	for (int i = 0; i < ki_ngroup; i++) {
+		free(ki_group[i].apps);
+		ki_group[i].apps = NULL;
+		ki_group[i].napps_rows = 0;
+	}
 	ki_ngroup = 0;
 	ki_apps_present = 0;
 
@@ -1980,109 +2025,283 @@ void probe_apps(void)
 		KiGroup *k = &ki_group[ki_ngroup];
 
 		kb_strlcpy(k->id, g->id, sizeof(k->id));
-		kb_strlcpy(k->desc, g->desc, sizeof(k->desc));
+		copy_text(k->desc, sizeof(k->desc), g->desc);
 		k->napp = 0;
 		k->bytes = 0;
 		k->chosen = 0;
+		k->apps = NULL;
+		k->napps_rows = 0;
 		for (int m = 0; m < g->nmember; m++) {
 			const CatPack *a = cat_find(g->members[m]);
+			const CatPack *chain[CAT_CHAIN_MAX];
+			int nc;
+			KiAppRow *r;
 
 			if (!a)
 				continue;
 			k->napp++;
 			k->bytes += a->bytes;
+			k->apps = kb_realloc(k->apps, (size_t)k->napp *
+							      sizeof(*k->apps));
+			r = &k->apps[k->napp - 1];
+			memset(r, 0, sizeof(*r));
+			kb_strlcpy(r->id, a->id, sizeof(r->id));
+			copy_text(r->name, sizeof(r->name), a->name);
+			r->bytes = a->bytes;
+			nc = cat_chain(a->id, chain);
+			for (int c = nc - 2; c >= 0; c--)
+				if (!strcmp(chain[c]->kind, "runtime")) {
+					kb_strlcpy(r->runtime, chain[c]->id,
+						   sizeof(r->runtime));
+					break;
+				}
 		}
+		k->napps_rows = k->napp;
 		/* A group whose members are all absent from this catalogue is
 		 * not offered: a tick that installs nothing is worse than a
 		 * row that is not there. */
 		if (k->napp)
 			ki_ngroup++;
+		else {
+			free(k->apps);
+			k->apps = NULL;
+		}
 	}
+}
+
+/*
+ * THE APPLICATIONS CHOSEN ON THEIR OWN THAT NO OFFERED GROUP HOLDS. The
+ * catalogue has applications in no group, and an answer file may name one;
+ * it is kept here, with the same row a group's member has, so it is
+ * recorded and counted like one.
+ */
+#define MAX_APP_LOOSE 64
+static KiAppRow app_loose[MAX_APP_LOOSE];
+static int napp_loose;
+
+/* 1 when a group ticked whole holds application `id`. */
+static int app_in_chosen_group(const char *id)
+{
+	for (int i = 0; i < ki_ngroup; i++)
+		if (ki_group[i].chosen)
+			for (int m = 0; m < ki_group[i].napps_rows; m++)
+				if (!strcmp(ki_group[i].apps[m].id, id))
+					return 1;
+	return 0;
+}
+
+/* Calls `fn` once for each application chosen, whole group or alone, in
+ * the order ki_apps_collect() records them. */
+static void apps_each(void (*fn)(const KiAppRow *r, void *arg), void *arg)
+{
+	const KiAppRow *seen[CAT_MAX_PACKS];
+	int nseen = 0;
+
+	/* The groups ticked whole, then the members chosen alone, then the
+	 * applications kept on their own; each id once. */
+	for (int pass = 0; pass < 3; pass++)
+		for (int i = 0; i < (pass < 2 ? ki_ngroup : 1); i++) {
+			const KiAppRow *rows = pass < 2 ? ki_group[i].apps
+							: app_loose;
+			int n = pass < 2 ? ki_group[i].napps_rows : napp_loose;
+
+			if (pass < 2 && ki_group[i].chosen != (pass == 0))
+				continue;
+			for (int m = 0; m < n; m++) {
+				const KiAppRow *r = &rows[m];
+				int dup = 0;
+
+				if (pass == 1 && !r->chosen)
+					continue;
+				for (int k = 0; k < nseen && !dup; k++)
+					dup = !strcmp(seen[k]->id, r->id);
+				if (dup || nseen == CAT_MAX_PACKS)
+					continue;
+				seen[nseen++] = r;
+				fn(r, arg);
+			}
+		}
+}
+
+static void add_bytes(const KiAppRow *r, void *arg)
+{
+	*(unsigned long long *)arg += r->bytes;
 }
 
 unsigned long long ki_apps_bytes(void)
 {
 	unsigned long long n = 0;
 
-	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			n += ki_group[i].bytes;
+	apps_each(add_bytes, &n);
+	return n;
+}
+
+static void count_app(const KiAppRow *r, void *arg)
+{
+	(void)r;
+	(*(int *)arg)++;
+}
+
+int ki_apps_chosen(void)
+{
+	int n = 0;
+
+	apps_each(count_app, &n);
 	return n;
 }
 
 int ki_apps_route(void)
 {
+	return ki_apps_chosen() ? APPS_PENDING : APPS_NONE;
+}
+
+const KiAppRow *ki_app_row(const char *id)
+{
 	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			return APPS_PENDING;
-	return APPS_NONE;
+		for (int m = 0; m < ki_group[i].napps_rows; m++)
+			if (!strcmp(ki_group[i].apps[m].id, id))
+				return &ki_group[i].apps[m];
+	for (int i = 0; i < napp_loose; i++)
+		if (!strcmp(app_loose[i].id, id))
+			return &app_loose[i];
+	return NULL;
+}
+
+/* `word` onto the end of cfg.apps, composed rather than formatted, so the
+ * bound is the one checked: a word that would not fit whole is left off,
+ * never cut. */
+static void apps_add(const char *word)
+{
+	size_t l = strlen(cfg.apps), wl = strlen(word);
+
+	if (l + (l ? 1 : 0) + wl + 1 > sizeof(cfg.apps))
+		return;
+	if (l)
+		cfg.apps[l++] = ' ';
+	memcpy(cfg.apps + l, word, wl + 1);
 }
 
 void ki_apps_collect(void)
 {
-	/* Composed rather than formatted, so the bound is the one checked: a
-	 * group id that would not fit whole is left off, never cut. Nothing
-	 * ticked is the word `none`, because an empty line reads back as the
-	 * default and the default is `essential`. */
+	/* Nothing ticked is the word `none`, so a saved answer file says
+	 * outright that nothing was chosen. */
 	cfg.apps[0] = '\0';
 	for (int i = 0; i < ki_ngroup; i++) {
-		size_t l = strlen(cfg.apps), il = strlen(ki_group[i].id);
-
-		if (!ki_group[i].chosen || l + (l ? 1 : 0) + il + 1 >
-						   sizeof(cfg.apps))
+		if (!ki_group[i].chosen)
 			continue;
-		if (l)
-			cfg.apps[l++] = ' ';
-		memcpy(cfg.apps + l, ki_group[i].id, il + 1);
+		for (int m = 0; m < ki_group[i].napps_rows; m++)
+			for (int j = 0; j < ki_ngroup; j++)
+				for (int k = 0; k < ki_group[j].napps_rows; k++)
+					if (!strcmp(ki_group[j].apps[k].id,
+						    ki_group[i].apps[m].id))
+						ki_group[j].apps[k].chosen = 0;
+		apps_add(ki_group[i].id);
 	}
+	for (int i = 0; i < ki_ngroup; i++)
+		for (int m = 0; m < ki_group[i].napps_rows; m++) {
+			const KiAppRow *r = &ki_group[i].apps[m];
+
+			if (r->chosen && !app_in_chosen_group(r->id) &&
+			    ki_app_row(r->id) == r)
+				apps_add(r->id);
+		}
+	for (int i = 0; i < napp_loose; i++)
+		apps_add(app_loose[i].id);
 	if (!cfg.apps[0])
 		kb_strlcpy(cfg.apps, "none", sizeof(cfg.apps));
+}
+
+/* Ticks application `id` in every group that holds it, or keeps it on its
+ * own when none does; 0 when the catalogue has no application of that id. */
+static int app_pick(const char *id)
+{
+	const CatPack *p = cat_find(id);
+	const CatPack *chain[CAT_CHAIN_MAX];
+	KiAppRow *r;
+	int hit = 0, nc;
+
+	if (!p || (strcmp(p->kind, "app") && strcmp(p->kind, "data")))
+		return 0;
+	for (int i = 0; i < ki_ngroup; i++)
+		for (int m = 0; m < ki_group[i].napps_rows; m++)
+			if (!strcmp(ki_group[i].apps[m].id, id)) {
+				ki_group[i].apps[m].chosen = 1;
+				hit = 1;
+			}
+	if (hit || ki_app_row(id))
+		return 1;
+	if (napp_loose == MAX_APP_LOOSE)
+		return 1;
+	r = &app_loose[napp_loose++];
+	memset(r, 0, sizeof(*r));
+	kb_strlcpy(r->id, p->id, sizeof(r->id));
+	copy_text(r->name, sizeof(r->name), p->name);
+	r->bytes = p->bytes;
+	r->chosen = 1;
+	nc = cat_chain(p->id, chain);
+	for (int c = nc - 2; c >= 0; c--)
+		if (!strcmp(chain[c]->kind, "runtime")) {
+			kb_strlcpy(r->runtime, chain[c]->id, sizeof(r->runtime));
+			break;
+		}
+	return 1;
 }
 
 void ki_apps_enter(void)
 {
 	probe_apps();
+	napp_loose = 0;
 	if (!ki_apps_present)
 		return;
 
 	/*
-	 * THE ANSWER FILE WINS WHERE IT NAMED SOMETHING, and `essential` is
-	 * the default where it did not. An unknown name falls the whole
-	 * selection back to `essential` rather than refusing: this runs before
-	 * the point of no return, and refusing there would leave a machine
-	 * with no operating system on it over one misspelling.
+	 * NOTHING IS TICKED UNLESS SOMEBODY TICKED IT. A boxed application is
+	 * built on the machine after the first login, hundreds of megabytes
+	 * from the network each, and the base image already carries a viewer
+	 * for every common document; a preselected group would queue that
+	 * download for every person who clicks through the page. The answer
+	 * file's ids are ticked where they name a group or an application, and
+	 * an id the catalogue does not have is dropped rather than refused:
+	 * this runs before the point of no return, and refusing there would
+	 * leave a machine with no operating system on it over one misspelling.
+	 * The dropped id is named (ki_answer_note()), as ki_ports_enter() names
+	 * a port, so the person who typed it learns the pick was lost; cfg.apps
+	 * is then rewritten without it, so a later call names it no more.
 	 */
-	if (!cfg.apps[0]) {
-		for (int i = 0; i < ki_ngroup; i++)
-			ki_group[i].chosen = !strcmp(ki_group[i].id,
-						     "essential");
+	if (!cfg.apps[0] || !strcmp(cfg.apps, "none")) {
 		ki_apps_collect();
 		return;
 	}
-	for (int i = 0; i < ki_ngroup; i++)
-		ki_group[i].chosen = 0;
-	if (!strcmp(cfg.apps, "none"))
-		return;
 	{
 		char want[1024];
 		char *tok, *save;
-		int matched = 0, asked = 0;
 
 		kb_strlcpy(want, cfg.apps, sizeof(want));
 		for (tok = strtok_r(want, " ", &save); tok;
 		     tok = strtok_r(NULL, " ", &save)) {
-			asked++;
+			int hit = 0;
+
 			for (int i = 0; i < ki_ngroup; i++)
 				if (!strcmp(ki_group[i].id, tok)) {
 					ki_group[i].chosen = 1;
-					matched++;
+					hit = 1;
 					break;
 				}
+			if (!hit && !app_pick(tok))
+				ki_answer_note("apps: no group or application "
+					       "named '%s'; dropped", tok);
 		}
-		if (asked && !matched)
-			for (int i = 0; i < ki_ngroup; i++)
-				ki_group[i].chosen =
-					!strcmp(ki_group[i].id, "essential");
+	}
+	/* A group every member of which was named singly is the group: what
+	 * is recorded is then the id `kdos app install --pending` expands to
+	 * the same applications. */
+	for (int i = 0; i < ki_ngroup; i++) {
+		int all = ki_group[i].napps_rows > 0;
+
+		for (int m = 0; all && m < ki_group[i].napps_rows; m++)
+			all = ki_group[i].apps[m].chosen;
+		if (all)
+			ki_group[i].chosen = 1;
 	}
 	ki_apps_collect();
 }
@@ -2099,31 +2318,75 @@ static const char *groups_path(void)
 }
 
 /*
- * HOW MANY PORTS A MEMBER INSTALLS. A meta port is a recipe with no
- * `source =` line, which installs nothing of its own and pulls in its
- * `depends`; a group of one such port (kde-gear-games) holds a whole Gear
- * set, and counted by its line it would read as one program. The recipes
- * are beside the groups file, at <dir>/core/<shelf>/<name>/kpkgbuild, as
- * on the image's /ports; a member with no recipe there counts as one.
+ * A PORT'S RECIPE, beside the groups file at <dir>/core/<shelf>/<name>/
+ * kpkgbuild, as on the image's /ports: read whole into a buffer the caller
+ * frees, or NULL when no shelf has it. `shelves` is the listing of
+ * <dir>/core, taken once per walk: a group file names hundreds of members,
+ * and each listing is a directory read of every shelf. A name that is no
+ * port name (a `/`, a leading `.` or `-`) has no recipe.
  */
-static int member_ports(const char *dir, const char *name)
+int ki_port_name_ok(const char *s)
 {
-	char core[PATH_MAX / 2], path[PATH_MAX];
-	char **shelves;
-	char *data = NULL;
-	int n = 1, meta = 1, deps = 0;
+	if (!*s || strlen(s) >= sizeof(((KiMember *)0)->name) || *s == '.' ||
+	    *s == '-')
+		return 0;
+	for (; *s; s++)
+		if (!isalnum((unsigned char)*s) && *s != '+' && *s != '.' &&
+		    *s != '_' && *s != '-')
+			return 0;
+	return 1;
+}
 
-	snprintf(core, sizeof(core), "%.2000s/core", dir);
-	shelves = kb_listdir(core, NULL);
-	for (char **sh = shelves; sh && *sh && !data; sh++) {
-		snprintf(path, sizeof(path), "%s/%.255s/%.255s/kpkgbuild",
-			 core, *sh, name);
+int ki_port_installed(const char *name)
+{
+	const char *root = getenv("KPKG_ROOT"), *db = getenv("PKGDB_DIR");
+	char p[8192];
+	struct stat st;
+
+	if (!ki_port_name_ok(name))
+		return 0;
+	snprintf(p, sizeof(p), "%s%s/%s", root ? root : "",
+		 db && *db ? db : "/var/lib/kpkg/db", name);
+	return stat(p, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+char *ki_recipe_read(const char *dir, char *const *shelves,
+		     const char *name)
+{
+	char path[PATH_MAX];
+	char *data = NULL;
+
+	if (!ki_port_name_ok(name))
+		return NULL;
+	for (char *const *sh = shelves; sh && *sh && !data; sh++) {
+		snprintf(path, sizeof(path), "%.2000s/core/%.255s/%.255s/kpkgbuild",
+			 dir, *sh, name);
 		data = kb_read_all(path, NULL);
 	}
-	kb_strv_free(shelves);
-	if (!data)
-		return 1;
-	for (char *l = data, *nl; l && *l; l = nl ? nl + 1 : NULL) {
+	return data;
+}
+
+/*
+ * WHAT A MEMBER INSTALLS. A meta port is a recipe with no `source =` line
+ * whose build.sh runs no command (recipe_builds), which installs nothing of
+ * its own and pulls in its `depends`; a group of one such port
+ * (kde-gear-games) holds a whole Gear set, and taken by its line it would
+ * read as one program. Its `depends` are the members then, each with its own
+ * recipe's description; a member with no recipe in the tree is itself, with
+ * none. A port with no source whose build.sh writes files (noto-cjk-prefer-zh)
+ * is a member of its own: read as a meta port, the package it installs would
+ * be missing from the group's members.
+ *
+ * `recipe` is cut up in place: *deps points at its `depends` value, *desc
+ * at its `description` value ("" for either it lacks). 1 for a recipe with
+ * no source and with dependencies.
+ */
+static int recipe_facts(char *recipe, char **deps, char **desc)
+{
+	int meta = 1;
+
+	*deps = *desc = "";
+	for (char *l = recipe, *nl; l && *l; l = nl ? nl + 1 : NULL) {
 		char *key = l, *v;
 		size_t kl;
 
@@ -2139,20 +2402,119 @@ static int member_ports(const char *dir, const char *name)
 		if (*v != '=' || *key == '#')
 			continue;
 		v++;
+		while (*v == ' ' || *v == '\t')
+			v++;
+		v[strcspn(v, "\r")] = 0;
 		if (kl == 6 && !strncmp(key, "source", 6))
 			meta = 0;
-		if (kl == 7 && !strncmp(key, "depends", 7))
-			for (char *w = strtok(v, " \t\r"); w;
-			     w = strtok(NULL, " \t\r"))
-				deps++;
+		else if (kl == 7 && !strncmp(key, "depends", 7))
+			*deps = v;
+		else if (kl == 11 && !strncmp(key, "description", 11))
+			*desc = v;
+	}
+	return meta && strspn(*deps, " \t") < strlen(*deps);
+}
+
+/* 1 when port `name`'s build.sh holds a line that is neither blank nor a
+ * comment, the commands that put files into its package; 0 for a build.sh
+ * that is the banner alone, or none. */
+static int recipe_builds(const char *dir, char *const *shelves,
+			 const char *name)
+{
+	char path[PATH_MAX];
+	char *data = NULL;
+	int builds = 0;
+
+	for (char *const *sh = shelves; sh && *sh && !data; sh++) {
+		snprintf(path, sizeof(path), "%.2000s/core/%.255s/%.255s/kpkgbuild",
+			 dir, *sh, name);
+		if (access(path, F_OK))
+			continue;
+		snprintf(path, sizeof(path), "%.2000s/core/%.255s/%.255s/build.sh",
+			 dir, *sh, name);
+		data = kb_read_all(path, NULL);
+		break;
+	}
+	for (char *l = data; l && *l && !builds;) {
+		l += strspn(l, " \t\r\n");
+		builds = *l && *l != '#';
+		l = strchr(l, '\n');
 	}
 	free(data);
-	if (meta && deps)
-		n = deps;
-	return n;
+	return builds;
+}
+
+/* Port `name` onto group `g`'s members with its description, unless it is
+ * there already. */
+static void member_add(KiNative *g, const char *name, const char *desc)
+{
+	KiMember *m;
+
+	for (int i = 0; i < g->nmembers; i++)
+		if (!strcmp(g->members[i].name, name))
+			return;
+	g->members = kb_realloc(g->members, (size_t)(g->nmembers + 1) *
+						    sizeof(*g->members));
+	m = &g->members[g->nmembers++];
+	kb_strlcpy(m->name, name, sizeof(m->name));
+	copy_text(m->desc, sizeof(m->desc), desc);
+	m->present = ki_port_installed(name);
+}
+
+/* Port `name` onto g->named, the ports the group's lines name, unless it is
+ * there already. */
+static void named_add(KiNative *g, const char *name)
+{
+	for (int i = 0; i < g->nnamed; i++)
+		if (!strcmp(g->named[i], name))
+			return;
+	g->named = kb_realloc(g->named, (size_t)(g->nnamed + 1) *
+						sizeof(*g->named));
+	kb_strlcpy(g->named[g->nnamed++], name, sizeof(g->named[0]));
+}
+
+/* Member `name` of group `g`, a meta port as the ports it depends on. */
+static void member_expand(KiNative *g, const char *dir, char *const *shelves,
+			  const char *name)
+{
+	char *data, *deps, *desc;
+
+	if (!ki_port_name_ok(name))
+		return;
+	named_add(g, name);
+	data = ki_recipe_read(dir, shelves, name);
+	if (!data) {
+		member_add(g, name, "");
+		return;
+	}
+	if (!recipe_facts(data, &deps, &desc) ||
+	    recipe_builds(dir, shelves, name)) {
+		member_add(g, name, desc);
+		free(data);
+		return;
+	}
+	for (char *save = NULL, *w = strtok_r(deps, " \t", &save); w;
+	     w = strtok_r(NULL, " \t", &save)) {
+		char *dd, *d2, *ds = "";
+
+		if (!ki_port_name_ok(w))
+			continue;
+		dd = ki_recipe_read(dir, shelves, w);
+		if (dd)
+			recipe_facts(dd, &d2, &ds);
+		member_add(g, w, ds);
+		free(dd);
+	}
+	free(data);
 }
 
 int ki_binhost_named;
+int ki_binhost_medium;
+
+int ki_packs_reachable(void)
+{
+	return ki_binhost_named && (ki_sys.network || ki_binhost_medium);
+}
 
 /* One `key = value` line's value in a file, into out; 0 when absent. */
 static int conf_line(const char *path, const char *key, char *out, size_t cap)
@@ -2198,19 +2560,52 @@ static int release_ok(const char *v)
 }
 
 /*
+ * WHETHER THE BOOT MEDIUM'S BINHOST IS RELEASE `v`'s, by the rule update.c's
+ * medium_binhost() applies: the `version` line among the first lines of
+ * /mnt/iso/sources/binhost/kdos-update.idx (under $KDOS_UPDATE_SYSROOT, which
+ * `kdos update` reads too) is `v`. A medium of another release is not taken
+ * by `kdos update`, so it is not counted here either.
+ */
+static int medium_binhost(const char *v)
+{
+	const char *r = getenv("KDOS_UPDATE_SYSROOT");
+	char p[PATH_MAX], line[128];
+	int hit = 0;
+	FILE *f;
+
+	snprintf(p, sizeof(p), "%s/mnt/iso/sources/binhost/kdos-update.idx",
+		 r && *r && strcmp(r, "/") ? r : "");
+	f = fopen(p, "r");
+	if (!f)
+		return 0;
+	for (int i = 0; i < 4 && fgets(line, sizeof(line), f); i++) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strncmp(line, "version ", 8)) {
+			hit = !strcmp(line + 8, v);
+			break;
+		}
+	}
+	fclose(f);
+	return hit;
+}
+
+/*
  * WHETHER A BINHOST IS NAMED, in `kdos update`'s order: `binhost =` in
  * /etc/kdos/update.conf, then $KDOS_UPDATE_BINHOST, then a `version` line in
  * the TREE stamp beside the groups file, which only a published release's
  * tree carries. With none, the Packs step downloads nothing and the chosen
- * groups go to groups-pending, so the step's weight is its short one.
+ * groups go to groups-pending, so the step's weight is its short one. A
+ * release named by the stamp is fetched from the boot medium when the
+ * medium carries its binhost, and *medium says so.
  */
-static int binhost_named(const char *dir)
+static int binhost_named(const char *dir, int *medium)
 {
 	char v[256];
 	const char *e = getenv("KDOS_UPDATE_BINHOST");
 	char *tree;
 	int named;
 
+	*medium = 0;
 	if (conf_line("/etc/kdos/update.conf", "binhost", v, sizeof(v)))
 		return 1;
 	if (e && *e)
@@ -2218,26 +2613,59 @@ static int binhost_named(const char *dir)
 	tree = kb_path_join(dir, "TREE");
 	named = conf_line(tree, "version", v, sizeof(v)) && release_ok(v);
 	free(tree);
+	*medium = named && medium_binhost(v);
 	return named;
 }
 
 /* The format is ports/groups': a `group <id> <title>` line, then member
  * ports up to the next group line; `#` starts a comment. */
-void probe_groups(void)
+/* The directory the groups file stands in, which holds the recipes too. */
+void ki_tree_dir(char *dir, size_t cap)
 {
-	const char *gp = groups_path();
-	char *data = kb_read_all(gp, NULL);
-	char dir[PATH_MAX];
 	char *slash;
 
-	kb_strlcpy(dir, gp, sizeof(dir));
+	kb_strlcpy(dir, groups_path(), cap);
 	slash = strrchr(dir, '/');
 	if (slash)
 		*slash = 0;
 	else
-		kb_strlcpy(dir, ".", sizeof(dir));
+		kb_strlcpy(dir, ".", cap);
+}
 
-	ki_binhost_named = binhost_named(dir);
+/* The shelves of <dir>/core, for ki_recipe_read(). */
+char **ki_tree_shelves(const char *dir)
+{
+	char core[PATH_MAX];
+
+	snprintf(core, sizeof(core), "%.2000s/core", dir);
+	return kb_listdir(core, NULL);
+}
+
+void ki_binhost_probe(void)
+{
+	char dir[PATH_MAX];
+
+	ki_tree_dir(dir, sizeof(dir));
+	ki_binhost_named = binhost_named(dir, &ki_binhost_medium);
+}
+
+void probe_groups(void)
+{
+	char *data = kb_read_all(groups_path(), NULL);
+	char dir[PATH_MAX];
+	char **shelves;
+
+	ki_tree_dir(dir, sizeof(dir));
+	shelves = ki_tree_shelves(dir);
+	ki_binhost_probe();
+	for (int i = 0; i < ki_nnative; i++) {
+		free(ki_native[i].members);
+		ki_native[i].members = NULL;
+		ki_native[i].nmembers = 0;
+		free(ki_native[i].named);
+		ki_native[i].named = NULL;
+		ki_native[i].nnamed = 0;
+	}
 	ki_nnative = 0;
 	for (char *l = data; l && *l;) {
 		char *nl = strchr(l, '\n');
@@ -2266,17 +2694,24 @@ void probe_groups(void)
 				g->title[strcspn(g->title, "\r")] = 0;
 				g->nports = 0;
 				g->chosen = 0;
+				g->members = NULL;
+				g->nmembers = 0;
+				g->named = NULL;
+				g->nnamed = 0;
 			}
 		} else if (ki_nnative > 0) {
 			char *save = NULL;
 
 			for (char *w = strtok_r(l, " \t\r", &save); w;
 			     w = strtok_r(NULL, " \t\r", &save))
-				ki_native[ki_nnative - 1].nports +=
-					member_ports(dir, w);
+				member_expand(&ki_native[ki_nnative - 1], dir,
+					      shelves, w);
 		}
 		l = nl ? nl + 1 : NULL;
 	}
+	for (int i = 0; i < ki_nnative; i++)
+		ki_native[i].nports = ki_native[i].nmembers;
+	kb_strv_free(shelves);
 	free(data);
 }
 
@@ -2287,6 +2722,95 @@ int ki_groups_chosen(void)
 	for (int i = 0; i < ki_nnative; i++)
 		n += ki_native[i].chosen;
 	return n;
+}
+
+/* ── single ports ──────────────────────────────────────────────────────── */
+
+static char port_pick[MAX_PORT_PICKS][64];
+static int nport_pick;
+
+void ki_ports_collect(void)
+{
+	cfg.ports[0] = '\0';
+	for (int i = 0; i < nport_pick; i++) {
+		size_t l = strlen(cfg.ports), pl = strlen(port_pick[i]);
+
+		if (l + (l ? 1 : 0) + pl + 1 > sizeof(cfg.ports))
+			continue;
+		if (l)
+			cfg.ports[l++] = ' ';
+		memcpy(cfg.ports + l, port_pick[i], pl + 1);
+	}
+	if (!cfg.ports[0])
+		kb_strlcpy(cfg.ports, "none", sizeof(cfg.ports));
+}
+
+/*
+ * A PORT IS PICKED WHEN THE TREE HAS ITS RECIPE: the tree the groups file
+ * stands in is the one `kdos update install` resolves a name against, and a
+ * name it has no recipe for would be refused there, after the point of no
+ * return, as a warning nobody asked for. Dropped here instead, before
+ * anything is planned, and named (ki_answer_note()) as an unknown answer
+ * key is; the install goes on without it, as it would without a misspelt
+ * group.
+ */
+void ki_ports_enter(void)
+{
+	char want[sizeof(cfg.ports)], dir[PATH_MAX];
+	char **shelves = NULL;
+	char *tok, *save;
+
+	nport_pick = 0;
+	if (!cfg.ports[0] || !strcmp(cfg.ports, "none")) {
+		ki_ports_collect();
+		return;
+	}
+	ki_tree_dir(dir, sizeof(dir));
+	shelves = ki_tree_shelves(dir);
+	kb_strlcpy(want, cfg.ports, sizeof(want));
+	for (tok = strtok_r(want, " \t", &save); tok;
+	     tok = strtok_r(NULL, " \t", &save)) {
+		char *r = ki_recipe_read(dir, shelves, tok);
+		int dup = 0;
+
+		if (!r) {
+			ki_answer_note("ports: no port named '%s' in %s; "
+				       "dropped", tok, dir);
+			continue;
+		}
+		free(r);
+		for (int i = 0; i < nport_pick && !dup; i++)
+			dup = !strcmp(port_pick[i], tok);
+		if (!dup && nport_pick == MAX_PORT_PICKS)
+			ki_answer_note("ports: '%s' is past the %d ports one "
+				       "answer picks; dropped", tok,
+				       MAX_PORT_PICKS);
+		else if (!dup)
+			kb_strlcpy(port_pick[nport_pick++], tok,
+				   sizeof(port_pick[0]));
+	}
+	kb_strv_free(shelves);
+	ki_ports_collect();
+}
+
+int ki_ports_chosen(void)
+{
+	return nport_pick;
+}
+
+const char *ki_port_pick(int i)
+{
+	return i >= 0 && i < nport_pick ? port_pick[i] : "";
+}
+
+int ki_port_in_chosen_group(const char *name)
+{
+	for (int i = 0; i < ki_nnative; i++)
+		if (ki_native[i].chosen)
+			for (int m = 0; m < ki_native[i].nmembers; m++)
+				if (!strcmp(ki_native[i].members[m].name, name))
+					return 1;
+	return 0;
 }
 
 void ki_groups_collect(void)
@@ -2308,13 +2832,18 @@ void ki_groups_collect(void)
 
 /*
  * THE LANGUAGE A CHOICE POINTS AT, one table: an XKB layout, a console keymap
- * or a time zone that is Chinese, Japanese or Korean names that language's
- * group of /ports/groups, which carries the input method and the fonts the
- * base image leaves out. Without it the person who typed in Japanese at the
- * keyboard page logs in to a desktop with no way to type it. The installer
- * asks for no locale (the first login's language is plasma-setup's or the
- * live session's), so the keyboard and the zone are what it has. The
- * keyboard is checked first, so its reason is the one a group reports.
+ * or a time zone that is Chinese, Japanese, Korean or Indian names that
+ * language's group of /ports/groups, which carries the input methods and the
+ * fonts the base image leaves out. Without it the person who typed in
+ * Japanese at the keyboard page logs in to a desktop with no way to type it.
+ * The base carries m17n's Indic input methods; lang-in adds the Indic tables
+ * and Sinhala. The installer asks for no locale (the first login's language
+ * is plasma-setup's or the live session's), so the keyboard and the zone are
+ * what it has. The keyboard is checked first, so its reason is the one a
+ * group reports. The session reads an installed machine by the `in` and
+ * `Asia/Kolkata` rows (kdos_session_india in session-common.sh) to name Hindi
+ * and Tamil in a new account's input methods, so a change to those rows is
+ * made there too.
  */
 enum { LANG_XKB, LANG_KEYMAP, LANG_ZONE };
 
@@ -2328,6 +2857,7 @@ static const struct {
 	{ LANG_XKB,    "tw",             "lang-zh", "Chinese"  },
 	{ LANG_XKB,    "jp",             "lang-ja", "Japanese" },
 	{ LANG_XKB,    "kr",             "lang-ko", "Korean"   },
+	{ LANG_XKB,    "in",             "lang-in", "Indian"   },
 	{ LANG_KEYMAP, "jp106",          "lang-ja", "Japanese" },
 	{ LANG_ZONE,   "Asia/Shanghai",  "lang-zh", "Chinese"  },
 	{ LANG_ZONE,   "Asia/Urumqi",    "lang-zh", "Chinese"  },
@@ -2337,6 +2867,7 @@ static const struct {
 	{ LANG_ZONE,   "Asia/Tokyo",     "lang-ja", "Japanese" },
 	{ LANG_ZONE,   "Asia/Seoul",     "lang-ko", "Korean"   },
 	{ LANG_ZONE,   "Asia/Pyongyang", "lang-ko", "Korean"   },
+	{ LANG_ZONE,   "Asia/Kolkata",   "lang-in", "Indian"   },
 };
 
 /* Whether `word` is one of the comma-separated layouts of `list`: an XKB
@@ -2416,12 +2947,21 @@ void ki_groups_enter(void)
 		ki_lang_why(ki_native[i].id, ki_native[i].why,
 			    sizeof(ki_native[i].why));
 	}
+	/* An id no group has is dropped and named (ki_answer_note()), as
+	 * ki_ports_enter() names a port: the system installs without it, and
+	 * the log says which pick is missing. */
 	kb_strlcpy(want, cfg.groups, sizeof(want));
 	for (tok = strtok_r(want, " ", &save); tok;
-	     tok = strtok_r(NULL, " ", &save))
+	     tok = strtok_r(NULL, " ", &save)) {
+		int known = !strcmp(tok, "none");
+
 		for (int i = 0; i < ki_nnative; i++)
 			if (!strcmp(ki_native[i].id, tok))
-				ki_native[i].chosen = 1;
+				ki_native[i].chosen = known = 1;
+		if (!known)
+			ki_answer_note("groups: no group named '%s'; dropped",
+				       tok);
+	}
 	if (!cfg.groups_set) {
 		for (int i = 0; i < ki_nnative; i++) {
 			KiNative *g = &ki_native[i];

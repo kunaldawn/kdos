@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = numpy
-version     = 2.5.3
+version     = 2.5.5
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/n/$name/$name-$version.tar.gz
-sha256      = df2d5874ff183595a4ba404edd04f6bd9b5505c1d7708573f6a6c17489a67563  numpy-2.5.3.tar.gz
+sha256      = 5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf  numpy-2.5.5.tar.gz
 description = N-dimensional array library for Python
 homepage    = https://pypi.org/project/numpy/
 license     = BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0

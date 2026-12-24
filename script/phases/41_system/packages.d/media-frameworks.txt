@@ -24,6 +24,10 @@
 orc
 v4l-utils
 
+# v4l2loopback-ctl and the udev rule for the v4l2loopback module, which the
+# linux port (60_kernel) builds from the same tarball.
+v4l2loopback-utils
+
 # Codec, profile, bit depth and every track, which is the question `ffprobe`
 # answers in a page and this answers in a line.
 libzen

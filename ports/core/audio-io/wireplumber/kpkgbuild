@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = wireplumber
-version     = 0.5.17
+version     = 0.5.21
 release     = 1
 source      = https://gitlab.freedesktop.org/pipewire/wireplumber/-/archive/$version/wireplumber-$version.tar.bz2
-sha256      = c50988232457858e14ecb95ebc9f552df7780f0049d5633f957e82675ae5f05f  wireplumber-0.5.17.tar.bz2
+sha256      = b5da3bbcd2c4f5cbb2527533718403b4414fd4c3e7a334cc2e4f5f5da3ee97aa  wireplumber-0.5.21.tar.bz2
 description = PipeWire's session manager — device policy, routing and Bluetooth profiles
 homepage    = https://pipewire.pages.freedesktop.org/wireplumber/
 license     = MIT

@@ -153,10 +153,14 @@ private Q_SLOTS:
     {
         QTemporaryDir t;
         const QString d = t.path() + QStringLiteral("/s");
-        scope(d, "4500000", "104857600", "536870912",
+        /* podman's layout: the scope at `max`, the box's --memory on the
+         * container's libpod-<id> child, the D-Bus proxy beside it at `max`. */
+        scope(d, "4500000", "104857600", "max",
               "8:0 rbytes=1000 wbytes=2000 rios=1 wios=2 dbytes=0 dios=0\n"
               "259:0 rbytes=24 wbytes=76 rios=1 wios=1 dbytes=0 dios=0\n",
               "12");
+        put(d + QStringLiteral("/libpod-e42f0b72/memory.max"), "536870912\n");
+        put(d + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
         const CgroupCounters c = kdosReadCgroup(d);
         QVERIFY(c.present);
         QCOMPARE(c.cpuUsec, 4500000);
@@ -165,6 +169,25 @@ private Q_SLOTS:
         QCOMPARE(c.readBytes, 1024);
         QCOMPARE(c.writeBytes, 2076);
         QCOMPARE(c.processes, 12);
+    }
+
+    void tightestLimitWins()
+    {
+        QTemporaryDir t;
+        const QString d = t.path() + QStringLiteral("/s");
+        put(d + QStringLiteral("/memory.max"), "268435456\n");
+        put(d + QStringLiteral("/libpod-a/memory.max"), "536870912\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 268435456);
+        put(d + QStringLiteral("/libpod-b/memory.max"), "134217728\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 134217728);
+        /* A limit on any other child holds only that child, not the box. */
+        put(d + QStringLiteral("/kdos-dbus-proxy/memory.max"), "1048576\n");
+        QCOMPARE(kdosReadCgroup(d).memoryMaxBytes, 134217728);
+
+        const QString u = t.path() + QStringLiteral("/u");
+        put(u + QStringLiteral("/memory.max"), "max\n");
+        put(u + QStringLiteral("/libpod-a/memory.max"), "max\n");
+        QCOMPARE(kdosReadCgroup(u).memoryMaxBytes, 0);
     }
 
     void unlimitedAndMissingControllers()
@@ -216,6 +239,53 @@ private Q_SLOTS:
         QCOMPARE(c.memoryMaxBytes, 0);
         QCOMPARE(c.processes, 3);
         QCOMPARE(c.readBytes, -1);
+    }
+
+    void emptyScopeIsLeftOut()
+    {
+        QTemporaryDir t;
+        const QString r = t.path();
+        const uid_t uid = ::getuid();
+        /* A box removed and made again: the old scope holds no process, sits
+         * at `max` and keeps an empty proxy child; the new one is the box. */
+        const QString stale = r + QStringLiteral("/c2/delegated/app-kdos-app.mousepad-200.scope");
+        scope(stale, "900000", "0", "max", "", "0");
+        put(stale + QStringLiteral("/cgroup.events"), "populated 0\nfrozen 0\n");
+        put(stale + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
+        const QString live = r + QStringLiteral("/c2/delegated/app-kdos-app.mousepad-1000.scope");
+        scope(live, "40000", "177856512", "max", "", "9");
+        put(live + QStringLiteral("/cgroup.events"), "populated 1\nfrozen 0\n");
+        put(live + QStringLiteral("/libpod-e42f0b72/memory.max"), "268435456\n");
+        put(live + QStringLiteral("/kdos-dbus-proxy/memory.max"), "max\n");
+
+        QVERIFY(!kdosReadCgroup(stale).populated);
+        QVERIFY(kdosReadCgroup(live).populated);
+        const QHash<QString, CgroupCounters> boxes = kdosReadBoxScopes(kdosFindBoxScopes(r, uid));
+        QCOMPARE(boxes.size(), 1);
+        const CgroupCounters c = boxes.value(QStringLiteral("app.mousepad"));
+        QCOMPARE(c.memoryMaxBytes, 268435456);
+        QCOMPARE(c.memoryBytes, 177856512);
+        QCOMPARE(c.cpuUsec, 40000);
+        QCOMPARE(c.processes, 9);
+
+        /* A box whose every scope is empty is a stopped box: still listed,
+         * its counters read from its newest scope alone so they run on from
+         * the running box's, and its memory, limit and processes 0. The
+         * newest is the largest number, not the last name: `-1000` sorts
+         * before `-200`. The libpod child is left in place here, where
+         * podman removes it on stop, so the limit reads none even when a
+         * child still names one. */
+        put(live + QStringLiteral("/cgroup.events"), "populated 0\nfrozen 0\n");
+        const CgroupCounters stopped = kdosReadBoxScopes(kdosFindBoxScopes(r, uid)).value(QStringLiteral("app.mousepad"));
+        QVERIFY(stopped.present);
+        QVERIFY(!stopped.populated);
+        QCOMPARE(stopped.cpuUsec, 40000);
+        QCOMPARE(stopped.memoryMaxBytes, 0);
+        QCOMPARE(stopped.memoryBytes, 0);
+        QCOMPARE(stopped.processes, 0);
+
+        /* With no cgroup.events to read, a scope counts as holding processes. */
+        QVERIFY(kdosReadCgroup(r + QStringLiteral("/c2")).populated);
     }
 
     void launchers()
@@ -309,6 +379,11 @@ private Q_SLOTS:
         QVERIFY(!s.trial);
         QVERIFY(s.otherVersion.isEmpty());
         QCOMPARE(s.otherState, QStringLiteral("empty"));
+        QVERIFY(s.single);
+        QVERIFY(!kdosParseSlotState(
+                     "{\"configured\": true, \"active\": \"a\", \"running\": \"a\", "
+                     "\"slots\": {\"a\": {\"state\": \"running\"}, \"b\": {\"state\": \"inactive\"}}}")
+                     .single);
 
         QVERIFY(!kdosParseSlotState("{\"configured\": false}").configured);
         QVERIFY(!kdosParseSlotState("not json").configured);

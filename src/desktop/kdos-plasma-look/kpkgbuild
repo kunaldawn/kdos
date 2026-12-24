@@ -10,7 +10,7 @@
 
 name        = kdos-plasma-look
 version     = 1.0.0
-release     = 2
+release     = 3
 description = KDOS Modern for Plasma — eight global themes, the kdos Plasma style, the desks, KSplash
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

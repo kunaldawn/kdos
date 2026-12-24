@@ -1,0 +1,190 @@
+Subject: wayland: offer sandboxed clients linux-dmabuf at version 5
+
+KWin offers zwp_linux_dmabuf_v1 at version 6, where the feedback object no
+longer sends main_device. GTK 4.18 binds the global at whatever version the
+compositor advertises, although it implements version 5: its tranche_done
+handler then adds the tranche to a format list that only main_device creates,
+and every GTK 4 program dereferences a null pointer while its display opens
+(gdk/wayland/gdkdmabuf-wayland.c, linux_dmabuf_tranche_done). GTK 4.20
+clamps the bind; 4.18 is what Debian 13 and the GNOME 48 runtime ship, and a
+sandbox brings its own toolkit, usually older than the compositor.
+
+This adds a second zwp_linux_dmabuf_v1 global at version 5, served by the
+same integration, and has the global filter show a sandboxed client that one
+and every other client the version-6 one. FilteredDisplay gains allowGlobal(),
+which receives the global's version and asks allowInterface() by default.
+
+To offer upstream: plasma/kwin
+
+diff -ruN a/src/wayland/filtered_display.cpp b/src/wayland/filtered_display.cpp
+--- a/src/wayland/filtered_display.cpp
++++ b/src/wayland/filtered_display.cpp
+@@ -26,7 +26,7 @@
+         auto clientConnection = ClientConnection::get(const_cast<wl_client *>(client));
+         auto interface = wl_global_get_interface(global);
+         auto name = QByteArray::fromRawData(interface->name, strlen(interface->name));
+-        return t->q->allowInterface(clientConnection, name);
++        return t->q->allowGlobal(clientConnection, name, wl_global_get_version(global));
+     }
+ };
+ 
+@@ -51,6 +51,12 @@
+ {
+ }
+ 
++bool FilteredDisplay::allowGlobal(ClientConnection *client, const QByteArray &interfaceName, quint32 version)
++{
++    Q_UNUSED(version)
++    return allowInterface(client, interfaceName);
++}
++
+ }
+ 
+ #include "moc_filtered_display.cpp"
+diff -ruN a/src/wayland/filtered_display.h b/src/wayland/filtered_display.h
+--- a/src/wayland/filtered_display.h
++++ b/src/wayland/filtered_display.h
+@@ -36,6 +36,15 @@
+      */
+     virtual bool allowInterface(ClientConnection *client, const QByteArray &interfaceName) = 0;
+ 
++    /**
++     * Return whether the @arg client can see the global with the given @arg interfaceName
++     * at the given @arg version
++     *
++     * This is what decides between two globals of one interface that are offered at
++     * different versions to different clients. The default asks allowInterface().
++     */
++    virtual bool allowGlobal(ClientConnection *client, const QByteArray &interfaceName, quint32 version);
++
+ private:
+     std::unique_ptr<FilteredDisplayPrivate> d;
+ };
+diff -ruN a/src/wayland/linuxdmabufv1clientbuffer.cpp b/src/wayland/linuxdmabufv1clientbuffer.cpp
+--- a/src/wayland/linuxdmabufv1clientbuffer.cpp
++++ b/src/wayland/linuxdmabufv1clientbuffer.cpp
+@@ -34,9 +34,41 @@
+     : QtWaylandServer::zwp_linux_dmabuf_v1(*display, s_version)
+     , q(q)
+     , defaultFeedback(new LinuxDmaBufV1Feedback(this))
++    , sandboxedGlobal(std::make_unique<LinuxDmaBufV1SandboxedGlobal>(this, display))
+ {
+ }
+ 
++LinuxDmaBufV1SandboxedGlobal::LinuxDmaBufV1SandboxedGlobal(LinuxDmaBufV1ClientBufferIntegrationPrivate *integration, Display *display)
++    : QtWaylandServer::zwp_linux_dmabuf_v1(*display, LinuxDmaBufV1ClientBufferIntegration::sandboxedClientVersion)
++    , m_integration(integration)
++{
++}
++
++void LinuxDmaBufV1SandboxedGlobal::zwp_linux_dmabuf_v1_bind_resource(Resource *resource)
++{
++    m_integration->zwp_linux_dmabuf_v1_bind_resource(resource);
++}
++
++void LinuxDmaBufV1SandboxedGlobal::zwp_linux_dmabuf_v1_destroy(Resource *resource)
++{
++    m_integration->zwp_linux_dmabuf_v1_destroy(resource);
++}
++
++void LinuxDmaBufV1SandboxedGlobal::zwp_linux_dmabuf_v1_create_params(Resource *resource, uint32_t params_id)
++{
++    m_integration->zwp_linux_dmabuf_v1_create_params(resource, params_id);
++}
++
++void LinuxDmaBufV1SandboxedGlobal::zwp_linux_dmabuf_v1_get_default_feedback(Resource *resource, uint32_t id)
++{
++    m_integration->zwp_linux_dmabuf_v1_get_default_feedback(resource, id);
++}
++
++void LinuxDmaBufV1SandboxedGlobal::zwp_linux_dmabuf_v1_get_surface_feedback(Resource *resource, uint32_t id, wl_resource *surface)
++{
++    m_integration->zwp_linux_dmabuf_v1_get_surface_feedback(resource, id, surface);
++}
++
+ void LinuxDmaBufV1ClientBufferIntegrationPrivate::zwp_linux_dmabuf_v1_bind_resource(Resource *resource)
+ {
+     auto it = mainDevices.find(resource->client());
+diff -ruN a/src/wayland/linuxdmabufv1clientbuffer.h b/src/wayland/linuxdmabufv1clientbuffer.h
+--- a/src/wayland/linuxdmabufv1clientbuffer.h
++++ b/src/wayland/linuxdmabufv1clientbuffer.h
+@@ -80,6 +80,14 @@
+ 
+     std::optional<dev_t> mainDevice(wl_client *client) const;
+ 
++    /**
++     * The version of the zwp_linux_dmabuf_v1 global a sandboxed client is offered,
++     * beside the newest one every other client is offered. A sandbox carries its
++     * own toolkit, usually older than the compositor, and a client that binds a
++     * version newer than it implements must still get the events it knows.
++     */
++    static constexpr quint32 sandboxedClientVersion = 5;
++
+ private:
+     friend class LinuxDmaBufV1ClientBufferIntegrationPrivate;
+     std::unique_ptr<LinuxDmaBufV1ClientBufferIntegrationPrivate> d;
+diff -ruN a/src/wayland/linuxdmabufv1clientbuffer_p.h b/src/wayland/linuxdmabufv1clientbuffer_p.h
+--- a/src/wayland/linuxdmabufv1clientbuffer_p.h
++++ b/src/wayland/linuxdmabufv1clientbuffer_p.h
+@@ -27,6 +27,28 @@
+ {
+ 
+ class LinuxDmaBufV1FormatTable;
++class LinuxDmaBufV1ClientBufferIntegrationPrivate;
++
++/**
++ * The zwp_linux_dmabuf_v1 global at LinuxDmaBufV1ClientBufferIntegration::sandboxedClientVersion.
++ * Every request is served by the integration, so a client of either global shares its
++ * format table, feedback and main device; only the version of the resources differs.
++ */
++class LinuxDmaBufV1SandboxedGlobal : public QtWaylandServer::zwp_linux_dmabuf_v1
++{
++public:
++    LinuxDmaBufV1SandboxedGlobal(LinuxDmaBufV1ClientBufferIntegrationPrivate *integration, Display *display);
++
++protected:
++    void zwp_linux_dmabuf_v1_bind_resource(Resource *resource) override;
++    void zwp_linux_dmabuf_v1_destroy(Resource *resource) override;
++    void zwp_linux_dmabuf_v1_create_params(Resource *resource, uint32_t params_id) override;
++    void zwp_linux_dmabuf_v1_get_default_feedback(Resource *resource, uint32_t id) override;
++    void zwp_linux_dmabuf_v1_get_surface_feedback(Resource *resource, uint32_t id, wl_resource *surface) override;
++
++private:
++    LinuxDmaBufV1ClientBufferIntegrationPrivate *m_integration;
++};
+ 
+ class LinuxDmaBufV1ClientBufferIntegrationPrivate : public QtWaylandServer::zwp_linux_dmabuf_v1
+ {
+@@ -43,7 +65,10 @@
+     dev_t currentMainDevice = 0;
+     QHash<wl_client *, dev_t> mainDevices;
+ 
++    std::unique_ptr<LinuxDmaBufV1SandboxedGlobal> sandboxedGlobal;
++
+ protected:
++    friend class LinuxDmaBufV1SandboxedGlobal;
+     void zwp_linux_dmabuf_v1_bind_resource(Resource *resource) override;
+     void zwp_linux_dmabuf_v1_destroy(Resource *resource) override;
+     void zwp_linux_dmabuf_v1_create_params(Resource *resource, uint32_t params_id) override;
+diff -ruN a/src/wayland_server.cpp b/src/wayland_server.cpp
+--- a/src/wayland_server.cpp
++++ b/src/wayland_server.cpp
+@@ -279,6 +279,18 @@
+         QByteArrayLiteral("xwayland_shell_v1"),
+     };
+ 
++    bool allowGlobal(ClientConnection *client, const QByteArray &interfaceName, quint32 version) override
++    {
++        // Two linux-dmabuf globals: the sandboxed client's at the version its
++        // older toolkit implements, and the newest for everyone else. Each
++        // client sees exactly one of them.
++        if (interfaceName == QByteArrayLiteral("zwp_linux_dmabuf_v1")) {
++            const bool sandboxedGlobal = version == LinuxDmaBufV1ClientBufferIntegration::sandboxedClientVersion;
++            return client->isSandboxed() == sandboxedGlobal && allowInterface(client, interfaceName);
++        }
++        return allowInterface(client, interfaceName);
++    }
++
+     bool allowInterface(ClientConnection *client, const QByteArray &interfaceName) override
+     {
+         if (client != waylandServer()->xWaylandConnection() && xwaylandInterfaces.contains(interfaceName)) {

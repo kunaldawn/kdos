@@ -16,6 +16,7 @@ cmake -S . -B build -G Ninja \
 	-D KDE_INSTALL_USE_QT_SYS_PATHS=ON \
 	-D BUILD_TESTING=OFF \
 	-D KF_SKIP_PO_PROCESSING=ON \
+	-D USE_MOLD_LINKER=OFF \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

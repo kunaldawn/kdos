@@ -24,6 +24,7 @@
 
 onnxruntime
 
-# whisper.cpp's English base model, as a port, so it is built into the image
-# rather than fetched the first time a program wants it.
+# whisper.cpp's English base model, as a port, so it is a signed package of the
+# release's binhost rather than a file fetched the first time a program wants
+# it. It is outside ports/base, so the ISO does not carry it.
 whisper-model-base-en

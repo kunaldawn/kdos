@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = krfb
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = d9655fb6d88c1b6caf545dda7a33b7f722b5bfcf3437b63cc0eaf1040c8573ee  krfb-26.08.2.tar.xz
+sha256      = a3ed6b386ee164aaa76924c04498ec1527e28bc4c3492b0bde56192cc36f7d55  krfb-26.12.0.tar.xz
 description = Desktop sharing — serve this screen over VNC, through the PipeWire screencast portal on Wayland
 homepage    = https://apps.kde.org/krfb/
 license     = GPL-2.0-or-later AND GPL-3.0-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND BSD-3-Clause AND GFDL-1.2-only AND CC0-1.0

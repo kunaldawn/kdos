@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = virtiofsd
-version     = 1.14.0
+version     = 1.15.0
 release     = 1
 source      = $name-$version.tar.gz::https://gitlab.com/virtio-fs/virtiofsd/-/archive/v$version/virtiofsd-v$version.tar.gz
-sha256      = 52b66e449ca583b4f050a2bff327ff812211a2c349b4130279fcfc6a64540f04  virtiofsd-1.14.0.tar.gz
-sha256      = 846b9b9431140febba6d079182a79754cb3f6fcc8d06fb7964297ef3b34d0d10  virtiofsd-vendor-1.14.0.tar.xz
+sha256      = 333bb121f38f1c8afd5b9eae16f4b5267a9d8d0c6b1f0281fc03a2027346764a  virtiofsd-1.15.0.tar.gz
+sha256      = d3f4a0348f64b4e946692b6d942acf0fd19c821d2cc4f5278729e382ea24e00d  virtiofsd-vendor-1.15.0.tar.xz
 description = The virtio-fs daemon — shares a host directory with a qemu guest
 homepage    = https://gitlab.com/virtio-fs/virtiofsd
 license     = Apache-2.0 AND BSD-3-Clause

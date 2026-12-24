@@ -56,7 +56,7 @@ _kdos_appbox() {
     esac
 
     if [ "$at" -eq 0 ]; then
-        COMPREPLY=($(compgen -W "run open throwaway warmup status session list apps catalogue install uninstall export import genlaunchers --box --launcher --verbose --help" -- "$cur"))
+        COMPREPLY=($(compgen -W "run open throwaway warmup status session list apps catalogue install uninstall update export import genlaunchers help --box --launcher --verbose --help" -- "$cur"))
         return
     fi
 

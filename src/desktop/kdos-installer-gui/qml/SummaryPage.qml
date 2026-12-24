@@ -12,15 +12,17 @@
  * included. Answers the backend refuses are shown as its refusal, and the
  * install cannot be started from here until they are changed. A disk that
  * gets one system slot where two were asked for is a warning above the
- * list, and KDOS application groups are named by their titles. The disk
- * is named by model, size and node, and the erase banner lists what it
- * destroys, partition by partition, in the Disk page's words.
+ * list. The KDOS applications are the native groups by title and the
+ * ports picked alone by name; the boxed ones are each group by its
+ * description and each application by its name, with the applications
+ * they hold counted. The disk is named by model, size and node, and the
+ * erase banner lists what it destroys, partition by partition, in the
+ * Disk page's words.
  *
- * Kirigami.FormLayout puts the labels beside the values only while its
- * widest value fits beside its label, and otherwise stacks every row label
- * above value. Each value is a Value: it fills its column, wraps, and asks
- * for at most 34 grid units, so one long value wraps in its column and the
- * form keeps two columns at the installer's default window.
+ * The answers are two Readouts, the disk and the person, their keys
+ * padded to one width: each value wraps under itself, so a long one never
+ * pushes the keys out of line. The steps are StepMark lines, `[    ]` for a
+ * step that will run and `[SKIP]` for one that will not.
  */
 
 import QtQuick
@@ -58,12 +60,6 @@ WizardPage {
 
     onEntered: Backend.refreshPlan()
 
-    component Value: QQC2.Label {
-        Layout.fillWidth: true
-        Layout.preferredWidth: Math.min(implicitWidth, Kirigami.Units.gridUnit * 34)
-        wrapMode: Text.Wrap
-    }
-
     /* A native group by its title on the Applications page; the id where
      * the page has none. */
     function groupTitle(id) {
@@ -75,6 +71,36 @@ WizardPage {
         }
         return id;
     }
+
+    /* A boxed pick of the plan's `apps` by the Applications page's words:
+     * a group by its description, an application by its name, the id
+     * where the page has neither. */
+    function boxedTitle(id) {
+        const groups = Backend.apps.groups || [];
+        for (let i = 0; i < groups.length; i++) {
+            if (groups[i].id === id) {
+                return groups[i].desc || id;
+            }
+        }
+        for (let i = 0; i < groups.length; i++) {
+            const members = groups[i].members || [];
+            for (let m = 0; m < members.length; m++) {
+                if (members[m].id === id) {
+                    return members[m].name || id;
+                }
+            }
+        }
+        return id;
+    }
+
+    /* The plan's boxed picks, each a group or one application, and how many
+     * applications they hold: the core's count, which takes an application
+     * in two picks once; a sum over the picks would take it twice. */
+    readonly property var boxedPicks: plan.apps || []
+    readonly property int boxedCount: plan.apps_count || 0
+    /* The native groups by title, then the ports the tree picked alone by
+     * name: what the Packs step installs or records. */
+    readonly property var nativePicks: (plan.groups || []).map(g => groupTitle(g)).concat(plan.ports || [])
 
     Kirigami.InlineMessage {
         Layout.fillWidth: true
@@ -117,144 +143,146 @@ WizardPage {
                    Backend.formatSize(page.plan.root_free_bytes || 0))
     }
 
-    Kirigami.FormLayout {
+    /* The disk and the person, each a Readout, their keys padded to one
+     * width so the two line up. */
+    readonly property int keyChars: Math.max(diskFacts.longestKey, youFacts.longestKey)
+
+    Readout {
+        id: diskFacts
         Layout.fillWidth: true
         visible: page.fresh
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18nc("@title:group", "Disk")
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Disk:")
-            text: page.diskName
-            Accessible.name: i18nc("@info:whatsthis", "Disk: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "System:")
-            text: page.plan.ab
-                ? i18n("Two system slots of %1 each, so an update can be undone; /home and the swap shared",
-                       Backend.formatSize((page.plan.lvm ? page.plan.lvm.slot_mb : 0) * 1048576))
-                : page.plan.lvm ? i18n("One system slot")
-                : i18n("One system on %1", page.plan.root || "")
-            Accessible.name: i18nc("@info:whatsthis", "System: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Filesystem:")
-            text: page.plan.fstype || ""
-            Accessible.name: i18nc("@info:whatsthis", "Filesystem: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Encryption:")
-            text: page.plan.luks ? i18n("LUKS2, a passphrase at every start") : i18n("None")
-            Accessible.name: i18nc("@info:whatsthis", "Encryption: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Swap:")
+        title: i18nc("@title:group", "Disk")
+        keyChars: page.keyChars
+        rows: [
+            { key: i18nc("@label", "Disk"), value: page.diskName },
+            {
+                key: i18nc("@label", "System"),
+                value: page.plan.ab
+                    ? i18n("Two system slots of %1 each, so an update can be undone; /home and the swap shared",
+                           Backend.formatSize((page.plan.lvm ? page.plan.lvm.slot_mb : 0) * 1048576))
+                    : page.plan.lvm ? i18n("One system slot")
+                    : i18n("One system on %1", page.plan.root || "")
+            },
+            { key: i18nc("@label", "Filesystem"), value: page.plan.fstype || "" },
+            {
+                key: i18nc("@label", "Encryption"),
+                value: page.plan.luks ? i18n("LUKS2, a passphrase at every start") : i18n("None")
+            },
             /* The size as kinstall's refusal writes it ("4096 MiB"), with
              * no digit grouping, and the kind the plan makes. */
-            text: Backend.planSwapText(page.plan)
-            Accessible.name: i18nc("@info:whatsthis", "Swap: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Starts on:")
-            text: page.plan.bios_boot === null ? i18n("UEFI only") : i18n("UEFI and legacy BIOS")
-            Accessible.name: i18nc("@info:whatsthis", "Starts on: %1", text)
-        }
+            { key: i18nc("@label", "Swap"), value: Backend.planSwapText(page.plan) },
+            {
+                key: i18nc("@label", "Starts on"),
+                value: page.plan.bios_boot === null ? i18n("UEFI only") : i18n("UEFI and legacy BIOS")
+            }
+        ]
+    }
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18nc("@title:group", "You")
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Account:")
-            text: page.plan.oem ? i18n("None — the first start runs the setup wizard")
-                : i18n("%1 (%2)%3", page.plan.fullname || "", page.plan.username || "",
-                       page.plan.wheel ? i18n(", administrator") : "")
-            Accessible.name: i18nc("@info:whatsthis", "Account: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Login:")
-            text: page.plan.oem ? i18n("The setup wizard")
-                : !page.plan.autologin ? i18n("The login screen")
-                : page.plan.autologin_lock ? i18n("Automatic, into a locked session")
-                : i18n("Automatic, no password after the disk's")
-            Accessible.name: i18nc("@info:whatsthis", "Login: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Root:")
-            text: page.plan.root_locked ? i18n("Locked") : i18n("A password is set")
-            Accessible.name: i18nc("@info:whatsthis", "Root: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Computer's name:")
-            text: page.plan.hostname || ""
-            Accessible.name: i18nc("@info:whatsthis", "Computer's name: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Keyboard:")
-            text: Backend.keyboards.description(page.plan.xkb_layout || "us")
-                  + (page.plan.xkb_variant
-                     ? " — " + Backend.keyboards.variantDescription(page.plan.xkb_layout || "us", page.plan.xkb_variant) : "")
-            Accessible.name: i18nc("@info:whatsthis", "Keyboard: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Time zone:")
-            text: page.plan.timezone_label || ""
-            Accessible.name: i18nc("@info:whatsthis", "Time zone: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Look:")
-            text: i18nc("@info %1 accent %2 desk", "%1 accent, %2 desk",
-                        Backend.accentLabel(page.plan.theme || ""), Backend.deskTitle(page.plan.desk || ""))
-            Accessible.name: i18nc("@info:whatsthis", "Look: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Applications:")
-            text: !page.plan.apps || page.plan.apps.length === 0 ? i18n("None")
-                /* One sentence in one i18np, so the pronoun agrees with
-                 * the count in every language. */
-                : i18np("%1 group, about %2 — recorded; the first login offers to build its applications",
-                        "%1 groups, about %2 — recorded; the first login offers to build their applications",
-                        page.plan.apps.length, Backend.formatSize(page.plan.apps_bytes))
-            Accessible.name: i18nc("@info:whatsthis", "Applications: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "KDOS applications:")
-            text: !page.plan.groups || page.plan.groups.length === 0 ? i18n("None")
-                : page.plan.groups.map(g => page.groupTitle(g)).join(", ") + " — "
-                  /* With no binary host named, or no network, the install
-                   * only records them; the Done page's warning says the
-                   * same. The command stands on a line of its own, so a
-                   * long list of groups never wraps it at a space. */
-                  + (page.plan.binhost && page.plan.network === false
-                     ? i18n("recorded; installed after the first boot once there is a network")
-                     : page.plan.binhost ? i18n("downloaded during the install")
-                     : i18np("recorded; this installs it once a binary host answers:\n%2",
-                             "recorded; this installs them once a binary host answers:\n%2",
-                             page.plan.groups.length, page.pendingCommand))
-            Accessible.name: i18nc("@info:whatsthis", "KDOS applications: %1", text)
-        }
-        Value {
-            Kirigami.FormData.label: i18nc("@label", "Box images:")
-            text: page.plan.appbox ? i18n("Kept from this live session") : i18n("Not copied")
-            Accessible.name: i18nc("@info:whatsthis", "Box images: %1", text)
-        }
+    Readout {
+        id: youFacts
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+        visible: page.fresh
+        title: i18nc("@title:group", "You")
+        keyChars: page.keyChars
+        rows: [
+            {
+                key: i18nc("@label", "Account"),
+                value: page.plan.oem ? i18n("None — the first start runs the setup wizard")
+                    : i18n("%1 (%2)%3", page.plan.fullname || "", page.plan.username || "",
+                           page.plan.wheel ? i18n(", administrator") : "")
+            },
+            {
+                key: i18nc("@label", "Login"),
+                value: page.plan.oem ? i18n("The setup wizard")
+                    : !page.plan.autologin ? i18n("The login screen")
+                    : page.plan.autologin_lock ? i18n("Automatic, into a locked session")
+                    : i18n("Automatic, no password after the disk's")
+            },
+            { key: i18nc("@label", "Root"), value: page.plan.root_locked ? i18n("Locked") : i18n("A password is set") },
+            { key: i18nc("@label", "Computer's name"), value: page.plan.hostname || "" },
+            {
+                key: i18nc("@label", "Keyboard"),
+                value: Backend.keyboards.description(page.plan.xkb_layout || "us")
+                       + (page.plan.xkb_variant
+                          ? " — " + Backend.keyboards.variantDescription(page.plan.xkb_layout || "us", page.plan.xkb_variant) : "")
+            },
+            { key: i18nc("@label", "Time zone"), value: page.plan.timezone_label || "" },
+            {
+                key: i18nc("@label", "Look"),
+                value: i18nc("@info %1 accent %2 desk", "%1 accent, %2 desk",
+                             Backend.accentLabel(page.plan.theme || ""), Backend.deskTitle(page.plan.desk || ""))
+            },
+            {
+                key: i18nc("@label", "Applications"),
+                value: page.boxedPicks.length === 0 ? i18n("None")
+                    /* The picks by name, then one sentence in one i18np, so
+                     * the pronoun agrees with the count in every language. */
+                    : page.boxedPicks.map(a => page.boxedTitle(a.id)).join(", ") + " — "
+                      + i18np("%1 application, about %2, recorded; the first login offers to build it",
+                              "%1 applications, about %2, recorded; the first login offers to build them",
+                              page.boxedCount, Backend.formatSize(page.plan.apps_bytes))
+            },
+            {
+                key: i18nc("@label", "KDOS applications"),
+                value: page.nativePicks.length === 0 ? i18n("None")
+                    : page.nativePicks.join(", ") + " — "
+                      /* From a medium that carries its binary host they
+                       * install with no network. With no binary host named,
+                       * or no network to one elsewhere, the install only
+                       * records them; the Done page's warning says the
+                       * same. The command stands on a line of its own, so a
+                       * long list of picks never wraps it at a space. */
+                      + (page.plan.binhost && page.plan.medium === true
+                         ? i18n("installed from this medium during the install")
+                         : page.plan.binhost && page.plan.network === false
+                         ? i18n("recorded; installed after the first boot once there is a network")
+                         : page.plan.binhost ? i18n("downloaded during the install")
+                         : i18np("recorded; this installs it once a package server answers:\n%2",
+                                 "recorded; this installs them once a package server answers:\n%2",
+                                 page.nativePicks.length, page.pendingCommand))
+            },
+            { key: i18nc("@label", "Box images"), value: page.plan.appbox ? i18n("Kept from this live session") : i18n("Not copied") }
+        ]
+    }
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: i18nc("@title:group", "Steps")
-        }
-        Repeater {
-            model: page.plan.steps || []
-            delegate: Value {
-                required property var modelData
-                Kirigami.FormData.label: modelData.index + "."
-                text: modelData.state === "skipped"
-                    ? i18nc("@info %1 step", "%1 — skipped", modelData.title)
-                    : i18nc("@info %1 step %2 what it does", "%1 — %2", modelData.title, modelData.detail)
-                color: modelData.state === "skipped" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.textColor
-                Accessible.name: text
+    /* The steps that will run, as the Install page will list them: each a
+     * StepMark, waiting or skipped, and its number, title and what it
+     * does. */
+    Readout {
+        Layout.fillWidth: true
+        Layout.topMargin: Kirigami.Units.largeSpacing
+        visible: page.fresh
+        title: i18nc("@title:group", "Steps")
+    }
+    Repeater {
+        model: page.fresh ? (page.plan.steps || []) : []
+        delegate: RowLayout {
+            id: stepRow
+            required property var modelData
+            readonly property bool skipped: modelData.state === "skipped"
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+
+            StepMark {
+                id: mark
+                Layout.alignment: Qt.AlignTop
+                stepState: stepRow.skipped ? "skipped" : "pending"
+                Accessible.ignored: true
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: stepRow.skipped
+                    ? i18nc("@info %1 number %2 step", "%1. %2", stepRow.modelData.index, stepRow.modelData.title)
+                    : i18nc("@info %1 number %2 step %3 what it does", "%1. %2 — %3",
+                            stepRow.modelData.index, stepRow.modelData.title, stepRow.modelData.detail)
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Kirigami.Theme.fixedWidthFont.family
+                color: stepRow.skipped ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.textColor
+                Accessible.name: stepRow.skipped
+                    ? i18nc("@info:whatsthis %1 number %2 step", "%1. %2 — skipped", stepRow.modelData.index, stepRow.modelData.title)
+                    : text
             }
         }
     }

@@ -21,12 +21,15 @@
  * (app-kdos-<box>-<n>.scope, with each `-` of the box written `\x2d`), where
  * the box has one; a process in a mount namespace other than this program's
  * whose environment carries KDOS_BOX=<box>, which kdos-appbox puts in every
- * box's container and which podman passes to every exec, is that box's; and
- * failing both the window's app id is a running container's name or begins
- * with it and a dot — the launcher ids a box's windows carry. The longest
- * such name wins, so `app.x` does not claim `app.xyz`'s windows. A throwaway
- * box is found by its scope or its KDOS_BOX (the first two rules) alone,
- * because its windows carry its application's launcher id, not the box's.
+ * box's container and which podman passes to every exec, is that box's, and
+ * so is one whose environment is gone from /proc (Chromium and Electron write
+ * their process titles over it) when another process of the same mount
+ * namespace carries the variable; and failing those the window's app id is a
+ * running container's name or begins with it and a dot — the launcher ids a
+ * box's windows carry. The longest such name wins, so `app.x` does not claim
+ * `app.xyz`'s windows. A throwaway box is found by its scope or its KDOS_BOX
+ * (the first two rules) alone, because its windows carry its application's
+ * launcher id, not the box's.
  *
  * `outputs` is kscreen-doctor's, which colours its text whether or not it
  * writes to a terminal; into anything else it is captured and written with
@@ -39,7 +42,9 @@
  */
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,24 +56,16 @@
 
 /* ── which box ─────────────────────────────────────────────────────────── */
 
-/* KDOS_BOX=<box> from the process's environment, for a process in a mount
- * namespace other than this program's. The namespace test keeps a host
- * process that merely inherited the variable — a shell `kdos-box enter`
- * left, a program started from one — from being taken for the box's. */
-static int box_of_environ(long pid, char *out, size_t n)
+/* KDOS_BOX=<box> from one process's environment. */
+static int environ_box(const char *pid, char *out, size_t n)
 {
 	static const char key[] = "KDOS_BOX=";
-	char path[64];
-	struct stat self, st;
+	char path[PATH_MAX];
 	size_t len = 0;
 	char *env;
 	int rc = -1;
 
-	snprintf(path, sizeof(path), "/proc/%ld/ns/mnt", pid);
-	if (stat("/proc/self/ns/mnt", &self) != 0 || stat(path, &st) != 0 ||
-	    (st.st_ino == self.st_ino && st.st_dev == self.st_dev))
-		return -1;
-	snprintf(path, sizeof(path), "/proc/%ld/environ", pid);
+	snprintf(path, sizeof(path), "%s/%s/environ", kpr_proc(), pid);
 	env = kb_read_all(path, &len);
 	for (size_t o = 0; env && o < len; o += strlen(env + o) + 1) {
 		const char *v = env + o;
@@ -86,14 +83,62 @@ static int box_of_environ(long pid, char *out, size_t n)
 	return rc;
 }
 
+/* KDOS_BOX=<box> for a process in a mount namespace other than this
+ * program's. The namespace test keeps a host process that merely inherited
+ * the variable — a shell `kdos-box enter` left, a program started from one —
+ * from being taken for the box's.
+ *
+ * A CHROMIUM OR ELECTRON PROCESS HAS NO ENVIRONMENT TO READ: it writes its
+ * process title over the area /proc/<pid>/environ shows, so the browser's
+ * own windows — Chrome's first-run terms window, which carries no app id,
+ * among them — would belong to no box. Its mount namespace is the box's, and
+ * the box's init and every other process in it carry the variable, so the
+ * first of them that does answers. */
+static int box_of_environ(long pid, char *out, size_t n)
+{
+	char path[PATH_MAX], id[24];
+	struct stat self, st;
+	DIR *d;
+	struct dirent *e;
+	int rc = -1;
+
+	snprintf(path, sizeof(path), "%s/self/ns/mnt", kpr_proc());
+	if (stat(path, &self) != 0)
+		return -1;
+	snprintf(path, sizeof(path), "%s/%ld/ns/mnt", kpr_proc(), pid);
+	if (stat(path, &st) != 0 ||
+	    (st.st_ino == self.st_ino && st.st_dev == self.st_dev))
+		return -1;
+	snprintf(id, sizeof(id), "%ld", pid);
+	if (environ_box(id, out, n) == 0)
+		return 0;
+	if (!(d = opendir(kpr_proc())))
+		return -1;
+	while (rc != 0 && (e = readdir(d))) {
+		struct stat other;
+
+		if (!isdigit((unsigned char)e->d_name[0]) ||
+		    !strcmp(e->d_name, id))
+			continue;
+		snprintf(path, sizeof(path), "%s/%.20s/ns/mnt", kpr_proc(),
+			 e->d_name);
+		if (stat(path, &other) != 0 || other.st_ino != st.st_ino ||
+		    other.st_dev != st.st_dev)
+			continue;
+		rc = environ_box(e->d_name, out, n);
+	}
+	closedir(d);
+	return rc;
+}
+
 int kdt_box_of_pid(long pid, char *out, size_t n)
 {
-	char path[64], *cg;
+	char path[PATH_MAX], *cg;
 	static const char pfx[] = "app-kdos-";
 
 	if (pid <= 0 || !n)
 		return -1;
-	snprintf(path, sizeof(path), "/proc/%ld/cgroup", pid);
+	snprintf(path, sizeof(path), "%s/%ld/cgroup", kpr_proc(), pid);
 	cg = kb_read_all(path, NULL);
 	for (char *c = cg; c && (c = strstr(c, pfx));) {
 		char *name = c + sizeof(pfx) - 1;
@@ -247,9 +292,11 @@ static int cmd_list(int json)
 		fwrite(o.p, 1, o.n, stdout);
 		kb_buf_free(&o);
 	} else {
-		/* THE BOX COLUMN IS NOT TRUNCATED, and every column holds a
-		 * word: a script matches on the box by column, and a cut or
-		 * empty field moves every column after it. */
+		/* THE BOX COLUMN IS NOT TRUNCATED, and an empty field prints
+		 * `-`: a script matches on the box by column, and a cut or
+		 * empty field moves every column after it. The app id is not
+		 * one word: an X11 window's is its WM_CLASS, which may hold a
+		 * space, so a script reads `--json` rather than split this. */
 		/* `ws` stays a column though it is always `-`: KWin names a
 		 * virtual desktop by an id no person types, and the column
 		 * order is what scripts read. */

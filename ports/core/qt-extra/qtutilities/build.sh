@@ -20,6 +20,7 @@ cmake -S . -B build -G Ninja \
 	-D DBUS_NOTIFICATIONS=ON \
 	-D CAPSLOCK_DETECTION=ON \
 	-D NO_DOXYGEN=ON \
+	-D CMAKE_DISABLE_FIND_PACKAGE_Corrosion=ON \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

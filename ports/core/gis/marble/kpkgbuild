@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = marble
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = e336e4dd45612700a492420ae9e8d46a4847dfc4142fce19f89126d979483064  marble-26.08.2.tar.xz
+sha256      = 0bf1b6289442e083b44b6b1bf425641d0891653153f658249ee651f4940bb466  marble-26.12.0.tar.xz
 description = Marble: virtual globe and world atlas, with offline Atlas, satellite and OpenStreetMap vector views
 homepage    = https://marble.kde.org/
 license     = LGPL-2.1-or-later AND GPL-3.0-or-later
-depends     = cmake ninja extra-cmake-modules librsvg qt6-qtbase qt6-qtsvg qt6-qtdeclarative qt6-qt5compat qt6-qtwebengine qt6-qtwebchannel qt6-qtpositioning qt6-qtserialport kcoreaddons ki18n kconfig kcrash kparts kio kdoctools kirigami kirigami-addons libplasma krunner protobuf abseil-cpp zlib gpsd shapelib shared-mime-info hicolor-icon-theme
+depends     = cmake ninja extra-cmake-modules qt6-qtbase qt6-qtsvg qt6-qtdeclarative qt6-qt5compat qt6-qtwebengine qt6-qtwebchannel qt6-qtpositioning qt6-qtserialport kcoreaddons ki18n kconfig kcrash kparts kio kdoctools kirigami kirigami-addons libplasma krunner protobuf abseil-cpp zlib gpsd shapelib shared-mime-info hicolor-icon-theme

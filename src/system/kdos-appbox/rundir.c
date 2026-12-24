@@ -181,13 +181,14 @@ static int mkdir_private(const char *path)
 
 int box_private_dir(const char *box, char *out, size_t n)
 {
-	/* The proxy's socket is the longest fixed leaf and has to fit a
-	 * sockaddr_un under this directory; the Wayland sockets are checked by
-	 * kdos-boxsock, which knows their names. */
+	/* The proxy's bind path (.dbus-proxy.new, renamed onto the socket once
+	 * bound) is the longest fixed leaf and has to fit a sockaddr_un under
+	 * this directory; the Wayland sockets are checked by kdos-boxsock,
+	 * which knows their names. */
 	int w = snprintf(out, n, "%s/kdos/box/%s", box_rundir(), box);
 
 	if (w < 0 || (size_t)w >= n ||
-	    (size_t)w + 1 + sizeof(BOX_PROXY_LEAF) > 108)
+	    (size_t)w + 1 + sizeof("." BOX_PROXY_LEAF ".new") > 108)
 		return -1;
 	return 0;
 }
@@ -304,6 +305,155 @@ void rundir_link_sockets(const char *box, int audio, int a11y)
 		unlink_tree(d);
 }
 
+/* The value of `--name value` or `--name=value` at argv[*i], advancing *i
+ * past a separate value; NULL when argv[*i] is another argument. */
+static const char *opt_value(char **argv, int argc, int *i, const char *name)
+{
+	size_t n = strlen(name);
+
+	if (strncmp(argv[*i], name, n))
+		return NULL;
+	if (argv[*i][n] == '=')
+		return argv[*i] + n + 1;
+	if (argv[*i][n] || *i + 1 >= argc)
+		return NULL;
+	return argv[++*i];
+}
+
+/*
+ * THE SESSION'S X11 DISPLAY IS THE ONE ITS KWIN SERVES, read from KWin's own
+ * command line. kwin_wayland_wrapper reserves two displays and hands KWin
+ * both: `--xwayland-display :0`, the one clients connect to, and
+ * `--xwayland-init-display :1`, which Xwayland uses while it starts and which
+ * answers no client. Both sockets sit in /tmp/.X11-unix, owned by the user,
+ * with the wrapper's pid in both lock files, so nothing in that directory says
+ * which is the display; taken from it, a launch can land on the init display
+ * and every X11 client then fails with "Authorization required". The command
+ * line also names the cookie (`--xwayland-xauthority`), and it is there
+ * before the first client starts Xwayland, so it answers while no Xwayland
+ * runs. A /proc/<pid>/cmdline is readable by its owner under any hidepid
+ * setting.
+ *
+ * A process is taken only when its /proc directory is owned by `uid`, and
+ * among several of the user's KWins the one whose `--socket` is `wayland`'s
+ * name wins, then the lowest pid. With no KWin of the user's at all, the
+ * lowest-numbered socket in `x11dir` the user owns is the display and the
+ * cookie is left empty; with neither, there is none (-1).
+ */
+int x11_session_find(const char *procdir, const char *x11dir, uid_t uid,
+		     const char *wayland, char *display, size_t dn,
+		     char *xauth, size_t xn)
+{
+	DIR *d = opendir(procdir);
+	struct dirent *e;
+	long best = -1;
+	int matched = 0;
+	const char *want = wayland && *wayland ? kb_basename(wayland) : "";
+
+	display[0] = xauth[0] = '\0';
+	while (d && (e = readdir(d))) {
+		char path[MAX_LINE], buf[4096], *argv[64];
+		const char *disp = NULL, *auth = NULL, *sock = NULL;
+		struct stat st;
+		char *end;
+		long pid = strtol(e->d_name, &end, 10);
+		int argc = 0, n, here;
+
+		if (pid <= 0 || *end)
+			continue;
+		snprintf(path, sizeof(path), "%s/%s", procdir, e->d_name);
+		if (stat(path, &st) != 0 || st.st_uid != uid)
+			continue;
+		snprintf(path, sizeof(path), "%s/%s/cmdline", procdir, e->d_name);
+		if ((n = kb_read_file(path, buf, sizeof(buf))) <= 0)
+			continue;
+		for (char *p = buf; p < buf + n && argc < 64; p += strlen(p) + 1)
+			argv[argc++] = p;
+		if (!argc || strcmp(kb_basename(argv[0]), "kwin_wayland"))
+			continue;
+		for (int i = 1; i < argc; i++) {
+			const char *v;
+
+			if ((v = opt_value(argv, argc, &i, "--xwayland-display")))
+				disp = v;
+			else if ((v = opt_value(argv, argc, &i,
+						"--xwayland-xauthority")))
+				auth = v;
+			else if ((v = opt_value(argv, argc, &i, "--socket")))
+				sock = v;
+		}
+		if (!disp || disp[0] != ':')
+			continue;
+		here = *want && sock && !strcmp(kb_basename(sock), want);
+		if (best >= 0 && (matched > here ||
+				  (matched == here && pid > best)))
+			continue;
+		best = pid;
+		matched = here;
+		kb_strlcpy(display, disp, dn);
+		kb_strlcpy(xauth, auth ? auth : "", xn);
+	}
+	if (d)
+		closedir(d);
+	if (best >= 0)
+		return 0;
+
+	d = opendir(x11dir);
+	while (d && (e = readdir(d))) {
+		char path[MAX_LINE], *end;
+		struct stat st;
+		long num;
+
+		if (e->d_name[0] != 'X' || !e->d_name[1])
+			continue;
+		num = strtol(e->d_name + 1, &end, 10);
+		if (*end || num < 0 || (best >= 0 && num >= best))
+			continue;
+		snprintf(path, sizeof(path), "%s/%s", x11dir, e->d_name);
+		if (lstat(path, &st) != 0 || !S_ISSOCK(st.st_mode) ||
+		    st.st_uid != uid)
+			continue;
+		best = num;
+	}
+	if (d)
+		closedir(d);
+	if (best < 0)
+		return -1;
+	snprintf(display, dn, ":%ld", best);
+	return 0;
+}
+
+/*
+ * A LAUNCH WITH NO DISPLAY IN ITS ENVIRONMENT TAKES THE SESSION'S, and its
+ * cookie with it: a launch from a prompt outside the session, from a service
+ * or from `su -` has neither. The pair goes into this process's own
+ * environment, so the cookie copied into the box (x11_cookie), the exposure
+ * check and the DISPLAY handed to the box (box_env) all read the same one.
+ * A DISPLAY already set is the person's choice and is left alone.
+ * $KDOS_X11_DIR stands in for /tmp/.X11-unix: a test names an empty
+ * directory, and the X server of whatever session the test runs under is
+ * then not taken for the box's.
+ */
+void x11_session_env(void)
+{
+	const char *cur = getenv("DISPLAY");
+	const char *xdir = getenv("KDOS_X11_DIR");
+	char display[64], xauth[MAX_LINE];
+
+	if (cur && *cur)
+		return;
+	if (!xdir || !*xdir)
+		xdir = "/tmp/.X11-unix";
+	if (x11_session_find("/proc", xdir, getuid(),
+			     getenv("WAYLAND_DISPLAY"), display,
+			     sizeof(display), xauth, sizeof(xauth)) != 0)
+		return;
+	setenv("DISPLAY", display, 1);
+	if (xauth[0])
+		setenv("XAUTHORITY", xauth, 1);
+	tracef("x11: no DISPLAY given, the session's is %s", display);
+}
+
 /*
  * THE COOKIE, copied in only when the box is meant to have the display. The
  * file is the session's, and Xwayland accepts any client that presents it, so
@@ -362,16 +512,12 @@ int rundir_inbox_path(const char *box, int private_layout, const char *leaf,
 
 /* ── the container ─────────────────────────────────────────────────────── */
 
-int box_layout_private(const char *box)
+int box_mount_source(const char *box, const char *dest, char *src, size_t n)
 {
 	KbArgv a = {0};
 	KbBuf out = {0};
-	char pdir[MAX_LINE];
-	const char *want = box_inbox_rundir();
 	int rc = 0;
 
-	if (box_private_dir(box, pdir, sizeof(pdir)) != 0)
-		return -1;
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "inspect");
 	kb_argv_add(&a, "--type");
@@ -385,6 +531,8 @@ int box_layout_private(const char *box)
 		kb_buf_free(&out);
 		return -1;
 	}
+	if (src && n)
+		src[0] = '\0';
 	for (char *line = out.p, *nl; line && *line; line = nl) {
 		char *tab;
 
@@ -395,13 +543,26 @@ int box_layout_private(const char *box)
 		if (!tab)
 			continue;
 		*tab++ = '\0';
-		if (!strcmp(line, want)) {
-			rc = !strcmp(tab, pdir);
+		if (!strcmp(line, dest)) {
+			if (src && n)
+				kb_strlcpy(src, tab, n);
+			rc = 1;
 			break;
 		}
 	}
 	kb_buf_free(&out);
 	return rc;
+}
+
+int box_layout_private(const char *box)
+{
+	char pdir[MAX_LINE], src[MAX_LINE];
+	int rc;
+
+	if (box_private_dir(box, pdir, sizeof(pdir)) != 0)
+		return -1;
+	rc = box_mount_source(box, box_inbox_rundir(), src, sizeof(src));
+	return rc < 0 ? -1 : rc == 1 && !strcmp(src, pdir);
 }
 
 /*
@@ -417,11 +578,11 @@ int box_layout_private(const char *box)
  * starts in this login's `session` cgroup and is moved into the scope, and
  * cgroup2 refuses an unprivileged move unless the mover can write the
  * cgroup.procs of the common ancestor of the two — the session's own
- * /sys/fs/cgroup/<session>. Where that file is root's, a scope under
- * `delegated` is one podman can make and never put the box in, and every
- * launch fails; the box is then created under podman's own default instead,
- * where `memory`, `cpus` and `pids` are unenforced, and `kdos-box profile`
- * says so.
+ * /sys/fs/cgroup/<session>. Where that file is root's (a login of root's),
+ * a scope under `delegated` is one podman can make and never put the box in,
+ * and every launch fails; the box is then created under podman's own default
+ * instead, and gets a cgroup only from crun, beside the `session` cgroup of a
+ * login the user owns that starts it.
  *
  * NAMED THE WAY systemd NAMES AN APPLICATION'S SCOPE,
  * `app-kdos-<box>-<n>.scope` with the box's dashes escaped as `\x2d`, which
@@ -474,12 +635,47 @@ int box_cgroup_parent(const char *box, char *out, size_t n)
 	return 1;
 }
 
-int box_cgroup_stale(const char *box)
+/*
+ * A MOVE INTO `parent` FROM `self` IS THE KERNEL'S TO ALLOW, and cgroup2
+ * allows an unprivileged one only when the mover can write the cgroup.procs
+ * of the two cgroups' nearest common ancestor. Two logins share no ancestor
+ * below the root, whose cgroup.procs is root's, so a box whose scope is in
+ * one login cannot be started from another: crun's write of the box's first
+ * process into the scope is refused with EACCES. `root` is where the cgroup
+ * tree is mounted; the selftest hands it a tree of its own.
+ */
+int box_cgroup_movable(const char *root, const char *self, const char *parent)
+{
+	char anc[1024], procs[1200];
+	size_t i = 0, cut = 0;
+	int w;
+
+	/* The ancestor ends at the last `/` both paths reach together, or at
+	 * the end of one of them where the other goes on with a `/`. */
+	while (self[i] && self[i] == parent[i]) {
+		if (self[i] == '/')
+			cut = i;
+		i++;
+	}
+	if ((!self[i] && (parent[i] == '/' || !parent[i])) ||
+	    (!parent[i] && self[i] == '/'))
+		cut = i;
+	if (cut >= sizeof(anc))
+		return 0;
+	memcpy(anc, self, cut);
+	anc[cut] = '\0';
+	w = snprintf(procs, sizeof(procs), "%s%s/cgroup.procs", root, anc);
+	if (w < 0 || (size_t)w >= sizeof(procs))
+		return 0;
+	return access(procs, W_OK) == 0;
+}
+
+int box_cgroup_scope(const char *box, char *out, size_t n)
 {
 	KbArgv a = {0};
-	char parent[1024] = "", dir[1100];
-	char *slash;
+	char parent[1024] = "";
 
+	out[0] = '\0';
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "inspect");
 	kb_argv_add(&a, "--type");
@@ -489,18 +685,147 @@ int box_cgroup_stale(const char *box)
 	kb_argv_add(&a, box);
 	kb_argv_end(&a);
 	if (kb_run_capture(&a, parent, sizeof(parent)) != 0)
-		return 0;
+		return -1;
 	parent[strcspn(parent, "\r\n")] = '\0';
-	/* Only a parent this program chose is judged: podman's own default is
-	 * not under a session, and is created again wherever it was. */
+	/* Only a parent this program chose is a scope: podman's own default is
+	 * not under a session, and is created again wherever it starts. */
 	if (!strstr(parent, "/delegated/app-kdos-"))
 		return 0;
+	kb_strlcpy(out, parent, n);
+	return 1;
+}
+
+int box_cgroup_stale(const char *box)
+{
+	char parent[1024], dir[1100], cg[1024];
+	char *slash, *self, *nl;
+
+	if (box_cgroup_scope(box, parent, sizeof(parent)) != 1)
+		return 0;
+	/* A caller whose own cgroup cannot be read is let try the start: the
+	 * refusal, if there is one, is podman's to name. */
+	if (kb_read_file("/proc/self/cgroup", cg, sizeof(cg)) > 0 &&
+	    (self = strstr(cg, "0::")) != NULL) {
+		self += 3;
+		nl = strchr(self, '\n');
+		if (nl)
+			*nl = '\0';
+	} else {
+		self = NULL;
+	}
 	slash = strrchr(parent, '/');
 	if (!slash)
 		return 0;
 	*slash = '\0';
 	snprintf(dir, sizeof(dir), "/sys/fs/cgroup%s", parent);
-	return !kb_is_dir(dir);
+	if (!kb_is_dir(dir))
+		return 1;
+	*slash = '/';
+	return self && !box_cgroup_movable("/sys/fs/cgroup", self, parent) ? 2 : 0;
+}
+
+/*
+ * WHAT A STOPPED PACK BOX'S START DOES WITH ITS CONTAINER'S CGROUP. A scope
+ * whose login has ended is never startable, so the box is made again. One
+ * that is another login's is made again under this login's scope, unless
+ * this login cannot hold a scope and the box has a limit: a container that
+ * records a limit does not start in a root-owned cgroup, so removing it
+ * would destroy a box the login that made it can still start. A box with no
+ * scope is made again once it is started in a login that can hold one, or
+ * it never gets its scope back: no memory accounting on System Monitor's
+ * KDOS page, and no app-kdos-<box> name for the portal to take its app id
+ * from.
+ */
+int box_scope_verdict(int stale, int scope, int can_scope, int limits)
+{
+	if (stale == 1)
+		return 1;
+	if (stale == 2)
+		return !can_scope && limits ? -1 : 2;
+	return scope == 0 && can_scope ? 3 : 0;
+}
+
+/* The child cgroups of `path`, deepest first, then `path`: rmdir takes an
+ * emptied cgroup with its interface files, and refuses one that holds a
+ * process or a child, so a populated branch stops the walk where it is. */
+static int cgroup_rmdir_tree(const char *path, int depth)
+{
+	DIR *d;
+	struct dirent *e;
+	char sub[1400];
+
+	if (depth > 16) {
+		errno = EBUSY;
+		return -1;
+	}
+	d = opendir(path);
+	if (!d)
+		return -1;
+	while ((e = readdir(d)) != NULL) {
+		struct stat st;
+		int w;
+
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+			continue;
+		w = snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+		if (w < 0 || (size_t)w >= sizeof(sub))
+			continue;
+		if (lstat(sub, &st) == 0 && S_ISDIR(st.st_mode))
+			cgroup_rmdir_tree(sub, depth + 1);
+	}
+	closedir(d);
+	return rmdir(path);
+}
+
+/*
+ * A REMOVED PACK BOX'S SCOPE GOES WITH IT. Nothing else removes one: podman
+ * leaves the parent it was given, and the scope keeps the keeper's emptied
+ * kdos-dbus-proxy leaf. A scope left behind at `max` is a second scope of
+ * the box once it is made again, and one more each time, and System
+ * Monitor's KDOS page keeps listing a box while any scope of it is there,
+ * removed or not. The keeper
+ * ends after the container's conmon, so its proxy may still be in the scope
+ * when podman rm returns: that is waited out for `wait_ms`, and anything
+ * still populated after it is left as it is.
+ */
+int box_scope_reap(const char *root, const char *scope, int wait_ms)
+{
+	char dir[1200], ev[1300], buf[256];
+	int w, waited = 0;
+
+	{
+		const char *leaf = strrchr(scope, '/');
+		size_t ll = leaf ? strlen(leaf) : 0;
+
+		/* Only <...>/delegated/app-kdos-<box>-<n>.scope, the name
+		 * box_cgroup_parent gives a scope, is ever removed. */
+		if (scope[0] != '/' || strstr(scope, "..") || !leaf ||
+		    leaf - scope < 10 || strncmp(leaf - 10, "/delegated", 10) ||
+		    strncmp(leaf, "/app-kdos-", 10) || ll < 16 ||
+		    strcmp(leaf + ll - 6, ".scope"))
+			return -1;
+	}
+	w = snprintf(dir, sizeof(dir), "%s%s", root, scope);
+	if (w < 0 || (size_t)w >= sizeof(dir))
+		return -1;
+	snprintf(ev, sizeof(ev), "%s/cgroup.events", dir);
+	for (;;) {
+		struct timespec ts = {0, 50 * 1000 * 1000};
+		int busy;
+
+		if (!kb_is_dir(dir))
+			return 0;
+		busy = kb_read_file(ev, buf, sizeof(buf)) > 0 &&
+		       strstr(buf, "populated 1") != NULL;
+		if (!busy && cgroup_rmdir_tree(dir, 0) == 0)
+			return 0;
+		if (!busy && errno == ENOENT)
+			return 0;
+		if ((!busy && errno != EBUSY) || waited >= wait_ms)
+			return -1;
+		nanosleep(&ts, NULL);
+		waited += 50;
+	}
 }
 
 /* ── which boundary held ───────────────────────────────────────────────── */

@@ -30,6 +30,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimeZone>
 #include <QUrl>
@@ -61,17 +62,25 @@ QString capitalised(const QString &id)
 }
 
 Backend::Backend(QObject *parent)
+    : Backend(KinstallPath, parent)
+{
+}
+
+Backend::Backend(const QString &kinstall, QObject *parent)
     : QObject(parent)
     , m_answers(new Answers(this))
     , m_events(new EventStream(this))
     , m_keyboards(new KeyboardModel(this))
+    , m_appTree(new AppTreeModel(this))
     , m_live(liveRoot(Mounts))
+    , m_kinstall(kinstall)
 {
     m_keyboards->load();
     m_answers->setProperty("timezone", systemTimeZone());
 
-    /* The probe's sizes follow the swap and the box-store answers, so a
-     * change to either asks again. The timer gathers a spin box's steps
+    /* The probe's sizes follow the swap and whether the box store is kept
+     * (Answers::storeKept(): the alien-app box, OEM and the user name), so
+     * a change to either asks again. The timer gathers a spin box's steps
      * into one dump. */
     m_probeTimer.setSingleShot(true);
     m_probeTimer.setInterval(400);
@@ -80,6 +89,20 @@ Backend::Backend(QObject *parent)
         if (m_answers->probeKey() != m_probeKey) {
             m_probeTimer.start();
         }
+        if (!m_consoleKey.isNull() && m_answers->xkbLayout() + QLatin1Char('(') + m_answers->xkbVariant() + QLatin1Char(')') != m_consoleKey) {
+            refreshConsoleKeymap();
+        }
+    });
+
+    /* The tree is where the applications are chosen, and the answers carry
+     * its picks from the moment they change: the Summary's plan and the
+     * install read the answers, never the tree. */
+    m_resolveTimer.setSingleShot(true);
+    m_resolveTimer.setInterval(300);
+    connect(&m_resolveTimer, &QTimer::timeout, this, &Backend::runResolve);
+    connect(m_appTree, &AppTreeModel::picksChanged, this, [this]() {
+        m_answers->setPicks(m_appTree->picks());
+        resolve();
     });
 }
 
@@ -95,6 +118,11 @@ Backend::~Backend()
     }
     if (m_partitionManager) {
         m_partitionManager->disconnect(this);
+    }
+    if (m_resolver) {
+        m_resolver->disconnect(this);
+        m_resolver->kill();
+        m_resolver->waitForFinished(1000);
     }
 }
 
@@ -196,13 +224,13 @@ void Backend::runDump(const QString &what, bool withAnswers, Done done, bool asR
             runDump(what, withAnswers, done);
             return;
         }
-        setError(i18n("The installer's backend, %1, is not installed.", KinstallPath));
+        setError(i18n("The installer's backend, %1, is not installed.", asRoot ? KinstallPath : m_kinstall));
     });
 
     if (asRoot) {
         p->start(pkexec, QStringList{KinstallPath} + args);
     } else {
-        p->start(KinstallPath, args);
+        p->start(m_kinstall, args);
     }
     if (withAnswers) {
         p->write(m_answers->toText().toUtf8());
@@ -215,10 +243,11 @@ void Backend::runDump(const QString &what, bool withAnswers, Done done, bool asR
  * what only root may, so it measures less than root's, and the Disk page's
  * plan, run as this user, would offer a swap a mebibyte larger than the
  * Summary's root plan accepts. The last root probe's figures go to every
- * plan, root's or not, and to every probe as this user, so both pages
- * decide on one number. A root probe is given none: it measures again,
- * which is how Look Again takes in a tree that has grown, and its figures
- * replace the kept ones. The install measures its own.
+ * plan, root's or not, to every resolution, whose free space after the
+ * install is the plan's less the picks, and to every probe as this user,
+ * so the pages decide on one number. A root probe is given none: it
+ * measures again, which is how Look Again takes in a tree that has grown,
+ * and its figures replace the kept ones. The install measures its own.
  */
 QStringList Backend::dumpArgs(const QString &what, bool withAnswers, const QVariantMap &rootPayload, bool asRoot)
 {
@@ -227,7 +256,7 @@ QStringList Backend::dumpArgs(const QString &what, bool withAnswers, const QVari
         args << QStringLiteral("--config") << QStringLiteral("-");
     }
     const qulonglong payload = rootPayload.value(QStringLiteral("payload_kb")).toULongLong();
-    if (payload > 0 && (what == QLatin1String("plan") || (what == QLatin1String("probe") && !asRoot))) {
+    if (payload > 0 && (what == QLatin1String("plan") || what == QLatin1String("resolve") || (what == QLatin1String("probe") && !asRoot))) {
         args << QStringLiteral("--payload-kb") << QString::number(payload) << QStringLiteral("--appbox-kb")
              << QString::number(rootPayload.value(QStringLiteral("appbox_kb")).toULongLong());
     }
@@ -236,7 +265,7 @@ QStringList Backend::dumpArgs(const QString &what, bool withAnswers, const QVari
 }
 
 /* With the answers: whether a disk fits, and holds two slots, depends on
- * the swap and on whether the box store is copied. */
+ * the swap and on whether the box store is kept (Answers::storeKept()). */
 void Backend::runProbe(bool asRoot)
 {
     m_probeTimer.stop();
@@ -289,38 +318,134 @@ void Backend::refreshLook()
     });
 }
 
-/* The first answer, read without the answers, seeds the boxed ticks from the
+void Backend::refreshConsoleKeymap()
+{
+    m_consoleKey = m_answers->xkbLayout() + QLatin1Char('(') + m_answers->xkbVariant() + QLatin1Char(')');
+    m_answers->setProperty("luksConsoleAck", false);
+    if (!m_console.isEmpty()) {
+        m_console.clear();
+        Q_EMIT consoleKeymapChanged();
+    }
+    runDump(QStringLiteral("keymap"), true, [this](const QVariantMap &m) {
+        m_console = m;
+        Q_EMIT consoleKeymapChanged();
+    });
+}
+
+QString Backend::keymapMisses(const QVariantMap &console, const QString &secret)
+{
+    const QString differ = console.value(QStringLiteral("differ")).toString();
+    const QString same = console.value(QStringLiteral("same")).toString();
+    QString out;
+    for (const char32_t c : secret.toUcs4()) {
+        const QString ch = QString::fromUcs4(&c, 1);
+        bool ok;
+        if (c < 0x20 || c == 0x7f) {
+            ok = false;
+        } else if (c < 0x80) {
+            ok = !differ.contains(ch);
+        } else {
+            ok = same.contains(ch);
+        }
+        const QString named = c < 0x20 || c == 0x7f ? QString(QChar(0xfffd)) : ch;
+        if (!ok && !out.contains(named)) {
+            out += named;
+        }
+    }
+    return out;
+}
+
+/* The first answer, read without the answers, gives the tree the
  * backend's own preselection, so the page starts with what an unattended
  * install would carry. Every later one is read with the answers, whose
  * keyboard and time zone name the language groups to tick (`why`); the
- * first is followed by one of those at once. */
+ * first is followed by one of those at once. The tree keeps the ticks it
+ * holds across them, and its picks reach the answers. */
 void Backend::refreshApps()
 {
     runDump(QStringLiteral("apps"), !m_apps.isEmpty(), [this](const QVariantMap &m) {
         const bool first = m_apps.isEmpty();
         m_apps = m;
-        if (first) {
-            const QVariantList groups = m.value(QStringLiteral("groups")).toList();
-            for (const QVariant &g : groups) {
-                const QVariantMap gm = g.toMap();
-                m_answers->setAppChosen(gm.value(QStringLiteral("id")).toString(), gm.value(QStringLiteral("chosen")).toBool());
-            }
-        } else {
-            QStringList suggested;
-            const QVariantList native = m.value(QStringLiteral("native")).toList();
-            for (const QVariant &g : native) {
-                const QVariantMap gm = g.toMap();
-                if (!gm.value(QStringLiteral("why")).toString().isEmpty()) {
-                    suggested << gm.value(QStringLiteral("id")).toString();
-                }
-            }
-            m_answers->suggestGroups(suggested);
-        }
+        m_appTree->load(m);
         Q_EMIT appsChanged();
         if (first) {
             refreshApps();
         }
     });
+}
+
+/*
+ * THE RESOLUTION IS kinstall's, never this program's: `--dump resolve` runs
+ * the release's own solver over the answers' picks, as `kdos update install`
+ * would, and nothing here works a dependency out. It runs as this user,
+ * reads and writes nothing of the target, and a slow first answer (the
+ * index fetched over the network) is let finish rather than killed for
+ * every tick: an answer to a run that a later request overtook is for
+ * picks since changed, and is dropped for a run with the picks as they
+ * stand. `resolving` holds from the first request to the answer that
+ * counts. A failure is the resolution's own `error`, never the wizard's
+ * error line, which holds Next back: the picks install without it.
+ */
+void Backend::resolve()
+{
+    const bool was = resolving();
+    m_resolveTimer.start();
+    if (!was) {
+        Q_EMIT resolvingChanged();
+    }
+}
+
+void Backend::runResolve()
+{
+    if (m_resolver) {
+        m_resolveAgain = true;
+        return;
+    }
+    auto *p = new QProcess(this);
+    m_resolver = p;
+    p->setProcessChannelMode(QProcess::SeparateChannels);
+    const auto answered = [this, p](const QVariantMap &resolution) {
+        m_resolver = nullptr;
+        p->deleteLater();
+        /* Asked for again since it started: the answer is for picks gone
+         * by, and a run for the picks as they stand follows, now or when
+         * the pending request's pause ends. */
+        const bool again = m_resolveAgain;
+        m_resolveAgain = false;
+        if (again || m_resolveTimer.isActive()) {
+            if (!m_resolveTimer.isActive()) {
+                runResolve();
+            }
+            return;
+        }
+        m_resolution = resolution;
+        m_appTree->applyResolution(QJsonObject::fromVariantMap(resolution));
+        Q_EMIT resolutionChanged();
+        if (!resolving()) {
+            Q_EMIT resolvingChanged();
+        }
+    };
+    connect(p, &QProcess::finished, this, [p, answered](int code, QProcess::ExitStatus status) {
+        const QByteArray out = p->readAllStandardOutput();
+        const QString err = QString::fromUtf8(p->readAllStandardError()).trimmed();
+        QJsonParseError perr;
+        const QJsonDocument doc = QJsonDocument::fromJson(out, &perr);
+        if (status != QProcess::NormalExit || code != 0 || perr.error != QJsonParseError::NoError || !doc.isObject()) {
+            answered({{QStringLiteral("error"), err.isEmpty() ? i18n("kinstall could not work out what the chosen applications need.") : err}});
+            return;
+        }
+        answered(doc.object().toVariantMap());
+    });
+    connect(p, &QProcess::errorOccurred, this, [this, answered](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+            answered({{QStringLiteral("error"), i18n("The installer's backend, %1, is not installed.", m_kinstall)}});
+        }
+    });
+    p->start(m_kinstall, dumpArgs(QStringLiteral("resolve"), true, m_rootPayload));
+    if (m_resolver == p) {
+        p->write(m_answers->toText().toUtf8());
+        p->closeWriteChannel();
+    }
 }
 
 void Backend::refreshPlan()
@@ -631,6 +756,22 @@ QString Backend::readRelease(const QString &root)
     return id.isEmpty() || build.isEmpty() ? id : id + QLatin1Char('+') + build;
 }
 
+QString Backend::readReleaseName(const QString &root)
+{
+    const QString pretty = releaseField(root + QStringLiteral("/etc/os-release"), QStringLiteral("PRETTY_NAME"));
+    if (!pretty.isEmpty()) {
+        return pretty;
+    }
+    const QString version = readRelease(root);
+    return version.isEmpty() ? QString() : QStringLiteral("KDOS ") + version;
+}
+
+QString Backend::releaseName() const
+{
+    static const QString r = readReleaseName(QString());
+    return r;
+}
+
 QString Backend::release() const
 {
     static const QString r = readRelease(QString());
@@ -671,6 +812,32 @@ void Backend::openLog() const
     job->start();
 }
 
+bool Backend::saveLog(const QUrl &file)
+{
+    const auto fail = [this](const QString &why) {
+        m_saveError = why;
+        setError(why);
+        return false;
+    };
+    const QString path = file.isLocalFile() ? file.toLocalFile() : QString();
+    if (path.isEmpty()) {
+        return fail(i18n("The log can be saved only to a file on this computer."));
+    }
+    QByteArray text;
+    for (const QString &l : m_events->log()->all()) {
+        text += l.toUtf8() + '\n';
+    }
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(text) != text.size() || !f.commit()) {
+        return fail(i18n("The log could not be saved to %1: %2", path, f.errorString()));
+    }
+    if (!m_saveError.isEmpty() && m_error == m_saveError) {
+        setError(QString());
+    }
+    m_saveError.clear();
+    return true;
+}
+
 bool Backend::partitionManagerAvailable() const
 {
     return !QStandardPaths::findExecutable(QStringLiteral("partitionmanager")).isEmpty();
@@ -706,6 +873,43 @@ void Backend::openPartitionManager()
     });
     m_partitionManager->start(QStandardPaths::findExecutable(QStringLiteral("partitionmanager")), {});
     Q_EMIT partitionManagerRunningChanged();
+}
+
+/*
+ * THE NETWORK PAGE RUNS AS THE SESSION'S USER, in a window of its own, and
+ * NetworkManager asks polkit for what it changes as it would for any other
+ * program of the session. Closing it is the signal to ask for the plan again:
+ * the plan's `network` is what the Applications page says the install can
+ * download over, and a network joined in the page is one it now has.
+ */
+void Backend::openNetworkSettings()
+{
+    if (m_networkSettings) {
+        return;
+    }
+    const QString kcmshell = QStandardPaths::findExecutable(QStringLiteral("kcmshell6"));
+    if (kcmshell.isEmpty()) {
+        setError(i18n("The network settings could not be opened: kcmshell6 is not installed."));
+        return;
+    }
+    m_networkSettings = new QProcess(this);
+    connect(m_networkSettings, &QProcess::finished, this, [this]() {
+        m_networkSettings->deleteLater();
+        m_networkSettings = nullptr;
+        Q_EMIT networkSettingsRunningChanged();
+        checkPlan();
+    });
+    connect(m_networkSettings, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e != QProcess::FailedToStart || !m_networkSettings) {
+            return;
+        }
+        m_networkSettings->deleteLater();
+        m_networkSettings = nullptr;
+        Q_EMIT networkSettingsRunningChanged();
+        setError(i18n("The network settings could not be opened."));
+    });
+    m_networkSettings->start(kcmshell, {QStringLiteral("kcm_networkmanagement")});
+    Q_EMIT networkSettingsRunningChanged();
 }
 
 /*

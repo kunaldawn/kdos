@@ -1,0 +1,46 @@
+Subject: Stop a lingering login's service manager when turnstiled is terminated
+
+On SIGTERM turnstiled closes every session connection and then waits
+for each service manager to be reaped before it exits. Closing the
+connections stops only a login that does not linger: for a lingering
+login the last session closing leaves the manager running, as it does
+at a logout, and a lingering login with no session at all has no
+connection to close. Its manager is never signalled, so turnstiled
+waits on it until whatever started turnstiled kills it, and the
+backend's stop never runs for that user.
+
+After dropping the sessions, signal every manager that is still
+running, the way the last logout of a login that does not linger
+does, with the same kill timeout, and forget any login waiting for a
+manager to stop so that nothing is started again.
+---
+--- a/src/turnstiled.cc
++++ b/src/turnstiled.cc
+@@ -1085,6 +1085,27 @@
+             succ = false;
+         }
+     }
++    /* stop every service manager that is still running: dropping the
++     * sessions stops only a login that does not linger, and a lingering
++     * login with no session is not reached at all, so its manager would
++     * keep running and the main loop, which exits once no manager is
++     * left, would never end; nothing is started again either, since no
++     * login remains to want it
++     */
++    for (auto &lgn: logins) {
++        lgn.srv_pending = false;
++        if (lgn.srv_pid == -1) {
++            continue;
++        }
++        print_dbg("srv: term %u", lgn.uid);
++        kill(lgn.srv_pid, SIGTERM);
++        lgn.term_pid = lgn.srv_pid;
++        lgn.disarm_timer();
++        lgn.arm_timer(kill_timeout);
++        lgn.srv_pid = -1;
++        lgn.start_pid = -1;
++        lgn.srv_wait = true;
++    }
+     /* shrink the descriptor list to just signal pipe */
+     fds.resize(1);
+     return succ;

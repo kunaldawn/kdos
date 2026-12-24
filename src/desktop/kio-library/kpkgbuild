@@ -10,7 +10,7 @@
 
 name        = kio-library
 version     = 1.0.0
-release     = 1
+release     = 2
 description = library:/, the offline library as a folder, its Places entry and the menu's Library category
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

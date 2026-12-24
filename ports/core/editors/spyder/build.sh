@@ -57,11 +57,7 @@ exec /usr/lib/spyder/bin/python /usr/lib/spyder/bin/spyder "$@"
 KDOS_SH
 chmod 755 "$PKG/usr/bin/spyder"
 
-for s in 48 64 128 256; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-	rsvg-convert -w $s -h $s spyder/images/spyder.svg \
-		-o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/spyder.png"
-done
+install -Dm644 spyder/images/spyder.svg "$PKG/usr/share/icons/hicolor/scalable/apps/spyder.svg"
 
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/spyder.desktop" <<'DESKTOP'

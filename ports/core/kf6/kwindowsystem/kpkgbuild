@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwindowsystem
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 9968f66ba750432480960e321dd7ec32e2ea19a1596496f39147797684842f57  kwindowsystem-6.31.0.tar.xz
+sha256      = 43a32eb940c740f5acc917ce24c4939ba08b9e08c26091dbb5577ad0ef74f3a0  kwindowsystem-6.32.0.tar.xz
 description = KDE Frameworks: access to the windowing system, Wayland and X11
 homepage    = https://api.kde.org/frameworks/kwindowsystem/html/
 license     = (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND LGPL-2.1-or-later AND MIT AND LGPL-2.0-or-later

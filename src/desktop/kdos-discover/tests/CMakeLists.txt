@@ -12,6 +12,28 @@ ecm_add_test(backendtest.cpp ../backend/resources.qrc
     LINK_LIBRARIES kdos-backend-core Qt6::Test
 )
 
+# A search asked before the AppStream pool has loaded, against a catalogue of
+# thousands of components; a process of its own (poolracetest.cpp says why).
+ecm_add_test(poolracetest.cpp
+    TEST_NAME kdos-discover-poolracetest
+    LINK_LIBRARIES kdos-backend-core Qt6::Test
+)
+
+# A system update another Discover started, taken up again, against a fake
+# org.freedesktop.sysupdate1 on the session bus.
+ecm_add_test(systemjobtest.cpp
+    TEST_NAME kdos-discover-systemjobtest
+    LINK_LIBRARIES kdos-backend-core Qt6::Test Qt6::DBus
+)
+
+# Discover's Updates page over its systemdsysupdate backend, the installed
+# plugin the discover port patches, against a fake kdos-sysupdated on the
+# session bus.
+ecm_add_test(sysupdatepagetest.cpp
+    TEST_NAME kdos-discover-sysupdatepagetest
+    LINK_LIBRARIES Discover::Common Qt6::Test Qt6::DBus
+)
+
 # The tray plugin, compiled into its test: the plugin library itself is
 # loaded only through Discover's notifier factory.
 set(notifiertest_SRCS notifiertest.cpp ../notifier/KdosNotifier.cpp)

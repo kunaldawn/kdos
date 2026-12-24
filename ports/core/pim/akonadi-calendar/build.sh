@@ -17,7 +17,6 @@ cmake -S . -B build -G Ninja \
 	-D BUILD_TESTING=OFF \
 	-D KF_SKIP_PO_PROCESSING=ON \
 	-D BUILD_PYTHON_BINDINGS=OFF \
-	-D CMAKE_REQUIRE_FIND_PACKAGE_KF6Mime=ON \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build

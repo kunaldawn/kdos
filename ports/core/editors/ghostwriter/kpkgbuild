@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = ghostwriter
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 03ad5d604205bc6a33f6dcd0cc4c1e04e7c4a4e0ba88ef3169e2aaf971d21700  ghostwriter-26.08.2.tar.xz
+sha256      = 5fb41b88876d2f703882b8d01da00854eca5ddf97ff19ee2ffb6c15a890fdd05  ghostwriter-26.12.0.tar.xz
 description = Markdown editor — distraction-free writing with a live preview, outline, statistics and export
 homepage    = https://ghostwriter.kde.org/
 license     = GPL-3.0-or-later AND BSD-2-Clause AND MIT AND Apache-2.0

@@ -1,0 +1,11 @@
+{
+  "source": "recipes",
+  "packages": [
+    {"name": "kbounce", "version": "25.12.0-1", "picked": true, "needed_by": [], "download": null, "installed": null},
+    {"name": "kgoldrunner", "version": "25.12.0-1", "picked": true, "needed_by": [], "download": null, "installed": null},
+    {"name": "libkdegames", "version": "25.12.0-1", "picked": false, "needed_by": ["kde-games"], "download": null, "installed": null},
+    {"name": "krita", "version": "5.2.11-1", "picked": false, "needed_by": ["kde-games"], "download": null, "installed": null}
+  ],
+  "download": null, "installed": null, "free_after": null,
+  "refused": [], "boxed": []
+}

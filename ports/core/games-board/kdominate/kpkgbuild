@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kdominate
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 72e02e7d2065f20365bc4ae24649a810e02632b3ec5c4cff220854b68b1fce3f  kdominate-26.08.2.tar.xz
+sha256      = aad7e8559a15aa484e3119163c595a160bfac7c3fe4bbca01f2faf0dcf2a6923  kdominate-26.12.0.tar.xz
 description = Ataxx-style tactics: spread across the board and convert your opponent's pieces
 homepage    = https://apps.kde.org/kdominate/
 license     = GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

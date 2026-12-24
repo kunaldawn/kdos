@@ -23,8 +23,11 @@
 #
 # STOPPED EARLY, rcK running the table backwards: every user's services stop
 # while the bus and elogind they talk to are still up. turnstiled's own
-# SIGTERM ends each user's services through the backend's `stop`, so the stop
-# grace is the backend's whole stop, every service's grace in it.
+# SIGTERM ends each user's services through the backend's `stop`, a lingering
+# user's with no login included (linger-stop-on-term.patch), and turnstiled
+# exits once the last `stop` returns. The stop grace bounds the backend's
+# whole stop, every service's grace in it; a stop that uses all of it is a
+# user service that would not end.
 
 NAME="turnstiled"
 DAEMON="/usr/bin/turnstiled"

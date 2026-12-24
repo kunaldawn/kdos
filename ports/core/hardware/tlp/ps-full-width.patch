@@ -1,0 +1,40 @@
+Subject: Read ps at full width when looking for a running daemon
+
+check_tlp_pd_running, check_tuned_ppd_running and check_ppd_running grep
+`ps aux` for the daemon's command line. procps cuts each line to the
+terminal's width, which it takes from stdin when stdout is a pipe, so in
+an 80-column console the python interpreter's path fills the line and
+tlp-stat reports a running tlp-pd as not running. `ww` prints the
+command line whole.
+---
+--- a/func.d/tlp-func-stat
++++ b/func.d/tlp-func-stat
+@@ -36,7 +36,7 @@
+     # check if power-profiles-daemon is running
+     # rc: 0=yes, 1=no
+     # shellcheck disable=SC2009
+-    ps aux 2> /dev/null | grep -v "grep" | grep -q -E "/python.+$TLPPD"
++    ps auxww 2> /dev/null | grep -v "grep" | grep -q -E "/python.+$TLPPD"
+ }
+ 
+ check_ppd_service () {
+@@ -49,7 +49,7 @@
+     # check if power-profiles-daemon is running
+     # rc: 0=yes, 1=no
+     # shellcheck disable=SC2009
+-    ps aux 2> /dev/null | grep -v "grep" | grep -q "$TUNED"
++    ps auxww 2> /dev/null | grep -v "grep" | grep -q "$TUNED"
+ }
+ 
+ # --- Formatted Output
+--- a/tlp-func-base.in
++++ b/tlp-func-base.in
+@@ -500,7 +500,7 @@
+     # check if power-profiles-daemon is running
+     # rc: 0=yes, 1=no
+     # shellcheck disable=SC2009
+-    ps aux 2> /dev/null | grep -v "grep" | grep -q "/$PPD"
++    ps auxww 2> /dev/null | grep -v "grep" | grep -q "/$PPD"
+ }
+ 
+ # --- Type and value checking

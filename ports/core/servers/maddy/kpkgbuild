@@ -10,11 +10,11 @@
 
 
 name        = maddy
-version     = 0.9.5
-release     = 2
+version     = 0.9.8
+release     = 1
 source      = $name-$version.tar.gz::https://github.com/foxcpp/maddy/archive/refs/tags/v$version.tar.gz
-sha256      = c5670ff64930a4d69053557cdf252527b54c32bff882c33d120bd208f34a6e19  maddy-0.9.5.tar.gz
-sha256      = a65f56720cb97808b3fac7453249aa591fc41599543bb71c691d3d4708e2895a  maddy-vendor-0.9.5.tar.xz
+sha256      = bcf655c79a3c1315b71efea8483d4c57f477b243b9e7457aa63f6d990d80962c  maddy-0.9.8.tar.gz
+sha256      = 41a81adcbba144aa6f2bf1e30f34162fa6235c5a706b2d61072b39cf2e95c862  maddy-vendor-0.9.8.tar.xz
 description = A mail server in one program — SMTP, submission and IMAP for a LAN
 homepage    = https://maddy.email/
 license     = GPL-3.0-or-later

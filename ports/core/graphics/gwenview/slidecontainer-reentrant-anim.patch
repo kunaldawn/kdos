@@ -5,6 +5,8 @@ running animation itself causes through setSlideHeight(). Deleting the animation
 there frees it while QVariantAnimation is still emitting valueChanged, and
 Gwenview crashes, for instance when the Crop bar is opened again after a crop.
 
+To offer upstream: graphics/gwenview.
+
 --- a/lib/slidecontainer.cpp
 +++ b/lib/slidecontainer.cpp
 @@ -60,6 +60,13 @@

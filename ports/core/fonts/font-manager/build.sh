@@ -9,8 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/vala-0.56.19.patch"
-
 meson setup build --prefix=/usr --sysconfdir=/etc --libdir=lib \
 	--buildtype=release \
 	-Dmanager=true \
@@ -30,14 +28,6 @@ meson setup build --prefix=/usr --sysconfdir=/etc --libdir=lib \
 	-Dapp-armor=false
 meson compile -C build
 DESTDIR=$PKG meson install --no-rebuild -C build
-
-for id in com.github.FontManager.FontManager com.github.FontManager.FontViewer; do
-	for s in 48 64 128 256; do
-		install -d "$PKG/usr/share/icons/hicolor/${s}x${s}/apps"
-		rsvg-convert -w $s -h $s -o "$PKG/usr/share/icons/hicolor/${s}x${s}/apps/$id.png" \
-			data/com.github.FontManager.FontManager.svg
-	done
-done
 
 cat > "$PKG/usr/share/applications/com.github.FontManager.FontManager.desktop" <<'EOF'
 [Desktop Entry]

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libayatana-appindicator
-version     = 0.6.0
+version     = 0.6.1
 release     = 1
 source      = https://github.com/AyatanaIndicators/libayatana-appindicator/archive/$version/libayatana-appindicator-$version.tar.gz
-sha256      = 23be92ad8eb9625ce93b23b14f82f3cf88a4970c31d48581945ddfbac0441d06  libayatana-appindicator-0.6.0.tar.gz
+sha256      = 56c0b938ffaa3e17b10c38d3e54c16d316f41f0da61949eda028adbf19ee767f  libayatana-appindicator-0.6.1.tar.gz
 description = Ayatana application indicators — a GTK 3 program's tray icon and menu as a StatusNotifierItem
 homepage    = https://github.com/AyatanaIndicators/libayatana-appindicator
 license     = GPL-3.0-only AND (LGPL-2.1-only OR LGPL-3.0-only)

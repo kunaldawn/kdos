@@ -10,7 +10,7 @@
 
 name        = kodi
 version     = 21.3
-release     = 1
+release     = 2
 _codename   = Omega
 _mirror     = https://mirrors.kodi.tv/build-deps/sources
 _crossguid  = ca1bf4b810e2d188d04cb6286f957008ee1b7681

@@ -14,8 +14,8 @@
  *
  * This is a HASH, not a signature. It proves the bytes are the bytes the
  * recipe named; it proves nothing about who named them. Authenticity is the
- * signed package index's job (see docs/KDOS-ROADMAP.md P15) and this file
- * makes no claim about it.
+ * signed package index's job (libksig's signature over the index, which
+ * `kpkg verify-index` checks) and this file makes no claim about it.
  *
  * SHA-256 is the right choice by boring agreement rather than by argument:
  * Void, Chimera and Nix all use it for source integrity, and nobody is moving

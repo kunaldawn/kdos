@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kturtle
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9444b5d59afdfb21de0271feb858794a68e8d79d345bd7a5bdbb70a1d2566a2a  kturtle-26.08.2.tar.xz
+sha256      = 4cc3cac867ecdadfa65170fcfe0fa4df81a535e267babee89dc609821543320d  kturtle-26.12.0.tar.xz
 description = KDE educational programming environment — steer a turtle with TurtleScript and learn to program
 homepage    = https://apps.kde.org/kturtle/
 license     = GPL-2.0-or-later

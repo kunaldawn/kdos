@@ -16,7 +16,7 @@ export GOROOT_BOOTSTRAP="$SRC_ROOT/go"
 export GOROOT_FINAL=/usr/lib/go
 export GOOS=linux GOARCH=amd64
 export CGO_ENABLED=1
-export GO_LDFLAGS=-buildmode=pie
+export GO_LDFLAGS="-buildmode=pie -s -w"
 
 ./make.bash
 

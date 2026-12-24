@@ -3,6 +3,8 @@ Subject: start KMix at login only when the user asks for it
 The autostart entry and the AutoStart setting both default to off, so a
 Plasma session keeps plasma-pa as its one volume control in the tray.
 
+KDOS-only: KMix stays out of the login unless asked, a default KDOS chooses and upstream has no option for.
+
 --- a/core/settings.kcfg
 +++ b/core/settings.kcfg
 @@ -57,7 +57,7 @@

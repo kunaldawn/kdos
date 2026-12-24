@@ -7,6 +7,8 @@ and Apply were enabled as soon as Web Search Keywords opened, and
 leaving it asked about changes nobody made. load() now ends by
 clearing the flag, as save() does after writing.
 
+To offer upstream: network/kio-extras.
+
 diff --git a/kcms/webshortcuts/ikwsopts.cpp b/kcms/webshortcuts/ikwsopts.cpp
 index f5c16b0..f487858 100644
 --- a/kcms/webshortcuts/ikwsopts.cpp

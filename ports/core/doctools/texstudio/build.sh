@@ -39,12 +39,6 @@ for f in "$PKG"/usr/share/texstudio/*; do
 	esac
 done
 
-for s in 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${s}x$s/apps"
-	rsvg-convert -w $s -h $s -o "$PKG/usr/share/icons/hicolor/${s}x$s/apps/texstudio.png" \
-		utilities/texstudio.svg
-done
-
 cat > "$PKG/usr/share/applications/texstudio.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

@@ -106,6 +106,7 @@ typedef struct {
 	int bless_after;		/* seconds the greeter must stay up */
 	int tick;			/* seconds between polls */
 	int refresh_after;		/* seconds before CheckNew refetches */
+	int sync_limit;			/* seconds a waited-for run may take */
 
 	sd_bus *bus;
 	int polkit;			/* polkit answers on this bus */
@@ -148,10 +149,10 @@ typedef struct {
 
 	/* blessing */
 	int blessed;
-	time_t greeter_since;
+	time_t greeter_since;		/* su_now() when the greeter was seen */
 	pid_t greeter_pid, greeter_kwin;
-	int user_session_seen;
-	time_t markgood_tried;
+	int user_session_seen;		/* a graphical one, this boot */
+	time_t markgood_tried;		/* su_now() of the last try, 0 none */
 
 	Child *children;
 	Child *refresh;			/* the update check, while it runs */
@@ -167,6 +168,7 @@ extern Su su;
 /* main.c */
 void su_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void su_path(const char *rel, char *out, size_t cap);
+time_t su_now(void);
 
 /* state.c */
 void state_reload_doc(void);
@@ -215,6 +217,7 @@ void child_poll_fds(struct pollfd *pfd, int *n, int cap);
 void child_on_readable(int fd);
 void child_reap(void);
 void child_cancel(void);
+#define RUN_TIMEOUT (-2)
 int run_sync(const char *const *argv, KbBuf *out, KbBuf *err);
 
 /* bus.c */

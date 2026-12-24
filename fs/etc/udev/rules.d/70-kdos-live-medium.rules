@@ -7,7 +7,7 @@
 # by its path.
 #
 # ONLY THE MEDIUM THIS BOOT IS USING. The match is the mount at /mnt/iso, not
-# the medium's label (KDOS_0_2_1 for 0.2.1), so a KDOS stick plugged into an
+# the medium's label (KDOS_0_3 for 0.3), so a KDOS stick plugged into an
 # installed machine, or a second one beside the live medium, is listed like
 # any other stick. The first two rules compare device numbers: mountpoint -x
 # reads the number of the node udev holds for the device, and findmnt -S

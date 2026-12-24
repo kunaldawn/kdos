@@ -10,10 +10,10 @@
 
 
 name        = kpmcore
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 7e2ff31c59404fee030360c16be87706e3e94c3322d174c33a32fb49b13d5d59  kpmcore-26.08.2.tar.xz
+sha256      = 77544f1eb74b96bc9ce0f596f0ef3c6673896698f6ad91bf8b9f78a90c45d110  kpmcore-26.12.0.tar.xz
 description = KDE Partition Manager core: partition and filesystem backend with a polkit root helper
 homepage    = https://invent.kde.org/system/kpmcore
 license     = GPL-3.0-or-later AND MIT AND CC0-1.0 AND CC-BY-4.0

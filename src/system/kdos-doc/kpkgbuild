@@ -10,7 +10,7 @@
 
 name        = kdos-doc
 version     = 1.0.0
-release     = 2
+release     = 3
 description = The KDOS book as HTML, kdos(7), kdos-doc and a manual page per kdos-* command
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

@@ -8,6 +8,8 @@ anything taken from the offered release, such as its download size, is
 missing until the next refresh. GetVersion and CheckNew now run first,
 and the AppStream is fetched only for a target that offers a version.
 
+To offer upstream: plasma/discover.
+
 --- a/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
 +++ b/libdiscover/backends/SystemdSysupdateBackend/SystemdSysupdateBackend.cpp
 @@ -145,6 +145,37 @@ QCoro::Task<> SystemdSysupdateBackend::checkForUpdatesAsync()

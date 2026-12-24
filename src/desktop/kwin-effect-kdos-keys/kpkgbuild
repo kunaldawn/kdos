@@ -10,7 +10,7 @@
 
 name        = kwin-effect-kdos-keys
 version     = 1.0.0
-release     = 1
+release     = 2
 description = KDOS key card for KWin — every global shortcut on one searchable card, on Meta+F1 and Meta+/
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

@@ -196,6 +196,15 @@ CgroupCounters kdosReadCgroup(const QString &dir)
     c.present = true;
 
     bool ok = false;
+    const QByteArray events = readSmall(dir + QLatin1String("/cgroup.events"), &ok);
+    if (ok) {
+        for (const QByteArray &line : events.split('\n')) {
+            if (line.startsWith("populated ")) {
+                c.populated = line.mid(10).trimmed() != "0";
+            }
+        }
+    }
+
     const QByteArray cpu = readSmall(dir + QLatin1String("/cpu.stat"), &ok);
     if (ok) {
         for (const QByteArray &line : cpu.split('\n')) {
@@ -210,7 +219,18 @@ CgroupCounters kdosReadCgroup(const QString &dir)
     }
 
     c.memoryBytes = readNumber(dir + QLatin1String("/memory.current"));
+    /* podman puts a box's --memory on the container's own libpod-<id> child
+     * and leaves the scope at `max`, so the limit the kernel enforces on the
+     * box is the tightest finite one of the scope and those children. */
     c.memoryMaxBytes = readNumber(dir + QLatin1String("/memory.max"));
+    const QDir d(dir);
+    const QStringList pods = d.entryList({QStringLiteral("libpod-*")}, QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+    for (const QString &pod : pods) {
+        const qint64 v = readNumber(d.filePath(pod) + QLatin1String("/memory.max"));
+        if (v > 0 && (c.memoryMaxBytes <= 0 || v < c.memoryMaxBytes)) {
+            c.memoryMaxBytes = v;
+        }
+    }
     c.processes = readNumber(dir + QLatin1String("/pids.current"));
 
     const QByteArray io = readSmall(dir + QLatin1String("/io.stat"), &ok);
@@ -258,6 +278,54 @@ CgroupCounters kdosAddCounters(const CgroupCounters &a, const CgroupCounters &b)
     c.writeBytes = add(a.writeBytes, b.writeBytes);
     c.processes = add(a.processes, b.processes);
     return c;
+}
+
+/* The `<n>` of `app-kdos-<box>-<n>.scope`, the time kdos-appbox made the
+ * scope; -1 for any other name. */
+static qint64 scopeTime(const QString &path)
+{
+    const QString name = path.section(QLatin1Char('/'), -1);
+    if (!name.endsWith(QLatin1String(".scope"))) {
+        return -1;
+    }
+    const QString stem = name.chopped(6);
+    bool ok = false;
+    const qint64 n = stem.section(QLatin1Char('-'), -1).toLongLong(&ok);
+    return ok ? n : -1;
+}
+
+QHash<QString, CgroupCounters> kdosReadBoxScopes(const QList<BoxScope> &scopes)
+{
+    QHash<QString, CgroupCounters> live;
+    QHash<QString, CgroupCounters> newest;
+    QHash<QString, qint64> newestTime;
+    for (const BoxScope &s : scopes) {
+        const CgroupCounters c = kdosReadCgroup(s.path);
+        if (!c.present) {
+            continue;
+        }
+        if (c.populated) {
+            live.insert(s.box, live.contains(s.box) ? kdosAddCounters(live.value(s.box), c) : c);
+        }
+        const qint64 t = scopeTime(s.path);
+        if (!newest.contains(s.box) || t > newestTime.value(s.box)) {
+            newest.insert(s.box, c);
+            newestTime.insert(s.box, t);
+        }
+    }
+    /* A stopped box holds no memory limit, since podman removes the
+     * libpod-<id> child that carries it, and nothing of it runs: its
+     * memory, limit and processes are 0 whatever the empty scope still
+     * shows, and only its counters run on. */
+    for (auto it = newest.begin(); it != newest.end(); ++it) {
+        it->memoryBytes = 0;
+        it->memoryMaxBytes = 0;
+        it->processes = 0;
+    }
+    for (auto it = live.cbegin(); it != live.cend(); ++it) {
+        newest.insert(it.key(), it.value());
+    }
+    return newest;
 }
 
 QHash<QString, CgroupCounters> kdosBoxesByProcess(const QString &procRoot, const QString &selfPid, uid_t uid, const QStringList &skip)
@@ -475,6 +543,7 @@ SlotState kdosParseSlotState(const QByteArray &json)
         s.runningState = mine.value(QLatin1String("state")).toString();
         s.otherVersion = theirs.value(QLatin1String("version")).toString();
         s.otherState = theirs.value(QLatin1String("state")).toString();
+        s.single = s.otherState == QLatin1String("empty");
     }
     return s;
 }

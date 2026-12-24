@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-pyqt-builder
-version     = 1.19.1
+version     = 1.21.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/p/pyqt-builder/pyqt_builder-$version.tar.gz
-sha256      = 6af6646ba29668751b039bfdced51642cb510e300796b58a4d68b7f956a024d8  python3-pyqt-builder-1.19.1.tar.gz
+sha256      = 673efa27237a81ffefc7d9a6419565600a129b4f4cf4d358c89a348b39b3a454  python3-pyqt-builder-1.21.0.tar.gz
 description = The sip-build backend every PyQt6 binding is configured with
 homepage    = https://github.com/Python-PyQt/PyQt-builder
 license     = BSD-2-Clause

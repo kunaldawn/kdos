@@ -57,7 +57,12 @@ Faces.CompactSensorFace {
 
     readonly property real stripWidth: Math.ceil(meters.implicitWidth) + Kirigami.Units.largeSpacing
     readonly property real narrowWidth: root.stripWidth - Math.floor(meters.lineRoom)
-    readonly property int stepOutBelow: root.controller.faceConfiguration.stepOutBelow || 0
+    // The face's settings, held as var as MeterList and Meter hold the
+    // controller: libksysguard's type information describes
+    // faceConfiguration as an opaque KConfigPropertyMap with no members, so
+    // a setting read through that type is a member qmllint cannot find.
+    readonly property var faceSettings: root.controller.faceConfiguration
+    readonly property int stepOutBelow: root.faceSettings.stepOutBelow || 0
     readonly property bool stepsOut: root.horizontalFormFactor && root.stepOutBelow > 0 && Window.width > 0
                                      && Window.width < Kirigami.Units.gridUnit * root.stepOutBelow
 

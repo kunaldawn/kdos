@@ -2,17 +2,26 @@ Subject: signal the container process and its descendants on kill --all and dele
 
 A rootless container under the cgroupfs manager gets no cgroup, and one that shares the host
 pid namespace (podman --pid host, as every distrobox does) is stopped through `kill --all`.
-Upstream walks the empty cgroup path, signals nothing and returns success, so podman waits for
-a pid that never dies and leaves the container Stopping until reboot.  Without a cgroup or a
-pid namespace the container's processes are found through the parent links in /proc: the
-container's own process and every process descended from it are signalled, the tree collected
-before the first signal.  A descendant left alive is reparented to conmon and keeps the root
-filesystem's overlay mounted, so the next start fails with EBUSY until it exits.
+Upstream then signals the container's own process alone.  A descendant left alive is
+reparented to conmon and keeps the root filesystem's overlay mounted, so the next start fails
+with EBUSY until it exits.  Without a cgroup or a pid namespace the container's processes are
+found through the parent links in /proc: the container's own process and every process
+descended from it are signalled, the tree collected before the first signal.
 
 --- a/src/libcrun/container.c
 +++ b/src/libcrun/container.c
-@@ -1650,6 +1650,95 @@
-   return false;
+@@ -1920,9 +1920,6 @@
+   return 0;
+ }
+ 
+-#define NO_CGROUP_NO_PIDNS_KILL_MSG \
+-  "the container has no cgroup and no private PID namespace, so only its init process is signaled"
+-
+ bool
+ has_new_pid_namespace (runtime_spec_schema_config_schema *def)
+ {
+@@ -1995,6 +1992,95 @@
+     libcrun_warning ("cannot unmount `%s`: %s", path, strerror (errno));
  }
  
 +/* The most processes kill_container_tree reaches below the container's
@@ -104,59 +113,65 @@ filesystem's overlay mounted, so the next start fails with EBUSY until it exits.
 +  return 0;
 +}
 +
- static int
- container_delete_internal (libcrun_context_t *context, runtime_spec_schema_config_schema *def,
-                            const char *id, bool force, bool killall, libcrun_error_t *err)
-@@ -1725,12 +1814,26 @@
+ /* Delete the container state.  CONTAINER is the container the caller already has
+    available, or NULL.  When it is not NULL, the poststop hooks are run even if the
+    status file was never written, e.g. when the container creation failed.  */
+@@ -2079,7 +2165,12 @@
+       */
+       if (has_new_pid_namespace (def) || is_empty_string (status.cgroup_path))
+         {
+-          ret = libcrun_kill_linux (&status, SIGKILL, err);
++          /* Without a pid namespace and a cgroup, kill the container's
++             own process and its descendants.  */
++          if (has_new_pid_namespace (def))
++            ret = libcrun_kill_linux (&status, SIGKILL, err);
++          else
++            ret = kill_container_tree (&status, SIGKILL, err);
+           if (UNLIKELY (ret < 0))
+             {
+               if (crun_error_get_errno (err) != ESRCH)
+@@ -2087,8 +2178,6 @@
+ 
                crun_error_release (err);
              }
+-          else if (! has_new_pid_namespace (def))
+-            libcrun_error (0, NO_CGROUP_NO_PIDNS_KILL_MSG);
          }
--      else if (status.cgroup_path)
-+      else if (! is_empty_string (status.cgroup_path))
+       else
          {
-           ret = libcrun_cgroup_killall (cgroup_status, SIGKILL, err);
-           if (UNLIKELY (ret < 0))
-             return ret;
-         }
-+      else
-+        {
-+          /* No pid namespace and no cgroup: kill the container's own
-+             process and its descendants.  */
-+          ret = kill_container_tree (&status, SIGKILL, err);
-+          if (UNLIKELY (ret < 0))
-+            {
-+              errno = crun_error_get_errno (err);
-+              if (errno != ESRCH && errno != EINVAL)
-+                return ret;
-+
-+              crun_error_release (err);
-+            }
-+        }
-     }
- 
-   if (def->linux && def->linux->intel_rdt)
-@@ -1795,6 +1898,24 @@
+@@ -2174,29 +2263,21 @@
    if (UNLIKELY (ret < 0))
      return ret;
  
+-  /* Without a cgroup, the container processes cannot be found, so signal
+-     init only.  A container which is not running is not an error, as with
+-     an empty cgroup.  */
 +  /* A container that runs without a cgroup (rootless with the cgroupfs
 +     manager) has no list of processes to signal; signal its own process
-+     and its descendants, or `kill --all` succeeds having signalled nothing
-+     and the container never stops, and a descendant left alive keeps the
-+     root filesystem mounted.  A process already gone leaves nothing to
-+     signal, as an empty cgroup does.  */
-+  if (is_empty_string (status.cgroup_path))
-+    {
++     and its descendants, or `kill --all` signals init alone and a
++     descendant left alive keeps the root filesystem mounted.  A container
++     which is not running is not an error, as with an empty cgroup.  */
+   if (is_empty_string (status.cgroup_path))
+     {
+-      cleanup_container libcrun_container_t *container = NULL;
+-      libcrun_error_t tmp_err = NULL;
+-
+-      ret = libcrun_kill_linux (&status, sig, err);
 +      ret = kill_container_tree (&status, sig, err);
-+      if (UNLIKELY (ret < 0))
-+        {
-+          if (crun_error_get_errno (err) != ESRCH)
-+            return ret;
-+          crun_error_release (err);
-+        }
-+      return 0;
-+    }
-+
-   cgroup_status = libcrun_cgroup_make_status (&status);
+       if (UNLIKELY (ret < 0))
+         {
+           if (crun_error_get_errno (err) != ESRCH)
+             return ret;
  
-   ret = libcrun_cgroup_killall (cgroup_status, sig, err);
+           crun_error_release (err);
+-          return 0;
+         }
+-
+-      ret = read_container_config_from_state (&container, state_root, id, &tmp_err);
+-      if (UNLIKELY (ret < 0))
+-        crun_error_release (&tmp_err);
+-      else if (! has_new_pid_namespace (container->container_def))
+-        libcrun_error (0, NO_CGROUP_NO_PIDNS_KILL_MSG);
+       return 0;
+     }
+ 

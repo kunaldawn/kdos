@@ -19,7 +19,16 @@ set -e
 cd "$(dirname "$0")/.."
 
 CC=${CC:-cc}
+# busctl logs a refused call through elogind's logger, which writes to
+# /dev/kmsg when it can open it, as root in a privileged container does: the
+# refusal reaches the kernel log, not stderr, and every block that reads a
+# refusal's text from busctl reads nothing.
+export SYSTEMD_LOG_TARGET=console
 WARN="-Wall -Wextra -Werror"
+# UBSan's nonnull check on vfprintf's format leaves a branch where the format
+# is NULL, and GCC 16 at -O2 reports that branch as a null format string in
+# every printf-style wrapper, so a sanitizer build drops that one warning.
+case "$CC" in *-fsanitize=*undefined*) WARN="$WARN -Wno-format-overflow" ;; esac
 STD="-O2 -std=gnu11 -D_GNU_SOURCE"
 INC="-Isrc/libs/libkbase -Isrc/libs/libkcolor -Isrc/libs/libktui -Isrc/libs/libkxdg -Isrc/libs/libkpkg -Isrc/libs/libkbuild -Isrc/devtools/kdos-portup -Isrc/libs/libkproc -Isrc/libs/libksig -Isrc/libs/libkpack"
 OUT=$(mktemp -d)
@@ -52,6 +61,16 @@ printf '/dev/sda2 / ext4 rw 0 0\n' > "$OUT/mounts"
 KDOS_MOUNTS="$OUT/mounts"
 export KDOS_MOUNTS
 
+# THE LIVE ROOT kinstall checks a user name against, and reads the live
+# account's screen-reader setting from: the image's own passwd, group and
+# accounts table, never the machine running the suite, whose accounts would
+# refuse or pass a name by where the suite happened to run.
+mkdir -p "$OUT/liveroot/etc" "$OUT/liveroot/ports"
+cp fs/etc/passwd fs/etc/group "$OUT/liveroot/etc/"
+cp ports/accounts "$OUT/liveroot/ports/"
+KDOS_LIVE_ROOT="$OUT/liveroot"
+export KDOS_LIVE_ROOT
+
 # A PORT IS FOUND BY ITS NAME, NEVER BY A PATH SPELLED WITH ITS SHELF.
 # ports/core files every port one shelf down, ports/core/<shelf>/<name>/, and
 # a port changes shelf with one `git mv`: a path written out here would then
@@ -83,7 +102,11 @@ pkg-config --exists basu 2>/dev/null && TRAY_SDBUS=basu
 # -Wformat-truncation fires on it. Everything else in $WARN stays on, so an
 # unused variable or table in a driver still fails this suite.
 SHWARN="$WARN -Wno-format-truncation"
-trap 'rm -rf "$OUT" "$SOCKD"' EXIT
+# Only the main shell removes the work directories. A background job that a
+# case signals before the job has run its program is still a copy of this
+# shell, EXIT trap included, and would remove them under the rest of the run.
+_cleanup() { [ "$BASHPID" = "$$" ] || return 0; rm -rf "$OUT" "$SOCKD" ${RBW:+"$RBW"}; }
+trap _cleanup EXIT
 
 # Worth running this whole script as
 #
@@ -134,14 +157,22 @@ KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --dump plan >/dev/null
 KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --dump plan --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
-assert d["apps"], "the plan chose no applications"
-assert d["apps_bytes"] > 0, "the chosen set costs nothing"
-assert d["apps_route"] in ("none","import","network","pending"), d["apps_route"]
+assert d["apps"] == [], "the plan preselected applications: %r" % d["apps"]
+assert d["apps_bytes"] == 0, "nothing chosen costs something"
+assert d["apps_route"] == "none", d["apps_route"]
 assert d["services_off"] == ["sshd"], d["services_off"]'
 echo "  kinstall plan"
+# The text dump's mkfs line names the label flag the install passes, which
+# for f2fs is -l: a dump that prints another flag sends a bug report after
+# an mkfs line the install never ran.
+printf 'fstype = f2fs\n' > "$OUT/answers-f2fs"
+KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-f2fs" --dump plan 2>/dev/null \
+    | grep -qx 'mkfs          mkfs.f2fs -f -l KDOS' \
+    || { echo "kinstall's plan dump does not name f2fs's label flag -l" >&2; exit 1; }
 # An answer file's unknown key is named, and a file `--save` wrote names none:
 # a key the parser drops in silence installs its default with no sign.
-printf 'packs = x\napps = essential\n' > "$OUT/answers-unknown"
+printf 'packs = x\napps = office\n' > "$OUT/answers-unknown"
 KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --config "$OUT/answers-unknown" --dump plan 2>&1 >/dev/null \
     | grep -qx "kinstall: $OUT/answers-unknown: unknown key 'packs' ignored" \
@@ -153,7 +184,51 @@ if KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     echo "kinstall does not read back a key its own --save writes" >&2
     exit 1
 fi
+# A --save that cannot write says so and why, with status 1.
+rc=0
+"$OUT/kinstall" --save "$OUT/no-such-dir/a.conf" 2> "$OUT/save.err" || rc=$?
+test "$rc" = 1 && grep -qx "kinstall: cannot write $OUT/no-such-dir/a.conf: No such file or directory" "$OUT/save.err" \
+    || { echo "kinstall's --save into a missing directory: exit $rc, $(cat "$OUT/save.err")" >&2; exit 1; }
 echo "  kinstall answer file"
+# Ctrl+Q and Ctrl+C leave from the screen-too-small notice, with no install
+# running: a VT cannot be resized from inside it, so a key that waited for a
+# bigger screen would keep the installer on it for good. A pty of 60x17 is
+# under the wizard's 62x18.
+for k in q c; do
+    KDOS_CATALOGUE=src/system/kdos-appbox/catalogue python3 - "$OUT/kinstall" "$k" <<'PYEOF' \
+        || { echo "kinstall's screen-too-small notice ignores Ctrl+${k^^}" >&2; exit 1; }
+import fcntl, os, pty, select, struct, sys, termios, time
+exe, key = sys.argv[1], sys.argv[2]
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 17, 60, 0, 0))
+    os.execv(exe, [exe, "--no-mouse"])
+out, status = b"", None
+def pump(until):
+    global out, status
+    while status is None and time.time() < until():
+        if select.select([fd], [], [], 0.1)[0]:
+            try:
+                out += os.read(fd, 65536)
+            except OSError:
+                pass
+        p, st = os.waitpid(pid, os.WNOHANG)
+        if p:
+            status = st
+start = time.time()
+pump(lambda: start + 30 if b"need at least" not in out else 0)
+if b"need at least" not in out:
+    sys.exit("no screen-too-small notice in 30 s (status %r)" % status)
+os.write(fd, b"\x11" if key == "q" else b"\x03")
+sent = time.time()
+pump(lambda: sent + 5)
+if status is None:
+    os.kill(pid, 9)
+    os.waitpid(pid, 0)
+    sys.exit("still running 5 s after the key")
+PYEOF
+done
+echo "  kinstall: Ctrl+Q and Ctrl+C quit from the screen-too-small notice"
 # Native groups come from the live system's /ports/groups (the repository's
 # file here): none chosen by default, the answer file's `groups =` ticks
 # them, an unknown id is ignored, and the plan names what it ticked.
@@ -171,10 +246,163 @@ r=open(glob.glob("ports/core/*/kde-gear-games/kpkgbuild")[0]).read();
 want=len([l for l in r.splitlines() if l.startswith("depends")][0].split("=",1)[1].split());
 assert n["kde-games"] == want > 1, (n["kde-games"], want)' \
     || { echo "kinstall counts a meta-port group as one port" >&2; exit 1; }
+# A recipe with no source whose build.sh writes files is no meta port: the
+# Chinese group's noto-cjk-prefer-zh installs the Han glyph preference, and
+# is a member of its own beside the noto-cjk it depends on.
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+n={g["id"]: g for g in d["native"]}
+for l in ("zh", "ja", "ko"):
+    m=[x["name"] for x in n["lang-" + l]["members"]]
+    assert "noto-cjk-prefer-" + l in m and "noto-cjk" in m and n["lang-" + l]["ports"] == len(m), (l, m)' \
+    || { echo "kinstall reads a no-source port that installs files as a meta port" >&2; exit 1; }
 printf 'groups = office games nosuch\n' > "$OUT/answers-groups"
 KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --config "$OUT/answers-groups" --dump plan --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
 assert d["groups"] == ["office", "games"], d["groups"]'
+# SINGLE PROGRAMS: `ports =` names native ports one by one and `apps =` takes
+# a catalogue application id beside a group id. Both survive --save and read
+# back; a port the tree has no recipe for is dropped and named on standard
+# error; an application id is kept, and one inside a ticked group, or every
+# member of a group named singly, is that group.
+printf 'ports = gimp krita\napps = app.scribus office\n' > "$OUT/answers-ports"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports" --save "$OUT/answers-ports.saved"
+grep -qx 'ports          = gimp krita' "$OUT/answers-ports.saved" \
+    && grep -qx 'apps           = app.scribus office' "$OUT/answers-ports.saved" \
+    || { echo "kinstall's --save does not write ports and apps as given:"; cat "$OUT/answers-ports.saved"; exit 1; }
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports.saved" --dump plan --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+assert d["ports"] == ["gimp", "krita"], d["ports"]
+assert [a["id"] for a in d["apps"]] == ["office", "app.scribus"], d["apps"]
+assert d["apps"][1]["apps"] == 1 and d["apps"][1]["bytes"] > 0, d["apps"]
+assert d["apps_route"] == "pending", d["apps_route"]' \
+    || { echo "kinstall's ports = and apps = app.<id> do not round-trip through --save"; exit 1; }
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --save "$OUT/answers-ports.none"
+grep -qx 'ports          = none' "$OUT/answers-ports.none" \
+    || { echo "kinstall's --save does not write ports = none by default"; exit 1; }
+printf 'ports = gimp nosuchport ../gimp gimp\n' > "$OUT/answers-ports.bad"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports.bad" --dump plan --json 2> "$OUT/answers-ports.err" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin);
+assert d["ports"] == ["gimp"], d["ports"]' \
+    && grep -q "no port named 'nosuchport'" "$OUT/answers-ports.err" \
+    && grep -q "no port named '../gimp'" "$OUT/answers-ports.err" \
+    || { echo "kinstall did not drop and name an unknown port:"; cat "$OUT/answers-ports.err"; exit 1; }
+# EVERY MEMBER OF THE TREE PICKED ONE BY ONE fits `ports =`: the graphical
+# tree sends single ports whenever a group is not ticked whole, so the
+# longest answer it can send is every native member, and a value cut short
+# installs fewer ports than were ticked, or another port than the one cut.
+# The list is read back through --save as well, whose buffer holds it too,
+# and from standard input, as the graphical installer hands it over.
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin); s=[]
+[s.append(x["name"]) for g in d["native"] for x in g["members"] if x["name"] not in s]
+print("ports = " + " ".join(s))' > "$OUT/answers-ports.all"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports.all" --save "$OUT/answers-ports.all.saved" 2> "$OUT/answers-ports.all.err"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config - --dump plan --json < "$OUT/answers-ports.all.saved" 2>> "$OUT/answers-ports.all.err" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin)
+want=open(sys.argv[1]).read().split("=",1)[1].split()
+assert len(want) > 200, len(want)
+assert d["ports"] == want, [p for p in want if p not in d["ports"]]' "$OUT/answers-ports.all" \
+    && [ ! -s "$OUT/answers-ports.all.err" ] \
+    || { echo "kinstall's ports = does not carry every member of the tree:"; cat "$OUT/answers-ports.all.err"; exit 1; }
+# A value longer than its key holds keeps its whole words and names each one
+# left off, as an unknown port is named; a word is never cut into another.
+python3 -c 'print("ports = gimp " + " ".join("x%04d" % i for i in range(2000)) + " krita")' \
+    > "$OUT/answers-ports.long"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports.long" --dump plan --json 2> "$OUT/answers-ports.long.err" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin);
+assert d["ports"] == ["gimp"], d["ports"]' \
+    && grep -qx "kinstall: ports: 'krita' does not fit; dropped" "$OUT/answers-ports.long.err" \
+    && ! grep -q "no port named 'x[0-9]\{0,3\}'" "$OUT/answers-ports.long.err" \
+    || { echo "kinstall cut an over-long ports = value or lost a pick unnamed:"; tail -3 "$OUT/answers-ports.long.err"; exit 1; }
+for a in 'app.xournalpp office:office' 'app.xournalpp app.pdfarranger:office' \
+         'app.nosuch app.scribus:app.scribus'; do
+    printf 'apps = %s\n' "${a%%:*}" > "$OUT/answers-apps"
+    KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+        --config "$OUT/answers-apps" --dump plan --json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin);
+assert [a["id"] for a in d["apps"]] == sys.argv[1].split(), (d["apps"], sys.argv[1])' "${a#*:}" \
+        || { echo "kinstall's apps = ${a%%:*} does not plan ${a#*:}"; exit 1; }
+done
+# An apps = name the catalogue does not have is named on standard error, as
+# an unknown port is: a mistyped id dropped in silence is a pick lost with
+# no sign.
+printf 'apps = app.nosuch nosuch-group app.scribus\n' > "$OUT/answers-apps"
+KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-apps" --dump plan 2> "$OUT/answers-apps.err" >/dev/null \
+    && grep -qx "kinstall: apps: no group or application named 'app.nosuch'; dropped" "$OUT/answers-apps.err" \
+    && grep -qx "kinstall: apps: no group or application named 'nosuch-group'; dropped" "$OUT/answers-apps.err" \
+    && ! grep -q "app.scribus" "$OUT/answers-apps.err" \
+    || { echo "kinstall did not name an unknown apps = id:"; cat "$OUT/answers-apps.err"; exit 1; }
+# The applications dump lists each group's members: a native group's ports,
+# a meta port as the ports it stands for, each with its recipe's description,
+# and a boxed group's applications with the runtime each is built on.
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-ports" --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+n = {g["id"]: g for g in d["native"]}
+m = {x["name"]: x["desc"] for x in n["graphics"]["members"]}
+assert "gimp" in m and m["gimp"].startswith("GNU Image Manipulation Program"), m
+assert all(len(g["members"]) == g["ports"] for g in d["native"]), [(g["id"], g["ports"], len(g["members"])) for g in d["native"]]
+assert "kpat" in [x["name"] for x in n["kde-games"]["members"]], n["kde-games"]["members"]
+assert d["ports"] == ["gimp", "krita"], d.get("ports")
+b = {g["id"]: g for g in d["groups"]}
+s = [x for x in b["graphics"]["members"] if x["id"] == "app.scribus"]
+assert s and s[0]["name"] == "Scribus" and s[0]["runtime"] == "rt-qt" and s[0]["bytes"] > 0, b["graphics"]["members"]
+assert s[0]["chosen"] is True, s
+assert all(len(g["members"]) == g["apps"] for g in d["groups"]), d["groups"]' \
+    || { echo "kinstall's --dump apps --json does not list the groups' members"; exit 1; }
+# A native member the live root's package database holds is `present`: it
+# is copied with the system, so the resolution never lists it, and a front
+# end that did not know would read its size as unknown.
+mkdir -p "$OUT/apps-db" && printf '1.0 1\n' > "$OUT/apps-db/gimp"
+PKGDB_DIR="$OUT/apps-db" KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+m = {x["name"]: x for g in d["native"] for x in g["members"]}
+assert m["gimp"]["present"] is True and m["krita"]["present"] is False, (m["gimp"], m["krita"])
+assert all(x["present"] is False for n, x in m.items() if n != "gimp"), [n for n, x in m.items() if x["present"]]' \
+    || { echo "kinstall's --dump apps --json does not say which members the live root holds"; exit 1; }
+# EVERY NATIVE ROW HAS A SIZE WHILE THE CACHE HOLDS AN INDEX: a member's is
+# its package's installed size (`I:`), a group's the sum of its members but
+# the ones the live root holds, null when one of them is not in the index;
+# a delta stanza is not the package. With no index each is null, never 0.
+mkdir -p "$OUT/apps-ix/cache" "$OUT/apps-ix/none"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin); s=[]
+[s.append(x["name"]) for g in d["native"] for x in g["members"] if x["name"] not in s]
+for i, n in enumerate(s):
+    if n == "kpat":
+        continue
+    if n == "gimp":
+        print("P:gimp\nV:0\nR:1\nF:gimp-0-1.tar.xz\nO:gimp-x-1.tar.xz\nI:7\n")
+    print("P:%s\nV:1\nR:1\nF:%s-1-1.tar.xz\nS:10\nI:%d\n" % (n, n, 1000 + i))' > "$OUT/apps-ix/cache/PACKAGES"
+PKGDB_DIR="$OUT/apps-db" KDOS_UPDATE_CACHE="$OUT/apps-ix/cache" KDOS_GROUPS=ports/groups \
+    KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin)
+ix = {}
+for st in open(sys.argv[1]).read().split("\n\n"):
+    f = dict(l.split(":", 1) for l in st.splitlines() if l)
+    if f and "O" not in f:
+        ix[f["P"]] = int(f["I"])
+n = {g["id"]: g for g in d["native"]}
+for g in d["native"]:
+    for x in g["members"]:
+        assert x["bytes"] == ix.get(x["name"]), (g["id"], x)
+    want = None if any(x["name"] not in ix for x in g["members"]) else \
+        sum(ix[x["name"]] for x in g["members"] if not x["present"])
+    assert g["bytes"] == want, (g["id"], g["bytes"], want)
+assert n["kde-games"]["bytes"] is None and n["graphics"]["bytes"] > 0, (n["kde-games"]["bytes"], n["graphics"]["bytes"])' \
+        "$OUT/apps-ix/cache/PACKAGES" \
+    || { echo "kinstall's --dump apps --json does not size the native rows from the index"; exit 1; }
+KDOS_UPDATE_CACHE="$OUT/apps-ix/none" KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin)
+assert all(g["bytes"] is None and all(x["bytes"] is None for x in g["members"]) for g in d["native"]), "a size with no index"' \
+    || { echo "kinstall's --dump apps --json gives a native size with no index"; exit 1; }
+echo "  kinstall single programs: ports =, apps = app.<id>, and the groups' members"
 # The plan says whether a binhost is named, so the graphical Summary says
 # the groups are recorded rather than downloaded when none is. A groups file
 # with no TREE stamp beside it names none; $KDOS_UPDATE_BINHOST names one.
@@ -208,6 +436,27 @@ p = [s["detail"] for s in d["steps"] if s["title"] == "Packs"][0]
 assert ("downloaded and installed" in p) is want, p' "${net#*:}" \
         || { echo "kinstall's plan reads the network on $net wrongly, or its Packs step promises a download offline" >&2; exit 1; }
 done
+# A boot medium carrying the binhost of the release its TREE names (the full
+# offline ISO) installs the groups with no network, as `kdos update` takes
+# that binhost; a medium of another release does not.
+if ! grep -qs '^binhost' /etc/kdos/update.conf; then
+    mkdir -p "$OUT/medtree" "$OUT/medsys/mnt/iso/sources/binhost"
+    cp ports/groups "$OUT/medtree/groups"
+    printf 'kdos-tree 1\nversion v9.9\n' > "$OUT/medtree/TREE"
+    for rel in v9.9:true v9.8:false; do
+        printf '# kdos-update-index 1\nversion %s\n' "${rel%%:*}" > "$OUT/medsys/mnt/iso/sources/binhost/kdos-update.idx"
+        KDOS_NET_ROOT=$KINET/down KDOS_UPDATE_BINHOST= KDOS_UPDATE_SYSROOT="$OUT/medsys" \
+            KDOS_GROUPS="$OUT/medtree/groups" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+            --config "$OUT/answers-groups" --dump plan --json \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); want=sys.argv[1] == "true"
+assert d["binhost"] is True and d["network"] is False, d
+assert d["medium"] is want, (d.get("medium"), sys.argv[1])
+p = [s["detail"] for s in d["steps"] if s["title"] == "Packs"][0]
+assert ("downloaded and installed" in p) is want, p' "${rel#*:}" \
+            || { echo "kinstall's plan reads a medium of ${rel%%:*} wrongly for a v9.9 tree" >&2; exit 1; }
+    done
+    rm -rf "$OUT/medtree" "$OUT/medsys"
+fi
 # The Bootloader step names the UEFI boot entry only on UEFI firmware, which
 # a BIOS machine has none of.
 KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
@@ -217,9 +466,9 @@ assert ("UEFI boot entry" in b) is os.path.exists("/sys/firmware/efi"), b
 assert b.startswith("Limine on the ESP"), b' \
     || { echo "kinstall's Bootloader step names a boot entry this firmware does not get" >&2; exit 1; }
 echo "  kinstall's plan reads the network and the firmware"
-# A Chinese, Japanese or Korean keyboard or time zone ticks that language's
-# group, and says why; an answer file that names `groups =` ticks only what
-# it names, so `groups = none` keeps it off.
+# A Chinese, Japanese, Korean or Indian keyboard or time zone ticks that
+# language's group, and says why; an answer file that names `groups =` ticks
+# only what it names, so `groups = none` keeps it off.
 printf 'xkb_layout = jp\n' > "$OUT/answers-lang"
 KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --config "$OUT/answers-lang" --dump plan --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
@@ -236,6 +485,17 @@ printf 'xkb_layout = us\ntimezone_label = Asia/Seoul\n' > "$OUT/answers-lang"
 KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
     --config "$OUT/answers-lang" --dump apps | grep -qx '  \[x\] lang-ko .*(for the time zone Asia/Seoul)' \
     || { echo "kinstall did not tick lang-ko for a Korean time zone" >&2; exit 1; }
+printf 'xkb_layout = us,in\nxkb_variant = ,eng\n' > "$OUT/answers-lang"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-lang" --dump apps --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+w={g["id"]: g["why"] for g in d["native"]};
+assert w["lang-in"] == "the Indian keyboard" and not w["lang-ja"], w' \
+    || { echo "kinstall did not tick lang-in for an Indian keyboard" >&2; exit 1; }
+printf 'xkb_layout = us\ntimezone_label = Asia/Kolkata\n' > "$OUT/answers-lang"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$OUT/answers-lang" --dump plan --json | python3 -c 'import json,sys; d=json.load(sys.stdin);
+assert d["groups"] == ["lang-in"], d["groups"]' \
+    || { echo "kinstall did not tick lang-in for an Indian time zone" >&2; exit 1; }
 echo "  kinstall native groups, and the language group the keyboard ticks"
 # Each CJK language group carries the default that makes its language's
 # Noto Sans CJK variant the first CJK face. A session names no CJK language,
@@ -284,18 +544,51 @@ for words in ("Safe Browsing", "tracking-protection", "certificate revocations",
     assert words in desc, "Privacy page does not name " + words
 PY
 echo "  Firefox ESR's Normandy and connectivity probes are off, and the Privacy page names what it fetches"
+# NetworkManager's captive-portal check ships OFF, with its address named, and
+# the Privacy page that offers it names the same address it would fetch.
+python3 -I - <<'PY' || exit 1
+import re, sys
+sh = open("ports/core/network/networkmanager/build.sh").read()
+m = re.search(r"20-kdos-connectivity\.conf\" <<'EOF'\n(.*?)\nEOF", sh, re.S)
+if not m:
+    sys.exit("  networkmanager writes no 20-kdos-connectivity.conf")
+conf = dict(l.split("=", 1) for l in m.group(1).splitlines() if "=" in l)
+if not m.group(1).startswith("[connectivity]\n") or conf.get("enabled") != "false" or not conf.get("uri"):
+    sys.exit("  the captive-portal check is not shipped off with its uri: %r" % conf)
+qml = open("src/desktop/kdos-welcome/extra-pages/70-Privacy.qml").read()
+texts = re.findall(r'"@info", "(On: [^"]*|Off: [^"]*)"', qml)
+if len(texts) != 2 or not all(conf["uri"] in t for t in texts):
+    sys.exit("  the Privacy page does not name %s, the address the check fetches" % conf["uri"])
+if not re.search(r'"org\.freedesktop\.DBus\.Properties\.Set",\s*\["string:" \+ page\.nmName, "string:ConnectivityCheckEnabled", "variant:boolean:"', qml):
+    sys.exit("  the Privacy page does not set NetworkManager's ConnectivityCheckEnabled")
+PY
+echo "  NetworkManager's captive-portal check ships off, and the Privacy page names its address"
 # The Applications page, drawn offscreen at the live console's 80x33 by
 # testing/fixtures/kinstall/pagedraw.c. With no binary host named, the
 # command stands alone on its row (inside a wrapped paragraph a wrap at a
 # space splits what a reader types), in sudo's form for an administrator
 # and su -c's for an account outside wheel, the list keeps at least 3 rows, and the
-# route line agrees in number with the boxed groups chosen, on this page
+# route line agrees in number with the boxed applications chosen, on this page
 # and on the Summary, wrapped under its column rather than cut at the edge.
+# An answer file's single application and ports, with no boxed group ticked,
+# are counted on both pages, and the Summary names the ports.
 $CC $STD $WARN $INC -Isrc/system/kinstall-core -Isrc/system/kdos-installer \
     -Isrc/system/kdos-appbox -o "$OUT/pagedraw" \
     testing/fixtures/kinstall/pagedraw.c src/system/kdos-installer/pages.c \
     src/system/kinstall-core/*.c src/system/kdos-appbox/catalogue.c \
     src/libs/libkbase/*.c src/libs/libktui/*.c src/libs/libkcolor/*.c -lcrypt
+# EVERY PAGE IS DRAWN WITH EVERY mkfs PRESENT, as on the medium: the Layout
+# page names a filesystem's strengths only when its mkfs is installed, and
+# "no mkfs on this image" is shorter, so a page that fits a machine without
+# them can overflow the medium's 80x33. pagedraw runs through a wrapper that
+# puts stand-ins first on PATH.
+mkdir -p "$OUT/pgd/mkfs"
+for t in ext4 btrfs xfs f2fs vfat; do
+    printf '#!/bin/sh\nexit 1\n' > "$OUT/pgd/mkfs/mkfs.$t" && chmod +x "$OUT/pgd/mkfs/mkfs.$t"
+done
+mv "$OUT/pagedraw" "$OUT/pagedraw.bin"
+printf '#!/bin/sh\nPATH="%s:$PATH" exec "%s" "$@"\n' "$OUT/pgd/mkfs" "$OUT/pagedraw.bin" > "$OUT/pagedraw"
+chmod +x "$OUT/pagedraw"
 mkdir -p "$OUT/pgd" && cp ports/groups "$OUT/pgd/groups"
 cat > "$OUT/pgd/catalogue" <<'CAT'
 snapshot = 20260824T000000Z
@@ -310,9 +603,15 @@ group creative   app.gimp app.meld
 meta app.gimp   GIMP|Graphics|96468992|Create images and edit photographs
 meta app.meld   Meld|Development|24000000|Compare and merge files
 CAT
-for n in 1 2; do
-    [ "$n" = 1 ] && printf 'apps = dev\ngroups = office\nadmin = yes\n' > "$OUT/pgd/answers" \
-                 || printf 'apps = dev creative\ngroups = office\nadmin = no\n' > "$OUT/pgd/answers"
+for p in gimp krita; do
+    mkdir -p "$OUT/pgd/core/graphics/$p" && printf 'name = %s\n' "$p" > "$OUT/pgd/core/graphics/$p/kpkgbuild"
+done
+for n in 1 2 3; do
+    case $n in
+    1) printf 'apps = dev\ngroups = office\nadmin = yes\n' ;;
+    2) printf 'apps = dev creative\ngroups = office\nadmin = no\n' ;;
+    3) printf 'apps = app.gimp\ngroups = none\nports = gimp krita\nadmin = yes\n' ;;
+    esac > "$OUT/pgd/answers"
     for page in apps summary; do
         KDOS_UPDATE_BINHOST= KDOS_GROUPS="$OUT/pgd/groups" \
             KDOS_CATALOGUE="$OUT/pgd/catalogue" \
@@ -337,8 +636,8 @@ def kv(rows, key):
                 v.append(c.strip())
             return " ".join(v)
     sys.exit("  kinstall's %s row is not drawn" % key)
-for n, word, cmd in (("1", "its", "sudo kdos update install --pending"),
-                     ("2", "their", "su -c 'kdos update install --pending'")):
+for n, word, cmd in (("1", "it", "sudo kdos update install --pending"),
+                     ("2", "them", "su -c 'kdos update install --pending'")):
     a = body("apps." + n)
     if cmd not in [r.strip() for r in a]:
         sys.exit("  kinstall's Applications page does not draw its command on "
@@ -347,17 +646,29 @@ for n, word, cmd in (("1", "its", "sudo kdos update install --pending"),
     end = next(i for i, r in enumerate(a) if r.startswith("boxed "))
     if end - top - 2 < 3:
         sys.exit("  kinstall's Applications list keeps under 3 rows at 80x33")
-    want = "recorded; the first login offers to build %s applications" % word
+    want = "recorded; the first login offers to build %s" % word
     if kv(a, "how") != want:
-        sys.exit("  kinstall's route line reads %r with %s boxed group(s)"
+        sys.exit("  kinstall's route line reads %r with %s boxed application(s)"
                  % (kv(a, "how"), n))
-    if not kv(a, "native").endswith("recorded for later (no binary host)"):
+    if not kv(a, "native").endswith("recorded for later (no package server)"):
         sys.exit("  kinstall's native line is cut: %r" % kv(a, "native"))
     s = kv(body("summary." + n), "applications")
     if not (s.startswith(n + " group" + ("s" if n == "2" else "") + ", ")
             and s.endswith("at first login")
             and (", 1 app," in s) == (n == "1")):
         sys.exit("  kinstall's Summary applications row reads %r" % s)
+a, s = body("apps.3"), body("summary.3")
+if kv(a, "how") != "recorded; the first login offers to build it" \
+   or not kv(a, "boxed").endswith(", 1 application (an estimate)"):
+    sys.exit("  kinstall's Applications page does not count an answer file's "
+             "single application: boxed %r, how %r" % (kv(a, "boxed"), kv(a, "how")))
+if kv(a, "native") != "2 ports, recorded for later (no package server)":
+    sys.exit("  kinstall's native line does not count the ports: %r" % kv(a, "native"))
+if not kv(s, "applications").startswith("0 groups, 1 app, ") \
+   or kv(s, "native ports") != "gimp, krita":
+    sys.exit("  kinstall's Summary does not count the single application or "
+             "name the ports: %r, %r" % (kv(s, "applications"),
+                                         kv(s, "native ports")))
 PYEOF
 echo "  kinstall's Applications page keeps its command on a line of its own"
 # A binary host named and no network: the page says the groups are recorded
@@ -445,6 +756,9 @@ printf 'disk = /dev/vda\nplan = wipe\nlvm = 1\nswap = file\nswap_mb = 2048\nuser
 printf 'luks = 1\nautologin = 1\n' | cat "$pg.plain" - > "$pg.luks"
 printf 'hostname = kdos-box\n' | cat "$pg.plain" - > "$pg.good"
 sed 's/^username = kdos$/username = 9x/' "$pg.good" > "$pg.bad"
+printf 'alien_apps = 1\n' | cat "$pg.plain" - > "$pg.alien"
+printf 'oem = 1\n' | cat "$pg.alien" - > "$pg.oem"
+sed 's/^username = kdos$/username = ann/' "$pg.alien" > "$pg.ann"
 pgdraw() {
     KDOS_UPDATE_BINHOST= KDOS_GROUPS="$OUT/pgd/groups" \
         KDOS_CATALOGUE="$OUT/pgd/catalogue" \
@@ -457,6 +771,7 @@ pgdraw 30 '' layout plain; pgdraw 12 '' layout plain
 pgdraw 30 '' accounts plain; pgdraw 30 '' accounts luks
 pgdraw 30 '' accounts good; pgdraw 30 '' accounts bad
 pgdraw 30 '' apps plain; pgdraw 30 '' summary plain; pgdraw 30 '' summary luks
+pgdraw 30 '' summary alien; pgdraw 30 '' summary oem; pgdraw 30 '' summary ann
 pgdraw 30 t time plain; pgdraw 30 td time plain
 pgdraw 30 ZZZ time plain; pgdraw 30 ZZZ keyboard plain
 KDOS_UPDATE_BINHOST= KDOS_GROUPS="$OUT/pgd/groups" KDOS_CATALOGUE="$OUT/pgd/catalogue" \
@@ -473,6 +788,14 @@ def joined(name):
     return " ".join(" ".join(r.split()) for r in body(name) if r.strip())
 def tz(name):
     return open("%s.%s" % (pg, name)).read().split("\n# tz ")[1].strip()
+# Each filesystem's row is one line at 80 columns with its mkfs present: a
+# wrapped note pushes WHAT WILL BE WRITTEN below the 80x33 body.
+lay = body("layout.30.plain")
+fsrows = [i for i, r in enumerate(lay) if re.match(r"\s*\(.\) (ext4|btrfs|xfs|f2fs) ", r)]
+if len(fsrows) != 4 or fsrows != list(range(fsrows[0], fsrows[0] + 4)) \
+        or "no mkfs" in "\n".join(lay):
+    sys.exit("  kinstall's Layout filesystem rows are not one line each with "
+             "every mkfs present:\n" + "\n".join(lay))
 for name, want in (("layout.30.plain", "GPT: 512M EFI system"),
                    ("layout.12.plain", "Swap file on the root filesystem"),
                    ("layout.12.plain", "have no second root"),
@@ -490,6 +813,17 @@ bad = [r for r in rows if not re.search(r"\S +\d+ +native", r)]
 if not rows or bad:
     sys.exit("  kinstall's Applications titles touch their counts:\n"
              + "\n".join(bad or ["(no native rows)"]))
+# The alien apps row names why the store is left out: the box store is kept
+# only for the account kdos on a non-OEM install, and an OEM install has no
+# account to blame.
+for name, want in (("summary.30.alien", "installed"),
+                   ("summary.30.plain", "left out"),
+                   ("summary.30.ann", "left out: the account is not kdos"),
+                   ("summary.30.oem", "left out: OEM, no account yet")):
+    al = [r for r in body(name) if r.startswith("alien apps ")]
+    if not al or al[0][len("alien apps"):].strip() != want:
+        sys.exit("  kinstall's %s alien apps row reads %r, not %r"
+                 % (name, al, want))
 ng = [r for r in body("summary.30.plain") if r.startswith("native groups ")]
 if not ng or ng[0][17:].strip() != "KDE games":
     sys.exit("  kinstall's Summary native groups row reads %r" % ng)
@@ -871,6 +1205,60 @@ if "swap volume shared by both slots, 2048 MiB" not in text:
              "page's swap volume:\n" + "\n".join(lines[1 + y:1 + y + h]))
 PYEOF
 echo "  kinstall's every page whole at 80 columns, and the A/B swap named as Layout names it"
+# Under KI_MEM_LOW_KB, the line rcS's splash fails its MEMORY stage at, the
+# Welcome page's memory row says the machine is under the 4 GB KDOS needs, in
+# the warning slot and wrapped whole at 80x33; at the line, or with no
+# MemTotal read, the row is the size alone in the text slot.
+pccut 30 welcome plain .mem1943 PAGEDRAW_MEM_KB=1989632
+pccut 30 welcome plain .memline PAGEDRAW_MEM_KB=2883584
+pccut 30 welcome plain .memnone
+python3 -I - "$OUT/pagedraw" "$pc" fs/etc/init.d/rcS src/system/kinstall-core/kinstall-core.h <<'PYEOF' || exit 1
+import os, re, subprocess, sys
+pagedraw, pc, rcs, hdr = sys.argv[1:5]
+def draw(kb, row=None):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PAGEDRAW_")}
+    env["PAGEDRAW_DISK_GB"] = "30"
+    if kb:
+        env["PAGEDRAW_MEM_KB"] = kb
+    if row is not None:
+        env["PAGEDRAW_CELLROW"] = str(row)
+    return subprocess.run([pagedraw, "welcome", "80", "33", pc + ".plain"], env=env,
+                          capture_output=True, text=True, check=True).stdout
+def memrow(kb):
+    lines = draw(kb).split("\n")
+    x, y, w, h = map(int, lines[0].split()[2:])
+    rows = [l[x:x + w] for l in lines[1 + y:1 + y + h]]
+    for i, r in enumerate(rows):
+        if r.startswith("memory "):
+            break
+    else:
+        sys.exit("  kinstall's Welcome page draws no memory row (%s KiB)" % kb)
+    text = [r]
+    for r2 in rows[i + 1:]:
+        if r2[:12].strip() or not r2.strip():
+            break
+        text.append(r2)
+    col = x + len(r) - len(r[6:].lstrip())
+    fg = dict(re.findall(r"^# cell (\d+) (\S+) \S+$", draw(kb, y + i), re.M))
+    return " ".join(" ".join(t.split()) for t in text), fg.get(str(col))
+low, lowfg = memrow("1989632")
+line, linefg = memrow("2883584")
+none, nonefg = memrow("")
+if "under the 4 GB KDOS needs" not in low:
+    sys.exit("  kinstall's Welcome page does not warn at 1943 MiB: " + low)
+for t, v in (("2883584 KiB", line), ("no MemTotal", none)):
+    if "4 GB" in v:
+        sys.exit("  kinstall's Welcome page warns of memory at %s: %s" % (t, v))
+if lowfg is None or lowfg == linefg or linefg != nonefg:
+    sys.exit("  kinstall's low-memory row is not drawn apart from an ample one "
+             "(fg %s, %s, %s)" % (lowfg, linefg, nonefg))
+m = re.search(r'"\$_kb" -lt (\d+)', open(rcs).read())
+k = re.search(r"#define KI_MEM_LOW_KB (\d+)", open(hdr).read())
+if not m or not k or m.group(1) != k.group(1):
+    sys.exit("  KI_MEM_LOW_KB (%s) is not the line rcS's MEMORY stage fails at (%s)"
+             % (k and k.group(1), m and m.group(1)))
+PYEOF
+echo "  kinstall's Welcome page warns under rcS's memory line, and only there"
 # A finished install, 71 seconds long and finished long ago: the Install
 # page's elapsed time stopped at 01:11 and Done's figure agrees in words and
 # number, and its text says to restart before the medium comes out (the live
@@ -881,7 +1269,7 @@ echo "  kinstall's every page whole at 80 columns, and the A/B swap named as Lay
 pf="$OUT/pgd/fin"
 printf 'disk = /dev/vda\n' > "$pf.ans"
 PAGEDRAW_DONE=71 \
-    PAGEDRAW_WARN='this image names no binary host; install later with `sudo kdos update install --pending`|no firmware was fetched|no firmware was fetched' \
+    PAGEDRAW_WARN='this image names no package server; install later with `sudo kdos update install --pending`|no firmware was fetched|no firmware was fetched' \
     "$OUT/pagedraw" install 80 33 "$pf.ans" > "$pf.install" \
     && PAGEDRAW_DONE=71 PAGEDRAW_WARN='no firmware was fetched' \
     "$OUT/pagedraw" done 80 33 "$pf.ans" > "$pf.done" \
@@ -926,10 +1314,124 @@ if "# rgb " in open(pf + ".sys").read():
              "256-colour SGR cannot show")
 PYEOF
 echo "  kinstall's finished install: one frozen duration, bulleted warnings, accent swatches"
+# A finished rehearsal claims no install: its Done page says nothing was
+# written, offers no Reboot now (which would restart the live machine for a
+# disk that holds nothing) and keeps the live desktop as its first button.
+PAGEDRAW_DONE=71 PAGEDRAW_DRYRUN=1 "$OUT/pagedraw" done 80 33 "$pf.ans" > "$pf.dry" \
+    || { echo "  pagedraw could not draw a finished rehearsal" >&2; exit 1; }
+python3 -I - "$pf.dry" <<'PYEOF' || exit 1
+import re, sys
+t = open(sys.argv[1]).read()
+lines = t.split("\n")
+x, y, w, h = map(int, lines[0].split()[2:])
+body = " ".join(" ".join(l[x:x + w].split()) for l in lines[1 + y:1 + y + h])
+status = [l for l in lines if l.startswith("# status ")]
+if "INSTALLATION COMPLETE" in body or "Reboot now" in body or "installed to" in body \
+        or "REHEARSAL COMPLETE" not in body or "Nothing was written" not in body \
+        or not re.search(r">\s*Back to the live desktop\s*<", t) \
+        or status != ["# status rehearsal: nothing written"]:
+    sys.exit("  kinstall's Done page after a dry run reads as an install:\n"
+             + "\n".join(lines[1 + y:1 + y + h]) + "\n" + "\n".join(status))
+PYEOF
+echo "  kinstall's Done page after a dry run says nothing was written and offers no reboot"
 $CC $STD $WARN $INC -Isrc/system/kdos-appbox -o "$OUT/kdos-appbox" \
     src/system/kdos-appbox/*.c src/libs/libkbase/*.c src/libs/libktui/*.c \
     src/libs/libkcolor/*.c src/libs/libkxdg/*.c
 echo "  kdos-appbox"
+# kdos-boxinit --launch outside a box: a user without CAP_CHECKPOINT_RESTORE
+# cannot choose a pid, which is said and the application runs anyway; its
+# status and a passed-on SIGTERM come back as podman would report them; a uid
+# it cannot become runs nothing.
+$CC $STD $WARN -Isrc/libs/libkbase -o "$OUT/kdos-boxinit" \
+    src/system/kdos-boxinit/main.c src/libs/libkbase/*.c
+BIL="$OUT/boxinit-launch"
+rc=0; "$OUT/kdos-boxinit" --launch "$(id -u)" "$(id -g)" 5000,6000 sh -c 'id -u; exit 7' \
+    >"$BIL.out" 2>"$BIL.err" || rc=$?
+[ "$rc" = 7 ] && [ "$(cat "$BIL.out")" = "$(id -u)" ] \
+    && { [ "$(id -u)" = 0 ] || grep -q 'tray icon may not show' "$BIL.err"; } \
+    || { echo "kdos-boxinit --launch: exit $rc, or not this user, or no word on the pid" >&2; cat "$BIL.out" "$BIL.err" >&2; exit 1; }
+"$OUT/kdos-boxinit" --launch "$(id -u)" "$(id -g)" 5000 sleep 30 2>/dev/null & BIP=$!
+# The signal waits for the application: before it starts, $BIP may still be
+# the shell's copy that has not yet run kdos-boxinit.
+i=0
+until pgrep -P $BIP >/dev/null; do
+    i=$((i + 1))
+    [ $i -le 100 ] || { echo "kdos-boxinit --launch: the application did not start in 10 s" >&2; kill $BIP; exit 1; }
+    sleep 0.1
+done
+kill -TERM $BIP; rc=0; wait $BIP || rc=$?
+[ "$rc" = 143 ] || { echo "kdos-boxinit --launch: a SIGTERM to it ends the application with 143, not $rc" >&2; exit 1; }
+if [ "$(id -u)" != 0 ]; then
+    rc=0; "$OUT/kdos-boxinit" --launch 0 0 5000 true 2>/dev/null || rc=$?
+    [ "$rc" = 126 ] || { echo "kdos-boxinit --launch: a uid it cannot become exits $rc, not 126" >&2; exit 1; }
+fi
+for bad in 1 5000,1 5000, x 5000,4194304; do
+    rc=0; "$OUT/kdos-boxinit" --launch 1000 1000 "$bad" true 2>/dev/null || rc=$?
+    [ "$rc" = 125 ] || { echo "kdos-boxinit --launch: a pid list of '$bad' exits $rc, not 125" >&2; exit 1; }
+done
+echo "  kdos-boxinit --launch"
+# The box's xdg-open, lifted out of kdos-boxinit's C string and run with a
+# fake gdbus: the portal's OpenURI refuses every file:// URI, so a path (or a
+# file:// URL) must reach OpenFile with a descriptor open on it, and only a
+# URL goes to OpenURI.
+BXO="$OUT/box-xdg-open"
+rm -rf "$BXO" && mkdir -p "$BXO/bin" "$BXO/d"
+python3 - src/system/kdos-boxinit/main.c "$BXO/xdg-open" <<'PYEOF'
+import ast, re, sys
+src = open(sys.argv[1]).read()
+body = src.split("static const char XDG_OPEN[] =", 1)[1].split(";\n", 1)[0]
+open(sys.argv[2], "w").write("".join(ast.literal_eval(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', body)))
+PYEOF
+cat > "$BXO/bin/gdbus" <<'GDBUS'
+#!/bin/sh
+for a; do
+    printf '%s\n' "$a"
+    case $a in "handle "*) readlink "/proc/$$/fd/${a#handle }" || echo "no-fd" ;; esac
+done > "$BXO_LOG"
+GDBUS
+chmod +x "$BXO/bin/gdbus"
+: > "$BXO/d/notes.txt"
+: > "$BXO/d/My Notes 100% é.txt"
+: > "$BXO/d/a%20b.txt"
+bxo() { (cd "$BXO/d" && PATH="$BXO/bin:$PATH" BXO_LOG="$BXO/log" sh "$BXO/xdg-open" "$1"); }
+# A file:// URL is percent-encoded, as Qt's and GLib's are, and a plain
+# path is taken as it is.
+for pair in "notes.txt|notes.txt" "$BXO/d/notes.txt|notes.txt" "file://$BXO/d/notes.txt|notes.txt" \
+        "file://$BXO/d/My%20Notes%20100%25%20%C3%A9.txt|My Notes 100% é.txt" \
+        "$BXO/d/a%20b.txt|a%20b.txt"; do
+    arg=${pair%%|*}
+    rm -f "$BXO/log"
+    bxo "$arg" && grep -qx "org.freedesktop.portal.OpenURI.OpenFile" "$BXO/log" &&
+        grep -qxF "$(readlink -f "$BXO/d/${pair#*|}")" "$BXO/log" \
+        || { echo "the box's xdg-open did not hand OpenFile a descriptor for '$arg':" >&2; cat "$BXO/log" >&2; exit 1; }
+done
+rm -f "$BXO/log"
+bxo "https://example.com/" && grep -qx "org.freedesktop.portal.OpenURI.OpenURI" "$BXO/log" &&
+    grep -qx "https://example.com/" "$BXO/log" \
+    || { echo "the box's xdg-open did not hand a URL to OpenURI" >&2; cat "$BXO/log" >&2; exit 1; }
+rc=0; bxo "$BXO/d/missing" 2>/dev/null || rc=$?
+[ "$rc" = 2 ] || { echo "the box's xdg-open on a missing file exits $rc, not 2" >&2; exit 1; }
+echo "  the box's xdg-open: a file by descriptor to OpenFile, a file:// URL decoded, a URL to OpenURI"
+# The pid itself, where this account can make a user and PID namespace of its
+# own and so holds CAP_CHECKPOINT_RESTORE over it, as a box's root does: the
+# application starts at the first tray pid, a second launch while it runs at
+# the second, and the namespace's next ordinary pid is not moved past them.
+if unshare -Urpf true 2>/dev/null; then
+    cat > "$OUT/boxinit-pids.sh" <<'EOF2'
+"$1" --launch 0 0 5000,6000 sh -c 'echo first=$$; sleep 2' &
+sleep 0.5
+"$1" --launch 0 0 5000,6000 sh -c 'echo second=$$'
+wait
+"$1" --launch 0 0 5000 sh -c 'sh -c "echo next=\$\$"; :'
+EOF2
+    BIN=$(unshare -Urpf sh "$OUT/boxinit-pids.sh" "$OUT/kdos-boxinit" 2>&1)
+    printf '%s\n' "$BIN" | grep -qx first=5000 && printf '%s\n' "$BIN" | grep -qx second=6000 \
+        && [ "$(printf '%s\n' "$BIN" | sed -n 's/^next=//p')" -lt 5000 ] \
+        || { echo "kdos-boxinit --launch: not started at the first free tray pid" >&2; printf '%s\n' "$BIN" >&2; exit 1; }
+    echo "  kdos-boxinit --launch: first and second tray pid, in a namespace of its own"
+else
+    echo "  skip  kdos-boxinit --launch's pid: this account cannot make a user namespace"
+fi
 # The catalogue parser, against a fixture AND against the shipped file. The
 # fixture pins the rules — base-first chains, the meta fallback, an expand that
 # dedupes; the real catalogue is what a surface will actually read, and a row
@@ -960,6 +1462,105 @@ if [ -n "$bad" ]; then
     echo "catalogue meta rows name categories that are not main ones: $bad" >&2
     exit 1
 fi
+# A SET IMPORT UNPACKS BESIDE THE PACK STORE, ONLY WHAT IT WAS ASKED FOR, AND
+# LEAVES NOTHING. The fake daemon writes down every file under the store's
+# staging directory and the runtime directory when an install reaches it, and
+# refuses it: the one pack asked for, staged, and nothing of the other. The runtime directory, a tmpfs
+# the size of a fraction of memory, is never written; an archive that does
+# not unpack, and one with no SELECTION, leave no partial unpack behind.
+IM="$OUT/import"
+rm -rf "$IM"; mkdir -p "$IM/set" "$IM/run" "$IM/store/staging" "$IM/bin"
+printf 'one\n' > "$IM/set/app.one.kpack"; printf 'two\n' > "$IM/set/app.two.kpack"
+printf 'app.one\napp.two\n' > "$IM/set/SELECTION"
+tar -cf "$IM/set.ktar" -C "$IM/set" .
+tar -cf "$IM/nosel.ktar" -C "$IM/set" ./app.one.kpack
+printf 'not an archive\n' > "$IM/bad.ktar"
+printf '#!/bin/sh\nexit 1\n' > "$IM/bin/podman"
+cat > "$IM/bin/packd" <<'FAKE'
+#!/usr/bin/env python3
+import os, socket, sys, threading, time
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1]); s.listen(8)
+log = open(sys.argv[2], "a")
+lk = threading.Lock()
+def serve(c):
+    req = c.makefile().readline().strip()
+    with lk:
+        log.write("req " + req + "\n")
+        log.flush()
+    while os.path.exists(sys.argv[2] + ".hold"):
+        time.sleep(0.1)
+    with lk:
+        for d, _, fs in os.walk(sys.argv[3]):
+            for f in fs:
+                log.write("has %s %s\n" % (f, "top" if d == sys.argv[3] else "sub"))
+        for d, _, fs in os.walk(sys.argv[4]):
+            for f in fs:
+                log.write("run %s\n" % f)
+        log.flush()
+    try:
+        c.sendall(b"err refused\n")
+    except OSError:
+        pass
+    c.close()
+while True:
+    c, _ = s.accept()
+    threading.Thread(target=serve, args=(c,), daemon=True).start()
+FAKE
+chmod +x "$IM/bin/podman" "$IM/bin/packd"
+"$IM/bin/packd" "$IM/packd.sock" "$IM/log" "$IM/store/staging" "$IM/run" & IMPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$IM/packd.sock" ] && break; sleep 0.2; done
+imp() { PATH="$IM/bin:$PATH" XDG_RUNTIME_DIR="$IM/run" KDOS_PACK_STORE="$IM/store" \
+    KDOS_PACKD_SOCKET="$IM/packd.sock" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    "$OUT/kdos-appbox" import "$@" >>"$IM/out" 2>&1; }
+imfail() { echo "  FAIL  $1"; cat "$IM/out" "$IM/log" 2>/dev/null; kill $IMPACKD; exit 1; }
+imp "$IM/set.ktar" app.two && imfail "an import the daemon refused succeeded"
+grep -qx 'req install kdos-import-[A-Za-z0-9]*\.app\.two\.kpack' "$IM/log" &&
+    grep -qx 'has kdos-import-[A-Za-z0-9]*\.app\.two\.kpack top' "$IM/log" \
+    && ! grep -q 'app.one\|^run ' "$IM/log" \
+    || imfail "a narrowed import unpacked more than the pack it asked for, or not into the staging directory"
+imp "$IM/nosel.ktar" && imfail "an archive with no SELECTION imported"
+grep -q 'has no SELECTION' "$IM/out" || imfail "an archive with no SELECTION is not named so"
+imp "$IM/bad.ktar" && imfail "an archive that does not unpack imported"
+grep -q 'does not unpack' "$IM/out" || imfail "an archive that does not unpack is not named so"
+[ -z "$(find "$IM/run" "$IM/store/staging" -mindepth 1)" ] \
+    || imfail "an import left its unpack behind: $(find "$IM/run" "$IM/store/staging" -mindepth 1 | tr '\n' ' ')"
+echo "  ok    a set import unpacks the packs it was asked for beside the store, and leaves nothing behind"
+# AN IMPORT THAT IS KILLED LEAVES ITS UNPACK IN PERSISTENT STORAGE, AND THE
+# NEXT IMPORT OR LOGIN OF THAT ACCOUNT TAKES IT BACK; ONE STILL RUNNING KEEPS
+# ITS OWN. The fake daemon holds an install while "$IM/log.hold" exists. The
+# first import is killed while held; the second, held in turn, takes back
+# what the first left; a third that fails beside it leaves the second's
+# alone; and once the second is killed, the session restore a login runs
+# takes back what it left.
+imheld() { for _ in $(seq 50); do [ "$(grep -c '^req install' "$IM/log")" -ge "$1" ] && return 0; sleep 0.1; done; return 1; }
+imbg() { PATH="$IM/bin:$PATH" XDG_RUNTIME_DIR="$IM/run" KDOS_PACK_STORE="$IM/store" \
+    KDOS_PACKD_SOCKET="$IM/packd.sock" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    exec "$OUT/kdos-appbox" import "$@" >>"$IM/out" 2>&1; }
+imleft() { find "$IM/store/staging" -mindepth 1 -maxdepth 1 -name 'kdos-import-*' -type d | wc -l; }
+: > "$IM/log"; : > "$IM/log.hold"
+imbg "$IM/set.ktar" app.one & IMK=$!
+imheld 1 || imfail "a held import never reached the daemon"
+kill -9 $IMK; wait $IMK 2>/dev/null || :
+[ "$(imleft)" = 1 ] || imfail "a killed import did not leave its unpack (the fixture does not hold)"
+IMTAG=$(basename "$(find "$IM/store/staging" -mindepth 1 -maxdepth 1 -name 'kdos-import-*' -type d)")
+[ -e "$IM/store/staging/$IMTAG.app.one.kpack" ] || imfail "a killed import's staged pack is not named by its tag"
+printf 'x\n' > "$IM/store/staging/$IMTAG.PACKAGES"
+imbg "$IM/set.ktar" app.two & IMH=$!
+imheld 2 || imfail "a second held import never reached the daemon"
+[ "$(imleft)" = 1 ] && [ -z "$(find "$IM/store/staging" -name "$IMTAG*")" ] \
+    || imfail "an import did not take back what a killed one left: $(ls -A "$IM/store/staging" | tr '\n' ' ')"
+imp "$IM/bad.ktar" || :
+[ "$(imleft)" = 1 ] || imfail "an import removed the unpack of one still running"
+kill -9 $IMH; wait $IMH 2>/dev/null || :
+rm -f "$IM/log.hold"
+mkdir -p "$IM/home/cfg"
+HOME="$IM/home" XDG_CONFIG_HOME="$IM/home/cfg" XDG_RUNTIME_DIR="$IM/run" \
+    KDOS_PACK_STORE="$IM/store" "$OUT/kdos-appbox" session restore >>"$IM/out" 2>&1
+[ -z "$(find "$IM/store/staging" -mindepth 1)" ] \
+    || imfail "a login did not take back what a killed import left: $(ls -A "$IM/store/staging" | tr '\n' ' ')"
+kill $IMPACKD
+echo "  ok    a killed import's unpack is taken back by the next import or login, and a running one's is kept"
 # An application's or data row's tagline says what it does without its name:
 # Discover draws the tagline under the name on the card and as the page's
 # heading, so one holding the name anywhere, or opening with the name's first
@@ -1047,6 +1648,24 @@ if [ -n "$bad" ]; then
     echo "catalogue taglines name a thing twice in two spellings: $bad" >&2
     exit 1
 fi
+# catcheck.py checks every row against the archive and the vendors, which is
+# networked and stays out of this run; its proof is not: each fault the
+# fixture plants under testing/fixtures/catcheck is reported, and no clean
+# row is. Its structure checks need no network and run on the shipped file.
+python3 testing/catcheck.py --self-test > "$OUT/catcheck" 2>&1 \
+    || { echo "  FAIL  catcheck.py --self-test"; cat "$OUT/catcheck"; exit 1; }
+python3 testing/catcheck.py --offline > "$OUT/catcheck" 2>&1 \
+    || { echo "  FAIL  catcheck.py --offline"; cat "$OUT/catcheck"; exit 1; }
+# The sweep's store lane takes its rows from `kdos-appbox catalogue`, and its
+# dry run reads them as the guest's run does: one line for each app row.
+n=$(KDOS_APPBOX="$OUT/kdos-appbox" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    bash testing/appsweep.sh --dry-run - store | wc -l)
+want=$(KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kdos-appbox" catalogue \
+    | grep -c '^app\.')
+if [ "$n" != "$want" ] || [ "$want" = 0 ]; then
+    echo "  FAIL  appsweep.sh --dry-run store lists $n rows of $want" >&2
+    exit 1
+fi
 echo "  catalogue"
 # The Containerfile generator. podman is not here and never will be, so what is
 # under test is the one part that is pure — and it is the part that matters: a
@@ -1056,13 +1675,137 @@ echo "  catalogue"
 # against a row with no packages is `apt-get: not found` on an alpine rootfs.
 KDOS_CATALOGUE=testing/fixtures/catalogue/catalogue "$OUT/kdos-appbox" \
     store --selftest
-# And the chain resolves over the SHIPPED catalogue, with the snapshot pinned
-# so the generator takes its longest path rather than the `off` short one.
-sed 's/^snapshot = auto/snapshot = 20260824T000000Z/' \
-    src/system/kdos-appbox/catalogue > "$OUT/catalogue-pinned"
-KDOS_CATALOGUE="$OUT/catalogue-pinned" "$OUT/kdos-appbox" \
-    install essential --dry-run >/dev/null
-echo "  store"
+# And every group's chain resolves over the SHIPPED catalogue, whose pinned
+# snapshot makes the generator take its longest path rather than the `off`
+# short one, VSCodium's `deb github` row among them.
+KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kdos-appbox" \
+    install $(KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kdos-appbox" \
+              catalogue --groups | cut -f1) --dry-run > "$OUT/store-dry" \
+    || { echo "  FAIL  a group of the shipped catalogue does not resolve"; cat "$OUT/store-dry"; exit 1; }
+grep -q "codium_\${v}_amd64.deb" "$OUT/store-dry" \
+    || { echo "  FAIL  the dry run did not generate VSCodium's deb fetch"; exit 1; }
+# THE SNAPSHOT AND THE BASE IMAGE NAME ONE DATE. Debian's dated tag records
+# the snapshot it was built from, and a catalogue whose two pins differ builds
+# packages of one date over a rootfs of another, on every machine.
+catpin() {
+    python3 - "$1" <<'PYEOF'
+import re, sys
+snap = img = None
+for line in open(sys.argv[1], encoding="utf-8"):
+    w = line.split()
+    if len(w) >= 3 and w[0] == "snapshot" and w[1] == "=":
+        snap = w[2]
+    elif len(w) >= 3 and w[0] == "image" and w[1] == "base":
+        img = w[2]
+m = re.fullmatch(r"(\d{8})T000000Z", snap or "")
+t = re.fullmatch(r"debian:trixie-(\d{8})-slim", img or "")
+if not m or not t:
+    sys.exit("  the catalogue pins snapshot %r and base image %r: both must "
+             "be dated" % (snap, img))
+if m.group(1) != t.group(1):
+    sys.exit("  the snapshot %s and the base image %s name two dates"
+             % (snap, img))
+PYEOF
+}
+catpin src/system/kdos-appbox/catalogue || exit 1
+sed 's/^snapshot = .*/snapshot = 20260101T000000Z/' \
+    src/system/kdos-appbox/catalogue > "$OUT/catalogue-skew"
+catpin "$OUT/catalogue-skew" 2>/dev/null \
+    && { echo "  FAIL  a snapshot of another date than the base image passed"; exit 1; }
+sed 's/^snapshot = .*/snapshot = auto/' \
+    src/system/kdos-appbox/catalogue > "$OUT/catalogue-auto"
+catpin "$OUT/catalogue-auto" 2>/dev/null \
+    && { echo "  FAIL  an unpinned snapshot passed"; exit 1; }
+# Every application row has a Containerfile: a catalogue word the generator
+# refuses (a quote or a `$` in a download URL, a shell operator in an entry's
+# program) is a row the store offers and cannot build, and the dry run names
+# it.
+# shellcheck disable=SC2046
+if ! KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kdos-appbox" \
+    install $(awk '$1 == "app" {print $2}' src/system/kdos-appbox/catalogue) --dry-run \
+    >/dev/null 2>"$OUT/catalogue-dry.err"; then
+    echo "catalogue rows with no Containerfile:" >&2
+    cat "$OUT/catalogue-dry.err" >&2
+    exit 1
+fi
+# `update` and `catalogue --updates` over a podman that keeps each image's
+# io.kdos.row label in a file. An image with no label is out of date; an
+# update builds the chain, labels each image and makes the box again; a second
+# update finds nothing to do; and a runtime image whose label moved lists the
+# application on top of it as out of date even though the application's own
+# label is today's, which is the case `update` acts on.
+UPD="$OUT/upd"
+mkdir -p "$UPD/bin" "$UPD/lab/kdos" "$UPD/home"
+cat > "$UPD/bin/podman" <<'FAKE'
+#!/bin/sh
+echo "podman $*" >> "$UPD/log"
+case "$1 $2" in
+"ps --all") echo app.zathura; echo unrelated; grep -vx app.zathura "$UPD/boxes" 2>/dev/null ;;
+"container exists")
+    [ "$3" = app.zathura ] || grep -qx "$3" "$UPD/boxes" 2>/dev/null; exit ;;
+"image exists") [ -f "$UPD/lab/$3" ]; exit ;;
+"image inspect")
+    [ -f "$UPD/lab/$5" ] || exit 125
+    case "$4" in *Labels*) cat "$UPD/lab/$5" ;; *) cat "$UPD/id/$5" 2>/dev/null || echo "id-$5" ;; esac ;;
+"build -t")
+    tag=$3; shift 3
+    mkdir -p "$UPD/id/${tag%/*}"; echo "id-$tag-$$" > "$UPD/id/$tag"
+    while [ $# -gt 0 ]; do
+        case "$1" in --label) echo "${2#io.kdos.row=}" > "$UPD/lab/$tag"; shift ;; esac
+        shift
+    done
+    cat > /dev/null ;;
+"inspect --type") echo exited ;;
+esac
+exit 0
+FAKE
+cat > "$UPD/bin/kdos-box" <<'FAKE'
+#!/bin/sh
+echo "kdos-box $*" >> "$UPD/log"
+[ "$1" = create ] && ! grep -qx "$2" "$UPD/boxes" 2>/dev/null && echo "$2" >> "$UPD/boxes"
+exit 0
+FAKE
+chmod +x "$UPD/bin/podman" "$UPD/bin/kdos-box"
+upd() {
+    UPD="$UPD" PATH="$UPD/bin:$PATH" HOME="$UPD/home" XDG_DATA_HOME="$UPD/home/data" \
+        XDG_CONFIG_HOME="$UPD/home/cfg" XDG_CACHE_HOME="$UPD/home/cache" \
+        KDOS_CATALOGUE="$PWD/src/system/kdos-appbox/catalogue" "$OUT/kdos-appbox" "$@" 2>/dev/null
+}
+upd catalogue --updates > "$UPD/u1"
+grep -q "^app.zathura	-	[0-9a-f]\{64\}$" "$UPD/u1" \
+    || { echo "catalogue --updates does not list an unlabelled box:" >&2; cat "$UPD/u1" >&2; exit 1; }
+upd update app.zathura > "$UPD/o1" \
+    || { echo "update of an unlabelled box failed:" >&2; cat "$UPD/o1" >&2; exit 1; }
+grep -qx "==> app.zathura updated" "$UPD/o1" && [ -s "$UPD/lab/kdos/rt-gtk" ] \
+    && grep -q "^kdos-box create app.zathura base=image:kdos/app.zathura$" "$UPD/log" \
+    || { echo "update did not label the chain and make the box again:" >&2; cat "$UPD/o1" "$UPD/log" >&2; exit 1; }
+[ -z "$(upd catalogue --updates)" ] && upd update app.zathura | grep -qx "==> app.zathura is up to date" \
+    || { echo "an updated box is still listed as out of date" >&2; exit 1; }
+echo 0 > "$UPD/lab/kdos/rt-gtk"
+upd catalogue --updates | grep -q "^app.zathura	" \
+    || { echo "catalogue --updates misses a box whose runtime image is out of date" >&2; exit 1; }
+upd update app.zathura --dry-run | grep -qx "    kdos/rt-gtk is built again" \
+    || { echo "update --dry-run does not rebuild an out-of-date runtime" >&2; exit 1; }
+# An install over a base image the catalogue has moved past — a chain with no
+# labels, as a store before labels built it, or with a release's older ones —
+# builds the base again first, so the application it installs is not out of
+# date the moment it is there; the box still on the old chain is.
+# The image it replaces is offered to `podman rmi`, which keeps what a box
+# still uses; without that, an old base nothing stands on is a nameless image
+# nothing removes. An image the install built over nothing is offered nothing.
+for r in base rt-gtk app.zathura; do : > "$UPD/lab/kdos/$r"; done
+mkdir -p "$UPD/id/kdos"; echo old-base > "$UPD/id/kdos/base"; : > "$UPD/log"
+upd install app.mesa-utils > "$UPD/o2" \
+    || { echo "install over an out-of-date base failed:" >&2; cat "$UPD/o2" >&2; exit 1; }
+grep -qx "    kdos/base is out of date and is built again" "$UPD/o2" \
+    && [ -s "$UPD/lab/kdos/base" ] && [ -s "$UPD/lab/kdos/app.mesa-utils" ] \
+    || { echo "install did not build an out-of-date base again:" >&2; cat "$UPD/o2" >&2; exit 1; }
+grep -qx "podman rmi old-base" "$UPD/log" && [ "$(grep -c "^podman rmi" "$UPD/log")" = 1 ] \
+    || { echo "install did not offer the base it replaced, and that alone, to podman rmi:" >&2; cat "$UPD/log" >&2; exit 1; }
+upd catalogue --updates > "$UPD/u2"
+! grep -q "^app.mesa-utils	" "$UPD/u2" && grep -q "^app.zathura	" "$UPD/u2" \
+    || { echo "catalogue --updates after an install over an out-of-date base:" >&2; cat "$UPD/u2" >&2; exit 1; }
+echo "  store: every group and row resolves, the snapshot and the base image name one date, update and install rebuild what is out of date and offer what they replaced to podman rmi"
 # kdos-theme writes the wallpapers through libpng, so a host without its
 # headers cannot build it at all; that is said, not skipped in silence.
 THEME_PNG=""
@@ -1766,6 +2509,26 @@ HOME="$BH" "$OUT/kdos-box" profile foreign > "$OUT/box2g.txt" 2>&1 || true
 grep -q "network     = private     --unshare-netns$" "$OUT/box2g.txt" \
     && grep -q "processes   = private     --unshare-process$" "$OUT/box2g.txt" \
     || { echo "  FAIL  a distrobox box's private namespaces are distrobox's --unshare-* flags"; cat "$OUT/box2g.txt"; exit 1; }
+# THE HOME KEY CARRIES /run/media. A pack or store box binds the removable
+# media with a shared home and not with a private one, and the profile says
+# both; distrobox binds it whatever the home, so a development box's private
+# home gets a `!` line rather than a promise.
+grep -q "^home        = shared      the user's own \$HOME and /run/media, bound in$" "$BP" \
+    || { echo "  FAIL  a pack box's shared home names /run/media"; cat "$BP"; exit 1; }
+printf 'base=pack:base\nhome=private\n' > "$BH/.config/kdos/boxes/privpack.conf"
+HOME="$BH" "$OUT/kdos-box" profile privpack > "$OUT/box2m.txt" 2>&1 || true
+grep -q "^home        = private     its layer directory's home, bound at \$HOME; no /run/media$" "$OUT/box2m.txt" \
+    && ! grep -q "! home=private" "$OUT/box2m.txt" \
+    || { echo "  FAIL  a pack box's private home withholds /run/media"; cat "$OUT/box2m.txt"; exit 1; }
+printf 'base=image:docker.io/library/debian:trixie\nhome=private\n' > "$BH/.config/kdos/boxes/privdev.conf"
+HOME="$BH" "$OUT/kdos-box" profile privdev > "$OUT/box2m.txt" 2>&1 || true
+grep -q "^home        = private     --home$" "$OUT/box2m.txt" \
+    && grep -q "! home=private does not withhold /run/media — distrobox binds it in at every start" "$OUT/box2m.txt" \
+    || { echo "  FAIL  a development box's private home says /run/media stays"; cat "$OUT/box2m.txt"; exit 1; }
+grep -q "! home=private" "$OUT/box2f.txt" \
+    && { echo "  FAIL  a development box's shared home gets no /run/media line"; cat "$OUT/box2f.txt"; exit 1; }
+rm -f "$BH/.config/kdos/boxes/privpack.conf" "$BH/.config/kdos/boxes/privdev.conf"
+echo "  ok    the home key says where /run/media goes on each lane"
 # An accent is a KWin rule, not a create flag, and x11 is read at launch:
 # neither asks for the box to be made again.
 HOME="$BH" "$OUT/kdos-box" profile foreign accent=amber > "$OUT/box2h.txt" 2>&1 || true
@@ -1796,6 +2559,20 @@ grep -q '^memory=$' "$BH/.config/kdos/boxes/foreign.conf" \
     || { echo "  FAIL  memory=unlimited cpus=all over no limit says unchanged"; cat "$OUT/box2u.txt"; exit 1; }
 rm -f "$BH/.config/kdos/boxes/foreign.conf"
 echo "  ok    a write that changes nothing says unchanged"
+# A store box never has a scope, and the cgroup crun makes it beside the
+# session cgroup of a login the user owns is what holds it to its limits. Its
+# note names that cgroup and the two cases no limit holds, and never sends the
+# reader to kdos-oomd, which only prefers an over-budget box as a victim.
+printf 'base=image:kdos/app.lim\nmemory=256m\npids=64\n' > "$BH/.config/kdos/boxes/app.lim.conf"
+HOME="$BH" "$OUT/kdos-box" profile app.lim > "$OUT/box2l.txt" 2>&1 || true
+grep -q "! the limits hold in the cgroup crun makes the box beside the \`session\` cgroup of the login it starts in, which must be the user's: from a login whose cgroup is root's it does not start, and a launch into it from another login runs outside that cgroup and is not held$" "$OUT/box2l.txt" \
+    || { echo "  FAIL  a store box's limits name the cgroup that holds them"; cat "$OUT/box2l.txt"; exit 1; }
+grep -q "kdos-oomd\|nothing holds it to" "$OUT/box2l.txt" \
+    && { echo "  FAIL  a store box's limits are called unenforced"; cat "$OUT/box2l.txt"; exit 1; }
+grep -q "^            ! the limits hold" "$OUT/box2f.txt" \
+    && { echo "  FAIL  a box with no limit gets a note about limits"; cat "$OUT/box2f.txt"; exit 1; }
+rm -f "$BH/.config/kdos/boxes/app.lim.conf"
+echo "  ok    a box's limits name the cgroup that holds them, and when none does"
 # `<verb> --help` and `-h` print the usage on stdout and exit 0, whatever the verb.
 for _v in "profile --help" "remove -h" "create --help"; do
     _rc=0; HOME="$BH" "$OUT/kdos-box" $_v > "$OUT/box2v.txt" 2> "$OUT/box2v.err" || _rc=$?
@@ -1803,6 +2580,24 @@ for _v in "profile --help" "remove -h" "create --help"; do
         || { echo "  FAIL  kdos-box $_v prints the usage on stdout, exit 0 (rc $_rc)"; cat "$OUT/box2v.txt" "$OUT/box2v.err"; exit 1; }
 done
 echo "  ok    kdos-box <verb> --help prints the usage on stdout"
+# An unknown command is one line on stderr naming it and the way to the usage,
+# exit 2: the whole usage would bury the one word that was wrong.
+_rc=0; HOME="$BH" "$OUT/kdos-box" nosuch > "$OUT/box2n.txt" 2> "$OUT/box2n.err" || _rc=$?
+[ "$_rc" = 2 ] && [ ! -s "$OUT/box2n.txt" ] && [ "$(wc -l < "$OUT/box2n.err")" = 1 ] \
+    && grep -qx "kdos-box: unknown command 'nosuch' — try: kdos-box help" "$OUT/box2n.err" \
+    || { echo "  FAIL  kdos-box nosuch prints one line on stderr, exit 2 (rc $_rc)"; cat "$OUT/box2n.txt" "$OUT/box2n.err"; exit 1; }
+echo "  ok    kdos-box with an unknown command prints one line naming it"
+# A known command missing its operand prints the usage on stderr, exit 2, and
+# is never called unknown: the person typed a command that exists.
+for _v in "apps" "export foo" "unexport foo" "clone x" "snapshot" "snapshots" \
+          "rollback x" "start" "stop" "restart" "profile"; do
+    # shellcheck disable=SC2086
+    _rc=0; HOME="$BH" "$OUT/kdos-box" $_v > "$OUT/box2m.txt" 2> "$OUT/box2m.err" || _rc=$?
+    [ "$_rc" = 2 ] && [ ! -s "$OUT/box2m.txt" ] && grep -q '^usage: kdos-box list' "$OUT/box2m.err" \
+        && ! grep -q 'unknown command' "$OUT/box2m.err" \
+        || { echo "  FAIL  kdos-box $_v prints the usage on stderr, exit 2 (rc $_rc)"; cat "$OUT/box2m.txt" "$OUT/box2m.err"; exit 1; }
+done
+echo "  ok    kdos-box with a known command missing its operand prints the usage"
 echo "  ok    an app box and a dev box differ in the profile, not in kind"
 
 # `export` names a box's launcher with its launcher id, <box>.<stem>, the app
@@ -1869,6 +2664,19 @@ rx() { env -i PATH="$RX/bin:/usr/bin:/bin" HOME="$RX/home" FAKE_STATE="$RX/state
     LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" "$@"; }
 : > "$RX/state/c.app.zathura"; : > "$RX/state/i.kdos_app.zathura"
 printf 'base=image:kdos/app.zathura\n' > "$RX/home/.config/kdos/boxes/app.zathura.conf"
+# INSTALLED IS AN ANSWER: an install of an application whose box stands over
+# the store's image of it says so and exits 0; one whose name is a box over
+# something else stops, and names the box.
+_rc=0; rx "$OUT/kdos-appbox" install app.zathura > "$RX/in1" 2>&1 || _rc=$?
+[ "$_rc" = 0 ] && grep -qx '==> app.zathura is already installed' "$RX/in1" \
+    || { echo "  FAIL  a reinstall over the same image exits 0 (rc $_rc)"; cat "$RX/in1"; exit 1; }
+: > "$RX/state/c.app.meld"
+printf 'base=image:docker.io/library/alpine:latest\n' > "$RX/home/.config/kdos/boxes/app.meld.conf"
+_rc=0; rx "$OUT/kdos-appbox" install app.meld > "$RX/in2" 2>&1 || _rc=$?
+[ "$_rc" != 0 ] && grep -q 'app.meld: a box called app.meld exists over image:docker.io/library/alpine:latest' "$RX/in2" \
+    || { echo "  FAIL  an install over somebody's own box of that name stops (rc $_rc)"; cat "$RX/in2"; exit 1; }
+rm -f "$RX/state/c.app.meld" "$RX/home/.config/kdos/boxes/app.meld.conf"
+echo "  ok    a reinstall is an answer, and a stranger's box of that name stops it"
 rx "$OUT/kdos-appbox" uninstall app.zathura > "$RX/rm1" 2>&1
 grep -q '^==> app.zathura removed$' "$RX/rm1" \
     && test -e "$RX/home/.config/kdos/boxes/app.zathura.conf" \
@@ -2034,6 +2842,26 @@ for cmdl in "export nosuch foo" "clone nosuch t7" "run nosuch ls" "stop nosuch" 
     rx "$OUT/kdos-box" $cmdl 2>&1 | grep -qx 'kdos-box: there is no box named nosuch' \
         || { echo "  FAIL  kdos-box $cmdl says there is no box named nosuch"; rx "$OUT/kdos-box" $cmdl; exit 1; }
 done
+# A NAME WHOSE PROFILE RECORDS ITS BASE IS A BOX: the profile is kept, and
+# `kdos-box create <name>` alone makes it again. start and enter say that, and
+# send a name with no profile, or one whose profile holds no base, to a create
+# that names a base.
+printf 'base=pack:app.kept1\n' > "$RX/home/.config/kdos/boxes/app.kept1.conf"
+printf 'accent=amber\n' > "$RX/home/.config/kdos/boxes/nobase1.conf"
+for verb in start enter; do
+    WRC=0; rx "$OUT/kdos-box" $verb app.kept1 > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: app.kept1 is not created — `kdos-box create app.kept1` makes it again from its profile' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a box with a profile and no container says create recreates it (got $WRC)"; cat "$RX/ref"; exit 1; }
+    WRC=0; rx "$OUT/kdos-box" $verb nosuch > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: there is no box named nosuch — `kdos-box create nosuch base=...` makes one' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a name with no profile asks for a base (got $WRC)"; cat "$RX/ref"; exit 1; }
+    WRC=0; rx "$OUT/kdos-box" $verb nobase1 > "$RX/ref" 2>&1 || WRC=$?
+    [ "$WRC" != 0 ] && grep -qx 'kdos-box: there is no box named nobase1 — `kdos-box create nobase1 base=...` makes one' "$RX/ref" \
+        || { echo "  FAIL  kdos-box $verb of a name whose profile holds no base asks for a base (got $WRC)"; cat "$RX/ref"; exit 1; }
+done
+rx "$OUT/kdos-box" list | grep -q '^app.kept1 .*not created' \
+    || { echo "  FAIL  list shows the kept profile as not created"; rx "$OUT/kdos-box" list; exit 1; }
+rm -f "$RX/home/.config/kdos/boxes/app.kept1.conf" "$RX/home/.config/kdos/boxes/nobase1.conf"
 WRC=0; rx "$OUT/kdos-box" --help > "$RX/help" 2> "$RX/help.err" || WRC=$?
 [ "$WRC" = 0 ] && grep -q '^usage: kdos-box list' "$RX/help" && test ! -s "$RX/help.err" \
     || { echo "  FAIL  kdos-box --help prints the usage on stdout and exits 0 (got $WRC)"; exit 1; }
@@ -2132,7 +2960,9 @@ grep -q '^==> app.zathura removed$' "$RX/rmq" && ! grep -q 'pack(s) read\|mime t
     || { echo "  FAIL  an uninstall prints only its own lines"; cat "$RX/rmq"; exit 1; }
 # The last store box's removal says the base it kept, and a removal with a
 # box still over the base, a Debian one among them, says nothing of it.
-KEPT='    kept kdos/base and the debian:trixie-slim it is built on (about 557 MB together), the floor of every store application; `podman rmi kdos/base debian:trixie-slim` gives the space back'
+BASEIMG=$(awk '$1 == "image" && $2 == "base" { print $3 }' src/system/kdos-appbox/catalogue)
+KEPT="    kept kdos/base and $BASEIMG (about 557 MB together),"
+KEPTRMI="    podman rmi kdos/base $BASEIMG"
 grep -qxF "$KEPT" "$RX/rmq" && { echo "  FAIL  a removal with a Debian box over the base says nothing of it"; cat "$RX/rmq"; exit 1; }
 rx "$OUT/kdos-appbox" genlaunchers --packs --user 2>&1 | grep -q 'extracted pack(s) read' \
     || { echo "  FAIL  genlaunchers itself reports what it read"; rx "$OUT/kdos-appbox" genlaunchers --packs --user; exit 1; }
@@ -2141,7 +2971,7 @@ echo "  ok    kdos app remove prints its own lines and none of the launcher gene
 : > "$RX/state/c.app.zathura"; : > "$RX/state/i.kdos_app.zathura"
 printf 'base=image:kdos/app.zathura\n' > "$RX/home/.config/kdos/boxes/app.zathura.conf"
 rx "$OUT/kdos-appbox" uninstall app.zathura > "$RX/rmz" 2>&1
-grep -qxF "$KEPT" "$RX/rmz" && grep -q '^==> app.zathura removed$' "$RX/rmz" && test -e "$RX/state/i.kdos_base" \
+grep -qxF "$KEPT" "$RX/rmz" && grep -qxF "$KEPTRMI" "$RX/rmz" && grep -q '^==> app.zathura removed$' "$RX/rmz" && test -e "$RX/state/i.kdos_base" \
     || { echo "  FAIL  the last store app's removal says the base it kept"; cat "$RX/rmz"; exit 1; }
 : > "$RX/state/c.deb.hello"; : > "$RX/state/i.kdos_deb.hello"
 printf 'base=image:kdos/deb.hello\n' > "$RX/home/.config/kdos/boxes/deb.hello.conf"
@@ -2175,6 +3005,12 @@ case "$1" in
     logs) b="${!#}"; [ -e "$S/badlog.$b" ] && exit 1
           [ -e "$S/slow.$b" ] && sleep 0.4
           since=; [ "$2" = --since ] && since=$3
+          if [ -n "$since" ]; then
+              echo >> "$S/polls.$b"
+              if [ -e "$S/late.$b" ] && [ "$(wc -l < "$S/polls.$b")" -ge "$(cat "$S/at.$b")" ]; then
+                  cat "$S/late.$b" >> "$S/log.$b"; rm -f "$S/late.$b"
+              fi
+          fi
           [ -e "$S/log.$b" ] && awk -v s="$since" '$1 > s' "$S/log.$b"; exit 0 ;;
     exec) echo "$*" >> "$S/exec.log"; b=$2; shift 2
           [ "$1" = test ] && { [ -e "$S/done.$b" ]; exit $?; }
@@ -2256,12 +3092,18 @@ echo "  ok    an exported application carries its icon and its comment, and unex
 # container_setup_done, so an in-place enter, past its quiet grace, says it
 # is setting the box up and waits; a SIGTERM (what `kdos-box stop` sends a
 # waiting launch through its wait mark) ends it with status 1, the stopped
-# line and no mark left.
+# line and no mark left. The waits below for a line or a mark to appear are
+# deadlines of a minute by the clock, polled, so a loaded host only makes
+# them slower; the enter's own wait is 120 s, longer than any of them.
+# The fake counts each `logs --since` read in polls.<box>, and with late.<box>
+# present appends it to the log at the read at.<box> names: a marker that
+# lands at a poll, not at a moment, so no check races the clock.
 : > "$EX/state/c.t4"; : > "$EX/state/r.t4"
 ex "$OUT/kdos-box" enter t4 true > "$EX/w1" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 200); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     grep -q 'first use' "$EX/w1" 2>/dev/null \
         && WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
@@ -2279,7 +3121,8 @@ echo "  ok    an enter into a box not set up says so, and a stop while it waits 
 ex "$OUT/kdos-box" run t4 true > "$EX/w2" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 100); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
 done
@@ -2309,15 +3152,15 @@ WRC=0; ex KDOS_BOX_SETUP_WAIT=1 "$OUT/kdos-box" enter t6 true > "$EX/w4" 2>&1 ||
 [ "$WRC" = 1 ] && grep -q '^kdos-box: t6 did not finish setting up in 1 s' "$EX/w4" \
     && grep -q '^kdos-box: waiting for t6 to start$' "$EX/w4" && ! grep -q 'first use' "$EX/w4" \
     || { echo "  FAIL  a marker from an earlier start does not make a box ready, and the wait is not a first use (got $WRC)"; cat "$EX/w4"; exit 1; }
-# A restart of a box set up before: this start's marker lands 0.4 s in and
+# A restart of a box set up before: this start's marker lands at the wait's
+# first poll, the log's second read, a few milliseconds into a 3 s grace, and
 # an older one is in the whole log, so the enter prints nothing and runs.
 : > "$EX/state/c.t10"; : > "$EX/state/r.t10"
 printf '2025-12-31T00:00:00Z container_setup_done\n' > "$EX/state/log.t10"
-( sleep 0.4; printf '2026-01-01T00:00:01Z container_setup_done\n' >> "$EX/state/log.t10" ) &
-BGP=$!
+printf '2026-01-01T00:00:01Z container_setup_done\n' > "$EX/state/late.t10"
+echo 2 > "$EX/state/at.t10"
 rm -f "$EX/state/exec.log"
 WRC=0; ex "$OUT/kdos-box" enter t10 true > "$EX/w11" 2>&1 || WRC=$?
-wait "$BGP"
 [ "$WRC" = 0 ] && grep -q ' t10 true$' "$EX/state/exec.log" 2>/dev/null && ! grep -q 'kdos-box:' "$EX/w11" \
     || { echo "  FAIL  a restart of a set-up box ready within the grace enters with no line (got $WRC)"; cat "$EX/w11"; exit 1; }
 rm -f "$EX/state/"*.t10
@@ -2353,31 +3196,37 @@ WRC=0; ex KDOS_BOX_SETUP_WAIT=1 "$OUT/kdos-box" enter t11 true > "$EX/w12" 2>&1 
     && ! grep -q 'waiting for' "$EX/w12" \
     || { echo "  FAIL  /.containersetupdone beside a readable log with no marker is still a first use (got $WRC)"; cat "$EX/w12"; exit 1; }
 rm -f "$EX/state/"*.t11
-# The grace is clocked, not counted in polls: with each `podman logs` taking
-# 0.4 s, 15 polls run past 4.5 s, and a marker landing at 4.5 s must still
-# find the line printed at 3 s.
+# The grace is clocked, not counted in polls: each `podman logs` takes 0.4 s
+# and each poll sleeps 0.2 s besides, so the wait's sixth poll starts at least
+# 3 s in, by any clock and under any load, and a grace kept by the clock has
+# printed its line by then; one counted in polls (15 of them) has not. The
+# marker lands at the wait's tenth poll, the log's eleventh read (the enter
+# reads it once before it waits), so the line is there and the enter goes in.
 : > "$EX/state/c.t12"; : > "$EX/state/r.t12"; : > "$EX/state/slow.t12"
-printf '2026-01-01T00:00:01Z installing packages
-' > "$EX/state/log.t12"
-( sleep 4.5; printf '2026-01-01T00:00:02Z container_setup_done
-' >> "$EX/state/log.t12" ) &
-BGP=$!
-WRC=0; ex KDOS_BOX_SETUP_WAIT=20 "$OUT/kdos-box" enter t12 true > "$EX/w13" 2>&1 || WRC=$?
-wait "$BGP"
+printf '2026-01-01T00:00:01Z installing packages\n' > "$EX/state/log.t12"
+printf '2026-01-01T00:00:02Z container_setup_done\n' > "$EX/state/late.t12"
+echo 11 > "$EX/state/at.t12"
+WRC=0; ex KDOS_BOX_SETUP_WAIT=120 "$OUT/kdos-box" enter t12 true > "$EX/w13" 2>&1 || WRC=$?
 [ "$WRC" = 0 ] && grep -q '^kdos-box: setting up t12 for its first use; this can take a minute$' "$EX/w13" \
-    || { echo "  FAIL  the quiet grace ends 3 s in by the clock however slow each poll is (got $WRC)"; cat "$EX/w13"; exit 1; }
+    && [ "$(wc -l < "$EX/state/polls.t12")" = 11 ] \
+    || { echo "  FAIL  the quiet grace ends 3 s in by the clock however slow each poll is (got $WRC after $(wc -l < "$EX/state/polls.t12") reads)"; cat "$EX/w13"; exit 1; }
 rm -f "$EX/state/"*.t12
-# The wait is clocked too: with each `podman logs` taking 0.4 s, a 2 s wait
-# counted in polls runs past 6 s; by the clock it ends within one poll of 2 s.
+# The wait is clocked too: a 2 s wait counted in polls (10 of them) would
+# read the log 11 times. By the clock, with each poll taking at least 0.6 s,
+# its fifth poll would start 2.4 s in, past the wait: it reads the log at
+# most 5 times (once before it waits, then four polls), never ends before
+# 2 s, and prints its line as the time runs out. A loaded host only makes
+# each poll slower, and the reads fewer.
 : > "$EX/state/c.t13"; : > "$EX/state/r.t13"; : > "$EX/state/slow.t13"
-printf '2026-01-01T00:00:01Z installing packages
-' > "$EX/state/log.t13"
+printf '2026-01-01T00:00:01Z installing packages\n' > "$EX/state/log.t13"
 WT0=$(date +%s%N)
 WRC=0; ex KDOS_BOX_SETUP_WAIT=2 "$OUT/kdos-box" enter t13 true > "$EX/w14" 2>&1 || WRC=$?
 WMS=$(( ($(date +%s%N) - WT0) / 1000000 ))
+WRD=$(wc -l < "$EX/state/polls.t13")
 [ "$WRC" = 1 ] && grep -q '^kdos-box: t13 did not finish setting up in 2 s' "$EX/w14" \
-    && [ "$WMS" -ge 2000 ] && [ "$WMS" -lt 3500 ] \
-    || { echo "  FAIL  a 2 s setup wait ends 2 s in by the clock however slow each poll is (got $WRC after $WMS ms)"; cat "$EX/w14"; exit 1; }
+    && grep -q '^kdos-box: setting up t13 for its first use; this can take a minute$' "$EX/w14" \
+    && [ "$WMS" -ge 2000 ] && [ "$WRD" -le 5 ] \
+    || { echo "  FAIL  a 2 s setup wait ends 2 s in by the clock however slow each poll is (got $WRC after $WMS ms and $WRD reads)"; cat "$EX/w14"; exit 1; }
 rm -f "$EX/state/"*.t13
 echo "  ok    the enter grace is clocked, and a readable log with no marker is a first use"
 : > "$EX/state/c.t7"; : > "$EX/state/r.t7"
@@ -2427,7 +3276,8 @@ chmod +x "$EX/bin/konsole"; ln -sf "$OUT/kdos-box" "$EX/bin/kdos-box"
 ex "$OUT/kdos-box" enter t4 --window > "$EX/w7" 2>&1 &
 WP=$!
 WM=
-for _ in $(seq 100); do
+WD=$(( $(date +%s) + 60 ))
+while [ "$(date +%s)" -lt "$WD" ]; do
     WM=$(ls "$EX/kdos/boxes/" 2>/dev/null | grep -m1 '^t4\.wait\.') && break
     sleep 0.05
 done
@@ -2563,6 +3413,21 @@ if KDOS_KEYS="$OUT/keys" "$OUT/kdos-pack" verify "$PKS/app.good.kpack" \
 else
     echo "  FAIL  the untouched signed pack does not verify"; exit 1
 fi
+# --keys stands on either side of the pack: an option read as the pack name
+# is a "not a pack" with no word about the order.
+for order in before after; do
+    if [ $order = before ]; then
+        va=(--keys "$OUT/keys" "$PKS/app.good.kpack")
+    else
+        va=("$PKS/app.good.kpack" --keys "$OUT/keys")
+    fi
+    if KDOS_KEYS=/nonexistent "$OUT/kdos-pack" verify "${va[@]}" 2>&1 \
+           | grep -q 'app\.good: signed by'; then
+        echo "  ok    verify reads --keys $order the pack"
+    else
+        echo "  FAIL  verify does not read --keys $order the pack"; exit 1
+    fi
+done
 if KDOS_KEYS="$OUT/keys" "$OUT/kdos-pack" verify "$OUT/moved.kpack" \
        >/dev/null 2>&1; then
     echo "  FAIL  a footer field rewritten under the signature still verified"
@@ -2597,10 +3462,12 @@ fi
 # THE GRAFT RECORD IS THE STORE'S. Two share directories over one store are
 # the two slots of an A/B machine over /home/.kdos/packs: a data pack grafted
 # in slot A after slot B was filled and armed must be in B's /usr/share once B
-# starts, from the one record inside the store, written once per link.
+# starts, from the one record inside the store, written once per link. Slot
+# B's share directory does not exist, as a destination's parent does not on a
+# root without the package that reads it: the regraft makes the link's parent.
 GR="$OUT/graftrec"
 rm -rf "$GR"
-mkdir -p "$GR/store" "$GR/slot-a" "$GR/slot-b" "$GR/home"
+mkdir -p "$GR/store" "$GR/slot-a" "$GR/home"
 cp "$PKS/data.tiles.kpack" "$GR/store/"
 grp() { KDOS_PACK_HOME="$GR/home" KDOS_PACK_SHARE="$GR/$1" "$OUT/kdos-packd" "${@:2}"; }
 grp slot-b --fixture-start "$GR/store" >/dev/null || { echo "  FAIL  a start over an empty record"; exit 1; }
@@ -2620,6 +3487,31 @@ test "$(grep -c "^data.tiles	" "$GR/store/pack-manifest")" = 3 \
     || { echo "  FAIL  a graft made twice is recorded twice:"; cat "$GR/store/pack-manifest"; exit 1; }
 ! ls "$GR/store" | grep -q '\.tmp' || { echo "  FAIL  a record write left its temporary file"; exit 1; }
 echo "  ok    the graft record is the store's: a pack grafted after the arm is in the other slot when it starts"
+# A GRAFT LANDS BESIDE WHAT THE ROOT ALREADY HOLDS. A destination two levels
+# under directories the share lacks gets its parents; a file linked into a
+# real directory another package owns leaves that directory and its files as
+# they are; a destination that is already a real file is not replaced, and
+# the pack's other links are still made. An ungraft takes the links and
+# leaves the parents and the real files.
+GD="$OUT/graftdeep"
+rm -rf "$GD"
+mkdir -p "$GD/store" "$GD/share/own" "$GD/home"
+printf 'kept\n' > "$GD/share/own/kept.dat"
+printf 'theirs\n' > "$GD/share/own/taken.dat"
+printf 'id = data.deep\nkind = data\nversion = 1\ngraft = models models/sub/set\ngraft = langs/one.dat own/one.dat\ngraft = langs/taken.dat own/taken.dat\n' \
+    > "$OUT/deep.meta"
+"$OUT/kdos-pack" assemble "$OUT/stub.img" "$OUT/deep.meta" "$GD/store/data.deep.kpack" >/dev/null
+gdp() { KDOS_PACK_HOME="$GD/home" KDOS_PACK_SHARE="$GD/share" "$OUT/kdos-packd" "$@"; }
+gdp --fixture-graft "$GD/store" data.deep 2>&1 | grep -qx 'data.deep: 2 graft(s)' \
+    && test -L "$GD/share/models/sub/set" && test -L "$GD/share/own/one.dat" \
+    && test -d "$GD/share/own" && test ! -L "$GD/share/own" && test ! -L "$GD/share/own/taken.dat" \
+    && test "$(cat "$GD/share/own/kept.dat" "$GD/share/own/taken.dat")" = "$(printf 'kept\ntheirs')" \
+    || { echo "  FAIL  a graft into a missing parent or beside a real file"; ls -lR "$GD/share"; exit 1; }
+gdp --fixture-ungraft "$GD/store" data.deep | grep -qx 'data.deep: 2 graft(s) removed' \
+    && test ! -e "$GD/share/models/sub/set" && test ! -L "$GD/share/models/sub/set" && test -d "$GD/share/models/sub" \
+    && test ! -L "$GD/share/own/one.dat" && test -f "$GD/share/own/kept.dat" && test -f "$GD/share/own/taken.dat" \
+    || { echo "  FAIL  an ungraft took more than its links"; ls -lR "$GD/share"; exit 1; }
+echo "  ok    a graft makes its missing parents and links a file into a real directory, beside its files"
 # The other way round: one share path, as both roots spell /usr/share, that
 # is slot A's directory and then slot B's. An ungraft in A removes A's link;
 # B's goes when B starts, and a link B's share holds that no graft made stays.
@@ -2645,6 +3537,282 @@ gup slot-b --fixture-graft "$GU/store" data.tiles >/dev/null
 gup slot-a --fixture-start "$GU/store" | grep -qx 'regrafted 1' && test -L "$GU/slot-a/kdos-tiles" \
     || { echo "  FAIL  a pack grafted again was not grafted in the other slot"; exit 1; }
 echo "  ok    and a pack ungrafted in one slot leaves the other slot's /usr/share when that slot starts"
+# A BOX GRAFT GOES THROUGH NO LINK IN THE HOME. The daemon makes it as root in
+# a tree the user owns: a packs directory, or a parent of it, that the user
+# replaced with a link to a system directory must stop the graft rather than
+# take the daemon's link (and its chown) there. An ungraft reaches a box
+# graft by a walk that follows no link the home holds, so a link of the same
+# name where a swapped parent now leads is left.
+GH="$OUT/grafthome"
+rm -rf "$GH"
+mkdir -p "$GH/store" "$GH/share" "$GH/a/.local/share/kdos" "$GH/b/.local" "$GH/c" \
+    "$GH/victim-a" "$GH/victim-b"
+cp "$PKS/data.tiles.kpack" "$GH/store/"
+ln -s "$GH/victim-a" "$GH/a/.local/share/kdos/packs"
+ln -s "$GH/victim-b" "$GH/b/.local/share"
+ghp() { KDOS_PACK_HOME="$GH/$1" KDOS_PACK_SHARE="$GH/share" "$OUT/kdos-packd" "${@:2}"; }
+ghp a --fixture-graft "$GH/store" data.tiles >/dev/null 2>&1 \
+    && { echo "  FAIL  a graft through a linked packs directory was made"; exit 1; }
+ghp b --fixture-graft "$GH/store" data.tiles >/dev/null 2>&1 \
+    && { echo "  FAIL  a graft through a linked parent was made"; exit 1; }
+[ -z "$(find "$GH/victim-a" "$GH/victim-b" -mindepth 1)" ] && ! grep -q "	$GH/[ab]/" "$GH/store/pack-manifest" \
+    || { echo "  FAIL  a box graft wrote through a link in the home"; ls -lR "$GH/victim-a" "$GH/victim-b"; exit 1; }
+ghp c --fixture-graft "$GH/store" data.tiles >/dev/null && test -L "$GH/c/.local/share/kdos/packs/tiles" \
+    || { echo "  FAIL  a box graft into a plain home"; exit 1; }
+# A home is its user's. The ungraft follows a link out of a directory only
+# root may write, so a home root owns, as every fixture directory is in a
+# run as root, would let the swapped link below be followed.
+[ "$(id -u)" != 0 ] || chown -hR 65534:65534 "$GH/c"
+mv "$GH/c/.local" "$GH/c/moved"
+ln -s "$GH/c/moved" "$GH/c/.local"
+ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null 2>&1
+test -L "$GH/c/moved/share/kdos/packs/tiles" && ! grep -q "	$GH/c/" "$GH/store/pack-manifest" \
+    || { echo "  FAIL  an ungraft removed a link through a link in the home"; exit 1; }
+rm "$GH/c/.local"; mv "$GH/c/moved" "$GH/c/.local"
+ghp c --fixture-graft "$GH/store" data.tiles >/dev/null && ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null \
+    && test ! -L "$GH/c/.local/share/kdos/packs/tiles" \
+    || { echo "  FAIL  an ungraft left a box graft it can reach"; exit 1; }
+echo "  ok    a box graft and its ungraft go through no link the home holds"
+# Below a home every link is refused, even out of a directory root owns
+# there: a directory a box graft's parents left root's is still in the home.
+if [ "$(id -u)" = 0 ]; then
+    ghp c --fixture-graft "$GH/store" data.tiles >/dev/null || { echo "  FAIL  a box graft into a plain home"; exit 1; }
+    mv "$GH/c/.local/share" "$GH/c/.local/moved"
+    ln -s "$GH/c/.local/moved" "$GH/c/.local/share"
+    chown -h 0:0 "$GH/c/.local"; chmod 755 "$GH/c/.local"
+    ghp c --fixture-ungraft "$GH/store" data.tiles >/dev/null 2>&1
+    test -L "$GH/c/.local/moved/kdos/packs/tiles" \
+        || { echo "  FAIL  an ungraft followed a link out of a root-owned directory in the home"; exit 1; }
+    echo "  ok    and none out of a directory root owns below the home"
+else
+    echo "  skip  not root: a root-owned directory below a home"
+fi
+
+# A RESTART KEEPS EVERY COMPOSED BOX. The mount table holds the packs and a
+# box's overlay over them, and the daemon that starts over it must count the
+# box and the references it holds on each pack, or `remove`, `rollback` and
+# `install` take a pack a running box reads.
+AD="$OUT/adopt"
+rm -rf "$AD"; mkdir -p "$AD"
+cat > "$AD/mounts" <<MOUNTS
+/dev/root / ext4 rw,noatime 0 0
+$PKS/base.kpack $PKS/mnt/base erofs ro,nosuid,nodev 0 0
+$PKS/rt-gtk.kpack $PKS/mnt/rt-gtk erofs ro,nosuid,nodev 0 0
+$PKS/app.good.kpack $PKS/mnt/app.good erofs ro,nosuid,nodev 0 0
+overlay /run/user/1000/kdos/boxes/app.good/root overlay rw,relatime,lowerdir=$PKS/mnt/app.good:$PKS/mnt/rt-gtk:$PKS/mnt/base,upperdir=/home/k\\040d/.local/share/kdos/boxes/app.good/upper,workdir=/home/k\\040d/.local/share/kdos/boxes/app.good/work,uuid=on 0 0
+overlay /run/user/1001/kdos/boxes/app.good/root overlay rw,lowerdir=$PKS/mnt/app.good:$PKS/mnt/rt-gtk:$PKS/mnt/base,upperdir=/run/user/1001/kdos/boxes/app.good/upper,workdir=/run/user/1001/kdos/boxes/app.good/work 0 0
+overlay /run/user/1000/kdos/boxes/gone/root overlay rw,lowerdir=$PKS/mnt/app.gone:$PKS/mnt/base,upperdir=/u,workdir=/w 0 0
+overlay /var/lib/containers/x/merged overlay rw,lowerdir=/a,upperdir=/b,workdir=/c 0 0
+MOUNTS
+"$OUT/kdos-packd" --fixture-adopt "$PKS" "$AD/mounts" > "$AD/out" 2>&1 || true
+if grep -qx 'boxes	2 composed' "$AD/out" \
+   && grep -qx 'route	file-backed' "$AD/out" \
+   && grep -qxF "box	app.good	/run/user/1000/kdos/boxes/app.good/root	persistent" "$AD/out" \
+   && grep -qxF "box	app.good	/run/user/1001/kdos/boxes/app.good/root	ephemeral" "$AD/out" \
+   && grep -qx 'refs	base	2' "$AD/out" && grep -qx 'refs	rt-gtk	2' "$AD/out" \
+   && grep -qx 'refs	app.good	2' "$AD/out" \
+   && grep -qx 'rollback	app.good is composed into 2 box(es)' "$AD/out" \
+   && grep -qx 'decompose	app.good is not composed' "$AD/out" \
+   && grep -qxF "decompose	/run/user/1001/kdos/boxes/app.good/root" "$AD/out" \
+   && grep -qx 'after	base	1' "$AD/out" && grep -qx 'after	app.good	1' "$AD/out"; then
+    echo "  ok    a restart adopts each user's composed box and its references and reports the route its packs came by, the guard holds, and only its user releases it"
+else
+    echo "  FAIL  a restart forgot a composed box or its references"; sed 's/^/        /' "$AD/out"; exit 1
+fi
+
+# A box the daemon mounted names its upper and work as the descriptors it
+# mounted through; a restart places the upper from the box's own layout. A
+# home on procfs takes no upper, so this one is under the runtime directory,
+# which a guess from the descriptor name would call persistent. Its packs
+# are on loop devices, and the route `status` reports is the one they came by.
+cat > "$AD/mounts-fd" <<MOUNTS
+/dev/loop3 $PKS/mnt/base erofs ro,nosuid,nodev 0 0
+/dev/loop4 $PKS/mnt/rt-gtk erofs ro,nosuid,nodev 0 0
+/dev/loop5 $PKS/mnt/app.good erofs ro,nosuid,nodev 0 0
+overlay /run/user/1000/kdos/boxes/app.good/root overlay rw,relatime,lowerdir=$PKS/mnt/app.good:$PKS/mnt/rt-gtk:$PKS/mnt/base,upperdir=/proc/self/fd/7,workdir=/proc/self/fd/8,uuid=on 0 0
+MOUNTS
+KDOS_PACK_HOME=/proc "$OUT/kdos-packd" --fixture-adopt "$PKS" "$AD/mounts-fd" > "$AD/out-fd" 2>&1 || true
+if grep -qx 'boxes	1 composed' "$AD/out-fd" \
+   && grep -qx 'route	loop device' "$AD/out-fd" \
+   && grep -qxF "box	app.good	/run/user/1000/kdos/boxes/app.good/root	ephemeral" "$AD/out-fd" \
+   && grep -qx 'refs	app.good	1' "$AD/out-fd"; then
+    echo "  ok    and one whose upper is named by a descriptor, placed by the box's layout, over packs adopted from loop devices"
+else
+    echo "  FAIL  a restart misplaced a box whose upper is named by a descriptor"; sed 's/^/        /' "$AD/out-fd"; exit 1
+fi
+
+# AN INSTALL NAMES THE SIDE THAT FAILED. A staged symlink is refused as the
+# staging directory's and nothing is read through it; a store that takes no
+# copy is the store's, with the reason. The store's half needs a directory
+# the caller cannot write, which root can.
+SI="$OUT/stageinst"
+rm -rf "$SI"; mkdir -p "$SI/store/staging"
+printf 'secret\n' > "$SI/secret"
+ln -s "$SI/secret" "$SI/store/staging/evil.kpack"
+"$OUT/kdos-packd" --fixture-install "$SI/store" evil.kpack > "$SI/out" 2>&1 || true
+if [ "$(cat "$SI/out")" = "err cannot read evil.kpack from the staging directory" ] \
+   && [ -z "$(find "$SI/store" -maxdepth 1 -name '.install*')" ]; then
+    echo "  ok    a staged symlink is refused as the staging directory's, and nothing is copied"
+else
+    echo "  FAIL  a staged symlink's refusal"; sed 's/^/        /' "$SI/out"; exit 1
+fi
+if [ "$(id -u)" != 0 ]; then
+    cp "$PKS/base.kpack" "$SI/store/staging/plain.kpack"
+    chmod 555 "$SI/store"
+    "$OUT/kdos-packd" --fixture-install "$SI/store" plain.kpack > "$SI/out" 2>&1 || true
+    chmod 755 "$SI/store"
+    if grep -qxF "err cannot copy plain.kpack into the store $SI/store: Permission denied" "$SI/out"; then
+        echo "  ok    and a store that takes no copy is named with its reason"
+    else
+        echo "  FAIL  a store that took no copy"; sed 's/^/        /' "$SI/out"; exit 1
+    fi
+else
+    echo "  skip  root: a store the caller cannot write"
+fi
+
+# EVERY DIRECTORY MADE UNDER A HOME IS THE USER'S. A user namespace's root
+# owns what it makes and can give it to a mapped uid, as the daemon can on the
+# machine; the old box directory stands for one a daemon left root's.
+# A host whose policy drops the namespace's capabilities (AppArmor's
+# unprivileged user namespace restriction) answers the probe's chown no; a
+# run as root needs no namespace.
+UDNS=""
+[ "$(id -u)" = 0 ] || UDNS="unshare --map-auto --map-root-user"
+if $UDNS sh -c 'd=$1/userns-probe; mkdir -p "$d" && chown 1 "$d" && chown 0 "$d"; r=$?; rmdir "$d"; exit $r' \
+       sh "$OUT" 2>/dev/null; then
+    UD="$OUT/userdir"
+    rm -rf "$UD"; mkdir -p "$UD"
+    $UDNS sh -c '
+        P=$1; U=$2
+        mkdir -p "$U/h/.local/share/kdos/boxes/old/upper" "$U/l/.local/share" "$U/elsewhere"
+        ln -s "$U/elsewhere" "$U/l/.local/share/kdos"
+        "$P" --fixture-userdir "$U/h" .local/share/kdos/boxes/new/upper 1 || echo "made refused"
+        "$P" --fixture-repair "$U/h" 1
+        stat -c "%u %n" "$U/h/.local" "$U/h/.local/share/kdos/boxes" \
+            "$U/h/.local/share/kdos/boxes/new" "$U/h/.local/share/kdos/boxes/new/upper" \
+            "$U/h/.local/share/kdos/boxes/old"
+        "$P" --fixture-userdir "$U/l" .local/share/kdos/boxes/x/upper 1 2>/dev/null \
+            && echo "link followed" || echo "link refused"
+        test -e "$U/elsewhere/boxes" && echo "wrote through the link"
+        mkdir -p "$U/g/.local/share/kdos" "$U/gs" "$U/gstore"
+        cp "$3" "$U/gstore/"
+        KDOS_PACK_HOME="$U/g" KDOS_PACK_SHARE="$U/gs" "$P" --fixture-graft "$U/gstore" data.tiles 1 \
+            >/dev/null || echo "graft refused"
+        stat -c "graft %u:%g %n" "$U/g/.local" "$U/g/.local/share/kdos" "$U/g/.local/share/kdos/packs" \
+            "$U/g/.local/share/kdos/packs/tiles"
+        chown -R 0:0 "$U"
+    ' sh "$OUT/kdos-packd" "$UD" "$PKS/data.tiles.kpack" > "$UD/out" 2>&1
+    G1=$(getent passwd 1 | cut -d: -f4)
+    if grep -qx 'repaired 1' "$UD/out" && grep -qx 'link refused' "$UD/out" \
+       && ! grep -q 'wrote through\|made refused' "$UD/out" \
+       && [ "$(grep -c '^1 ' "$UD/out")" = 5 ]; then
+        echo "  ok    a box directory and every parent it needs are the user's, never made through a link"
+    else
+        echo "  FAIL  a box directory under a home is not the user's"; sed 's/^/        /' "$UD/out"; exit 1
+    fi
+    if [ "$(grep -c "^graft 1:${G1:-0} " "$UD/out")" = 4 ] && ! grep -q 'graft refused' "$UD/out"; then
+        echo "  ok    a box graft's directories and link are the user's, in the user's own group"
+    else
+        echo "  FAIL  a box graft under a home is not the user's"; sed 's/^/        /' "$UD/out"; exit 1
+    fi
+else
+    echo "  skip  no user namespace that may chown here: the box-directory owner check"
+fi
+
+# A BOX'S OVERLAY IS MOUNTED THROUGH THE DESCRIPTORS ITS WALK TOOK. The tree
+# is the user's, so between the walk and the mount they may swap root, upper
+# and work for links; the fixture makes that swap at exactly that point, and
+# the mount must still land on the box's own root over its own upper, and an
+# unmount must not follow a link to another mount. A layer copied without
+# overlay's trusted.* attributes (all a user namespace can copy) and swapped
+# for the old one, as a rollback does, must mount again over KDOS's kernel
+# defaults and read whole: a chmod and a rename made in the box survive it.
+# A layer made under metacopy on, as every KDOS v0.2 box mount made it, holds
+# files a metacopy=off mount refuses; the daemon's mount copies them up
+# first, so a chmod, a rename and a touch of a pack's file read whole, and
+# each keeps the times it showed.
+# Needs the right to mount:
+# root, or a user namespace the host lets mount and chown.
+OVNS="unshare --mount"
+[ "$(id -u)" = 0 ] || OVNS="unshare --map-auto --map-root-user --mount"
+if $OVNS sh -c 'd=$1/ovl-probe; mkdir -p "$d/l" "$d/u" "$d/w" "$d/m" && chown 1 "$d/u" && chown 0 "$d/u" &&
+       mount -t overlay overlay -o "lowerdir=$d/l,upperdir=$d/u,workdir=$d/w" "$d/m"; r=$?; umount "$d/m" 2>/dev/null; rm -rf "$d"; exit $r' \
+       sh "$OUT" 2>/dev/null; then
+    OV="$OUT/ovlswap"
+    rm -rf "$OV"; mkdir -p "$OV"
+    $OVNS sh -c '
+        P=$1; D=$2; A=$D/a; B=$D/b
+        mkdir -p "$A/lower" "$A/home" "$A/run" "$A/victim" "$A/victim-up" "$A/victim-wk/work"
+        echo low > "$A/lower/f"; echo keep > "$A/victim-wk/work/keep"
+        "$P" --fixture-overlay "$A" 1 || echo "mount refused"
+        test -e "$A/victim/f" && echo "mounted on the victim"
+        test -e "$A/run/kdos/boxes/t/root.real/f" && echo "mounted on its own root"
+        echo w > "$A/run/kdos/boxes/t/root.real/g" 2>/dev/null
+        test -e "$A/victim-up/g" && echo "wrote to the victim upper"
+        test -e "$A/home/.local/share/kdos/boxes/t/upper.real/g" && echo "wrote to its own upper"
+        test -e "$A/victim-wk/work/keep" || echo "emptied the victim work"
+        umount "$A/run/kdos/boxes/t/root.real" 2>/dev/null; umount "$A/victim" 2>/dev/null
+        mkdir -p "$B/lower" "$B/home" "$B/run" "$B/victim-m/root"
+        mount -t tmpfs tmpfs "$B/victim-m/root"
+        "$P" --fixture-overlay "$B" 1 unmount
+        grep -q " $B/victim-m/root " /proc/self/mountinfo && echo "the other mount kept"
+        grep -q " $B/run/kdos/boxes/t/root " /proc/self/mountinfo && echo "the box still mounted"
+        umount "$B/victim-m/root" "$B/run/kdos/boxes/t/root" 2>/dev/null
+        C=$D/c; M=$C/run/kdos/boxes/t/root; L=$C/home/.local/share/kdos/boxes/t
+        mkdir -p "$C/lower/etc" "$C/lower/dir" "$C/home" "$C/run"
+        echo conf > "$C/lower/etc/conf"; echo f > "$C/lower/dir/f"
+        "$P" --fixture-overlay "$C" 1 plain || echo "first mount refused"
+        chmod 600 "$M/etc/conf"; mv "$M/dir" "$M/dir2"
+        umount "$M"
+        cp -Rp "$L/upper" "$L/upper.rollback" && mv "$L/upper" "$L/upper.old" &&
+            mv "$L/upper.rollback" "$L/upper" && rm -rf "$L/upper.old"
+        "$P" --fixture-overlay "$C" 1 plain || echo "remount after a rollback refused"
+        [ "$(cat "$M/etc/conf" 2>/dev/null)" = conf ] && echo "a chmod survives a rollback"
+        [ "$(cat "$M/dir2/f" 2>/dev/null)" = f ] && ! test -e "$M/dir" && echo "a rename survives a rollback"
+        umount "$M" 2>/dev/null
+        E=$D/e; M=$E/run/kdos/boxes/t/root; L=$E/home/.local/share/kdos/boxes/t
+        mkdir -p "$E/lower/etc" "$E/run/kdos/boxes/t/root" "$L/upper" "$L/work"
+        echo conf > "$E/lower/etc/conf"; echo g > "$E/lower/etc/g"; echo h > "$E/lower/etc/h"
+        touch -d @1000 "$E/lower/etc/conf"
+        mount -t overlay overlay -o "lowerdir=$E/lower,upperdir=$L/upper,workdir=$L/work,index=on,metacopy=on,redirect_dir=on" "$M" &&
+            chmod 600 "$M/etc/conf" && mv "$M/etc/g" "$M/etc/g2" && touch -d @0 "$M/etc/h"
+        umount "$M" 2>/dev/null
+        mount -t overlay overlay -o "lowerdir=$E/lower,upperdir=$L/upper,workdir=$L/work,index=off,metacopy=off,redirect_dir=follow" "$M" &&
+            ! cat "$M/etc/conf" >/dev/null 2>&1 && echo "a metadata-only layer"
+        umount "$M" 2>/dev/null
+        "$P" --fixture-overlay "$E" 1 plain || echo "a metadata-only layer refused"
+        [ "$(cat "$M/etc/conf" 2>/dev/null)$(cat "$M/etc/g2" 2>/dev/null)$(cat "$M/etc/h" 2>/dev/null)" = confgh ] &&
+            [ "$(stat -c %a "$M/etc/conf")" = 600 ] && ! test -e "$M/etc/g" && echo "a metadata-only layer reads whole"
+        [ "$(stat -c %Y "$M/etc/conf")" = 1000 ] && [ "$(stat -c %Y "$M/etc/h")" = 0 ] &&
+            echo "a metadata-only layer keeps its times"
+        umount "$M" 2>/dev/null
+        chown -R 0:0 "$D"
+    ' sh "$OUT/kdos-packd" "$OV" > "$OV/out" 2>&1
+    if grep -qx 'mounted on its own root' "$OV/out" && grep -qx 'wrote to its own upper' "$OV/out" \
+       && grep -qx 'unmount through a link: refused' "$OV/out" && grep -qx 'unmount: done' "$OV/out" \
+       && grep -qx 'the other mount kept' "$OV/out" \
+       && ! grep -q 'victim\|^mount refused\|still mounted\|swap\|put back' "$OV/out"; then
+        echo "  ok    a box overlay lands on the box's own root and upper, and its unmount follows no link"
+    else
+        echo "  FAIL  a box overlay or its unmount went through a link"; sed 's/^/        /' "$OV/out"; exit 1
+    fi
+    if grep -qx 'a chmod survives a rollback' "$OV/out" && grep -qx 'a rename survives a rollback' "$OV/out" \
+       && ! grep -q 'first mount refused\|rollback refused' "$OV/out"; then
+        echo "  ok    a box's layer, copied without overlay's attributes and swapped in, mounts again whole"
+    else
+        echo "  FAIL  a box's layer copied the way a rollback does lost data or did not mount"; sed 's/^/        /' "$OV/out"; exit 1
+    fi
+    if ! grep -qx 'a metadata-only layer' "$OV/out"; then
+        echo "  skip  no metadata-only copy-up here: the conversion of a layer made with metacopy on"
+    elif grep -qx 'a metadata-only layer reads whole' "$OV/out" && grep -qx 'a metadata-only layer keeps its times' "$OV/out" \
+         && ! grep -q 'metadata-only layer refused' "$OV/out"; then
+        echo "  ok    a layer made with metacopy on is copied up whole, with its times, before its metacopy=off mount"
+    else
+        echo "  FAIL  a layer made with metacopy on does not read whole"; sed 's/^/        /' "$OV/out"; exit 1
+    fi
+else
+    echo "  skip  no right to mount an overlay here: the box-overlay link check"
+fi
 
 
 # kdos-boxsock is what hands a box a socket that is already stamped with a
@@ -3046,6 +4214,13 @@ int ioctl(int fd, unsigned long req, ...)
 					  getenv("FAKEVT_SHIFT") : "0");
 		else if (r == GIO_CMAP)
 			memset(arg, 0, 48);
+		else if (getenv("FAKEVT_LOG")) {
+			int (*w)(int, const void *, unsigned long) =
+				(int (*)(int, const void *, unsigned long))
+					dlsym(RTLD_NEXT, "write");
+			int zero = !arg[0] && !arg[1] && !arg[2];
+			w(1, zero ? "<PIO-console>" : "<PIO-theme>", zero ? 13 : 11);
+		}
 		return 0;
 	}
 	return real(fd, req, arg);
@@ -3146,6 +4321,95 @@ if (cd "$OUT" && env LD_PRELOAD="$OUT/fakevt.so" \
     echo "  a Tab under Shift on the VT behind sudo is the back-tab, and only there"
 else
     echo "  SHIFT+TAB UNDER SUDO ON A VT IS NOT THE BACK-TAB"
+    exit 1
+fi
+# THE CONSOLE'S OWN PALETTE IS BACK BEFORE THE SCREEN IS CLEARED, at a quit
+# and at a suspend for the shell. fbcon on a truecolour framebuffer does not
+# repaint the cells already drawn when the colour map changes, so a clear
+# made under the program's palette leaves its background on every cell,
+# with each new cell black beside it. The shim marks each PIO_CMAP in the
+# output, the console's (the GIO_CMAP answer, all zero) or the program's.
+cat > "$OUT/paldrv.c" <<'EOF'
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "ktui.h"
+
+static int bad;
+
+/* After the last "<PIO-console>" in what was written, a clear, and no
+ * "<PIO-theme>" after it. */
+static void check(const char *what)
+{
+	char buf[1 << 16];
+	int f = open("paldrv.out", O_RDONLY);
+	ssize_t n = f < 0 ? -1 : read(f, buf, sizeof(buf) - 1);
+	char *con = NULL, *theme = NULL, *p;
+
+	if (f >= 0)
+		close(f);
+	if (n <= 0) {
+		printf("    %s: nothing was written\n", what);
+		bad = 1;
+		return;
+	}
+	buf[n] = 0;
+	for (p = buf; (p = strstr(p, "<PIO-console>")); p++)
+		con = p;
+	for (p = buf; (p = strstr(p, "<PIO-theme>")); p++)
+		theme = p;
+	if (!con || !strstr(con, "\033[2J") || (theme && theme > con)) {
+		printf("    %s: the screen was cleared under the program's palette\n",
+		       what);
+		bad = 1;
+	}
+}
+
+static void out_to_file(void)
+{
+	int f = open("paldrv.out", O_RDWR | O_CREAT | O_TRUNC, 0600);
+
+	dup2(f, 1);
+	close(f);
+}
+
+int main(void)
+{
+	int in[2], s1 = dup(1);
+
+	if (pipe(in))
+		return 1;
+	dup2(in[0], 0);
+	setenv("TERM", "linux", 1);
+	setenv("COLUMNS", "20", 1);
+	setenv("LINES", "4", 1);
+	setenv("SUDO_UID", "1000", 1);
+	setenv("SUDO_TTY", "/dev/tty7", 1);
+	setenv("FAKEVT", "/dev/tty7", 1);
+	setenv("FAKEVT_LOG", "1", 1);
+	out_to_file();
+	ktui_term_init(0);
+	ktui_term_suspend();
+	check("a suspend");
+	out_to_file();
+	ktui_term_resume();
+	ktui_term_shutdown();
+	check("a quit");
+	dup2(s1, 1);
+	unlink("paldrv.out");
+	return bad;
+}
+EOF
+$CC $STD $SHWARN $INC -o "$OUT/paldrv" "$OUT/paldrv.c" "$OUT/fakevt.so" \
+    src/libs/libkbase/*.c src/libs/libkcolor/*.c src/libs/libktui/*.c
+if (cd "$OUT" && env LD_PRELOAD="$OUT/fakevt.so" \
+        ASAN_OPTIONS=verify_asan_link_order=0 ./paldrv); then
+    echo "  a quit or a suspend clears the VT under the console's own palette"
+else
+    echo "  THE VT IS CLEARED UNDER THE PROGRAM'S PALETTE"
     exit 1
 fi
 
@@ -3292,11 +4556,180 @@ grep -q '"name": "tokei", "version": "14.0.0", "state": "newer"' "$OUT/portup-fi
     echo "  a cachename::url source was not proved"; exit 1; }
 echo "  7 ports, all three outcomes reproduced from the recorded corpus"
 
+# --revdeps reads the corpus's package database under root/: zlib, newer in
+# the replay, provides the libz.so.1 that curl and openssh link; tokei, newer
+# too, is not installed there and must read as unknown, never as 0.
+set +e
+KDOS_PORTUP_REPO="$PWD" "$OUT/kdos-portup" --revdeps --root "$PWD/testing/fixtures/portup/root" \
+    --fixture "$PWD/testing/fixtures/portup" zlib tokei \
+    > "$OUT/portup-revdeps.txt" 2> "$OUT/portup-revdeps.err"
+rc=$?
+set -e
+[ "$rc" = 1 ] || { echo "  --revdeps exited $rc"; cat "$OUT/portup-revdeps.err"; exit 1; }
+grep -Eq '^  zlib +1\.3\.1 -> 1\.3\.2 +2  libz\.so\.1$' "$OUT/portup-revdeps.txt" &&
+    grep -Eq '^  tokei +14\.0\.0 -> 15\.0\.0 +not installed here$' "$OUT/portup-revdeps.txt" &&
+    grep -q '^  4 packages installed, 1 with no needs record' "$OUT/portup-revdeps.txt" || {
+    echo "  --revdeps did not count the corpus's consumers"; cat "$OUT/portup-revdeps.txt"; exit 1; }
+echo "  --revdeps: 2 consumers of zlib, tokei unknown, 1 package unmeasured"
+
+echo
+echo "==> kdos-portup --revert restores a released recipe byte for byte"
+# A scratch repository with a tag `v0.2`: the port is bumped after the tag,
+# gains a patch git tracks and loses a file, and the revert must give back
+# exactly the tagged directory and hold the tagged version. A port the tag
+# does not hold, and a directory with a file git neither tracks nor ignores,
+# are refused with nothing changed.
+RV="$OUT/revert"
+rm -rf "$RV"
+mkdir -p "$RV/ports/core/s/foo" "$RV/ports/core/s/bar"
+printf 'name        = foo\nversion     = 1.0\nrelease     = 1\n' > "$RV/ports/core/s/foo/kpkgbuild"
+printf 'make\n' > "$RV/ports/core/s/foo/build.sh"
+printf 'About foo.\n' > "$RV/ports/core/s/foo/kfs.md"
+_rg() { git -C "$RV" -c user.name=selftest -c user.email=selftest@kdos.invalid \
+    -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+_rg init -q
+_rg add -A
+_rg commit -qm tagged
+_rg tag v0.2
+printf 'name        = foo\nversion     = 2.0\nrelease     = 1\n' > "$RV/ports/core/s/foo/kpkgbuild"
+printf 'Subject: x\n' > "$RV/ports/core/s/foo/new.patch"
+rm "$RV/ports/core/s/foo/kfs.md"
+printf 'name        = bar\nversion     = 1\nrelease     = 1\n' > "$RV/ports/core/s/bar/kpkgbuild"
+_rg add -A
+_rg commit -qm bumped
+KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason "fails to build" --no-fetch \
+    > "$OUT/revert.out" 2>&1 || { echo "  --revert foo failed"; cat "$OUT/revert.out"; exit 1; }
+mkdir -p "$OUT/revert-ref"
+_rg archive v0.2 ports/core/s/foo | tar -x -C "$OUT/revert-ref"
+diff -r "$OUT/revert-ref/ports/core/s/foo" "$RV/ports/core/s/foo" >/dev/null || {
+    echo "  foo is not v0.2's directory"; diff -r "$OUT/revert-ref/ports/core/s/foo" "$RV/ports/core/s/foo"; exit 1; }
+rm -rf "$OUT/revert-ref"
+[ "$(cat "$RV/ports/holds-v0.3")" = "$(printf '# <port> <version> <reason>\nfoo 1.0 fails to build')" ] || {
+    echo "  ports/holds-v0.3 is not the header and foo's hold"; cat "$RV/ports/holds-v0.3"; exit 1; }
+KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason "again" --no-fetch >/dev/null 2>&1 || {
+    echo "  a second revert, over the files the first restored, failed"; exit 1; }
+[ "$(grep -c '^foo ' "$RV/ports/holds-v0.3")" = 1 ] && grep -q '^foo 1.0 again$' "$RV/ports/holds-v0.3" || {
+    echo "  a second revert did not replace the port's hold"; exit 1; }
+if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert bar --reason x --no-fetch >/dev/null 2>&1; then
+    echo "  a port the tag does not hold was reverted"; exit 1
+fi
+for _ref in v0.9 --orphan; do
+    if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason x --from "$_ref" --no-fetch \
+        > "$OUT/revert.out" 2>&1 || ! grep -q "names no commit" "$OUT/revert.out"; then
+        echo "  --from $_ref, which names no commit, was not refused as such"; cat "$OUT/revert.out"; exit 1
+    fi
+done
+_rg checkout -q HEAD -- ports/core/s/foo
+: > "$RV/ports/core/s/foo/stray"
+if KDOS_PORTUP_REPO="$RV" "$OUT/kdos-portup" --revert foo --reason x --no-fetch >/dev/null 2>&1; then
+    echo "  a directory holding an untracked file was reverted"; exit 1
+fi
+grep -q '^version *= 2.0$' "$RV/ports/core/s/foo/kpkgbuild" || { echo "  a refused revert changed the recipe"; exit 1; }
+rm -rf "$RV"
+echo "  restored, held, re-held in place; a new port, an unknown ref and an untracked file refused"
+
+echo
+echo "==> updatecompat.sh holds each hold to its recipe's version"
+# The holds are checked with no release candidate too, against the recipes
+# of the checkout the script sits in, so a copy in a scratch tree reads that
+# tree. A recipe bumped past its hold, a hold for no port, a hold with no
+# reason and a second hold for one port each fail the run; a hold at its
+# recipe's version passes. The reference directory is empty, so the check of
+# the builds a one-slot machine keeps, which reads the published v0.2
+# PACKAGES only, says it is not checked rather than reading this host's. The
+# scratch tree has no build/rc, so the pass must say that the v0.2 client
+# was not run: its exit 0 is the holds' and nothing more.
+HD="$OUT/holds"
+rm -rf "$HD"
+mkdir -p "$HD/testing" "$HD/ports/core/s/foo" "$HD/src/desktop/bar"
+cp testing/updatecompat.sh "$HD/testing/"
+printf 'name        = foo\nversion     = 1.0\nrelease     = 1\n' > "$HD/ports/core/s/foo/kpkgbuild"
+printf 'name        = bar\nversion     = 6.2.1\nrelease     = 1\n' > "$HD/src/desktop/bar/kpkgbuild"
+printf '# <port> <version> <reason>\n\nfoo 1.0 fails to build\nbar 6.2.1 moves with foo\n' > "$HD/ports/holds-v0.3"
+mkdir -p "$HD/noref"
+export KDOS_V02_REF="$HD/noref"
+bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1 &&
+    grep -q '^  ok    2 holds, each at its recipe' "$OUT/holds.out" &&
+    grep -q '^  --    no published v0.2 PACKAGES .*: the builds a one-slot machine keeps are not checked' "$OUT/holds.out" &&
+    grep -q '^updatecompat: no release candidate at build/rc .*the v0.2 update client was not run, and this pass says nothing about it' "$OUT/holds.out" || {
+    echo "  holds at their recipes' versions were not passed"; cat "$OUT/holds.out"; exit 1; }
+_holds_fails() {
+    if bash "$HD/testing/updatecompat.sh" > "$OUT/holds.out" 2>&1; then
+        echo "  $1 passed"; cat "$OUT/holds.out"; exit 1
+    fi
+    grep -qF "  FAIL  ports/holds-v0.3:$2" "$OUT/holds.out" || {
+        echo "  $1 failed without naming ports/holds-v0.3:$2"; cat "$OUT/holds.out"; exit 1; }
+}
+printf 'name        = foo\nversion     = 1.1\nrelease     = 1\n' > "$HD/ports/core/s/foo/kpkgbuild"
+_holds_fails "a recipe bumped past its hold" "3: foo is held at 1.0, but ports/core/s/foo/kpkgbuild is version 1.1"
+printf '# <port> <version> <reason>\nbaz 1 not a port\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a hold for no port" "2: baz is 0 ports"
+printf 'foo 1.1\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a hold with no reason" "1: foo is not"
+printf 'foo 1.1 a\nfoo 1.1 b\n' > "$HD/ports/holds-v0.3"
+_holds_fails "a port held twice" "2: foo is held on an earlier line too"
+unset KDOS_V02_REF
+rm -rf "$HD"
+echo "  a hold at its recipe's version passes; a stale one, one for no port, one with no reason and a second one fail"
+
+echo
+echo "==> a testing script's --help prints whole paragraphs of its header"
+# A script that prints its own header for --help names the lines by number,
+# so a line added to an option's entry moves the end out from under the
+# range. It must end on a bare `#` or just before one, or --help stops in the
+# middle of a sentence.
+_hr=0
+for f in testing/*.sh; do
+    r=$(grep -oE "sed -n '[0-9]+,[0-9]+p' \"[\$]0\"" "$f") || continue
+    b=${r#*,}; b=${b%%p*}
+    if [ "$(sed -n "${b}p" "$f")" != "#" ] && [ "$(sed -n "$((b + 1))p" "$f")" != "#" ]; then
+        echo "  $f: --help prints through line $b, in the middle of a paragraph"; _hr=1
+    fi
+done
+[ "$_hr" = 0 ] || exit 1
+echo "  ok"
+
 echo
 echo "==> kpkgdepends still agrees with the ports tree"
 PORT_REPO="$PWD/ports/core $PWD/src/system $PWD/src/art" KPKG_CONF=/nonexistent \
     PKGDB_DIR=/dev/null "$OUT/kdos-kpkg" kpkgdepends bash >/dev/null
 echo "  ok"
+
+echo
+echo "==> kpkg's leading-option messages are the ones packaging.md's table prints"
+# Each mistake is made, its one line of standard error has the word it names
+# put back to the table's placeholder, and the result must be a row of the
+# table in "Help, errors and exit codes": a row that drops a part of the line
+# tells a reader matching on it that kpkg printed something else.
+_lo=0
+_lo_case() {  # placeholder word -- kpkg arguments
+    local ph=$1 w=$2; shift 3
+    local m rc=0
+    m=$("$OUT/kdos-kpkg" kpkg "$@" 2>&1 >/dev/null) || rc=$?
+    [ "$rc" = 2 ] || { echo "  kpkg $*: exit $rc, not 2"; _lo=1; }
+    [ -n "$w" ] && m=${m//\'$w\'/\'$ph\'}
+    grep -qF "| \`$m\` |" docs/kdos/03-architecture/packaging.md \
+        || { echo "  kpkg $*: '$m' is no row of packaging.md's table"; _lo=1; }
+}
+_lo_case '<word>' --nosuch -- --nosuch list
+_lo_case '' '' -- --root
+_lo_case '<word>' -f -- -f list
+_lo_case '<command>' meta -- --root /nonexistent meta
+[ "$_lo" = 0 ] || exit 1
+echo "  ok"
+
+echo
+echo "==> accountcheck.py refuses an unrecorded account and a system login"
+# 087_gates.sh stops the image on what accountcheck.py reports, so the proof
+# is that it reports: a fixture tree plants an account and group no hook
+# records, a hook's useradd with no nologin shell, a system account with a
+# login shell and one with an unlocked hash, and the run fails unless every
+# one is named and root, the desktop account and plasma-setup are not.
+python3 testing/accountcheck.py --self-test > "$OUT/accountcheck" 2>&1 \
+    || { echo "  FAIL  accountcheck.py --self-test"; cat "$OUT/accountcheck"; exit 1; }
+python3 testing/accountcheck.py --root fs --tree . > "$OUT/accountcheck" 2>&1 \
+    || { echo "  FAIL  accountcheck.py on fs/"; cat "$OUT/accountcheck"; exit 1; }
+echo "  $(head -n 1 "$OUT/accountcheck")"
 
 echo
 echo "==> kpkg refuses a recipe whose depends outgrow the limit"
@@ -3516,6 +4949,8 @@ case $LINT_CASE in
 unreadable) mkdir -p "$PKG/etc"; printf 'x\n' > "$PKG/etc/lint.conf"; chmod 600 "$PKG/etc/lint.conf" ;;
 noexec)     mkdir -p "$PKG/usr/bin"; printf '#!/bin/sh\n' > "$PKG/usr/bin/lint"; chmod 644 "$PKG/usr/bin/lint" ;;
 world)      chmod 666 "$PKG/usr/share/lint/ok" ;;
+gamescore)  mkdir -p "$PKG/var/games"; printf '0\n' > "$PKG/var/games/tetris-bsd.scores"
+            chmod 666 "$PKG/var/games/tetris-bsd.scores" ;;
 orig)       printf 'x\n' > "$PKG/usr/share/lint/ok.orig" ;;
 lib64)      mkdir -p "$PKG/usr/lib64"; printf 'x\n' > "$PKG/usr/lib64/x" ;;
 usretc)     mkdir -p "$PKG/usr/etc"; printf 'x\n' > "$PKG/usr/etc/x" ;;
@@ -3532,10 +4967,9 @@ python)     _sp=$PKG/usr/lib/python3/site-packages
             printf 'X = 1\n' > "$_sp/lint.py"
             printf '{}\n' > "$_sp/lint-1.0.dist-info/direct_url.json"
             printf 'x\n' > "$PKG/usr/bin/__pycache__/x.pyc" ;;
-good)       mkdir -p "$PKG/etc" "$PKG/var/games" "$PKG/usr/bin" "$PKG/usr/lib/rust/x"
+good)       mkdir -p "$PKG/etc" "$PKG/var/lib/lint" "$PKG/usr/bin" "$PKG/usr/lib/rust/x"
             printf 'x\n' > "$PKG/etc/shadow"; chmod 600 "$PKG/etc/shadow"
-            printf '0\n' > "$PKG/var/games/tetris-bsd.scores"
-            chmod 666 "$PKG/var/games/tetris-bsd.scores"
+            chmod 1777 "$PKG/var/lib/lint"
             printf 'x\n' > "$PKG/usr/lib/rust/x/Cargo.toml.orig"
             printf '#!/bin/sh\n' > "$PKG/usr/bin/lint"; chmod 755 "$PKG/usr/bin/lint"
             if [ -n "$LINT_CC" ]; then
@@ -3555,7 +4989,8 @@ _lcc=
 printf 'int main(void){return 0;}\n' > "$LP/probe.c"
 ${CC:-cc} -o "$LP/probe" "$LP/probe.c" 2>/dev/null && _lcc=${CC:-cc}
 for _c in "unreadable:not readable by users" "noexec:a program with no x bit" \
-          "world:world-writable" "orig:a patch leftover" \
+          "world:world-writable" "gamescore:world-writable" \
+          "orig:a patch leftover" \
           "lib64:the gcc runtime directory is usr/lib" \
           "usretc:configuration lives in /etc" "pc:an empty Version" \
           "sdunit:KDOS runs no systemd units" \
@@ -3575,7 +5010,7 @@ done
 rm -f "$LP/pkgs/"*
 klint good "$_lcc" \
     || { echo "  the lint refused the allowlisted tree:"; cat "$LP/out"; exit 1; }
-echo "  refused: modes, layout (a systemd unit, etc/X11), patch leftovers, an empty .pc Version${_lcc:+, a build-tree RPATH, an executable stack}; the allowlists pass"
+echo "  refused: modes (a game's score file among them), layout (a systemd unit, etc/X11), patch leftovers, an empty .pc Version${_lcc:+, a build-tree RPATH, an executable stack}; the allowlists and a sticky directory pass"
 if command -v python3 >/dev/null 2>&1; then
     rm -f "$LP/pkgs/"*
     klint python || { echo "  the Python case did not build:"; cat "$LP/out"; exit 1; }
@@ -4009,9 +5444,39 @@ mkport mover 1.0 'install -Dm755 /dev/null "$PKG/bin/mover"'
 kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/mover-1.0-1.tar.xz" >/dev/null
 rm -rf "$MU/ports/mover"
 mkport mover 2.0 'install -Dm755 /dev/null "$PKG/usr/bin/mover"'
+# The entry and its sidecars are replaced, never rewritten in place: a second
+# name for the old entry keeps the old version's bytes whole, as a power cut
+# part-way would keep the old entry rather than an empty one.
+ln "$MU/root/db/mover" "$MU/mover.entry"
+ln "$MU/root/db/.pkgsha/mover" "$MU/mover.pkgsha"
+cp "$MU/root/db/.pkgsha/mover" "$MU/mover.pkgsha.was"
 kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/mover-2.0-1.tar.xz" >/dev/null
 [ -e "$MU/root/usr/bin/mover" ] \
     || { echo "  an upgrade from ./bin/x to ./usr/bin/x deleted the file it placed"; exit 1; }
+[ "$(head -n1 "$MU/mover.entry")" = "1.0 1" ] && grep -qx './bin/mover' "$MU/mover.entry" \
+    && [ "$(head -n1 "$MU/root/db/mover")" = "2.0 1" ] \
+    || { echo "  the upgrade rewrote the database entry in place rather than replacing it"; exit 1; }
+cmp -s "$MU/mover.pkgsha" "$MU/mover.pkgsha.was" && ! cmp -s "$MU/mover.pkgsha" "$MU/root/db/.pkgsha/mover" \
+    || { echo "  the upgrade rewrote the .pkgsha sidecar in place rather than replacing it"; exit 1; }
+rm -f "$MU/mover.entry" "$MU/mover.pkgsha" "$MU/mover.pkgsha.was"
+# Settled around the commit: a syncfs once the files are placed and before
+# the entry is renamed in, the entry's own bytes fsync'ed before its rename,
+# and another syncfs after it, before the lock goes.
+if command -v strace >/dev/null 2>&1; then
+    kmu strace -f -qq -o "$MU/trace" -e trace=syncfs,fsync,rename,renameat,renameat2 \
+        "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/mover-2.0-1.tar.xz" >/dev/null
+    awk -v e="$MU/root/db/mover\"" '
+        /syncfs\(/ { if (!seen) before++; else after++; fs = 0 }
+        /^[0-9]+ +fsync\(/ { fs = 1 }
+        /rename/ && index($0, e) { seen = 1; synced = fs }
+        /rename/ && !index($0, e) { fs = 0 }
+        END { exit !(seen && before && after && synced) }' "$MU/trace" \
+        || { echo "  kpkgadd did not syncfs before and after renaming the entry in, or fsync the entry first"; cat "$MU/trace"; exit 1; }
+    rm -f "$MU/trace"
+    echo "  kpkgadd settles the filesystem before the entry lands and before the lock goes"
+else
+    echo "  (no strace: the syncfs order is not measured)"
+fi
 mkport short 1.0 'install -Dm755 /dev/null "$PKG/usr/bin/shared"'
 kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/short-1.0-1.tar.xz" >/dev/null
 mkport long 1.0 'install -Dm755 /dev/null "$PKG/bin/shared"'
@@ -4019,10 +5484,17 @@ kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/long-1.0-1.tar.xz" 2>&1 \
     | grep -q "File conflict" \
     || { echo "  a path claimed under its other spelling was not a conflict"; exit 1; }
 printf 'replaces    = other short\n' >> "$MU/ports/long/kpkgbuild"
+ln "$MU/root/db/short" "$MU/short.entry"
 kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/long-1.0-1.tar.xz" | grep "Taking 1 path from short" >/dev/null \
     || { echo "  a takeover declared in replaces = was refused or not reported"; exit 1; }
 grep -q 'shared' "$MU/root/db/short" \
     && { echo "  a declared takeover left the path in the old owner's manifest"; exit 1; }
+grep -qx './usr/bin/shared' "$MU/short.entry" \
+    || { echo "  a takeover rewrote the old owner's entry in place rather than replacing it"; exit 1; }
+rm -f "$MU/short.entry"
+_tmpleft=$(find "$MU/root/db" -name '.*.??????' | head -n 3)
+[ -z "$_tmpleft" ] || { echo "  a temporary file was left in the database: $_tmpleft"; exit 1; }
+echo "  an entry, a sidecar and another owner's entry are each replaced whole"
 printf './usr/bin/shared\n' >> "$MU/root/db/short"
 kmu "$OUT/kpkgdel" --root "$MU/root" short >/dev/null
 [ -e "$MU/root/usr/bin/shared" ] \
@@ -4055,7 +5527,20 @@ kmu "$OUT/kpkgdel" --root "$MU/root" dirgo >/dev/null
 kmu "$OUT/kpkgdel" --root "$MU/root" dirkeep >/dev/null
 [ -d "$MU/root/usr/share/emptyshared" ] \
     && { echo "  removing the last package listing an empty directory kept it"; exit 1; }
-echo "  an empty directory stays until the last package listing it goes"
+# An upgrade that stops shipping into a directory another package lists
+# leaves the directory: hicolor-icon-theme lists every icon size.
+mkport dirtheme 1.0 'install -d "$PKG/usr/share/icons/kt/16/status"'
+mkport dirset 1.0 'install -Dm644 /dev/null "$PKG/usr/share/icons/kt/16/status/x.svg"'
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirtheme-1.0-1.tar.xz" >/dev/null
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirset-1.0-1.tar.xz" >/dev/null
+rm -rf "$MU/ports/dirset"
+mkport dirset 2.0 'install -Dm644 /dev/null "$PKG/usr/share/dirset/y"'
+kmu "$OUT/kpkgadd" --root "$MU/root" "$MU/pkgs/dirset-2.0-1.tar.xz" >/dev/null
+[ -e "$MU/root/usr/share/icons/kt/16/status/x.svg" ] \
+    && { echo "  an upgrade left a file the new version dropped"; exit 1; }
+[ -d "$MU/root/usr/share/icons/kt/16/status" ] \
+    || { echo "  an upgrade removed an emptied directory another package lists"; exit 1; }
+echo "  an empty directory stays until the last package listing it goes, on removal and on upgrade"
 
 # A link to a directory on the root is kept. Reinstalling the same link says
 # nothing; a staged entry of another shape there is reported once, by its
@@ -4164,7 +5649,7 @@ kmu "$OUT/kpkg" list --root "$MU/root" 2>/dev/null | grep -q '^\.' \
     && { echo "  kpkg list reports a dot-file of the database as a package"; exit 1; }
 _unk=$(kmu "$OUT/kpkg" frobnicate; echo "rc=$?")
 [ "$_unk" = "kpkg: unknown command 'frobnicate' — try: kpkg help
-rc=1" ] || { echo "  kpkg answered an unknown command with: $(printf '%s' "$_unk" | head -3)"; exit 1; }
+rc=2" ] || { echo "  kpkg answered an unknown command with: $(printf '%s' "$_unk" | head -3)"; exit 1; }
 for _o in --version -V; do
     [ "$(kmu "$OUT/kpkg" $_o 2>&1; echo "rc=$?")" = "kpkg 1.0-kdos
 rc=0" ] || { echo "  kpkg $_o did not print its version"; exit 1; }
@@ -4209,10 +5694,10 @@ if [ "$(id -u)" != 0 ]; then
 fi
 _unk=$(kmu "$OUT/kpkg" --bogus list 2>&1; echo "rc=$?")
 [ "$_unk" = "kpkg: unknown option '--bogus' — try: kpkg help
-rc=1" ] || { echo "  kpkg answered an unknown leading option with: $(printf '%s' "$_unk" | head -3)"; exit 1; }
+rc=2" ] || { echo "  kpkg answered an unknown leading option with: $(printf '%s' "$_unk" | head -3)"; exit 1; }
 _unk=$(kmu "$OUT/kpkg" --root "$MU/root" store gc 2>&1; echo "rc=$?")
 [ "$_unk" = "kpkg: option '--root' is not for 'store' — try: kpkg help
-rc=1" ] || { echo "  kpkg took a leading --root for a command that reads no root: $(printf '%s' "$_unk" | head -3)"; exit 1; }
+rc=2" ] || { echo "  kpkg took a leading --root for a command that reads no root: $(printf '%s' "$_unk" | head -3)"; exit 1; }
 kmu "$OUT/kpkg" --root "$MU/root" -f -f -f -f -f -f -f -f -f --commit install nosuchport 2>&1 \
     | grep -q "nothing built to commit" \
     || { echo "  kpkg dropped a leading install option after eight others"; exit 1; }
@@ -4331,10 +5816,17 @@ rc=0; kmu "$OUT/kpkg" check --root "$MU/root" checked > "$MU/check.log" || rc=$?
     || { echo "  kpkg check passed a file missing under /etc"; cat "$MU/check.log"; exit 1; }
 rm "$MU/root/usr/bin/checked"
 install -Dm644 /dev/null "$MU/root/usr/share/nobody/f"
+# The desktop trigger's update-desktop-database writes both of its caches,
+# and neither is anybody's file.
+mkdir -p "$MU/root/usr/share/applications"
+printf '[MIME Cache]\n' > "$MU/root/usr/share/applications/mimeinfo.cache"
+printf '[Intent Cache]\n' > "$MU/root/usr/share/applications/intent.cache"
 kmu "$OUT/kpkg" check --root "$MU/root" --all > "$MU/check.log" || true
 grep -q "checked: missing ./usr/bin/checked" "$MU/check.log" \
     && grep -qx "unowned ./usr/share/nobody/f" "$MU/check.log" \
     || { echo "  kpkg check --all missed a missing or an unowned file"; cat "$MU/check.log"; exit 1; }
+grep -q "applications/.*\.cache" "$MU/check.log" \
+    && { echo "  kpkg check --all reported a cache the desktop trigger writes"; cat "$MU/check.log"; exit 1; }
 # --brief prints the faults and the counts, --log keeps every line.
 rc=0; kmu "$OUT/kpkg" check --root "$MU/root" --all --brief --log "$MU/brief.full" \
     > "$MU/check.log" || rc=$?
@@ -4354,6 +5846,48 @@ rm "$MU/root/usr/share/gone/f"
     && grep -q "packages\? checked: 0 missing, 0 changed, 0 mode, 1 config, 1 unowned$" "$MU/check.log" \
     || { echo "  kpkg check --brief changed the status or the counts (exit $rc)"; cat "$MU/check.log"; exit 1; }
 echo "  --brief prints faults and counts only; --log holds every line"
+# Workers print what one process prints: the same lines in the same order,
+# the same log and the same status, with a fault planted mid-root so the
+# order is seen. An unreadable file is said as such, and fails as `changed`
+# would, but not under /etc, where it is like `config`.
+chmod 0700 "$MU/root/usr/bin/checked"
+for _j in 1 4; do
+    rc=0; kmu "$OUT/kpkg" check --root "$MU/root" --all --jobs "$_j" --log "$MU/jobs$_j.log" \
+        > "$MU/jobs$_j.out" || rc=$?
+    echo "$rc" > "$MU/jobs$_j.rc"
+done
+cmp -s "$MU/jobs1.out" "$MU/jobs4.out" && cmp -s "$MU/jobs1.log" "$MU/jobs4.log" \
+    && cmp -s "$MU/jobs1.rc" "$MU/jobs4.rc" && [ "$(cat "$MU/jobs4.rc")" = 1 ] \
+    && [ "$(grep -c ' checked: ' "$MU/jobs4.out")" -ge 1 ] \
+    || { echo "  kpkg check --jobs 4 printed other than --jobs 1:"; diff "$MU/jobs1.out" "$MU/jobs4.out"; exit 1; }
+chmod 0755 "$MU/root/usr/bin/checked"
+rc=0; kmu "$OUT/kpkg" check --root "$MU/root" --jobs 0 checked >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || { echo "  kpkg check --jobs 0 exited $rc"; exit 1; }
+if [ "$(id -u)" != 0 ]; then
+    chmod 0000 "$MU/root/usr/bin/checked"
+    rc=0; kmu "$OUT/kpkg" check --root "$MU/root" checked > "$MU/check.log" || rc=$?
+    chmod 0755 "$MU/root/usr/bin/checked"
+    [ "$rc" = 1 ] && grep -qx "checked: unreadable ./usr/bin/checked" "$MU/check.log" \
+        && ! grep -q "checked: changed ./usr/bin/checked" "$MU/check.log" \
+        && grep -q ", 1 unreadable$" "$MU/check.log" \
+        || { echo "  an unreadable file was not said as such, or did not fail ($rc)"; cat "$MU/check.log"; exit 1; }
+    chmod 0000 "$MU/root/etc/checked.keep"
+    rc=0; kmu "$OUT/kpkg" check --root "$MU/root" --brief checked > "$MU/check.log" || rc=$?
+    chmod 0644 "$MU/root/etc/checked.keep"
+    [ "$rc" = 0 ] && ! grep -q "unreadable ./etc" "$MU/check.log" && grep -q ", 1 unreadable$" "$MU/check.log" \
+        || { echo "  an unreadable file under /etc failed the check or was printed under --brief ($rc)"; cat "$MU/check.log"; exit 1; }
+    # A path under /etc that cannot even be looked at fails, as the
+    # `missing` it would otherwise be: the exit status is the one an older
+    # kpkg gave.
+    chmod 0000 "$MU/root/etc"
+    rc=0; kmu "$OUT/kpkg" check --root "$MU/root" --brief checked > "$MU/check.log" || rc=$?
+    chmod 0755 "$MU/root/etc"
+    [ "$rc" = 1 ] && grep -q "checked: unreadable ./etc/checked.keep" "$MU/check.log" \
+        || { echo "  a path under /etc that cannot be looked at did not fail ($rc)"; cat "$MU/check.log"; exit 1; }
+    echo "  --jobs 4 prints as --jobs 1; an unreadable file is said, failing outside /etc only, and a path not looked at fails anywhere"
+else
+    echo "  --jobs 4 prints as --jobs 1 (as root nothing is unreadable, so that is not exercised)"
+fi
 kmu "$OUT/kpkgdel" --root "$MU/root" checked >/dev/null
 [ -e "$MU/root/db/.files/checked" ] \
     && { echo "  kpkgdel left the file record of the package it removed"; exit 1; }
@@ -4625,6 +6159,50 @@ iv --root "$NE/stage" --full "$NE/root" --verify --all > "$NE/verify.log" \
     && grep -qxF 'unmeasured needy' "$NE/verify.log" \
     || { echo "  a package without a record failed, or was not reported unmeasured:"; cat "$NE/verify.log"; exit 1; }
 echo "  sonames, interpreters, QML and Python imports and runtime = recorded at install, printed, measured again, resolved; check and --strip unaffected; removed with the package; a base missing a provider fails, in the tree and in a stage"
+
+# imageset.py --closure is the order testing/Dockerfile.devdeps installs in:
+# by phase, then each port after its dependencies, so a postinstall that runs
+# another port's tool finds it, as it does in the build. --covers fails a
+# set that leaves out a port a src/<area> recipe depends on, the library
+# plasmatest.sh would find missing in the development image.
+echo "==> imageset --closure lists the set in the build's install order; --covers refuses a src port's dependency left out"
+CT="$OUT/closure-tree"
+rm -rf "$CT"
+mkdir -p "$CT/ports/core/t" "$CT/src/desktop" "$CT/script/phases/10_one" "$CT/script/phases/20_two"
+cport() {  # <repo> <name> [<depends>]
+    mkdir -p "$1/$2"
+    printf 'name        = %s\nversion     = 1.0\nrelease     = 1\ndescription = synthetic\n%s' \
+        "$2" "${3:+depends     = $3
+}" > "$1/$2/kpkgbuild"
+}
+cport "$CT/ports/core/t" zlow
+cport "$CT/ports/core/t" amid zlow
+cport "$CT/ports/core/t" top "amid tool loose"
+cport "$CT/ports/core/t" loose amid
+cport "$CT/ports/core/t" tool
+cport "$CT/ports/core/t" extra
+cport "$CT/src/desktop" kdos-piece "top extra tool"
+printf 'zlow\n' > "$CT/script/phases/10_one/packages.txt"
+printf 'amid top tool extra kdos-piece\n' > "$CT/script/phases/20_two/packages.txt"
+printf 'tool\n' > "$CT/ports/buildonly"
+printf 'top\n' > "$CT/seeds"
+ic() { python3 script/lib/imageset.py --tree "$CT" --seeds "$CT/seeds" "$@"; }
+got=$(ic --closure | tr '\n' ' ')
+[ "$got" = "zlow amid loose top " ] \
+    || { echo "  --closure printed '$got', not 'zlow amid loose top ' (phase, then dependencies, a port no list names after its later-phase dependency, no build-only port)"; exit 1; }
+rc=0; ic --check --covers desktop > "$CT/check.log" 2>&1 || rc=$?
+[ "$rc" = 1 ] && grep -qF 'leaves out extra (depended on by kdos-piece)' "$CT/check.log" \
+    && grep -qF 'leaves out tool (depended on by kdos-piece)' "$CT/check.log" \
+    || { echo "  --covers did not refuse the set without extra and tool (exit $rc):"; cat "$CT/check.log"; exit 1; }
+ic --check > "$CT/check.log" 2>&1 \
+    || { echo "  --check without --covers failed a set whose seeds are all ports:"; cat "$CT/check.log"; exit 1; }
+printf 'top extra tool\n' > "$CT/seeds"
+ic --check --covers desktop > "$CT/check.log" 2>&1 \
+    || { echo "  --covers refused a set that holds every dependency:"; cat "$CT/check.log"; exit 1; }
+got=$(ic --closure | tr '\n' ' ')
+[ "$got" = "zlow amid extra loose tool top " ] \
+    || { echo "  --closure printed '$got' with tool named, not 'zlow amid extra loose tool top '"; exit 1; }
+echo "  in phase then dependency order, a port no list names after what it needs, a build-only port only where named; a src/desktop dependency left out refused, by name"
 # The real tree: a port the base image carries never names a port of
 # ports/buildonly in its runtime =: the closure does not follow a dependency
 # into ports/buildonly, so the base image would drop the port and
@@ -5259,6 +6837,17 @@ kpkg_bh() {
 kpkg_bh kpkg index "$BH/repo" --sign "$BH/builder.key" >/dev/null 2>&1 \
     || { echo "  indexing failed"; exit 1; }
 test -s "$BH/repo/PACKAGES.sig" || { echo "  no index signature"; exit 1; }
+# A lane that hard-links PACKAGES (testing/rclanes.sh on one filesystem) keeps
+# the bytes it was staged with: the next index replaces the file, never
+# rewrites it, and leaves no temporary file among the assets.
+ln "$BH/repo/PACKAGES" "$BH/PACKAGES.lane"
+kpkg_bh kpkg index "$BH/repo" --sign "$BH/builder.key" >/dev/null 2>&1 \
+    || { echo "  indexing again failed"; exit 1; }
+[ "$(stat -c %i "$BH/repo/PACKAGES")" != "$(stat -c %i "$BH/PACKAGES.lane")" ] \
+    || { echo "  kpkg index rewrote PACKAGES in place, under every link to it"; exit 1; }
+[ -z "$(find "$BH/repo" -name '.*' -type f)" ] \
+    || { echo "  kpkg index left a temporary file in the binhost"; ls -A "$BH/repo"; exit 1; }
+rm -f "$BH/PACKAGES.lane"
 test -s "$BH/repo/tiny-1.0-1.tar.xz.sig" || { echo "  no package sidecar"; exit 1; }
 grep -q "^E:" "$BH/repo/PACKAGES" || { echo "  no recipe hash in the index"; exit 1; }
 # I: is the package's unpacked size, read from the .xz file's own index, and
@@ -5360,7 +6949,225 @@ test "$(grep -c '^P:' "$_bhr/repo/PACKAGES")" = 1 && grep -qx 'F:tiny-1.0-1.tar.
 test "$(bash -c '. "$1"; bh_superseded "$2"' _ "$BH/retire.sh" "$_bhr/repo")" = "" \
     || { echo "  the re-indexed binhost still lists a superseded file"; exit 1; }
 rm -rf "$_bhr" "$BH/retire.sh"
+# testing/rclanes.sh stages a lane from the binhost: each package linked, and
+# PACKAGES, every signature and the release index copied, so the next build's
+# index over the binhost leaves the lane matching its own kdos-update.idx.
+python3 -I - "$BH/lane.sh" <<'PYEOF' || { echo "  testing/rclanes.sh has no lane_binhost"; exit 1; }
+import re, sys
+s = open('testing/rclanes.sh').read()
+fns = re.findall(r"^(lane_binhost\(\) \{\n.*?^\})\n", s, re.S | re.M)
+if len(fns) != 1:
+    sys.exit(1)
+open(sys.argv[1], 'w').write(fns[0] + "\n")
+PYEOF
+_bhl="$BH/lane"
+rm -rf "$_bhl"; mkdir -p "$_bhl"
+bash -c '. "$1"; lane_binhost "$2" "$3"' _ "$BH/lane.sh" "$BH/repo" "$_bhl" \
+    || { echo "  lane_binhost failed"; exit 1; }
+[ "$(stat -c %i "$BH/repo/tiny-1.0-1.tar.xz")" = "$(stat -c %i "$_bhl/tiny-1.0-1.tar.xz")" ] \
+    || { echo "  lane_binhost copied a package it could link"; exit 1; }
+for f in PACKAGES PACKAGES.sig tiny-1.0-1.tar.xz.sig kdos-update.idx kdos-update.idx.sig; do
+    [ -f "$_bhl/$f" ] && [ "$(stat -c %i "$BH/repo/$f")" != "$(stat -c %i "$_bhl/$f")" ] \
+        && cmp -s "$BH/repo/$f" "$_bhl/$f" \
+        || { echo "  lane_binhost linked $f, which the next build writes again, or did not copy it"; exit 1; }
+done
+rm -rf "$_bhl" "$BH/lane.sh"
+echo "  a lane links each package and copies every file the next build rewrites"
+# `kpkg recipe-hash` prints the E: `kpkg index` wrote, and rel_binhost_gate
+# (ports/publish --release, script/release-check.sh) passes the binhost of
+# the build that installed it and refuses each way one is not the release's:
+# a file of other bytes than the build installed, a port with no stanza of
+# its recipe, a port missing, an installed package with no file.
+_bhe=$(awk -v RS= '/(^|\n)P:tiny\n/ { if (match($0, /\nE:[0-9a-f]+/)) print substr($0, RSTART + 3, RLENGTH - 3) }' "$BH/repo/PACKAGES")
+_bhh=$(kpkg_bh kpkg recipe-hash tiny) && test "$_bhh" = "$_bhe tiny" \
+    || { echo "  recipe-hash printed '$_bhh', not the index's E: $_bhe"; exit 1; }
+rc=0; kpkg_bh kpkg recipe-hash tiny nosuch >/dev/null 2>&1 || rc=$?
+test "$rc" = 1 || { echo "  recipe-hash of a port that does not exist exited $rc, not 1"; exit 1; }
+_bg="$BH/gate"
+rm -rf "$_bg"; mkdir -p "$_bg/db/.pkgsha" "$_bg/tree/ports/core/s" "$_bg/tree/src/system"
+printf '1.0 1\n' > "$_bg/db/tiny"
+sha256sum "$BH/repo/tiny-1.0-1.tar.xz" | cut -d' ' -f1 > "$_bg/db/.pkgsha/tiny"
+cp -r "$RP/ports/tiny" "$_bg/tree/ports/core/s/tiny"
+cp -r "$RP/ports/tiny" "$_bg/tree/ports/core/s/held"
+printf '# unbuilt\nheld\n' > "$_bg/tree/ports/unbuilt"
+ln -sf "$OUT/kdos-kpkg" "$_bg/kpkg"
+rel_tree_hashes "$_bg/tree" "$_bg/kpkg" "$_bg/hashes" && test "$(cat "$_bg/hashes")" = "$_bhe tiny" \
+    || { echo "  rel_tree_hashes over a tree of tiny and an unbuilt port wrote:"; cat "$_bg/hashes"; exit 1; }
+_bgate() { rel_binhost_gate "$BH/repo" "$_bg/db" "$_bg/hashes" > "$_bg/out"; }
+_bgate || { echo "  the gate refused the binhost of the build that installed it:"; cat "$_bg/out"; exit 1; }
+test ! -s "$_bg/out" || { echo "  a passing gate printed:"; cat "$_bg/out"; exit 1; }
+printf '%064d\n' 0 > "$_bg/db/.pkgsha/tiny"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^stale *tiny 1.0-1: the binhost file is ' "$_bg/out" \
+    || { echo "  a binhost of other bytes than the build installed passed (rc $rc):"; cat "$_bg/out"; exit 1; }
+rm -f "$_bg/db/.pkgsha/tiny"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^stale *tiny 1.0-1: the build tree recorded no hash' "$_bg/out" \
+    || { echo "  an installed package with no recorded hash passed (rc $rc)"; cat "$_bg/out"; exit 1; }
+sha256sum "$BH/repo/tiny-1.0-1.tar.xz" | cut -d' ' -f1 > "$_bg/db/.pkgsha/tiny"
+printf '%064d tiny\n' 1 > "$_bg/hashes"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -q '^incomplete tiny: no package of its recipe at this tree (E:000000000000); the binhost has 1.0-1 of another$' "$_bg/out" \
+    || { echo "  a binhost of another recipe passed (rc $rc):"; cat "$_bg/out"; exit 1; }
+printf '%s tiny\n%064d gone\n' "$_bhe" 2 > "$_bg/hashes"
+printf '2.0 1\n' > "$_bg/db/extra"
+rc=0; _bgate || rc=$?
+test "$rc" = 1 && grep -qx 'incomplete gone: not in the binhost' "$_bg/out" &&
+    grep -qx 'incomplete extra 2.0-1: installed in the build tree; the binhost has no file of it' "$_bg/out" &&
+    test "$(wc -l < "$_bg/out")" = 2 \
+    || { echo "  a missing port and an unindexed install gave (rc $rc):"; cat "$_bg/out"; exit 1; }
+rm -rf "$_bg"
 echo "  signed, verified, and every refusal refused"
+
+echo
+echo "==> ports/binhostcheck refuses a binhost that is not the tree as built"
+# 010_binhost.sh runs it over every binhost it writes. A fixture tree of three
+# ports (two on a shelf, one flat, as /ports/core and src/<area> hold them)
+# and one unbuilt, their database with both sidecars, and an index whose
+# current stanzas match it, beside a superseded file and a delta that neither
+# check may count. Then each defect alone, and each must be refused.
+grep -q '^ports/binhostcheck --unbuilt /ports/unbuilt "\$OUT" /var/lib/kpkg/db' \
+    script/phases/70_image/010_binhost.sh \
+    || { echo "  010_binhost.sh does not run ports/binhostcheck over its binhost"; exit 1; }
+BC="$OUT/bhcheck"
+rm -rf "$BC"
+mkdir -p "$BC/core/shelf/alpha" "$BC/core/shelf/beta" "$BC/core/shelf/omega" \
+    "$BC/src/gamma" "$BC/bh" "$BC/db/.pkgsha" "$BC/db/.recipe"
+for p in alpha beta omega; do : > "$BC/core/shelf/$p/kpkgbuild"; done
+: > "$BC/src/gamma/kpkgbuild"
+printf '# the fixture\n\nomega\n' > "$BC/unbuilt"
+_bch() { printf '%s' "$1" | sha256sum | cut -c1-64; }
+{
+    printf 'K:kdos-index-1\nA:x86_64\nB:%s\n\n' "$(_bch b)"
+    for p in alpha beta gamma; do
+        printf 'P:%s\nV:1.0\nR:1\nA:x86_64\nF:%s-1.0-1.tar.xz\nS:1\nC:%s\nB:%s\nE:%s\nT:t\n\n' \
+            "$p" "$p" "$(_bch "c$p")" "$(_bch b)" "$(_bch "e$p")"
+        printf '1.0 1\n./\n' > "$BC/db/$p"
+        _bch "c$p" > "$BC/db/.pkgsha/$p"
+        _bch "e$p" > "$BC/db/.recipe/$p"
+    done
+    printf 'P:alpha\nV:0.9\nR:1\nA:x86_64\nF:alpha-0.9-1.tar.xz\nS:1\nC:%s\nB:%s\nE:\nT:t\n\n' "$(_bch old)" "$(_bch b)"
+    printf 'P:beta\nV:1.0\nR:1\nA:x86_64\nF:beta-1.0-1--from--beta-0.9-1.kdelta\nO:beta-0.9-1.tar.xz\nS:1\nC:%s\n\n' "$(_bch d)"
+} > "$BC/bh/PACKAGES"
+cp -a "$BC/bh/PACKAGES" "$BC/PACKAGES.good"
+cp -a "$BC/db" "$BC/db.good"
+_bcrun() { ports/binhostcheck --unbuilt "$BC/unbuilt" "$BC/bh" "$BC/db" "$BC/core" "$BC/src" > "$BC/out" 2>&1; }
+_bcreset() { cp "$BC/PACKAGES.good" "$BC/bh/PACKAGES"; rm -rf "$BC/db"; cp -a "$BC/db.good" "$BC/db"; }
+_bcrun || { echo "  a complete, current binhost was refused:"; cat "$BC/out"; exit 1; }
+grep -q '^binhostcheck: 4 port(s)' "$BC/out" \
+    || { echo "  the clean run did not count the four ports:"; cat "$BC/out"; exit 1; }
+# _bcwant <kind> <port> <what>: the run fails, naming that port under that kind.
+_bcwant() {
+    local rc=0
+    _bcrun || rc=$?
+    test "$rc" = 1 && grep -q "^  $1 $2\b" "$BC/out" \
+        || { echo "  $3 was not refused as $1 $2 (exit $rc):"; cat "$BC/out"; exit 1; }
+    _bcreset
+}
+awk -v RS= -v ORS='\n\n' '!/(^|\n)P:gamma\n/' "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant missing gamma "an index with no stanza for a port of the tree"
+sed 's/^E:'"$(_bch egamma)"'$/E:/' "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant missing gamma "a port whose only stanza has an empty E:"
+_bch rebuilt > "$BC/db/.pkgsha/beta"
+_bcwant stale beta "a current package of other bytes than the installed one"
+_bch edited > "$BC/db/.recipe/alpha"
+_bcwant stale alpha "a current package built from another recipe"
+rm -f "$BC/db/.recipe/alpha"
+_bcwant stale alpha "a current package with no recipe record"
+printf '1.1 1\n./\n' > "$BC/db/gamma"
+_bcwant stale gamma "a current package of another version than the installed one"
+rm -f "$BC/db/gamma"
+_bcwant stale gamma "a current package of a port the tree has not installed"
+awk -v RS= -v ORS='\n\n' '/(^|\n)P:beta\n/ && !/(^|\n)O:/ { print; print } !(/(^|\n)P:beta\n/ && !/(^|\n)O:/)' \
+    "$BC/PACKAGES.good" > "$BC/bh/PACKAGES"
+_bcwant stale beta "an index with two current stanzas for one port"
+rc=0
+ports/binhostcheck "$BC/bh" "$BC/db" "$BC/core" "$BC/src" > "$BC/out" 2>&1 || rc=$?
+test "$rc" = 1 && grep -q '^  missing omega$' "$BC/out" \
+    || { echo "  without --unbuilt, the unbuilt port was not missing (exit $rc)"; cat "$BC/out"; exit 1; }
+rc=0
+ports/binhostcheck "$BC/bh" "$BC/nodb" "$BC/core" > /dev/null 2>&1 || rc=$?
+test "$rc" = 2 || { echo "  a missing database gave exit $rc, not 2"; exit 1; }
+rm -rf "$BC"
+echo "  a complete binhost passes; a missing port, other bytes, another recipe or version, an uninstalled or doubled one is refused"
+
+echo
+echo "==> kdos-installer's recipe hash covers kinstall-core and the catalogue reader"
+# The port compiles ../kinstall-core and kdos-appbox's catalogue.c through
+# links in its own directory, and kp_recipe_hash follows them. Proved on a
+# copy of the three directories and src/libs, links kept, through the E: that
+# `kpkg index` writes for the port: an edit to each file the links reach moves
+# it, and an unedited copy keeps it.
+KI="$OUT/kihash"
+rm -rf "$KI"
+mkdir -p "$KI/src/system" "$KI/bh"
+cp -a src/system/kdos-installer src/system/kinstall-core src/system/kdos-appbox "$KI/src/system/"
+cp -a src/libs "$KI/src/"
+test -L "$KI/src/system/kdos-installer/kinstall-core" \
+    && test -L "$KI/src/system/kdos-installer/appbox/catalogue.c" \
+    && test -L "$KI/src/system/kdos-installer/appbox/kdos-appbox.h" \
+    || { echo "  src/system/kdos-installer has lost its links to kinstall-core and catalogue.c"; exit 1; }
+_kiv=$(awk -F' *= *' '$1 == "version" { print $2 }' src/system/kdos-installer/kpkgbuild)
+_kir=$(awk -F' *= *' '$1 == "release" { print $2 }' src/system/kdos-installer/kpkgbuild)
+cp "$RP/one.tar.xz" "$KI/bh/kdos-installer-$_kiv-$_kir.tar.xz"
+_kie() {
+    env PORT_REPO="$KI/src/system" KPKG_CONF=/nonexistent PKGDB_DIR=/dev/null \
+        "$OUT/kdos-kpkg" kpkg index "$KI/bh" >/dev/null 2>&1 \
+        || { echo "  kpkg index failed over the kdos-installer copy" >&2; return 1; }
+    sed -n 's/^E://p' "$KI/bh/PACKAGES"
+}
+_ki0=$(_kie)
+test -n "$_ki0" || { echo "  kpkg index wrote no E: for kdos-installer $_kiv-$_kir"; exit 1; }
+test "$(_kie)" = "$_ki0" || { echo "  kdos-installer's E: moved with nothing edited"; exit 1; }
+for f in kinstall-core/probe.c kdos-appbox/catalogue.c kdos-appbox/kdos-appbox.h; do
+    printf '\n' >> "$KI/src/system/$f"
+    _ki1=$(_kie)
+    test -n "$_ki1" && test "$_ki1" != "$_ki0" \
+        || { echo "  a whitespace edit to $f left kdos-installer's E: at ${_ki0:0:12}"; exit 1; }
+    _ki0=$_ki1
+done
+printf '\n' >> "$KI/src/system/kdos-appbox/main.c"
+test "$(_kie)" = "$_ki0" \
+    || { echo "  an edit to kdos-appbox's own main.c moved kdos-installer's E:"; exit 1; }
+rm -rf "$KI"
+echo "  an edit to probe.c, catalogue.c or its header moves the E:; kdos-appbox's other files do not"
+
+echo
+echo "==> make build refuses a release without KDOS_MAKE_BINHOST=1"
+# The Makefile's check-binhost-flag, which `build` runs first, in a scratch
+# repository: on a release/* branch, and on a release tag with no branch, a
+# run without the flag is refused and KDOS_NO_BINHOST lets it through.
+MB="$OUT/mkbinhost"
+rm -rf "$MB"
+mkdir -p "$MB"
+cp Makefile "$MB/"
+git -C "$MB" init -q
+git -C "$MB" symbolic-ref HEAD refs/heads/release/v9.9
+_mbrun() {
+    env -u KDOS_MAKE_BINHOST -u KDOS_NO_BINHOST -u KDOS_GIT_TAG -u MAKEFLAGS \
+        make -s -C "$MB" check-binhost-flag "$@" > "$MB/out" 2>&1
+}
+rc=0; _mbrun || rc=$?
+test "$rc" != 0 && grep -q 'the branch release/v9.9 builds a release' "$MB/out" \
+    || { echo "  a release branch built without the flag (exit $rc)"; cat "$MB/out"; exit 1; }
+rc=0; _mbrun KDOS_MAKE_BINHOST=0 || rc=$?
+test "$rc" != 0 || { echo "  KDOS_MAKE_BINHOST=0 passed on a release branch"; exit 1; }
+_mbrun KDOS_MAKE_BINHOST=1 || { echo "  the flag was refused:"; cat "$MB/out"; exit 1; }
+rc=0; _mbrun KDOS_NO_BINHOST="  " || rc=$?
+test "$rc" != 0 || { echo "  a blank KDOS_NO_BINHOST let a release branch through"; exit 1; }
+_mbrun KDOS_NO_BINHOST="a selftest" && grep -q 'without KDOS_MAKE_BINHOST=1: a selftest$' "$MB/out" \
+    || { echo "  KDOS_NO_BINHOST did not let the run through with its reason:"; cat "$MB/out"; exit 1; }
+git -C "$MB" symbolic-ref HEAD refs/heads/main
+_mbrun || { echo "  a branch that is not a release was refused:"; cat "$MB/out"; exit 1; }
+git -C "$MB" -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@kdos.invalid commit -q --allow-empty -m fixture
+git -C "$MB" tag v9.9
+git -C "$MB" checkout -q --detach
+rc=0; _mbrun || rc=$?
+test "$rc" != 0 && grep -q 'the release tag v9.9 on HEAD builds a release' "$MB/out" \
+    || { echo "  a release tag built without the flag (exit $rc)"; cat "$MB/out"; exit 1; }
+_mbrun KDOS_GIT_TAG=none || { echo "  KDOS_GIT_TAG=none was refused:"; cat "$MB/out"; exit 1; }
+rm -rf "$MB"
+echo "  a release branch or tag needs the flag or a named reason; other branches do not"
 
 echo
 echo "==> kdos update offers only what the signed binhost covers"
@@ -5411,6 +7218,39 @@ cmp -s <(sed 's/"verified":[0-9]*/V/; s/"checked":[0-9]*/C/' "$UC/doc") \
 test ! -e "$UC/sys/var/lib/kdos/update.json.new" || { echo "  --out left its temporary file"; exit 1; }
 upd check 2>/dev/null | grep -q "binhost: all 1 prebuilt, signed by .*offered as 0.2.14" \
     || { echo "  the human check does not say what is offered"; exit 1; }
+# A full offline ISO's binhost, at /mnt/iso/sources/binhost, is the one a
+# tree naming the same release installs from when nothing else is named; a
+# medium of another release is passed over for the release's own. update.conf
+# is read from its fixed path, so a host whose update.conf names a binhost
+# skips the case.
+if ! grep -qs '^binhost' /etc/kdos/update.conf; then
+    _med="$UC/sys/mnt/iso/sources/binhost"
+    mkdir -p "$(dirname "$_med")" && cp -r "$BH/repo" "$_med"
+    upd check > "$UC/out" 2>&1 || :
+    grep -qF "the index in place is from file://$BH/repo, not file://$_med that the boot medium names" "$UC/out" \
+        || { echo "  a medium carrying the tree's release was not the binhost named:"; cat "$UC/out"; exit 1; }
+    # The fetch needs root: it runs in a user namespace of its own.
+    if unshare -r true 2>/dev/null; then
+        mkdir -p "$UC/medcache"
+        rc=0
+        unshare -r env PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent PKGDB_DIR="$UC/db" \
+            KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/medstate" \
+            KDOS_UPDATE_CACHE="$UC/medcache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+            KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+            "$OUT/kdos" update fetch --binhost-only > "$UC/out" 2>&1 || rc=$?
+        test "$rc" = 0 && grep -qxF "file://$_med" "$UC/medcache/ORIGIN" && cmp -s "$_med/PACKAGES" "$UC/medcache/PACKAGES" \
+            && grep -q '^binhost ok ' "$UC/medstate" \
+            || { echo "  --binhost-only with the medium in place exited $rc:"; cat "$UC/out" "$UC/medstate"; exit 1; }
+    else
+        echo "  (no user namespaces here: the fetch from the medium is not exercised)"
+    fi
+    _bhidx "$_med" "$BH/builder.key" 0.2.13
+    upd check > "$UC/out" 2>&1 || :
+    grep -qF "the index in place is from file://$BH/repo, not https://github.com/kunaldawn/kdos/releases/download/0.2.14 that this tree's release names" "$UC/out" \
+        || { echo "  a medium of another release was taken:"; cat "$UC/out"; exit 1; }
+    rm -rf "$UC/sys/mnt" "$UC/medcache" "$UC/medstate"
+    echo "  the boot medium's binhost is the tree's release's when it names that release, and passed over when it names another"
+fi
 # The plan a binhost apply would make.
 upd apply --dry-run --in-place > "$UC/plan" 2>&1 \
     || { echo "  a covered dry run failed:"; cat "$UC/plan"; exit 1; }
@@ -5425,6 +7265,7 @@ mv "$UC/db/tiny" "$UC/tiny.db"
 upd install --dry-run tiny > "$UC/inst" 2>&1 \
     || { echo "  a covered install dry run failed:"; cat "$UC/inst"; exit 1; }
 grep -qE '^tiny prebuilt tiny-1\.0-1\.tar\.xz [0-9]+$' "$UC/inst" && grep -qE '^total 1 [0-9]+ 0$' "$UC/inst" \
+    && grep -qxF 'method Prebuilt: installs 1 prebuilt' "$UC/inst" \
     || { echo "  the install dry run is:"; cat "$UC/inst"; exit 1; }
 # The plan names what the packages take once installed, the index's I:, and
 # an install they would not fit on the root is refused before any download;
@@ -5445,12 +7286,20 @@ _ucbh() {  # <sed expression>: the cache's binhost index, rewritten by it
 }
 _ucbh 's/^I:[0-9]*$/I:9000000000000000/'
 rc=0; upd install --dry-run tiny > "$UC/inst" 2>&1 || rc=$?
-test "$rc" = 1 && grep -q '^kdos update: the packages take .* once installed and / has .* free$' "$UC/inst" \
+# With the download cache on the root's own filesystem the sentence also
+# counts the downloads: "... once installed and their downloads <n> more in
+# <cache>, and / has <n> free".
+test "$rc" = 1 && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free$' "$UC/inst" \
     || { echo "  an install that cannot fit on the root was not refused ($rc):"; cat "$UC/inst"; exit 1; }
 _ucbh '/^I:/d'
 upd install --dry-run tiny > "$UC/inst" 2>&1 && grep -qx 'installed 0' "$UC/inst" \
     || { echo "  an index without I: lines no longer plans:"; cat "$UC/inst"; exit 1; }
-_ucbh ''
+# The binhost's own index again, with the release index that names every
+# file of it: one signed over $UC/bhx names PACKAGES alone, and a later
+# download of a package is refused as a file the release does not name.
+cp "$BH/repo/PACKAGES" "$BH/repo/PACKAGES.sig" "$UC/cache/"
+cp "$BH/repo/kdos-update.idx" "$UC/cache/INDEX"
+cp "$BH/repo/kdos-update.idx.sig" "$UC/cache/INDEX.sig"
 rm -rf "$UC/bhx"
 echo "  an install is measured against the root: I: counted, too large refused, no I: still plans"
 # A check asks no server: with no fetch recorded it says so. A refusal over
@@ -5533,7 +7382,7 @@ printf '%s\n' "\$*" >> "$UC/curl.log"
 out= prev= url=
 for a; do [ "\$prev" = -o ] && out=\$a; prev=\$a; url=\$a; done
 "$(command -v curl)" "\$@" || exit \$?
-case \$url in *.tar.xz) [ -e "$UC/cut" ] || exit 0 ;; */PACKAGES) [ -e "$UC/cutidx" ] || exit 0 ;; *) exit 0 ;; esac
+case \$url in *.tar.xz) [ -e "$UC/flip" ] && { printf X | dd of="\$out" bs=1 seek=64 conv=notrunc 2>/dev/null; exit 0; }; [ -e "$UC/cut" ] || exit 0 ;; */PACKAGES) [ -e "$UC/cutidx" ] || exit 0 ;; *) exit 0 ;; esac
 head -c \$(( \$(stat -c %s "\$out") / 2 )) "\$out" > "\$out.cut" && mv "\$out.cut" "\$out"
 exit \${CUT_RC:-18}
 EOF
@@ -5594,6 +7443,67 @@ EOF
     _cutinst
     cmp -s "$_pkf" "$UC/cache/tiny-1.0-1.tar.xz" \
         || { echo "  the stalled download was not continued:"; cat "$UC/err"; exit 1; }
+    # A package the release index does not vouch for is an update that did
+    # not verify, recorded `unverified` — the code Discover says as such —
+    # never a build that failed: the shim flips one byte of the download.
+    rm -f "$UC/cache/tiny-1.0-1.tar.xz" "$UC/cache/tiny-1.0-1.tar.xz.sig"
+    : > "$UC/flip"
+    cp "$UC/state" "$UC/state.flip" 2>/dev/null || : > "$UC/state.flip"
+    mv "$UC/tiny.db" "$UC/db/tiny"
+    rc=0
+    $_cutroot PATH="$UC/shim:$PATH" PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent \
+        PKGDB_DIR="$UC/db" KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+        KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+        KDOS_UPDATE_TREE="$UC/nowhere" KDOS_BOOTSTATE="$UC/none" SOURCE_DATE_EPOCH=1735689600 \
+        "$OUT/kdos" update apply --in-place --binhost > "$UC/inst" 2>"$UC/err" || rc=$?
+    test "$rc" != 0 && grep -q '^apply unverified .*tiny-1\.0-1\.tar\.xz does not match the signed release index' "$UC/state" \
+        && test ! -e "$UC/cache/tiny-1.0-1.tar.xz" \
+        || { echo "  a package failing the release index's hash (exit $rc) was not recorded unverified:"; cat "$UC/inst" "$UC/err" "$UC/state"; exit 1; }
+    rm -f "$UC/flip"
+    mv "$UC/db/tiny" "$UC/tiny.db"
+    mv "$UC/state.flip" "$UC/state"
+    echo "  a package failing the signed release index's hash is recorded unverified, not build-failed"
+    # The same package taken for its development files, by `install --dev`
+    # and by a source apply whose build compiles against it, is refused as
+    # such: the command says why, and the apply stops before any build.
+    cp "$UC/tiny.db" "$UC/tiny.db.flip"
+    printf '1.0 1\n' > "$UC/db/tiny"
+    mkdir -p "$UC/db/.facets"
+    printf 'dev ./usr/include/tiny.h\n' > "$UC/db/.facets/tiny"
+    : > "$UC/flip"
+    rc=0
+    $_cutroot PATH="$UC/shim:$PATH" PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent \
+        PKGDB_DIR="$UC/db" KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+        KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+        KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+        "$OUT/kdos" update install --dev tiny > "$UC/inst" 2>"$UC/err" || rc=$?
+    test "$rc" = 1 && grep -qx 'kdos update: .*tiny-1\.0-1\.tar\.xz does not match the signed release index' "$UC/err" \
+        && test ! -e "$UC/cache/tiny-1.0-1.tar.xz" \
+        || { echo "  install --dev of a package failing the release index's hash (exit $rc) said:"; cat "$UC/inst" "$UC/err"; exit 1; }
+    mkdir -p "$RP/ports/tinyapp"
+    printf 'name        = tinyapp\nversion     = 1.0\nrelease     = 1\ndescription = synthetic\ndepends     = tiny\n' \
+        > "$RP/ports/tinyapp/kpkgbuild"
+    printf '0.9 1\n' > "$UC/db/tinyapp"
+    cp "$UC/shim/kpkg" "$UC/kpkg.flip"
+    printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/kpkg.log"\n[ "$1" = fetch ] && exit 0\nexit 1\n' "$UC" > "$UC/shim/kpkg"
+    rm -f "$UC/kpkg.log"
+    cp "$UC/state" "$UC/state.flip" 2>/dev/null || : > "$UC/state.flip"
+    rc=0
+    $_cutroot PATH="$UC/shim:$PATH" PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent \
+        PKGDB_DIR="$UC/db" KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+        KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+        KDOS_UPDATE_TREE="$UC/nowhere" KDOS_BOOTSTATE="$UC/none" SOURCE_DATE_EPOCH=1735689600 \
+        "$OUT/kdos" update apply --in-place --source > "$UC/inst" 2>"$UC/err" || rc=$?
+    test "$rc" != 0 && grep -q '^apply unverified .*tiny-1\.0-1\.tar\.xz does not match the signed release index' "$UC/state" \
+        && grep -qx 'fetch tinyapp' "$UC/kpkg.log" && ! grep -qv '^fetch ' "$UC/kpkg.log" \
+        || { echo "  a source apply over a package failing the release index's hash (exit $rc) went on:"; cat "$UC/inst" "$UC/err" "$UC/state" "$UC/kpkg.log"; exit 1; }
+    rm -f "$UC/flip" "$UC/kpkg.log" "$UC/db/tinyapp"
+    rm -r "$RP/ports/tinyapp" "$UC/db/.facets"
+    mv "$UC/kpkg.flip" "$UC/shim/kpkg"
+    mv "$UC/state.flip" "$UC/state"
+    rm "$UC/db/tiny"
+    mv "$UC/tiny.db.flip" "$UC/tiny.db"
+    echo "  a development package failing the hash stops install --dev with the reason, and a source apply before any build"
     # A failed build under kdos-ports-builder names the log it keeps; at a
     # terminal it says the log is above. The kpkg shim fetches and fails
     # every install.
@@ -5645,19 +7555,45 @@ PYEOF
     # and its words name no next step that would not continue it.
     : > "$UC/cutidx"
     rc=0; KDOS_UPDATE_BINHOST="file://$BH/repo" _cutpath="$UC/shim:$PATH" _cutfetch || rc=$?
-    test "$rc" = 1 && grep -qxF 'kdos update: binhost/PACKAGES could not be downloaded' "$UC/err" \
+    test "$rc" = 1 && grep -qxF "kdos update: file://$BH/repo/PACKAGES could not be downloaded" "$UC/err" \
         && test -z "$(find "$UC/cache" -name '*.part')" \
         || { echo "  a cut binhost index (exit $rc):"; cat "$UC/err"; find "$UC/cache" -name '*.part'; exit 1; }
     rm -f "$UC/cutidx"
+    # A binhost whose directory is gone, or is an empty directory as an
+    # unmounted mount point is, names the URL it tried and ends a group at
+    # the first member that downloads from it: every other member would fail
+    # alike.
+    rm -f "$UC/groups.keep"; [ -e "$RP/groups" ] && cp "$RP/groups" "$UC/groups.keep"
+    printf 'group pair Two things\ntiny tiny\n' > "$RP/groups"
+    for _gone in absent empty; do
+        rm -f "$UC/cache/tiny-1.0-1.tar.xz" "$UC/cache/tiny-1.0-1.tar.xz.sig"
+        mv "$BH/repo" "$BH/repo.gone"
+        [ "$_gone" = empty ] && mkdir "$BH/repo"
+        rc=0
+        $_cutroot PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent \
+            PKGDB_DIR="$UC/db" KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+            KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+            KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+            "$OUT/kdos" update install --prebuilt pair > "$UC/inst" 2>"$UC/err" || rc=$?
+        rmdir "$BH/repo" 2>/dev/null || true
+        mv "$BH/repo.gone" "$BH/repo"
+        test "$rc" = 1 && test "$(grep -c '^==> pair: ' "$UC/inst")" = 1 \
+            && grep -qxF "kdos update: file://$BH/repo/tiny-1.0-1.tar.xz.sig could not be downloaded" "$UC/err" \
+            && test "$(grep -c 'could not be downloaded' "$UC/err")" = 1 \
+            && grep -qxF 'kdos update: the binary host could not be reached; the rest of pair was not tried' "$UC/err" \
+            || { echo "  a group over an $_gone binhost directory (exit $rc):"; cat "$UC/inst" "$UC/err"; exit 1; }
+    done
+    if [ -e "$UC/groups.keep" ]; then mv "$UC/groups.keep" "$RP/groups"; else rm -f "$RP/groups"; fi
     mv "$UC/state.keep" "$UC/state"
     rm -rf "$UC/shim" "$UC/cache/tiny-1.0-1.tar.xz" "$UC/cache/tiny-1.0-1.tar.xz.sig"
-    echo "  a cut download keeps its part, names the next step (the button under Discover), and is continued with a Range request; a failed build names its kept log; a cut binhost index keeps none and names none; a refused binhost on a routed machine did not answer, not no network"
+    echo "  a cut download keeps its part, names the next step (the button under Discover), and is continued with a Range request; a failed build names its kept log; a cut binhost index keeps none and names none; a refused binhost on a routed machine did not answer, not no network; a gone or empty binhost directory is named by URL and ends a group at its first member"
 else
     echo "  (neither root nor a user namespace: the cut download is not exercised)"
 fi
 upd install --dry-run --source tiny > "$UC/inst" 2>&1 \
     || { echo "  a source install dry run failed:"; cat "$UC/inst"; exit 1; }
 grep -qxF 'tiny source 1.0-1' "$UC/inst" && grep -qxF 'total 0 0 1' "$UC/inst" \
+    && grep -qxF 'method Built from source: builds 1 from source' "$UC/inst" \
     && [ "$(sed -n 's/^build-space \([0-9][0-9]*\)$/\1/p' "$UC/inst")" -ge 536870912 ] \
     || { echo "  the source install dry run is:"; cat "$UC/inst"; exit 1; }
 # The build-space estimate: six times the largest build's archives, each other
@@ -5853,6 +7789,30 @@ _bti=$(awk 'BEGIN { RS = "" } /(^|\n)P:app2(\n|$)/ { if (match($0, /I:[0-9]+/)) 
 rm -f "$BO/groups"
 rm -rf "$BO/ports/app2" "$BO/repo/app2-1.0-1.tar.xz" "$BO/sys"
 echo "  a slot apply takes the build-only ports its roots' N: lines name, a source build's and no other; so do the build tools"
+# A package that is behind goes in with every dependency its newer recipe
+# gained that the root lacks, ahead of it: old is installed at 1.0, its 2.0
+# recipe depends on newdep, and the world set names old alone. Without
+# newdep, a port whose files moved into a port it now depends on loses them.
+GD="$OUT/gaineddep"
+rm -rf "$GD"
+mkdir -p "$GD/ports/old" "$GD/ports/newdep" "$GD/db" "$GD/sys/var/lib/kdos" "$GD/cache"
+for p in old:2.0 newdep:1.0; do
+    printf 'name        = %s\nversion     = %s\nrelease     = 1\ndescription = a synthetic port\nhomepage    = https://example.invalid/\n' \
+        "${p%%:*}" "${p#*:}" > "$GD/ports/${p%%:*}/kpkgbuild"
+done
+printf 'depends     = newdep\n' >> "$GD/ports/old/kpkgbuild"
+printf '1.0 1\n' > "$GD/db/old"
+printf 'old\n' > "$GD/sys/var/lib/kdos/world"
+env PORT_REPO="$GD/ports" KPKG_CONF=/nonexistent PKGDB_DIR="$GD/db" \
+    KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$GD/state" \
+    KDOS_UPDATE_CACHE="$GD/cache" KDOS_UPDATE_SYSROOT="$GD/sys" \
+    KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+    "$OUT/kdos" update apply --dry-run --in-place --binhost > "$GD/plan" 2>&1 || :
+awk '/^  newdep +- +→ 1\.0-1:/ { d = NR } /^  old +1\.0 +→ 2\.0-1:/ { o = NR }
+     END { exit !(d && o && d < o) }' "$GD/plan" \
+    || { echo "  a behind package's new dependency is not planned before it:"; cat "$GD/plan"; exit 1; }
+rm -rf "$GD"
+echo "  a package that is behind is installed after every dependency its newer recipe gained"
 # `kpkg index --buildonly` writes that line: the build-only ports among the
 # installed packages providing a package's recorded run-time needs. app needs
 # tiny (build-only) and zlib (not); tiny's record is empty; boa has none and
@@ -5994,14 +7954,51 @@ upd install --dry-run smalls > "$UC/inst" 2>&1 \
     || { echo "  a group dry run failed:"; cat "$UC/inst"; exit 1; }
 grep -qxF '==> smalls: tiny (1 of 1)' "$UC/inst" && grep -qE '^tiny prebuilt tiny-1\.0-1\.tar\.xz [0-9]+$' "$UC/inst" \
     || { echo "  the group dry run is:"; cat "$UC/inst"; exit 1; }
-# A group is measured whole against the root before its first member.
+# A group is measured whole against the root before its first member, each
+# package matched under the build's recorded environment (chroot.env), as
+# its member's own install matches it. The installer runs `kdos update
+# install` under pkexec's environment, which is never the build's: measured
+# under that, no stanza matches, nothing is counted and every group fits.
+for k in CC CXX CFLAGS CXXFLAGS LDFLAGS KDOS_TARGET KPKG_CC_ID; do
+    printenv "$k" >/dev/null && printf '%s="%s"\n' "$k" "$(printenv "$k")"
+done > "$UC/sys/etc/kdos/chroot.env"
 _ucbh 's/^I:[0-9]*$/I:9000000000000000/'
 rc=0; upd install --dry-run --prebuilt smalls > "$UC/inst" 2>&1 || rc=$?
+rf=0; CFLAGS='-O0 -fnot-the-build' upd install --dry-run --prebuilt smalls > "$UC/inst.env" 2>&1 || rf=$?
 _ucbh ''
 rm -rf "$UC/bhx"
-test "$rc" = 1 && ! grep -q '^==> smalls' "$UC/inst" \
-    && grep -q '^kdos update: the packages take .* once installed and / has .* free; smalls does not fit$' "$UC/inst" \
-    || { echo "  a group that cannot fit on the root (exit $rc) prints:"; cat "$UC/inst"; exit 1; }
+rm "$UC/sys/etc/kdos/chroot.env"
+for run in "$rc:$UC/inst" "$rf:$UC/inst.env"; do
+    test "${run%%:*}" = 1 && ! grep -q '^==> smalls' "${run#*:}" \
+        && grep -qE '^kdos update: the packages take .* once installed (and their downloads .* more in .*, )?and / has .* free; smalls does not fit$' "${run#*:}" \
+        || { echo "  a group that cannot fit on the root (exit ${run%%:*}) prints:"; cat "${run#*:}"; exit 1; }
+done
+echo "  a group is measured whole against the root under the build's environment"
+# --keep <MiB> is what the root keeps free past the install, in place of
+# 128 MiB: the installer passes the swap file's size on top, so the groups
+# cannot take the room the swap file is made in after them. A group, and a
+# port alone, that fit the root's free space but not with the keep on top
+# are refused; a keep that leaves room installs; a keep that is no number of
+# MiB is a usage error.
+_ucbh 's/^I:[0-9]*$/I:1048576/'
+kavail=$(df -Pm / | awk 'NR == 2 { print $4 }')
+rk=0; upd install --dry-run --prebuilt --keep $((kavail + 64)) smalls > "$UC/inst" 2>&1 || rk=$?
+rt=0; upd install --dry-run --prebuilt --keep $((kavail + 64)) tiny > "$UC/inst.port" 2>&1 || rt=$?
+ro=0; upd install --dry-run --prebuilt --keep 1 smalls > "$UC/inst.ok" 2>&1 || ro=$?
+rb=0; upd install --dry-run --keep 1x tiny >/dev/null 2>&1 || rb=$?
+rn=0; upd install --dry-run --keep -1 tiny >/dev/null 2>&1 || rn=$?
+_ucbh ''
+rm -rf "$UC/bhx"
+test "$rk" = 1 && ! grep -q '^==> smalls' "$UC/inst" \
+    && grep -qE '^kdos update: the packages take .* and / has .* free; smalls does not fit$' "$UC/inst" \
+    || { echo "  a group past --keep (exit $rk) prints:"; cat "$UC/inst"; exit 1; }
+test "$rt" = 1 && grep -qE '^kdos update: the packages take .* and / has .* free$' "$UC/inst.port" \
+    || { echo "  a port past --keep (exit $rt) prints:"; cat "$UC/inst.port"; exit 1; }
+test "$ro" = 0 && grep -qxF '==> smalls: tiny (1 of 1)' "$UC/inst.ok" \
+    || { echo "  a group within --keep (exit $ro) prints:"; cat "$UC/inst.ok"; exit 1; }
+test "$rb" = 2 && test "$rn" = 2 \
+    || { echo "  --keep 1x exited $rb and --keep -1 $rn, not 2"; exit 1; }
+echo "  --keep holds back what the root keeps free past a group or a port"
 # What the installer recorded because the binhost did not answer: --pending
 # takes it, and a dry run leaves the record where it is.
 upd install --dry-run --pending 2>&1 | grep -qxF 'nothing is pending' \
@@ -6035,8 +8032,11 @@ echo "  a prebuilt group with no index is refused once"
 rm "$UC/sys/var/lib/kdos/groups-pending"
 mv "$UC/tiny.db" "$UC/db/tiny"
 # A group leaves a member already installed out of the world set, so a
-# base-image program is not offered for removal; the port named by itself
-# joins it. Install needs root: run as root, or in a namespace of its own.
+# base-image program is not offered for removal. A port named by itself
+# joins it unless it is a package of the image: tiny has no origin line, so
+# it is the image's and is not recorded; with the origin line an install
+# writes, it is recorded. Install needs root: run as root, or in a
+# namespace of its own.
 _grroot=
 if [ "$(id -u)" = 0 ]; then _grroot=env
 elif unshare -r true 2>/dev/null; then _grroot="unshare -r env"
@@ -6056,11 +8056,22 @@ if [ -n "$_grroot" ]; then
         KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
         KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
         "$OUT/kdos" update install tiny > "$UC/inst" 2>&1 \
+        || { echo "  an installed package of the image named by itself failed:"; cat "$UC/inst"; exit 1; }
+    grep -qxF 'tiny is already installed' "$UC/inst" && ! grep -qsx tiny "$UC/sys/var/lib/kdos/world" \
+        || { echo "  an installed package of the image named by itself was recorded:"; cat "$UC/inst" "$UC/sys/var/lib/kdos/world"; exit 1; }
+    _grorg="$UC/sys/var/lib/kdos/origin"
+    test ! -e "$_grorg" || { echo "  the origin record exists before the world-set case:"; cat "$_grorg"; exit 1; }
+    printf 'tiny prebuilt\n' > "$_grorg"
+    $_grroot PORT_REPO="$RP/ports" KPKG_CONF=/nonexistent PKGDB_DIR="$UC/db" \
+        KPKG_KEYRING="$UC/keys" KDOS_UPDATE_STATE="$UC/state" \
+        KDOS_UPDATE_CACHE="$UC/cache" KDOS_UPDATE_SYSROOT="$UC/sys" \
+        KDOS_UPDATE_TREE="$UC/nowhere" SOURCE_DATE_EPOCH=1735689600 \
+        "$OUT/kdos" update install --prebuilt tiny > "$UC/inst" 2>&1 \
         || { echo "  an installed port named by itself failed:"; cat "$UC/inst"; exit 1; }
     grep -qsx tiny "$UC/sys/var/lib/kdos/world" \
         || { echo "  an installed port named by itself was not recorded:"; cat "$UC/inst"; exit 1; }
-    rm -f "$UC/sys/var/lib/kdos/world"
-    echo "  a group leaves an installed member out of the world set; a port named by itself joins it"
+    rm -f "$UC/sys/var/lib/kdos/world" "$_grorg"
+    echo "  a group leaves an installed member out of the world set; a port named by itself joins it, a package of the image does not"
     # Two pending groups, no index cached and a binhost that refuses: on
     # either route whose dependencies come prebuilt the index is fetched
     # once, the first group is refused, the run stops with one line naming
@@ -6231,11 +8242,11 @@ fi
 rc=0; upd install --dry-run -x >/dev/null 2>&1 || rc=$?
 test "$rc" = 2 || { echo "  an option as the port name exited $rc, not 2"; exit 1; }
 # `notes --json` is the What's New page's document: the running version, the
-# other slot's (none recorded here), not the live medium, and the tree's
-# RELEASE as one string.
+# other slot's (none recorded here), not the live medium, the tree's
+# RELEASE as one string, and no /etc file kept.
 KDOS_BOOTSTATE="$UC/nobootstate" upd notes --json > "$UC/notes" \
     || { echo "  notes --json failed"; exit 1; }
-grep -qxF '{"version":"0.2.13","previous":"","went_back":false,"live":false,"notes":"Plasma 6.8.2.\n"}' "$UC/notes" \
+grep -qxF '{"version":"0.2.13","previous":"","went_back":false,"live":false,"notes":"Plasma 6.8.2.\n","kept":[]}' "$UC/notes" \
     || { echo "  the notes document is:"; cat "$UC/notes"; exit 1; }
 # Two writers of the update document at once (kdos-sysupdated's refresh and a
 # fetch) each rename a temp file of their own: neither fails, and the
@@ -6519,6 +8530,33 @@ if ! grep -qs '^binhost' /etc/kdos/update.conf; then
     grep -qF "binhost: the index in place is from https://10.0.2.2:8443, not file://$RM/bh that \$KDOS_UPDATE_BINHOST names; the last fetch of file://$RM/bh found no binhost there; installs still read the index in place" "$RM/out" \
         && grep -qF "binhost-absent: no binhost is published at file://$RM/bh" "$RM/out" \
         || { echo "  check did not name the index from another base:"; cat "$RM/out"; exit 1; }
+    # prune: a package the index names goes once it is installed here at
+    # that version, and stays while it is not; a file the index does not
+    # name goes; the indexes stay. --dry-run removes nothing, and without it
+    # a user is refused.
+    cp "$BH/repo/tiny-1.0-1.tar.xz" "$BH/repo/tiny-1.0-1.tar.xz.sig" "$RM/cache/"
+    printf 'stray' > "$RM/cache/stray-0.1-1.tar.xz"
+    rmu prune --dry-run > "$RM/out" 2>&1 || { echo "  prune --dry-run failed:"; cat "$RM/out"; exit 1; }
+    grep -q '^would remove stray-0.1-1.tar.xz ' "$RM/out" && ! grep -q 'tiny\|PACKAGES\|INDEX' "$RM/out" \
+        && grep -q '^==> 1 file, .* would be freed$' "$RM/out" && [ -e "$RM/cache/stray-0.1-1.tar.xz" ] \
+        || { echo "  prune --dry-run with tiny not installed listed:"; cat "$RM/out"; exit 1; }
+    printf '1.0 1\n' > "$RM/db/tiny"
+    rmu prune --dry-run > "$RM/out" 2>&1
+    grep -q '^would remove tiny-1.0-1.tar.xz ' "$RM/out" && grep -q '^would remove tiny-1.0-1.tar.xz.sig ' "$RM/out" \
+        && grep -q '^==> 3 files, ' "$RM/out" && ! grep -q 'PACKAGES\|INDEX\|ORIGIN' "$RM/out" \
+        || { echo "  prune --dry-run with tiny installed listed:"; cat "$RM/out"; exit 1; }
+    printf '0.9 1\n' > "$RM/db/tiny"
+    rmu prune --dry-run > "$RM/out" 2>&1
+    ! grep -q tiny "$RM/out" || { echo "  prune would remove a package installed at another version:"; cat "$RM/out"; exit 1; }
+    rm -f "$RM/db/tiny"
+    if [ "$(id -u)" != 0 ]; then
+        rc=0; rmu prune > "$RM/out" 2>&1 || rc=$?
+        [ "$rc" = 1 ] && [ -e "$RM/cache/stray-0.1-1.tar.xz" ] \
+            || { echo "  prune as a user exited $rc"; cat "$RM/out"; exit 1; }
+    fi
+    rc=0; rmu prune --frob > /dev/null 2>&1 || rc=$?
+    [ "$rc" = 2 ] || { echo "  prune with a bad option exited $rc"; exit 1; }
+    echo "  prune takes the installed package and the unnamed file, keeps the rest and the indexes"
     rm -f "$RM/cache/"*
 fi
 rmu removable > "$RM/rm" 2>&1 || { echo "  removable failed:"; cat "$RM/rm"; exit 1; }
@@ -6768,6 +8806,47 @@ else
 fi
 
 echo
+echo "==> ports/fetch refuses an empty download"
+# A server can answer 200 with no body, as git.kernel.org does for a snapshot
+# it has not made. Unhashed, the bytes are taken as they come, so an empty file
+# would land as the source and a bump would record the empty-file digest
+# e3b0c442… as its sha256. The curl here is a shim that writes what $_ezbody
+# holds and succeeds, so no case touches the network.
+EZ="$OUT/emptyfetch"
+rm -rf "$EZ"
+mkdir -p "$EZ/tree/ports/core/misc/ez" "$EZ/shim" "$EZ/cache"
+printf 'name = ez\nversion = 1.0\nrelease = 1\nsource = https://example.invalid/ez-$version.tar.gz\n' \
+    > "$EZ/tree/ports/core/misc/ez/kpkgbuild"
+: > "$EZ/tree/ports/core/misc/ez/build.sh"
+: > "$EZ/index"
+cat > "$EZ/shim/curl" <<'SHIM'
+#!/bin/sh
+out=""
+while [ $# -gt 0 ]; do
+    [ "$1" = -o ] && { out=$2; shift; }
+    shift
+done
+[ -n "$out" ] && printf '%s' "$_ezbody" > "$out"
+exit 0
+SHIM
+chmod +x "$EZ/shim/curl"
+ez_fetch() {
+    env _ezbody="$1" PATH="$EZ/shim:$PATH" KPKG_BIN="$OUT/kpkg" KDOS_SOURCES_BASE= \
+        KDOS_SRCCACHE="$EZ/cache" KDOS_SOURCES_INDEX="$EZ/index" \
+        ports/fetch --tree "$EZ/tree" ez > "$EZ/out" 2>&1
+}
+rc=0; ez_fetch "" || rc=$?
+test "$rc" != 0 && test ! -e "$EZ/tree/ports/core/misc/ez/ez-1.0.tar.gz" \
+    && test ! -e "$EZ/tree/ports/core/misc/ez/ez-1.0.tar.gz.part" \
+    || { echo "  an empty download (exit $rc) was kept:"; cat "$EZ/out"; exit 1; }
+grep -qF "empty" "$EZ/out" \
+    || { echo "  an empty download was refused without saying why:"; cat "$EZ/out"; exit 1; }
+rc=0; ez_fetch "ez bytes" || rc=$?
+test "$rc" = 0 && test "$(cat "$EZ/tree/ports/core/misc/ez/ez-1.0.tar.gz" 2>/dev/null)" = "ez bytes" \
+    || { echo "  a download with bytes (exit $rc) was not kept:"; cat "$EZ/out"; exit 1; }
+echo "  a body of no bytes is no download; one with bytes is taken"
+
+echo
 echo "==> a delta rebuilds the next package from the last one"
 # P16, against the same synthetic port: build 1.0 and 1.1, take the difference,
 # apply it, and require the result to be byte-identical — which is only possible
@@ -6857,8 +8936,17 @@ touch -d 2001-01-01 "$_thumbdir/me.png"
 # shellcheck disable=SC2086
 env $_tenv "$OUT/kdos" thumb "$_thumbdir/me.png" >/dev/null 2>&1 \
     && { echo "  a thumbnail of a file since changed was answered"; exit 1; }
+# --path for a file that is not there is that file's error, exit 1, the same
+# answer a lookup gives: the usage would say the command was typed wrong.
+_rc=0
+# shellcheck disable=SC2086
+env $_tenv "$OUT/kdos" thumb --path "$_thumbdir/gone.png" > "$_thumbdir/out" 2> "$_thumbdir/err" || _rc=$?
+[ "$_rc" = 1 ] && [ ! -s "$_thumbdir/out" ] \
+    && [ "$(cat "$_thumbdir/err")" = "kdos thumb: $_thumbdir/gone.png: no such file" ] \
+    || { echo "  kdos thumb --path on a missing file (rc $_rc):"; cat "$_thumbdir/out" "$_thumbdir/err"; exit 1; }
 rm -rf "$_thumbdir"
 echo "  the name is md5(file://<path>), and a stale Thumb::MTime is no thumbnail"
+echo "  --path for a missing file names it and exits 1"
 
 #
 # A HOST TERMINAL THAT WENT AWAY, AND THE ONE THING THAT NOTICES.
@@ -7094,7 +9182,7 @@ fi
 # and ends in `…`, and a status of several lines carries ` (+N more)`. A usage
 # error under --user names --user, so it can be pasted back.
 #
-echo "==> service list cuts a long status at a word, and --user usage names --user"
+echo "==> service list cuts a long status at a word, --user usage names --user, and start runs in boot's environment"
 _kfail=""
 mkdir -p "$_kv/init" "$_kv/off"
 cat > "$_kv/init/10_wordy.sh" <<'EOS'
@@ -7135,16 +9223,35 @@ fi
 grep -q 'every core (+1 more)$' "$_kv/out" || _kfail="$_kfail pipe-cut"
 if [ "$(id -u)" != 0 ]; then
     mkdir -p "$_kv/xdg"
-    XDG_RUNTIME_DIR="$_kv/xdg" "$_kv/ksvc" --user status > "$_kv/out" \
-        && _kfail="$_kfail usage-exit-0"
-    grep -qx 'Usage: service --user status <name>' "$_kv/out" || _kfail="$_kfail usage-no-user"
+    _rc=0; XDG_RUNTIME_DIR="$_kv/xdg" "$_kv/ksvc" --user status 2> "$_kv/out" >/dev/null || _rc=$?
+    [ "$_rc" = 2 ] || _kfail="$_kfail usage-exit-$_rc"
+    grep -qx 'ksvc: usage: ksvc --user status <name> — try: ksvc help' "$_kv/out" || _kfail="$_kfail usage-no-user"
 fi
-"$_kv/ksvc" status > "$_kv/out" || :
-grep -qx 'Usage: service status <name>' "$_kv/out" || _kfail="$_kfail usage-system"
+_rc=0; "$_kv/ksvc" status 2> "$_kv/out" >/dev/null || _rc=$?
+[ "$_rc" = 2 ] || _kfail="$_kfail usage-system-exit-$_rc"
+grep -qx 'ksvc: usage: ksvc status <name> — try: ksvc help' "$_kv/out" || _kfail="$_kfail usage-system"
+# An unknown verb is named as one before any name is asked for.
+_rc=0; "$_kv/ksvc" frob 2> "$_kv/out" >/dev/null || _rc=$?
+[ "$_rc" = 2 ] && grep -qx "ksvc: unknown command 'frob' — try: ksvc help" "$_kv/out" \
+    || _kfail="$_kfail unknown-verb-$_rc"
+# A system service starts in boot's environment whoever runs `service`: a
+# root shell's XDG_CACHE_HOME reaching a daemon that drops to nobody is a
+# daemon that cannot open its cache.
+cat > "$_kv/init/12_envdump.sh" <<'EOS'
+#!/bin/sh
+[ "$1" = start ] && env | grep -v '^PWD=\|^OLDPWD=\|^SHLVL=\|^_=' | sort > "$(dirname "$0")/../envdump"
+echo "[ OK ] envdump"
+EOS
+chmod +x "$_kv/init/12_envdump.sh"
+XDG_CACHE_HOME=/root/.cache HOME=/root FOO=bar TERM=xterm "$_kv/ksvc-wide" start envdump >/dev/null
+[ "$(cat "$_kv/envdump" 2>/dev/null)" = "HOME=/
+PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin
+TERM=xterm" ] || _kfail="$_kfail start-env-not-boot's:$(tr '\n' ' ' < "$_kv/envdump" 2>/dev/null)"
+rm -f "$_kv/init/12_envdump.sh" "$_kv/envdump"
 if [ -z "$_kfail" ]; then
-    echo "  a long status is cut at a word with …, the tail kept; --user usage names --user"
+    echo "  a long status is cut at a word with …, the tail kept; --user usage names --user; start runs in boot's environment"
 else
-    echo "  SERVICE LIST OR USAGE IS WRONG:$_kfail"
+    echo "  SERVICE LIST, USAGE OR START ENVIRONMENT IS WRONG:$_kfail"
     cat "$_kv/out"
     exit 1
 fi
@@ -7364,6 +9471,195 @@ else
 fi
 
 #
+# THREE SDDM EXITS IN A MINUTE GIVE tty1 A PASSWORD PROMPT, HOWEVER LONG THE
+# SDDM BEFORE THEM RAN. kdos-dm runs here with its paths moved into the
+# suite's directory, the uptime clock a file, sddm and agetty each a program
+# that prints its name. The boot's own start is no exit; three exits put the
+# prompt in place of a fourth start, whether the boot's start is inside the
+# minute or long past; the prompt's own end is no exit either, so it returns
+# until the minute is past; and an sddm that was not executable is tried again
+# at the prompt's next end.
+#
+echo "==> kdos-dm turns three sddm exits in a minute into a password prompt"
+_kd="$OUT/kdos-dm"
+mkdir -p "$_kd/run" "$_kd/bin"
+printf '#!/bin/sh\necho SDDM > "%s"\n' "$_kd/ran" > "$_kd/bin/sddm"
+printf '#!/bin/sh\necho CONSOLE > "%s"\n' "$_kd/ran" > "$_kd/bin/agetty"
+printf 'root:x:0:0::/root:/bin/sh\nsddm:x:620:620::/nonexistent:/bin/false\n' > "$_kd/passwd"
+chmod 755 "$_kd/bin/sddm" "$_kd/bin/agetty"
+sed -e "s|^SDDM=/usr/bin/sddm|SDDM=$_kd/bin/sddm|" \
+    -e "s|^STARTS=/run/kdos/kdos-dm.starts|STARTS=$_kd/run/starts|" \
+    -e "s|^LOG=/var/log/sddm.log|LOG=$_kd/sddm.log|" \
+    -e "s|mkdir -p /run/kdos|mkdir -p $_kd/run|" \
+    -e "s|/proc/uptime|$_kd/uptime|" -e "s|/etc/passwd|$_kd/passwd|" \
+    -e "s|/etc/locale.conf|$_kd/locale.conf|" -e "s|/dev/\$TTY|$_kd/tty|g" \
+    -e "s|/usr/local/sbin/kdos-getty|$_kd/no-getty|g" \
+    -e "s|/sbin/agetty|$_kd/bin/agetty|g" -e "s|logger -t kdos-dm|true|" \
+    fs/usr/local/sbin/kdos-dm > "$_kd/kdos-dm"
+_kdfail=""
+grep -v '^[[:space:]]*#' "$_kd/kdos-dm" | grep -q "/proc/uptime\|/etc/passwd\|/sbin/agetty \|/run/kdos\|logger" \
+    && _kdfail="$_kdfail paths-not-moved"
+_kdm() { printf '%s.00 0\n' "$1" > "$_kd/uptime"; rm -f "$_kd/ran"
+        sh "$_kd/kdos-dm" 2>/dev/null; cat "$_kd/ran" 2>/dev/null; }
+_kdx() { [ "$(_kdm "$1")" = "$2" ] || _kdfail="$_kdfail $3"; }
+_kdx 6 SDDM boot-start
+_kdx 690 SDDM first-exit
+_kdx 694 SDDM second-exit
+_kdx 699 CONSOLE third-exit-late
+_kdx 720 CONSOLE prompt-end-in-minute
+_kdx 760 SDDM prompt-end-after-minute
+rm -f "$_kd/run/starts"
+_kdx 6 SDDM boot-start-2
+_kdx 31 SDDM first-exit-2
+_kdx 35 SDDM second-exit-2
+_kdx 39 CONSOLE third-exit-early
+rm -f "$_kd/run/starts"
+_kdx 6 SDDM boot-start-3
+chmod -x "$_kd/bin/sddm"
+_kdx 603 CONSOLE not-executable
+chmod +x "$_kd/bin/sddm"
+_kdx 647 SDDM retried-after-prompt
+unset -f _kdm _kdx
+if [ -z "$_kdfail" ]; then
+    echo "  the third exit in a minute is a prompt, early in the boot or late"
+else
+    echo "  KDOS-DM DOES NOT COUNT SDDM'S EXITS:$_kdfail"
+    exit 1
+fi
+
+#
+# AN ELOGIND RESTART AT THE LOGIN SCREEN BRINGS BACK A GREETER THAT LOGS IN;
+# ONE UNDER A DESKTOP LEAVES THE DESKTOP. elogind-run runs here with elogind,
+# pidof, pkill, dbus-send and logger each a stub and the session records a
+# directory of the suite's: sddm running with only the greeter's session, or
+# a tty2 login beside it, ends sddm after login1 is back; a session SDDM
+# opened for a user, by password or autologin, keeps it; the boot's own
+# start, with no sddm yet, ends nothing; and elogind is exec'd every time.
+#
+echo "==> an elogind restart at the login screen restarts SDDM, and spares a desktop"
+_el="$OUT/elogind-run"
+mkdir -p "$_el/bin" "$_el/sessions"
+printf '#!/bin/sh\necho ELOGIND >> "%s"\n' "$_el/ran" > "$_el/bin/elogind"
+printf '#!/bin/sh\n[ -e "%s" ]\n' "$_el/sddm-up" > "$_el/bin/pidof"
+printf '#!/bin/sh\necho "PKILL $*" >> "%s"\n' "$_el/ran" > "$_el/bin/pkill"
+printf '#!/bin/sh\necho "   boolean true"\n' > "$_el/bin/dbus-send"
+printf '#!/bin/sh\nexit 0\n' > "$_el/bin/logger"
+chmod 755 "$_el/bin/"*
+sed -e "s|^PATH=.*|PATH=$_el/bin:/usr/bin:/bin|" \
+    -e "s|^DAEMON=/usr/lib/elogind/elogind|DAEMON=$_el/bin/elogind|" \
+    -e "s|^SESSIONS=/run/systemd/sessions|SESSIONS=$_el/sessions|" \
+    fs/usr/local/lib/kdos/elogind-run > "$_el/elogind-run"
+_elfail=""
+[ -x fs/usr/local/lib/kdos/elogind-run ] || _elfail="$_elfail not-executable"
+grep -qx 'DAEMON="/usr/local/lib/kdos/elogind-run"' fs/etc/init.d/40_elogind.sh \
+    || _elfail="$_elfail 40_elogind-does-not-run-it"
+_elsess() { rm -f "$_el/sessions/c"*
+            while [ $# -gt 0 ]; do printf 'UID=1\nCLASS=%s\nSERVICE=%s\nSEAT=seat0\n' "$2" "$3" \
+                > "$_el/sessions/$1"; shift 3; done; }
+_elrun() { rm -f "$_el/ran"; sh "$_el/elogind-run" 2>/dev/null
+           for _i in 1 2 3 4 5 6 7 8 9 10; do grep -q PKILL "$_el/ran" 2>/dev/null && break; sleep 0.1; done
+           [ -f "$_el/ran" ] && tr '\n' ' ' < "$_el/ran"; }
+_elx() { _got=$(_elrun); [ "$_got" = "$1" ] || _elfail="$_elfail $2(${_got% })"; }
+: > "$_el/sddm-up"
+_elsess c1 greeter sddm-greeter
+_elx "ELOGIND PKILL sddm " greeter-only
+_elsess c1 greeter sddm-greeter c4 user login
+_elx "ELOGIND PKILL sddm " greeter-and-tty2
+_elsess c1 greeter sddm-greeter c2 user sddm
+_elx "ELOGIND " desktop
+_elsess c2 user sddm-autologin
+_elx "ELOGIND " autologin-desktop
+rm -f "$_el/sddm-up"
+_elsess
+_elx "ELOGIND " boot-start
+mkdir -p "$_el/sessions/notafile"
+sh "$_el/elogind-run" --sddm-session "$_el/sessions" && _elfail="$_elfail answer-without-session"
+_elsess c2 user sddm
+sh "$_el/elogind-run" --sddm-session "$_el/sessions" || _elfail="$_elfail answer-with-session"
+unset -f _elsess _elrun _elx
+if [ -z "$_elfail" ]; then
+    echo "  a greeter-only restart ends sddm; a desktop and the boot's start are left alone"
+else
+    echo "  ELOGIND-RUN DOES NOT BRING THE GREETER BACK:$_elfail"
+    exit 1
+fi
+
+#
+# A RESTART WHOSE START FAILS PUTS BACK THE RULESET THE STOP TOOK. ksvc's
+# restart is the script's stop and then its start, and the stop deletes
+# `inet filter`: a start whose check fails then finds no table running. The
+# shipped script runs here against an nft that keeps one table in a file and
+# refuses a file naming BAD, or including a directory that holds one.
+#
+echo "==> a failed nftables restart keeps the ruleset that was running"
+_kn="$OUT/nftables"
+mkdir -p "$_kn/init.d" "$_kn/nftables.d" "$_kn/run"
+cat > "$_kn/nft" <<'NFTEOF'
+#!/bin/bash
+S="${0%/*}/table"
+bad() { grep -q BAD "$1" && return 0
+        for d in $(sed -n 's/^include "\(.*\)\*\.nft"$/\1/p' "$1"); do
+            cat "$d"*.nft 2>/dev/null | grep -q BAD && return 0
+        done; return 1; }
+case "$*" in
+    "list table inet filter") [ -f "$S" ] && cat "$S" ;;
+    "delete table inet filter") rm -f "$S" ;;
+    "-c -f "*) ! bad "$3" ;;
+    "-f "*) bad "$2" && exit 1
+            { grep -v '^include' "$2"
+              for d in $(sed -n 's/^include "\(.*\)\*\.nft"$/\1/p' "$2"); do
+                  cat "$d"*.nft 2>/dev/null; done; } > "$S" ;;
+    *) exit 2 ;;
+esac
+NFTEOF
+chmod 755 "$_kn/nft"
+printf 'table inet filter {\n  base\n}\ninclude "%s/nftables.d/*.nft"\n' "$_kn" > "$_kn/nftables.conf"
+echo '  opened-name' > "$_kn/nftables.d/50-services.nft"
+: > "$_kn/init.d/service_helper"
+sed -e "s|/etc/init.d/service_helper|$_kn/init.d/service_helper|" \
+    -e "s|^NFT=\"/usr/sbin/nft\"|NFT=\"$_kn/nft\"|" \
+    -e "s|^CONF=\"/etc/nftables.conf\"|CONF=\"$_kn/nftables.conf\"|" \
+    -e "s|/run/nftables-|$_kn/run/nftables-|g" -e "s|/tmp/nft-check|$_kn/nft-check|g" \
+    fs/etc/init.d/25_nftables.sh > "$_kn/init.d/25_nftables.sh"
+_knfail=""
+grep -v '^[[:space:]]*#' "$_kn/init.d/25_nftables.sh" | grep -q '"/usr/sbin/nft\|"/etc/nftables.conf"\|=/run/nftables-\|/tmp/nft-check' \
+    && _knfail="$_knfail paths-not-moved"
+_kns() { bash "$_kn/init.d/25_nftables.sh" "$1"; }
+_kns start > "$_kn/log" || _knfail="$_knfail good-start"
+grep -q opened-name "$_kn/table" || _knfail="$_knfail drop-in-not-loaded"
+cp "$_kn/table" "$_kn/running"
+echo 'BAD' > "$_kn/nftables.d/99-bad.nft"
+_rc=0; _kns start > "$_kn/log" || _rc=$?
+[ "$_rc" = 1 ] && grep -q 'keeping the current ruleset' "$_kn/log" \
+    && cmp -s "$_kn/table" "$_kn/running" || _knfail="$_knfail start-did-not-keep"
+_kns stop > /dev/null
+[ -f "$_kn/table" ] && _knfail="$_knfail stop-kept-table"
+_rc=0; _kns start > "$_kn/log" || _rc=$?
+[ "$_rc" = 1 ] && grep -q 'put back the ruleset the stop removed' "$_kn/log" \
+    || _knfail="$_knfail restart-not-fail"
+cmp -s "$_kn/table" "$_kn/running" || _knfail="$_knfail restart-lost-ruleset"
+rm -f "$_kn/nftables.d/99-bad.nft"
+_kns start > /dev/null || _knfail="$_knfail good-start-after"
+ls "$_kn/run" | grep -q stopped && _knfail="$_knfail saved-copy-outlived-start"
+_kns stop > /dev/null
+_kns start > /dev/null || _knfail="$_knfail plain-restart"
+cmp -s "$_kn/table" "$_kn/running" || _knfail="$_knfail plain-restart-table"
+_kns stop > /dev/null
+rm -f "$_kn/run/"*
+echo 'BAD' > "$_kn/nftables.d/99-bad.nft"
+_kns start > "$_kn/log" || true
+grep -q 'loaded it without' "$_kn/log" && ! grep -q opened-name "$_kn/table" \
+    || _knfail="$_knfail boot-fallback"
+unset -f _kns
+if [ -z "$_knfail" ]; then
+    echo "  a restart that cannot load the file puts the stopped ruleset back"
+else
+    echo "  A FAILED NFTABLES RESTART DROPS THE RULESET:$_knfail"
+    cat "$_kn/log"
+    exit 1
+fi
+
+#
 # A USER'S TABLE IS THE USER'S, AND ROOT NEVER RUNS ONE. KSVC_RUN_DIR (what
 # the turnstile backend exports) or `--user` moves every pid, state and log
 # file into the user's run directory, which must be the caller's and writable
@@ -7474,9 +9770,12 @@ chmod 755 "$_bk/svc"/*.sh
 : > "$_bk/home/.config/kdos/user-services.disabled/off"
 _bfail=""
 # The host's /etc/profile is not the image's and may set its own PATH, so the
-# backend is pointed at none. A FIFO read is bounded: a backend that died
-# before writing it must fail this, not hang it.
-_benv="PATH=$_kv:/usr/bin:/bin KDOS_USER_SERVICES=$_bk/svc KDOS_USER_PROFILE=/dev/null HOME=$_bk/home XDG_RUNTIME_DIR=$_bk/rt"
+# backend is pointed at none. XDG_CONFIG_HOME is the fixture home's: the
+# backend reads the disabled list under it, and a host that sets its own (a
+# CI runner does) would point the backend at another list and start `off`.
+# A FIFO read is bounded: a backend that died before writing it must fail
+# this, not hang it.
+_benv="PATH=$_kv:/usr/bin:/bin KDOS_USER_SERVICES=$_bk/svc KDOS_USER_PROFILE=/dev/null HOME=$_bk/home XDG_CONFIG_HOME=$_bk/home/.config XDG_RUNTIME_DIR=$_bk/rt"
 _fifo() { timeout 20 cat "$1" | tr -d '\0'; }
 mkfifo "$_bk/ready"
 if [ "$(id -u)" -ne 0 ]; then
@@ -7633,6 +9932,47 @@ else
 fi
 
 #
+# THE WRAPPER WAITS OUT THE LONGEST STOP THE BACKEND CAN TAKE. The backend's
+# `stop` waits MANAGER_WAIT seconds for the manager, then runs every user
+# service's stop backwards: 40_boxes.sh's two bounded podman calls, and for
+# each supervised service its stop grace (`--stop-grace`, else ksvc.c's
+# STOP_GRACE). A TEARDOWN_WAIT below that sum refuses a login whose
+# predecessor's stop is still inside its budget, and the sum has to fit
+# turnstiled's kill timeout, 60 seconds.
+#
+echo "==> the session wrapper's teardown wait covers the backend's whole stop"
+_tdw=$(sed -n 's/^TEARDOWN_WAIT=\([0-9][0-9]*\)$/\1/p' fs/usr/local/bin/kdos-session-wrapper)
+_tdm=$(sed -n 's/^MANAGER_WAIT=\([0-9][0-9]*\)$/\1/p' fs/usr/lib/turnstile/ksvc)
+_tdg=$(sed -n 's/^#define STOP_GRACE \([0-9][0-9]*\)$/\1/p' src/system/kdos-tools/ksvc.c)
+_tdl=$(sed -n 's/^LIST_WAIT=\([0-9][0-9]*\)$/\1/p' fs/etc/kdos/user-services/40_boxes.sh)
+_tds=$(sed -n 's/^STOP_WAIT=\([0-9][0-9]*\)$/\1/p' fs/etc/kdos/user-services/40_boxes.sh)
+_tdfail=""
+for _v in "TEARDOWN_WAIT:$_tdw" "MANAGER_WAIT:$_tdm" "STOP_GRACE:$_tdg" "LIST_WAIT:$_tdl" "STOP_WAIT:$_tds"; do
+    [ -n "${_v#*:}" ] || _tdfail="$_tdfail no-${_v%%:*}"
+done
+grep -q 'timeout "$LIST_WAIT" podman ps' fs/etc/kdos/user-services/40_boxes.sh \
+    || _tdfail="$_tdfail podman-ps-unbounded"
+[ "$(grep -c 'timeout "$STOP_WAIT" ' fs/etc/kdos/user-services/40_boxes.sh)" = 2 ] \
+    || _tdfail="$_tdfail box-stop-unbounded"
+grep -q 'seq $((MANAGER_WAIT \* 10))' fs/usr/lib/turnstile/ksvc || _tdfail="$_tdfail manager-wait-unused"
+if [ -z "$_tdfail" ]; then
+    _tdsum=$((_tdm + _tdl + _tds))
+    for _s in fs/etc/kdos/user-services/[0-9][0-9]_*.sh; do
+        grep -q '^ *supervise ' "$_s" || continue
+        _g=$(sed -n 's/^ *supervise .*--stop-grace \([0-9][0-9]*\) .*/\1/p' "$_s")
+        _tdsum=$((_tdsum + ${_g:-$_tdg}))
+    done
+    [ "$_tdsum" -le 60 ] || _tdfail="$_tdfail stop-${_tdsum}s-past-turnstile-kill-timeout"
+    [ "$_tdw" -ge "$_tdsum" ] || _tdfail="$_tdfail wait-${_tdw}s-below-stop-${_tdsum}s"
+fi
+if [ -z "$_tdfail" ]; then
+    echo "  the backend's stop takes at most ${_tdsum}s; the wrapper waits ${_tdw}s"
+else
+    echo "  THE TEARDOWN WAIT IS SHORTER THAN A STOP:$_tdfail"
+    exit 1
+fi
+
+#
 # A NEW ACCOUNT'S FCITX5 PROFILE NAMES THE SYSTEM LAYOUT. With 'Allow
 # Overriding System XKB Settings' on, fcitx5 writes its group's Default Layout
 # into ~/.config/kxkbrc, which outranks the system's, so a profile naming any
@@ -7640,17 +9980,33 @@ fi
 # with no profile gets one from xkb.conf's first layout and variant; a profile
 # already there, the person's own, is never rewritten; a value outside
 # xkb.conf's character set is not written; with no layout anywhere, `us`.
-# dbus-send is a stub that answers nothing, so locale1 has no say.
+# The m17n items follow the pinyin, anthy and hangul ones only where
+# fcitx5-m17n's addon file is (the second argument names the directory) AND
+# the machine is set up for India, by the installer's lang-in rule: `in`
+# among the layouts, or a zone link (the third argument; this host's own
+# /etc/localtime is never read) to Asia/Kolkata. Anywhere else the first
+# Ctrl+Space would switch an English typist to Hindi. dbus-send is a stub
+# that answers nothing, so locale1 has no say.
 #
 echo "==> a new account's fcitx5 profile takes the system layout, and an existing one is kept"
 _fx="$OUT/fcitx5profile"
-mkdir -p "$_fx/bin" "$_fx/h1" "$_fx/h2" "$_fx/h3"
+mkdir -p "$_fx/bin" "$_fx/h1" "$_fx/h2" "$_fx/h3" "$_fx/h4" "$_fx/h5" "$_fx/h6" "$_fx/h7" \
+    "$_fx/h8" "$_fx/addon-none" "$_fx/addon-m17n"
+: > "$_fx/addon-m17n/m17n.conf"
 printf '#!/bin/sh\nexit 0\n' > "$_fx/bin/dbus-send"
 chmod 755 "$_fx/bin/dbus-send"
 printf '# the fixture\nXKBMODEL=pc105\nXKBLAYOUT=de,us\nXKBVARIANT=nodeadkeys,\nXKBOPTIONS=\n' > "$_fx/xkb.conf"
+printf 'XKBLAYOUT="us,in"\nXKBVARIANT=",bolnagri"\n' > "$_fx/in.conf"
 printf 'XKBLAYOUT=de;rm\nXKBVARIANT=\n' > "$_fx/bad.conf"
+ln -s /usr/share/zoneinfo/Europe/Berlin "$_fx/tz-berlin"
+ln -s ../usr/share/zoneinfo/Asia/Kolkata "$_fx/tz-kolkata"
+ln -s /usr/share/zoneinfo/Asia/Kolkata-not "$_fx/tz-near"
 _fxrun() { env -i PATH="$_fx/bin:/usr/bin:/bin" HOME="$1" sh -c \
-    '. fs/usr/local/lib/kdos/session-common.sh && kdos_session_fcitx5_profile "$1"' sh "$2"; }
+    '. fs/usr/local/lib/kdos/session-common.sh && kdos_session_fcitx5_profile "$1" "$2" "$3"' \
+    sh "$2" "${3:-$_fx/addon-none}" "${4:-$_fx/tz-berlin}"; }
+_fxitems() { grep -e '^Name=' -e '^\[' "$1/.config/fcitx5/profile" 2>/dev/null | tr '\n' ' '; }
+_fx4="[Groups/0] Name=Default [Groups/0/Items/0] Name=keyboard-de-nodeadkeys [Groups/0/Items/1] Name=pinyin [Groups/0/Items/2] Name=anthy [Groups/0/Items/3] Name=hangul [GroupOrder] "
+_fx6="[Groups/0] Name=Default [Groups/0/Items/0] Name=keyboard-de-nodeadkeys [Groups/0/Items/1] Name=pinyin [Groups/0/Items/2] Name=anthy [Groups/0/Items/3] Name=hangul [Groups/0/Items/4] Name=m17n_hi_inscript [Groups/0/Items/5] Name=m17n_ta_tamil99 [GroupOrder] "
 _fxfail=""
 _fxp="$_fx/h1/.config/fcitx5/profile"
 _fxrun "$_fx/h1" "$_fx/xkb.conf"
@@ -7667,8 +10023,21 @@ _fxrun "$_fx/h2" "$_fx/bad.conf"
 grep -qx 'Default Layout=us' "$_fx/h2/.config/fcitx5/profile" 2>/dev/null || _fxfail="$_fxfail bad-value-used"
 _fxrun "$_fx/h3" "$_fx/absent.conf"
 grep -qx 'DefaultIM=keyboard-us' "$_fx/h3/.config/fcitx5/profile" 2>/dev/null || _fxfail="$_fxfail no-fallback"
+_fxrun "$_fx/h4" "$_fx/xkb.conf" "$_fx/addon-m17n"
+[ "$(_fxitems "$_fx/h4")" = "$_fx4" ] || _fxfail="$_fxfail m17n-items-outside-india-$(_fxitems "$_fx/h4")"
+_fxrun "$_fx/h5" "$_fx/xkb.conf" "$_fx/addon-m17n" "$_fx/tz-kolkata"
+[ "$(_fxitems "$_fx/h5")" = "$_fx6" ] || _fxfail="$_fxfail no-m17n-items-in-kolkata-$(_fxitems "$_fx/h5")"
+_fxrun "$_fx/h6" "$_fx/in.conf" "$_fx/addon-m17n"
+grep -qx 'Default Layout=us' "$_fx/h6/.config/fcitx5/profile" 2>/dev/null \
+    && grep -qx 'Name=m17n_hi_inscript' "$_fx/h6/.config/fcitx5/profile" \
+    && grep -qx 'Name=m17n_ta_tamil99' "$_fx/h6/.config/fcitx5/profile" \
+    || _fxfail="$_fxfail no-m17n-items-for-the-second-layout-in"
+_fxrun "$_fx/h7" "$_fx/in.conf" "$_fx/addon-none" "$_fx/tz-kolkata"
+grep -q 'm17n' "$_fx/h7/.config/fcitx5/profile" 2>/dev/null && _fxfail="$_fxfail m17n-items-without-the-engine"
+_fxrun "$_fx/h8" "$_fx/xkb.conf" "$_fx/addon-m17n" "$_fx/tz-near"
+[ "$(_fxitems "$_fx/h8")" = "$_fx4" ] || _fxfail="$_fxfail m17n-items-for-another-zone"
 if [ -z "$_fxfail" ]; then
-    echo "  de/nodeadkeys gives Default Layout=de-nodeadkeys and its four items; an edited profile is kept; a bad or absent layout gives us"
+    echo "  de/nodeadkeys gives Default Layout=de-nodeadkeys and its four items; fcitx5-m17n adds Hindi and Tamil only for an in layout or Asia/Kolkata; an edited profile is kept; a bad or absent layout gives us"
 else
     echo "  THE FCITX5 PROFILE IS WRONG:$_fxfail"
     cat "$_fxp" 2>/dev/null
@@ -7792,6 +10161,39 @@ else
 fi
 
 #
+# HOW A CATALOGUE ROW INSTALLS, IN DISCOVER'S WORDS. `kdos-appbox catalogue`
+# ends each row with `box` or `proprietary` (an `about` licence of
+# LicenseRef-proprietary), and `kdos app` labels it as Discover does; a row a
+# kdos-appbox of seven fields prints is a plain box row.
+#
+echo "==> kdos app labels a row by how it installs"
+_am=$(mktemp -d)
+mkdir -p "$_am/bin"
+ln -sf "$OUT/kdos-appbox" "$_am/bin/kdos-appbox"
+printf '#!/bin/sh\nexit 1\n' > "$_am/bin/podman"
+chmod +x "$_am/bin/podman"
+_amenv="PATH=$_am/bin:/usr/bin:/bin HOME=$_am KDOS_CATALOGUE=$PWD/testing/fixtures/catalogue/catalogue"
+env -i $_amenv "$OUT/kdos-appbox" catalogue > "$_am/cat" 2>/dev/null
+grep -q '^app\.two	.*	proprietary$' "$_am/cat" && grep -q '^app\.one	.*	box$' "$_am/cat" \
+    || { echo "  FAIL  kdos-appbox catalogue ends each row with box or proprietary"; cat "$_am/cat"; exit 1; }
+env -i $_amenv "$OUT/kdos" app info app.two > "$_am/two" 2>&1
+env -i $_amenv "$OUT/kdos" app info app.one > "$_am/one" 2>&1
+grep -qxF '  method      Box app · Proprietary' "$_am/two" && grep -qxF '  method      Box app' "$_am/one" \
+    || { echo "  FAIL  kdos app info names the method"; cat "$_am/two" "$_am/one"; exit 1; }
+env -i $_amenv "$OUT/kdos" app list --all > "$_am/list" 2>&1
+grep -q '^  app\.two  .*  Box app · Proprietary  The second application$' "$_am/list" \
+    && grep -q '^  app\.one  .*  Box app                The first application$' "$_am/list" \
+    || { echo "  FAIL  kdos app list has a method column, padded by characters"; cat "$_am/list"; exit 1; }
+# The link is removed first: a write through it would overwrite the binary.
+rm -f "$_am/bin/kdos-appbox"
+printf '#!/bin/sh\nprintf "app.old\\tOld\\tOffice\\t1\\tbase\\tavailable\\tSeven fields\\n"\n' > "$_am/bin/kdos-appbox"
+chmod +x "$_am/bin/kdos-appbox"
+env -i $_amenv "$OUT/kdos" app info app.old 2>&1 | grep -qxF '  method      Box app' \
+    || { echo "  FAIL  a seven-field row is a box row"; exit 1; }
+rm -rf "$_am"
+echo "  ok    kdos-appbox reports box or proprietary, and kdos app says Box app or Box app · Proprietary"
+
+#
 # A TERMINAL PROGRAM BECOMES AN APPLICATION, and the marker is what makes `rm`
 # safe. A slug is a person's word and the same word can name an entry the image
 # shipped, so without `X-KDOS-TUI` this verb would be a way to delete somebody
@@ -7865,6 +10267,74 @@ _ain gimp | grep -q 'kdos update install --dry-run gimp' \
 rm -rf "$_ai"
 echo "  absent rows up the chain are added and named; built ones and installed apps are not"
 
+#
+# KDOS SEARCH READS THREE PLACES AND NO NETWORK. A tree of four ports on two
+# shelves with a groups file, a database holding one of them, and a
+# kdos-appbox that prints two catalogue rows and one group: every word must
+# match, the exact name leads, a name match beats a description match, each
+# --flag keeps only its place, and a missing tree is said, not left empty.
+#
+echo "==> kdos search ranks the ports, and reads the groups and the catalogue, offline"
+_sr=$(mktemp -d)
+mkdir -p "$_sr/ports/core/graphics/gimp" "$_sr/ports/core/graphics/gimp-help" \
+    "$_sr/ports/core/libs/gegl" "$_sr/ports/core/libs/zlib" "$_sr/db" "$_sr/bin"
+_srp() { printf 'name        = %s\nversion     = %s\nrelease     = 1\ndescription = %s\n' "$2" "$3" "$4" \
+    > "$_sr/ports/core/$1/$2/kpkgbuild"; : > "$_sr/ports/core/$1/$2/build.sh"; }
+_srp graphics gimp 3.2.6 'GNU Image Manipulation Program'
+_srp graphics gimp-help 3.2.0 'The GIMP user manual'
+_srp libs gegl 0.4.72 'Graph-based image processing, the engine under GIMP'
+_srp libs zlib 1.3.1 'Compression library'
+printf 'group graphics Painting and photos\ngimp gegl\ngroup base Base system\nzlib\n' > "$_sr/ports/groups"
+printf '3.2.6 1\n' > "$_sr/db/gimp"
+printf '%s\n' '#!/bin/sh' '[ "$1" = catalogue ] || exit 2' \
+    "[ \"\$2\" = --groups ] && { printf 'creative\tImages, audio and video\tapp.krita\n'; exit 0; }" \
+    "printf 'app.krita\tKrita\tGraphics\t1\trt-qt\tavailable\tDigital painting, like GIMP\napp.zathura\tZathura\tOffice\t1\trt-gtk\tinstalled\tA document viewer\n'" \
+    > "$_sr/bin/kdos-appbox"
+chmod +x "$_sr/bin/kdos-appbox"
+_srk() { env KPKG_CONF=/nonexistent PORT_REPO="$_sr/ports/core" PKGDB_DIR="$_sr/db" \
+    PATH="$_sr/bin:/usr/bin:/bin" "$OUT/kdos" search "$@"; }
+_sro=$(_srk gimp 2>&1) && _src=0 || _src=$?
+[ "$_src" = 0 ] || { echo "  a match exited $_src: $_sro"; exit 1; }
+[ "$(printf '%s\n' "$_sro" | grep -A3 '^PORTS' | sed -n '2,4p' | awk '{print $1}' | tr '\n' ' ')" = "gimp gimp-help gegl " ] \
+    || { echo "  the ports are not ranked exact name, name, description:"; printf '%s\n' "$_sro"; exit 1; }
+printf '%s\n' "$_sro" | grep -q '^  gimp  *3\.2\.6  *installed ' \
+    || { echo "  an installed port is not marked installed:"; printf '%s\n' "$_sro"; exit 1; }
+printf '%s\n' "$_sro" | grep -q '^  gegl  *0\.4\.72  *available ' \
+    || { echo "  a port not installed is not marked available:"; printf '%s\n' "$_sro"; exit 1; }
+printf '%s\n' "$_sro" | grep -q '^  app\.krita ' \
+    || { echo "  a catalogue row matching by tagline is missing:"; printf '%s\n' "$_sro"; exit 1; }
+_sro=$(_srk image engine 2>&1)
+[ "$(printf '%s\n' "$_sro" | grep -c '^  ')" = 1 ] && printf '%s\n' "$_sro" | grep -q '^  gegl ' \
+    || { echo "  two words did not both have to match:"; printf '%s\n' "$_sro"; exit 1; }
+_sro=$(_srk --groups photos 2>&1)
+printf '%s\n' "$_sro" | grep -q '^  graphics  *Painting and photos (2 ports)$' && \
+    ! printf '%s\n' "$_sro" | grep -q '^PORTS\|^BOXED' \
+    || { echo "  --groups did not keep the groups of ports alone:"; printf '%s\n' "$_sro"; exit 1; }
+_sro=$(_srk --apps audio 2>&1)
+printf '%s\n' "$_sro" | grep -q '^GROUPS OF APPLICATIONS' && printf '%s\n' "$_sro" | grep -q '^  creative ' \
+    || { echo "  --apps did not search the catalogue's groups:"; printf '%s\n' "$_sro"; exit 1; }
+_src=0; _sro=$(_srk nosuchthing 2>&1) || _src=$?
+[ "$_src" = 1 ] && [ "$_sro" = "nothing matches 'nosuchthing'" ] \
+    || { echo "  no match exited $_src: $_sro"; exit 1; }
+_src=0; _srk --bogus x >/dev/null 2>&1 || _src=$?
+[ "$_src" = 2 ] || { echo "  an unknown option exited $_src"; exit 1; }
+_src=0; _srk >/dev/null 2>&1 || _src=$?
+[ "$_src" = 2 ] || { echo "  no word exited $_src"; exit 1; }
+_sro=$(env KPKG_CONF=/nonexistent PORT_REPO="$_sr/none" PKGDB_DIR="$_sr/db" PATH="$_sr/bin:/usr/bin:/bin" \
+    "$OUT/kdos" search --ports gimp 2>&1) || :
+printf '%s\n' "$_sro" | grep -q "no ports tree at $_sr/none" \
+    || { echo "  a missing tree was not said:"; printf '%s\n' "$_sro"; exit 1; }
+mv "$_sr/ports/groups" "$_sr/groups.off"
+_sro=$(_srk --groups photos 2>&1) || :
+printf '%s\n' "$_sro" | grep -q "no groups file at $_sr/ports/groups" \
+    || { echo "  a missing groups file was not said:"; printf '%s\n' "$_sro"; exit 1; }
+_srp libs zlib 1.3.1 'Compression library, takes -dash words'
+_src=0; _sro=$(_srk --ports -- -dash 2>&1) || _src=$?
+[ "$_src" = 0 ] && printf '%s\n' "$_sro" | grep -q -- 'takes -dash words' \
+    || { echo "  a word after -- was not searched for ($_src):"; printf '%s\n' "$_sro"; exit 1; }
+rm -rf "$_sr"
+echo "  exact name, then name, then description; every word; each place by its flag; a missing tree or groups file said; -- ends the options"
+
 # A four-column row (name, command, pack, launcher) is the pack's when its
 # pack column, cut at the launcher's tab, is the id, and it runs the way the
 # menu entry runs it; a command row of three runs its shim. The command
@@ -7874,11 +10344,11 @@ echo "==> kdos app launch runs a pack's launcher row, and a command row by its s
 _al=$(mktemp -d)
 mkdir -p "$_al/bin" "$_al/home/.local/bin" "$_al/home/.local/share/kdos"
 printf '%s\n' '#!/bin/sh' 'if [ "$1" = catalogue ]; then' \
-    "printf 'app.meld\tMeld\tDev\t1\t-\tinstalled\tm\napp.gmic\tG\tGfx\t1\t-\tinstalled\tg\napp.maxima\tMaxima\tSci\t1\t-\tinstalled\tx\napp.gsm\tG\tSys\t1\t-\tinstalled\ts\napp.wes\tW\tGame\t1\t-\tinstalled\tw\n'" \
+    "printf 'app.meld\tMeld\tDev\t1\t-\tinstalled\tm\napp.gmic\tG\tGfx\t1\t-\tinstalled\tg\napp.maxima\tMaxima\tSci\t1\t-\tinstalled\tx\napp.gsm\tG\tSys\t1\t-\tinstalled\ts\napp.wes\tW\tGame\t1\t-\tinstalled\tw\napp.sonicpi\tSonic Pi\tAV\t1\t-\tinstalled\tp\n'" \
     'exit 0; fi' 'printf "<%s>" "$@" > "$AL_LOG"' > "$_al/bin/kdos-appbox"
 printf '#!/bin/sh\nprintf "shim %%s\\n" "$0" > "$AL_LOG"\n' > "$_al/home/.local/bin/gmic"
 chmod +x "$_al/bin/kdos-appbox" "$_al/home/.local/bin/gmic"
-printf '# name\tcommand[\tpack[\tlauncher]]\nmeld\tmeld %%F\tapp.meld\tapp.meld\ngmic\tgmic\tapp.gmic\nmaxima\tmaxima\tapp.maxima\nwxmaxima\twxmaxima %%F\tapp.maxima\tapp.maxima.wxmaxima\ngsm\t"/usr/bin/gsm root" %%U\tapp.gsm\tapp.gsm\nwes\tsh -c "wes >/dev/null 2>&1"\tapp.wes\tapp.wes\n' \
+printf '# name\tcommand[\tpack[\tlauncher]]\nmeld\tmeld %%F\tapp.meld\tapp.meld\ngmic\tgmic\tapp.gmic\nmaxima\tmaxima\tapp.maxima\nwxmaxima\twxmaxima %%F\tapp.maxima\tapp.maxima.wxmaxima\ngsm\t"/usr/bin/gsm root" %%U\tapp.gsm\tapp.gsm\nwes\tsh -c "wes >/dev/null 2>&1"\tapp.wes\tapp.wes\npd-gui\tpd-gui %%F\tapp.sonicpi\tapp.sonicpi.pd-gui\nscide\tscide %%F\tapp.sonicpi\tapp.sonicpi.scide\nsonic-pi\tsonic-pi\tapp.sonicpi\tapp.sonicpi.sonic-pi\n' \
     > "$_al/home/.local/share/kdos/alien-apps"
 _alr() { : > "$_al/log"; env HOME="$_al/home" XDG_DATA_HOME= AL_LOG="$_al/log" PATH="$_al/bin:$PATH" \
     "$OUT/kdos" app launch "$1" > "$_al/out" 2>&1; cat "$_al/log"; }
@@ -7892,8 +10362,19 @@ _alr() { : > "$_al/log"; env HOME="$_al/home" XDG_DATA_HOME= AL_LOG="$_al/log" P
     || { echo "  a quoted command word did not reach the box as one argument: $(cat "$_al/log" "$_al/out")"; exit 1; }
 [ "$(_alr app.wes)" = "<-b><app.wes><-l><app.wes><run><sh><-c><wes >/dev/null 2>&1>" ] \
     || { echo "  a sh -c command was not split as an Exec: $(cat "$_al/log" "$_al/out")"; exit 1; }
+[ "$(_alr app.sonicpi)" = "<-b><app.sonicpi><-l><app.sonicpi.sonic-pi><run><sonic-pi>" ] \
+    || { echo "  the launcher named like the id less its dashes did not go first: $(cat "$_al/log" "$_al/out")"; exit 1; }
+# A Debian lane box is in no catalogue row: its own entry is its launch, and
+# one with no entry is not installed.
+mkdir -p "$_al/home/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Calculator\nExec=kdos-appbox -b deb.gnome-calculator -l deb.gnome-calculator run gnome-calculator\n' \
+    > "$_al/home/.local/share/applications/deb.gnome-calculator.desktop"
+[ "$(_alr deb.gnome-calculator)" = "<-b><deb.gnome-calculator><-l><deb.gnome-calculator><run><gnome-calculator>" ] \
+    || { echo "  a Debian lane box did not run as its own entry: $(cat "$_al/log" "$_al/out")"; exit 1; }
+[ -z "$(_alr deb.nosuch)" ] && grep -q 'deb.nosuch is not installed' "$_al/out" \
+    || { echo "  a Debian lane box with no entry was not refused as not installed: $(cat "$_al/log" "$_al/out")"; exit 1; }
 rm -rf "$_al"
-echo "  the pack column is cut at the launcher's tab; a launcher row wins over a command row; the command splits as an Exec"
+echo "  the pack column is cut at the launcher's tab; a launcher row wins over a command row; the command splits as an Exec; sonic-pi is app.sonicpi's own; a deb. box runs its own entry"
 
 #
 # A REMINDER IS DELIVERED ONCE, and that is the whole of what can go quietly
@@ -7907,6 +10388,13 @@ echo "  the pack column is cut at the launcher's tab; a launcher row wins over a
 # split into words with no quoting and a sentence cannot survive it; and a
 # reminder with nowhere to appear is NOT spent, or a machine that happened to
 # have no session at the wrong minute eats it.
+#
+# NOTHING HERE RACES THE CLOCK. A toast (kb_notify) and an arming (the snooze)
+# are written by a detached grandchild after the command returns, so a check
+# for one waits for it, polled, up to a minute (_rwait); and a file is emptied
+# only once every write expected into it has landed, so a late one is never
+# taken for the next command's. The due time is checked against every second
+# between the two readings of the clock around the command.
 #
 echo "==> a reminder is written as a timer row and delivered exactly once"
 _rw=$(mktemp -d)
@@ -7922,12 +10410,21 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$REMIND_TOAST"\n' \
 chmod +x "$_rw/bin/snooze" "$_rw/bin/gdbus"
 : > "$_rw/armed"
 : > "$_rw/toast"
+_rwait() {  # <file> <grep pattern> [<count>]: the pattern on <count> lines, default 1
+    _rd=$(( $(date +%s) + 60 ))
+    while :; do
+        _rn=$(grep -c -- "$2" "$1" 2>/dev/null) || true
+        [ "${_rn:-0}" -ge "${3:-1}" ] && return 0
+        [ "$(date +%s)" -lt "$_rd" ] || return 1
+        sleep 0.05
+    done
+}
 _rt="$_rw/home/.config/kdos/timers.d"
 _renv="HOME=$_rw/home XDG_CONFIG_HOME=$_rw/home/.config REMIND_ARMED=$_rw/armed REMIND_TOAST=$_rw/toast PATH=$_rw/bin:$PATH"
 # shellcheck disable=SC2086
-_rs0=$(date +%S)
+_rq0=$(date +%s)
 env $_renv "$OUT/kdos" remind in 90m tea and biscuits > "$_rw/set.out" 2>&1
-_rs1=$(date +%S)
+_rq1=$(date +%s)
 grep -q 'tea and biscuits at ' "$_rw/set.out" \
     || { echo "  setting a reminder said: $(cat "$_rw/set.out")"; exit 1; }
 _rf=$(ls "$_rt" 2>/dev/null | head -1)
@@ -7943,24 +10440,34 @@ grep -q -- '-t .*\.timer' "$_rt/$_rf" \
     || { echo "  no -t timefile, so a missed slot would never fire"; exit 1; }
 grep -q -- '-- kdos remind fire ' "$_rt/$_rf" \
     || { echo "  the row does not run the once-only deliverer"; exit 1; }
-# `in` IS THAT LONG FROM NOW TO THE SECOND: ninety minutes on, the clock's
-# seconds are what they were when it was set, never the minute's start.
-grep -qE -- "-S (${_rs0#0}|${_rs1#0}) " "$_rt/$_rf" \
-    || { echo "  'in 90m' is not 90 minutes to the second (set at :$_rs0)"; cat "$_rt/$_rf"; exit 1; }
+# `in` IS THAT LONG FROM NOW TO THE SECOND: the row's month, day, hour, minute
+# and second are those ninety minutes after a moment the command ran in,
+# never the minute's start.
+_rok=
+_rq=$_rq0
+while [ "$_rq" -le "$_rq1" ]; do
+    grep -qF -- "$(python3 -c 'import sys, time
+t = time.localtime(int(sys.argv[1]))
+print("-m %d -d %d -H %d -M %d -S %d -s " % (t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec))' \
+        $((_rq + 5400)))" "$_rt/$_rf" && _rok=1
+    _rq=$((_rq + 1))
+done
+[ -n "$_rok" ] \
+    || { echo "  'in 90m' is not 90 minutes to the second (set between $_rq0 and $_rq1)"; cat "$_rt/$_rf"; exit 1; }
 # AND IT WAS ARMED NOW, not left for the next login.
-grep -q 'remind fire' "$_rw/armed" \
+_rwait "$_rw/armed" 'remind fire' \
     || { echo "  nothing was armed, so it would wait for a re-login"; exit 1; }
 # `ls` NAMES THE TIME IT FIRES, the one `set` printed, not the time it was set.
 _rdue=$(sed -n 's/^tea and biscuits at //p' "$_rw/set.out")
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-grep -qF "due $_rdue  tea and biscuits" "$_rw/toast" \
+_rwait "$_rw/toast" "due $_rdue  tea and biscuits" \
     || { echo "  ls does not list the due time $_rdue:"; cat "$_rw/toast"; exit 1; }
 : > "$_rw/toast"
 printf '# odd\nremind-x no pattern here\n' > "$_rt/remind-000000000000.timer"
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-grep -q '000000000000  set .*  odd' "$_rw/toast" \
+_rwait "$_rw/toast" '000000000000  set .*  odd' \
     || { echo "  a row with no pattern is not listed by its set time:"; cat "$_rw/toast"; exit 1; }
 rm -f "$_rt/remind-000000000000.timer"
 # `ls` IS SOONEST FIRST, whatever order the directory gives, and a row with
@@ -7976,24 +10483,31 @@ printf '# odd\nremind-x no pattern here\n' > "$_rt/remind-000000000000.timer"
 : > "$_rw/toast"
 # shellcheck disable=SC2086
 env $_renv "$OUT/kdos" remind ls >/dev/null 2>&1
-for _i in $(seq 50); do grep -q Reminders "$_rw/toast" && break; sleep 0.1; done
+_rwait "$_rw/toast" 'zz-third.* 5000$' || true
 _rord=$(grep -oE 'zz-first|zz-second|zz-third|tea and biscuits|  odd' "$_rw/toast" | tr '\n' ,)
 [ "$_rord" = "zz-first,tea and biscuits,zz-second,zz-third," ] \
     || { echo "  ls is not soonest first (the toast shows four): $_rord"; cat "$_rw/toast"; exit 1; }
 for _f in "$_rt"/remind-*.timer; do grep -qE '^# (zz-|odd)' "$_f" && rm -f "$_f"; done
+# The three zz armings land before the record is emptied: tea's and theirs.
+_rwait "$_rw/armed" 'remind fire' 4 \
+    || { echo "  the three reminders set without a runner were not each armed:"; cat "$_rw/armed"; exit 1; }
 : > "$_rw/armed"
 : > "$_rw/toast"
 # WITH THIS USER'S TIMER RUNNER ALIVE, the runner is told with SIGUSR1 and no
 # snooze of the command's own is started; SIGHUP would restart every job.
+# The runner says it is ready once its traps are set, and only then is it
+# signalled: a SIGUSR1 before the trap would end it unheard.
 mkdir -p "$_rw/run/kdos"
 sh -c 'trap "echo usr1 >> \"$1\"; exit 0" USR1; trap "echo hup >> \"$1\"" HUP
-       while :; do sleep 0.1; done' runner "$_rw/runner.got" &
+       echo ready > "$2"
+       while :; do sleep 0.1; done' runner "$_rw/runner.got" "$_rw/runner.ready" &
 _rpid=$!
 echo "$_rpid" > "$_rw/run/kdos/user-timers.pid"
+_rwait "$_rw/runner.ready" ready || { echo "  the stand-in runner never started"; exit 1; }
 : > "$_rw/armed"
 # shellcheck disable=SC2086
 env $_renv XDG_RUNTIME_DIR="$_rw/run" "$OUT/kdos" remind in 2h kettle >/dev/null 2>&1
-for _i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$_rw/runner.got" ] && break; sleep 0.2; done
+_rwait "$_rw/runner.got" . || true
 kill "$_rpid" 2>/dev/null || true; wait "$_rpid" 2>/dev/null || true
 [ "$(cat "$_rw/runner.got" 2>/dev/null)" = usr1 ] \
     || { echo "  the runner was not sent SIGUSR1 alone: $(cat "$_rw/runner.got" 2>/dev/null)"; exit 1; }
@@ -8015,7 +10529,7 @@ _rid=$(printf '%s' "$_rf" | sed 's/^remind-//; s/\.timer$//')
 # shellcheck disable=SC2086
 env $_renv DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-kdos-bus \
     "$OUT/kdos" remind fire "$_rid" >/dev/null 2>&1
-grep -q 'tea and biscuits' "$_rw/toast" \
+_rwait "$_rw/toast" 'tea and biscuits.* 5000$' \
     || { echo "  the reminder was not raised"; cat "$_rw/toast"; exit 1; }
 grep -qF "{'x-kde-appname': <'kdos'>}" "$_rw/toast" \
     || { echo "  the reminder names no notifyrc, so Plasma keeps it out of the history"; exit 1; }
@@ -8045,9 +10559,9 @@ echo "  the text is the comment, the row carries -t, and it fires once"
 #
 # THE CODE WORD OUT OF WHAT croc PRINTS, which is the one thing in `kdos share`
 # that can go quietly wrong: croc writes the block to STDERR beside its own
-# progress, so a parser that took the wrong line would hand somebody a URL to a
-# relay this image cannot reach and a QR of it. Both programs are stubbed —
-# what is under test is this program's half.
+# progress, so a parser that took the wrong line would draw a QR of, and
+# notify, a command the receiving machine refuses. Every program it calls is
+# stubbed — what is under test is this program's half.
 #
 echo "==> kdos-share reads the code out of what croc prints"
 ln -sf kdos-tools "$OUT/kdos-share"
@@ -8059,16 +10573,16 @@ cat > "$OUT/sharebin/croc" <<'CROCEOF'
 # an error and blocks — which is the failure this line refuses on its behalf.
 [ "$1" = "--ignore-stdin" ] || { echo "argv: $*" >&2; exit 2; }
 [ "$2" = "send" ] || { echo "argv: $*" >&2; exit 2; }
-# THE TWO LINES CARRY DIFFERENT WORDS ON PURPOSE. The real croc puts the same
-# code in both, which makes them indistinguishable to a test — and the line
-# that must be read is the one a person types, because the other names a public
-# relay this image's `--local` croc cannot reach.
+# The block as the croc port prints it for a `--local` send in a session with a
+# clipboard: the notice after the command, and the Windows form under it. THE
+# TWO LINES CARRY DIFFERENT WORDS ON PURPOSE. The real croc puts the same code
+# in both, which makes them indistinguishable to a test — and the line that
+# must be read is the one a Linux or macOS receiver accepts.
 cat >&2 <<'CROCOUT'
 On the other computer, run:
-  croc test-code-here
-
-Or open:
-  https://getcroc.com/?code=relay-url-not-this
+  CROC_SECRET=test-code-here croc --local (code copied to clipboard)
+On Windows:
+  croc --local windows-line-not-this
 CROCOUT
 printf 'Sending 0 files\rSending %s\n' "$3" >&2
 CROCEOF
@@ -8080,9 +10594,18 @@ cat > "$OUT/sharebin/qrencode" <<'QRENCEOF'
 cat > "$SHARE_QR_SEEN"
 echo '##'
 QRENCEOF
-chmod +x "$OUT/sharebin/croc" "$OUT/sharebin/qrencode"
+cat > "$OUT/sharebin/gdbus" <<'GDBUSEOF'
+#!/bin/sh
+# The notification's arguments, one to a line, written whole before the rename
+# so the test never reads half of them.
+printf '%s\n' "$@" > "$SHARE_NOTE_SEEN.part"
+mv "$SHARE_NOTE_SEEN.part" "$SHARE_NOTE_SEEN"
+GDBUSEOF
+chmod +x "$OUT/sharebin/croc" "$OUT/sharebin/qrencode" "$OUT/sharebin/gdbus"
 echo hi > "$OUT/sharefile.txt"
-SHARE_QR_SEEN="$OUT/qr-payload" PATH="$OUT/sharebin:$PATH" \
+rm -f "$OUT/share-note"
+SHARE_QR_SEEN="$OUT/qr-payload" SHARE_NOTE_SEEN="$OUT/share-note" \
+    PATH="$OUT/sharebin:$PATH" \
     "$OUT/kdos-share" --here "$OUT/sharefile.txt" \
     > "$OUT/share.out" 2> "$OUT/share.err" < /dev/null
 grep -q "On the other computer" "$OUT/share.err" \
@@ -8091,20 +10614,33 @@ grep -q "sharefile.txt" "$OUT/share.err" \
     || { echo "  the file never reached croc's argv"; exit 1; }
 [ -s "$OUT/share.out" ] \
     && { echo "  something was written to stdout, which croc leaves empty"; exit 1; }
-[ "$(cat "$OUT/qr-payload")" = "test-code-here" ] \
-    || { echo "  the QR was drawn for '$(cat "$OUT/qr-payload")'"; exit 1; }
-echo "  the code word, not the relay URL, and it reaches qrencode on stdin"
+[ "$(cat "$OUT/qr-payload" 2>/dev/null)" = "test-code-here" ] \
+    || { echo "  the QR was drawn for '$(cat "$OUT/qr-payload" 2>/dev/null)'"; exit 1; }
+# The notification is sent from a detached child, so it may land after the
+# program has exited.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -e "$OUT/share-note" ] && break
+    sleep 0.2
+done
+grep -qx "on the other machine: CROC_SECRET=test-code-here croc --local" \
+    "$OUT/share-note" 2>/dev/null \
+    || { echo "  the notification does not carry the receive command:"; \
+         cat "$OUT/share-note" 2>/dev/null; exit 1; }
+echo "  the CROC_SECRET line, past croc's clipboard notice, reaches the QR and the notification"
 
 # And the guard on the flag order, which is the failure with no output at all:
 # a stub that sees the wrong argv exits 2 and prints no code, so nothing is
-# parsed and nothing is drawn.
+# parsed and nothing is drawn. The bare `croc <code>` form is no code either:
+# croc refuses a code on a Linux command line, so it is no command to hand on.
 rm -f "$OUT/qr-payload"
 cat > "$OUT/sharebin/croc" <<'CROCBAD'
 #!/bin/sh
 echo "argv: $*" >&2
+printf 'On Windows:\n  croc not-this-either\n' >&2
 CROCBAD
 chmod +x "$OUT/sharebin/croc"
-SHARE_QR_SEEN="$OUT/qr-payload" PATH="$OUT/sharebin:$PATH" \
+SHARE_QR_SEEN="$OUT/qr-payload" SHARE_NOTE_SEEN="$OUT/share-note2" \
+    PATH="$OUT/sharebin:$PATH" \
     "$OUT/kdos-share" --here "$OUT/sharefile.txt" >/dev/null 2>&1 </dev/null
 [ -e "$OUT/qr-payload" ] \
     && { echo "  a QR was drawn for output carrying no code"; exit 1; }
@@ -8172,6 +10708,53 @@ fi
 echo "  a win over noise is kept; a win under it, and a regression, are not"
 
 echo
+echo "==> kdos march run fetches a source this machine lacks, and says when it cannot"
+# An installed machine has /ports and no sources: run must take the port's
+# source the way `kpkg fetch` does before it builds anything. The archive is a
+# directory read through KDOS_SOURCES_BASE and upstream is 127.0.0.1:9, so no
+# case touches the network. The fake port's bench line runs a script it
+# installs, which makes both builds and both benchmarks real and quick.
+if command -v curl >/dev/null 2>&1 && "$OUT/kdos" march probe | grep -q 'highest usable: x86-64-v'; then
+    ln -sf kdos-kpkg "$OUT/kpkg"
+    ln -sf kdos-kpkg "$OUT/kpkgbuild"
+    MR="$OUT/marchrun"
+    rm -rf "$MR"
+    mkdir -p "$MR/tree/core/misc/mz" "$MR/arch/sources-1" "$MR/src" "$MR/work" "$MR/tmp" "$MR/s/mz-1.0"
+    printf 'mz\n' > "$MR/s/mz-1.0/README"
+    tar -C "$MR/s" -czf "$MR/arch/sources-1/misc--mz-1.0.tar.gz" mz-1.0
+    _mzh=$(sha256sum "$MR/arch/sources-1/misc--mz-1.0.tar.gz" | cut -d' ' -f1)
+    printf '# kdos-sources-index 2\n%s sources-1 misc--mz-1.0.tar.gz mz/mz-1.0.tar.gz\n' \
+        "$_mzh" > "$MR/tree/sources.idx"
+    printf 'name = mz\nversion = 1.0\nrelease = 1\nsource = http://127.0.0.1:9/mz-$version.tar.gz\nsha256 = %s  mz-1.0.tar.gz\ndescription = march fixture\nbench = mzb\n' \
+        "$_mzh" > "$MR/tree/core/misc/mz/kpkgbuild"
+    printf 'mkdir -p "$PKG/usr/bin"\nprintf "#!/bin/sh\\nexit 0\\n" > "$PKG/usr/bin/mzb"\nchmod 755 "$PKG/usr/bin/mzb"\n' \
+        > "$MR/tree/core/misc/mz/build.sh"
+    march_run() {
+        env PATH="$OUT:$PATH" PORT_REPO="$MR/tree/core" KPKG_CONF=/nonexistent \
+            SOURCE_DIR="$MR/src" WORK_DIR="$MR/work" PKGDB_DIR=/dev/null TMPDIR="$MR/tmp" \
+            KDOS_MARCH_LEDGER="$MR/ledger" KDOS_MARCH_RUNS=3 SOURCE_DATE_EPOCH=1735689600 \
+            "$@" "$OUT/kdos" march run mz > "$MR/out" 2>&1
+    }
+    rc=0; march_run KDOS_SOURCES_BASE= || rc=$?
+    test "$rc" = 1 && grep -q 'no copy could be reached' "$MR/out" \
+        && ! grep -q 'building twice' "$MR/out" && test ! -e "$MR/ledger" \
+        || { echo "  an offline run with no source (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    rc=0; march_run KDOS_SOURCES_BASE="$MR/arch" || rc=$?
+    test "$rc" = 0 && test "$(sha256sum "$MR/src/mz-1.0.tar.gz" 2>/dev/null | cut -d' ' -f1)" = "$_mzh" \
+        && grep -q '^mz .* -> \(kept\|reverted\)$' "$MR/out" && grep -q '^mz ' "$MR/ledger" \
+        || { echo "  a run whose source the archive holds (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    rm -f "$MR/src/mz-1.0.tar.gz" "$MR/ledger"
+    printf 'other bytes\n' > "$MR/arch/sources-1/misc--mz-1.0.tar.gz"
+    rc=0; march_run KDOS_SOURCES_BASE="$MR/arch" || rc=$?
+    test "$rc" = 1 && grep -q 'could not be had' "$MR/out" && test ! -e "$MR/src/mz-1.0.tar.gz" \
+        && ! grep -q 'building twice' "$MR/out" \
+        || { echo "  a run whose archive copy is wrong (exit $rc) printed:"; cat "$MR/out"; exit 1; }
+    echo "  the source is fetched by its hash before the builds; offline and a wrong copy are refused before any build"
+else
+    echo "  skipped — no curl, or a baseline x86-64 CPU"
+fi
+
+echo
 echo "==> kdos rebuild refuses what it cannot finish"
 # N13's value is in the checks, not the running: a rebuild started in RAM fills
 # memory and dies hours in with the machine unusable. Every refusal is tested
@@ -8184,7 +10767,6 @@ ln -sf kdos-tools "$OUT/kdos"
 # run takes its own directory there, so two runs from one checkout do not
 # share it, and the EXIT trap removes it on a failure as well as at the end.
 RBW=$(mktemp -d "$PWD/.selftest-rebuild.XXXXXX")
-trap 'rm -rf "$OUT" "$SOCKD" "$RBW"' EXIT
 rb() { env KDOS_SOURCES="$1" "$OUT/kdos" rebuild "${@:2}"; }
 # Each refusal is matched on its own words: the free-space check comes after
 # the tree checks, so a host short of space refuses everything, and a bare
@@ -8206,7 +10788,11 @@ rb "$RBT" --dry-run "$RBW" 2>&1 | grep -q "no KDOS tree found" \
 if [ -d /dev/shm ]; then
     rb "$PWD" --dry-run /dev/shm/kdos-rebuild-check 2>&1 | grep -q "is in RAM" \
         || { echo "  a work directory in RAM was accepted"; exit 1; }
-    rm -rf /dev/shm/kdos-rebuild-check
+    # A dry run measures where the work directory would be made, and makes
+    # nothing: it runs as any user, who may not be able to create it.
+    [ ! -e /dev/shm/kdos-rebuild-check ] \
+        || { rm -rf /dev/shm/kdos-rebuild-check
+             echo "  a dry run created its work directory"; exit 1; }
 fi
 # The accepting cases need the space a rebuild needs where $RBW is. A host
 # short of it gets rebuild.c's own refusal, which skips them and nothing else;
@@ -8244,6 +10830,13 @@ rbo=$(env LD_PRELOAD="$OUT/rbfull.so" ASAN_OPTIONS=verify_asan_link_order=0 \
 if rbo=$(rb "$PWD" --dry-run "$RBW" 2>&1); then
     printf '%s\n' "$rbo" | grep -q "nothing was copied" \
         || { echo "  --dry-run did not say it did nothing"; exit 1; }
+    rb "$PWD" --dry-run "$RBW/absent/work" >/dev/null 2>&1 \
+        || { echo "  --dry-run refused a work directory that is not made yet"; exit 1; }
+    [ ! -e "$RBW/absent" ] \
+        || { echo "  --dry-run created its work directory"; exit 1; }
+    : > "$RBW/file"
+    rb "$PWD" --dry-run "$RBW/file/work" 2>&1 | grep -q "cannot create" \
+        || { echo "  --dry-run accepted a work directory under a file"; exit 1; }
     mkdir -p "$RBT/fs/etc"
     rbo=$(rb "$RBT" --dry-run "$RBW" 2>&1) \
         || { echo "  a tree with every part was not recognised:"
@@ -8259,7 +10852,7 @@ else
     exit 1
 fi
 rm -rf "$RBW"
-trap 'rm -rf "$OUT" "$SOCKD"' EXIT
+RBW=
 
 echo
 echo "==> doctor can tell whether the initrd carries this CPU's microcode"
@@ -8364,7 +10957,8 @@ static const char *map(const char *p, char *buf)
 {
 	const char *r = getenv("PV_ROOT");
 	if (r && p && (!strncmp(p, "/sys/", 5) || !strcmp(p, "/sys") ||
-		       !strcmp(p, "/proc/mounts"))) {
+		       !strcmp(p, "/proc/mounts") ||
+		       !strncmp(p, "/run/udev/", 10))) {
 		snprintf(buf, PATH_MAX, "%s%s", r, p);
 		return buf;
 	}
@@ -8373,7 +10967,8 @@ static const char *map(const char *p, char *buf)
 static dev_t node(const char *p)
 {
 	return !p ? 0 : !strcmp(p, "/dev/sda") ? makedev(8, 0)
-		: !strcmp(p, "/dev/sda2") ? makedev(253, 0) : 0;
+		: !strcmp(p, "/dev/sda2") ? makedev(253, 0)
+		: !strcmp(p, "/dev/sda4") ? makedev(8, 4) : 0;
 }
 #define NEXT(name) ((__typeof__(&name))dlsym(RTLD_NEXT, #name))
 int open(const char *p, int fl, ...)
@@ -8446,6 +11041,59 @@ for _d in "" /dev/sda2 /dev/sda; do
         || { echo "  create ${_d:-on the medium} was not refused as Ventoy:"; printf '%s\n' "$_pvo"; exit 1; }
 done
 echo "  status, --json and create name the medium and its stick Ventoy"
+
+echo
+echo "==> kdos persist names an unmounted store's type for a caller blkid cannot serve"
+# A clean-session boot leaves the store unmounted, and a session's user may
+# not open it, so blkid prints nothing for its type: udev's record of the
+# node (8:4 through the shim) is what names it.
+PT="$OUT/ptype"
+rm -rf "$PT"; mkdir -p "$PT/bin" "$PT/root/proc" "$PT/root/run/udev/data" \
+    "$PT/root/sys/devices/usb1/block/sda/sda4" "$PT/root/sys/class/block"
+echo 4 > "$PT/root/sys/devices/usb1/block/sda/sda4/partition"
+echo 12582912 > "$PT/root/sys/devices/usb1/block/sda/sda4/size"
+ln -s ../../devices/usb1/block/sda/sda4 "$PT/root/sys/class/block/sda4"
+printf '/dev/sda /mnt/iso iso9660 ro 0 0\n' > "$PT/root/proc/mounts"
+printf 'S:disk/by-label/KDOS_PERSIST\nE:ID_FS_LABEL=KDOS_PERSIST\nE:ID_FS_TYPE=ext4\nE:ID_FS_USAGE=filesystem\n' \
+    > "$PT/root/run/udev/data/b8:4"
+cat > "$PT/bin/blkid" <<'BLKIDEOF'
+#!/bin/sh
+case "$1 $2" in
+"-L KDOS_PERSIST"|"-t LABEL=KDOS_PERSIST") echo /dev/sda4 ;;
+*) exit 2 ;;
+esac
+BLKIDEOF
+chmod +x "$PT/bin/blkid"
+pt() { env LD_PRELOAD="$PV/shim.so" ASAN_OPTIONS=verify_asan_link_order=0 \
+       PV_ROOT="$PT/root" PATH="$PT/bin" "$OUT/kdos" persist "$@" 2>&1; }
+_pto=$(pt) || { echo "  status failed:"; printf '%s\n' "$_pto"; exit 1; }
+printf '%s\n' "$_pto" | grep -qx 'store    /dev/sda4  (6.0G, ext4)' \
+    || { echo "  status did not name the store's type from udev:"; printf '%s\n' "$_pto"; exit 1; }
+pt --json | grep -qF '"store": "present", "device": "/dev/sda4", "type": "ext4"' \
+    || { echo "  --json did not name the store's type from udev:"; pt --json; exit 1; }
+printf 'E:ID_FS_TYPE=ntfs\n' > "$PT/root/run/udev/data/b8:4"
+pt | grep -qx 'state    refused: ntfs cannot hold an overlay upper' \
+    || { echo "  an ntfs store udev names was not refused:"; pt; exit 1; }
+rm "$PT/root/run/udev/data/b8:4"
+pt | grep -qx 'store    /dev/sda4  (6.0G, unknown type)' \
+    || { echo "  a store with no udev record is not of unknown type:"; pt; exit 1; }
+# A loop over the store that was just detached still holds udev's by-label
+# link until udev handles the detach: blkid names that loop, which has
+# nothing behind it, and only once udev has settled names the store again.
+cat > "$PT/bin/blkid" <<BLKIDEOF
+#!/bin/sh
+case "\$1 \$2" in
+"-L KDOS_PERSIST") [ -e "$PT/settled" ] && echo /dev/sda4 || echo /dev/loop1 ;;
+"-t LABEL=KDOS_PERSIST") echo /dev/sda4 ;;
+*) exit 2 ;;
+esac
+BLKIDEOF
+printf '#!/bin/sh\n[ "$1" = settle ] && : > "%s/settled"\n' "$PT" > "$PT/bin/udevadm"
+chmod +x "$PT/bin/blkid" "$PT/bin/udevadm"
+pt | grep -qx 'store    /dev/sda4  (6.0G, unknown type)' \
+    || { echo "  a detached loop blkid still named was taken for the store:"; pt; exit 1; }
+rm -rf "$PT"
+echo "  status and --json read the type udev recorded; ntfs is refused; no record is unknown; a detached loop is asked about again after udev settles"
 
 echo
 echo "==> a bad update led by the menu boots three times and rolls itself back"
@@ -8599,6 +11247,21 @@ test "$(cat "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = kernel-b \
     || { echo "  deploy took the image's initramfs over the kernel's own"; exit 1; }
 esb status | grep -q "kernel   b  7.2.7 from EFI/kdos/b" \
     || { echo "  status does not show slot b's own kernel"; exit 1; }
+# A deploy of what the slot already holds writes neither file again — the
+# ESP is FAT and the pair is tens of megabytes — and says so; a changed
+# initramfs is still written.
+_ki=$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz") _ii=$(stat -c %i "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")
+_out=$(esb deploy "$ES/rb" b) || { echo "  a second deploy failed"; exit 1; }
+case $_out in "slot b already boots 7.2.7 from EFI/kdos/b") ;; *) echo "  a deploy that changed nothing said: $_out"; exit 1 ;; esac
+test "$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz")" = "$_ki" && test "$(stat -c %i "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = "$_ii" \
+    || { echo "  a deploy that changed nothing rewrote the kernel or the initramfs"; exit 1; }
+echo kernel-b2 > "$ES/rb/boot/initramfs-kdos.cpio.gz"
+_out=$(esb deploy "$ES/rb" b) || { echo "  a deploy of a new initramfs failed"; exit 1; }
+test "$_out" = "slot b boots 7.2.7 from EFI/kdos/b" && test "$(cat "$ES/esp/EFI/kdos/b/initramfs.cpio.gz")" = kernel-b2 \
+    && test "$(stat -c %i "$ES/esp/EFI/kdos/b/vmlinuz")" = "$_ki" \
+    || { echo "  a new initramfs was not written alone: $_out"; exit 1; }
+echo kernel-b > "$ES/rb/boot/initramfs-kdos.cpio.gz"
+esb deploy "$ES/rb" b >/dev/null || { echo "  deploy back failed"; exit 1; }
 # Slot A still has no directory: its entries stay on the flat pair, and the
 # pair stays on the ESP.
 grep -A3 '^/KDOS$' "$ES/esp/limine.conf" | grep -q 'path: boot():/EFI/kdos/vmlinuz' \
@@ -8671,12 +11334,37 @@ esb deploy "$ES/ra" a >/dev/null
 test "$(grep -c 'kdos.splash=phosphor' "$ES/esp/limine.conf")" = \
      "$(grep -c '^    cmdline: kdos_slot=' "$ES/esp/limine.conf")" \
     || { echo "  a regenerated menu dropped kdos.splash="; exit 1; }
+# Snow replaces the CRT's word, one word a line, never beside it.
+KDOS_LIMINE_CONF="$ES/esp/limine.conf" esb splash snow >/dev/null \
+    || { echo "  splash snow failed"; exit 1; }
+test "$(grep -c '^    cmdline: kdos_slot=.* kdos.splash=snow$' "$ES/esp/limine.conf")" = \
+     "$(grep -c '^    cmdline: kdos_slot=' "$ES/esp/limine.conf")" \
+    && ! grep -q 'kdos.splash=phosphor' "$ES/esp/limine.conf" \
+    || { echo "  snow did not replace phosphor on every entry of ours"; cat "$ES/esp/limine.conf"; exit 1; }
+rc=0; KDOS_LIMINE_CONF="$ES/esp/limine.conf" esb splash sleet >/dev/null 2>&1 || rc=$?
+test "$rc" = 2 || { echo "  a motion that does not exist was not refused with 2 (exit $rc)"; exit 1; }
 KDOS_LIMINE_CONF="$ES/esp/limine.conf" esb splash modern >/dev/null
 grep -q 'kdos.splash' "$ES/esp/limine.conf" && { echo "  modern left kdos.splash= behind"; exit 1; }
 cmp -s "$ES/settled.conf" "$ES/esp/limine.conf" \
-    || { echo "  phosphor then modern did not give the menu back byte for byte"; exit 1; }
+    || { echo "  phosphor, snow then modern did not give the menu back byte for byte"; exit 1; }
 rc=0; KDOS_LIMINE_CONF="$ES/none.conf" esb splash phosphor >/dev/null 2>&1 || rc=$?
 test "$rc" = 1 || { echo "  a missing menu was not refused with 1 (exit $rc)"; exit 1; }
+# The accent the same way: kdos-powerd answers `(boot menu unchanged)` only
+# for a failed exit, and the consoles are retinted before the menu is looked
+# for, so the live medium's still change.
+rc=0; KDOS_LIMINE_CONF="$ES/none.conf" KDOS_VTRGB="$ES/vtrgb" esb theme amber \
+    >"$ES/theme.out" 2>"$ES/theme.err" || rc=$?
+test "$rc" = 1 && grep -q 'boot menu unchanged' "$ES/theme.err" && test -s "$ES/vtrgb" \
+    || { echo "  theme with no menu exited $rc, said '$(cat "$ES/theme.out" "$ES/theme.err")'"; exit 1; }
+# An accent the menu already carries writes nothing: the ESP is FAT, and a
+# re-applied accent is a temp file, a rename and a sync for the same bytes.
+KDOS_LIMINE_CONF="$ES/esp/limine.conf" KDOS_VTRGB="$ES/vtrgb" esb theme amber >/dev/null \
+    || { echo "  theme amber failed"; exit 1; }
+_ti=$(stat -c %i "$ES/esp/limine.conf")
+KDOS_LIMINE_CONF="$ES/esp/limine.conf" KDOS_VTRGB="$ES/vtrgb" esb theme amber >/dev/null \
+    || { echo "  a second theme amber failed"; exit 1; }
+test "$(stat -c %i "$ES/esp/limine.conf")" = "$_ti" \
+    || { echo "  theme rewrote a menu that already carried its accent"; exit 1; }
 # A slot with no kernel is refused once the ESP has per-slot directories: the
 # menu could not lead with it, and select would abandon it on its first boot.
 rm -rf "$ES/esp/EFI/kdos/b"
@@ -8821,6 +11509,186 @@ EOF
         || { echo "  the postinstall found no module set in the image's archive"; exit 1; }
 fi
 echo "  per-slot kernels, the menu led by the next slot, the flat pair kept until unnamed"
+echo
+echo "==> other systems' EFI loaders become chainload entries the A/B menu keeps"
+# A fixture ESP with Windows' loader, a distribution's shim and grub, a
+# directory whose name cannot go into a config line, Limine's own fallback
+# and KDOS's directory; and a second ESP, standing in for another disk's,
+# reached through KDOS_BOOTCTL_ESPS by its partition GUID. The entries must be
+# exactly Limine 12.9.0's shape, which v0.2 ESPs keep for good, the ESP's own
+# in directory name order and then the other ESP's.
+LD="$OUT/esp-loaders"
+rm -rf "$LD"
+mkdir -p "$LD/esp/EFI/kdos" "$LD/esp/EFI/BOOT" "$LD/esp/EFI/Microsoft/Boot" \
+         "$LD/esp/EFI/debian" "$LD/esp/EFI/odd name" "$LD/other/efi/Fedora" "$LD/rb/boot"
+: > "$LD/esp/EFI/BOOT/BOOTX64.EFI"
+: > "$LD/esp/EFI/Microsoft/Boot/bootmgfw.efi"
+: > "$LD/esp/EFI/debian/grubx64.efi"
+: > "$LD/esp/EFI/debian/shimx64.efi"
+: > "$LD/esp/EFI/odd name/grubx64.efi"
+: > "$LD/other/efi/Fedora/SHIMX64.EFI"
+mkbz "$LD/esp/EFI/kdos/vmlinuz" 7.2.6
+echo flat > "$LD/esp/EFI/kdos/initramfs.cpio.gz"
+mkbz "$LD/rb/boot/vmlinuz-kdos" 7.2.7
+echo image-b > "$LD/rb/boot/initramfs.cpio.gz"
+echo kernel-b > "$LD/rb/boot/initramfs-kdos.cpio.gz"
+{
+    printf 'timeout: 10\ndefault_entry: 1\n\n'
+    for e in "KDOS|quiet loglevel=3" "KDOS (verbose)|loglevel=7" \
+             "KDOS (single user)|loglevel=7 single"; do
+        printf '/%s\n    protocol: linux\n    path: boot():/EFI/kdos/vmlinuz\n' "${e%%|*}"
+        printf '    module_path: boot():/EFI/kdos/initramfs.cpio.gz\n'
+        printf '    cmdline: root=UUID=AAAA-1111 rw %s\n\n' "${e#*|}"
+    done
+    printf '/Memory Test (memtest86+)\n    protocol: efi\n    path: boot():/EFI/kdos/memtest.efi\n'
+} > "$LD/esp/limine.conf"
+cp "$LD/esp/limine.conf" "$LD/plain.conf"
+_lg=7d2a5f4e-93b1-4c1e-a8f0-2b6c9e1d4a37
+ldb() { env KDOS_BOOTSTATE="$LD/esp/EFI/kdos/bootstate" KDOS_BOOTCTL_ESPS="$_lg=$LD/other" \
+            "$OUT/kdos-bootctl" "$@"; }
+cat > "$LD/want" <<EOF
+/Debian
+    comment: Another system on this computer
+    protocol: efi
+    path: boot():/EFI/debian/shimx64.efi
+
+/Windows Boot Manager
+    comment: Another system on this computer
+    protocol: efi
+    path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+
+/Fedora (partition 7d2a5f4e)
+    comment: Another system on this computer
+    protocol: efi
+    path: guid($_lg):/efi/Fedora/SHIMX64.EFI
+EOF
+ldb loaders --print "$LD/esp/limine.conf" > "$LD/block" \
+    && diff -u "$LD/want" "$LD/block" \
+    || { echo "  the chainload block is not the three loaders in Limine's shape"; exit 1; }
+grep -vxE '/[A-Za-z0-9 ._+()!-]+|    comment: Another system on this computer|    protocol: efi|    path: (boot\(\)|guid\([0-9a-f-]{36}\)):/[A-Za-z0-9._+/-]+|' \
+    "$LD/block" && { echo "  a chainload line is outside Limine 12.9.0's efi entry"; exit 1; }
+test "$(ldb loaders "$LD/esp/limine.conf")" = "3 other systems in the boot menu" \
+    || { echo "  loaders did not report three systems"; exit 1; }
+# After the last /KDOS entry and before memtest86+, so default_entry, which
+# counts from the top, still lands on KDOS.
+awk '/^\//{print}' "$LD/esp/limine.conf" > "$LD/titles"
+printf '%s\n' '/KDOS' '/KDOS (verbose)' '/KDOS (single user)' '/Debian' \
+    '/Windows Boot Manager' '/Fedora (partition 7d2a5f4e)' '/Memory Test (memtest86+)' | diff -u - "$LD/titles" \
+    || { echo "  the chainload entries are not between KDOS and memtest86+"; exit 1; }
+cp "$LD/esp/limine.conf" "$LD/once.conf"
+ldb loaders "$LD/esp/limine.conf" >/dev/null && cmp -s "$LD/once.conf" "$LD/esp/limine.conf" \
+    || { echo "  a second run changed the menu"; exit 1; }
+# The A/B rewrite owns only /KDOS entries: a deploy that gives slot B its own
+# directory rewrites them and carries the chainload entries as they are.
+ldb set-slot a AAAA-1111 >/dev/null
+ldb set-slot b BBBB-2222 >/dev/null
+ldb deploy "$LD/rb" b >/dev/null || { echo "  deploy failed"; exit 1; }
+grep -q 'EFI/kdos/b/vmlinuz' "$LD/esp/limine.conf" \
+    || { echo "  deploy did not rewrite the menu"; exit 1; }
+test "$(grep -c '^    comment: Another system on this computer$' "$LD/esp/limine.conf")" = 3 && \
+    grep -qx 'default_entry: 1' "$LD/esp/limine.conf" && \
+    awk '/^\//{t=$0} /^    comment: Another/{print t}' "$LD/esp/limine.conf" | diff -q - <(grep '^/' "$LD/want") >/dev/null \
+    || { echo "  the A/B rewrite lost or moved the chainload entries:"; cat "$LD/esp/limine.conf"; exit 1; }
+# A loader that is gone loses its entry, and with none left the menu is what
+# it was before any run.
+rm "$LD/esp/EFI/Microsoft/Boot/bootmgfw.efi"
+test "$(ldb loaders "$LD/esp/limine.conf")" = "2 other systems in the boot menu" && \
+    ! grep -q 'Windows Boot Manager' "$LD/esp/limine.conf" \
+    || { echo "  a removed loader kept its entry"; exit 1; }
+rm -r "$LD/esp/EFI/debian"
+cp "$LD/plain.conf" "$LD/plain2.conf"
+env KDOS_BOOTCTL_ESPS= "$OUT/kdos-bootctl" loaders "$LD/plain2.conf" >/dev/null
+cmp -s "$LD/plain.conf" "$LD/plain2.conf" \
+    || { echo "  a menu with no other loader was changed"; exit 1; }
+env KDOS_BOOTCTL_ESPS= "$OUT/kdos-bootctl" loaders "$LD/esp/limine.conf" >/dev/null
+! grep -q 'Another system' "$LD/esp/limine.conf" && \
+    grep -qx '/Memory Test (memtest86+)' "$LD/esp/limine.conf" && \
+    awk 'NR > 1 && p == "" && $0 == "" { bad = 1 } { p = $0 } END { exit bad }' "$LD/esp/limine.conf" \
+    || { echo "  dropping the last chainload entry left the menu malformed:"; cat "$LD/esp/limine.conf"; exit 1; }
+echo "  Windows, a shim and another disk's loader in 12.9.0's efi shape, after KDOS, kept by the A/B rewrite, dropped when gone"
+
+echo
+echo "==> a root searches for the other systems' loaders once, at the first boot mark-good confirms"
+# A machine installed from v0.2 has no chainload entries: its installer had
+# no search and its update client, frozen, runs none. The first boot of a root
+# that mark-good confirms searches once and records it in the root's own
+# /var/lib/kdos/loaders-searched, which no update carries into a new slot.
+# Fixture boot states: the root is KDOS_SYSROOT and the other ESPs are
+# KDOS_BOOTCTL_ESPS, without which a fixture searches nothing, so this host's
+# partitions are never mounted.
+LO="$OUT/loaders-once"
+rm -rf "$LO"
+mkdir -p "$LO/esp/EFI/kdos" "$LO/esp/EFI/Microsoft/Boot" "$LO/root/var/lib/kdos" \
+         "$LO/other/EFI/fedora" "$LO/none/EFI/kdos" "$LO/noneroot/var/lib/kdos"
+: > "$LO/esp/EFI/Microsoft/Boot/bootmgfw.efi"
+: > "$LO/other/EFI/fedora/shimx64.efi"
+cp "$LD/plain.conf" "$LO/esp/limine.conf"
+cp "$LD/plain.conf" "$LO/none/limine.conf"
+printf 'root=UUID=AAAA-1111 rw quiet\n' > "$LO/cmdline"
+lo() { env KDOS_BOOTSTATE="$LO/esp/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/root" \
+           KDOS_BOOTCTL_ESPS="$_lg=$LO/other" KDOS_CMDLINE="$LO/cmdline" \
+           KDOS_BOOT_ID=boot-1 "$OUT/kdos-bootctl" "$@"; }
+# A root with no boot state, as every one-slot install has: the boot is
+# confirmed, and the menu gains Windows' and the other disk's entries.
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -qx '2 other systems in the boot menu' "$LO/out" \
+    && grep -qx '2 other systems in the boot menu' "$LO/root/var/lib/kdos/loaders-searched" \
+    || { echo "  a first confirmed boot with no boot state did not search (exit $rc):"; cat "$LO/out"; exit 1; }
+awk '/^\//{print}' "$LO/esp/limine.conf" | diff -u - <(printf '%s\n' '/KDOS' '/KDOS (verbose)' \
+    '/KDOS (single user)' '/Windows Boot Manager' '/Fedora (partition 7d2a5f4e)' \
+    '/Memory Test (memtest86+)') \
+    || { echo "  the first confirmed boot's search left the menu wrong"; exit 1; }
+# Once: a loader that appears afterwards waits for `kdos-bootctl loaders`.
+mkdir -p "$LO/esp/EFI/debian"
+: > "$LO/esp/EFI/debian/grubx64.efi"
+cp "$LO/esp/limine.conf" "$LO/after-first.conf"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && ! test -s "$LO/out" && cmp -s "$LO/after-first.conf" "$LO/esp/limine.conf" \
+    || { echo "  a second confirmed boot of the same root searched again (exit $rc)"; cat "$LO/out"; exit 1; }
+# A slot an update applies is a root with no record: its first confirmed
+# boot, an A/B one with a boot state, searches again and finds Debian too.
+lo set-slot a AAAA-1111 >/dev/null
+lo set-slot b BBBB-2222 >/dev/null
+rm "$LO/root/var/lib/kdos/loaders-searched"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -qx '3 other systems in the boot menu' "$LO/root/var/lib/kdos/loaders-searched" \
+    && grep -qx '/Debian' "$LO/esp/limine.conf" \
+    || { echo "  a new root's first confirmed boot with a boot state did not search (exit $rc)"; cat "$LO/out"; exit 1; }
+# A boot that only armed a trial confirms nothing, and searches nothing.
+rm "$LO/root/var/lib/kdos/loaders-searched"
+sed -i 's/^try *=.*/try      = b/; s/^armed *=.*/armed    = boot-1/; s/^attempts *=.*/attempts = 1/' \
+    "$LO/esp/EFI/kdos/bootstate"
+rm -r "$LO/esp/EFI/debian"
+cp "$LO/esp/limine.conf" "$LO/armed.conf"
+rc=0; lo mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && grep -q 'armed for the next boot' "$LO/out" \
+    && ! test -e "$LO/root/var/lib/kdos/loaders-searched" && cmp -s "$LO/armed.conf" "$LO/esp/limine.conf" \
+    || { echo "  a boot that armed a trial searched (exit $rc)"; cat "$LO/out"; exit 1; }
+# A machine with no other system: the search finds nothing and the menu is
+# not written; the record still says the root has searched.
+cp "$LO/none/limine.conf" "$LO/none.conf"
+rc=0; env KDOS_BOOTSTATE="$LO/none/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot" \
+    KDOS_BOOTCTL_ESPS= KDOS_CMDLINE="$LO/cmdline" "$OUT/kdos-bootctl" mark-good > "$LO/out" 2>&1 || rc=$?
+test "$rc" = 0 && ! test -s "$LO/out" && cmp -s "$LO/none.conf" "$LO/none/limine.conf" \
+    && grep -qx '0 other systems in the boot menu' "$LO/noneroot/var/lib/kdos/loaders-searched" \
+    || { echo "  a machine with no other system had its menu changed (exit $rc)"; cat "$LO/out"; exit 1; }
+# Never on the live medium, never without a menu, and never for a fixture
+# that names no other ESPs or no root: an ESP with Windows on it keeps its
+# menu, and no record is written.
+mkdir -p "$LO/neg/EFI/kdos" "$LO/neg/EFI/Microsoft/Boot"
+: > "$LO/neg/EFI/Microsoft/Boot/bootmgfw.efi"
+cp "$LD/plain.conf" "$LO/neg/limine.conf"
+printf 'overlay / overlay rw 0 0\n' > "$LO/live-mounts"
+rm -f "$LO/noneroot/var/lib/kdos/loaders-searched"
+lon() { env KDOS_CMDLINE="$LO/cmdline" "$@" "$OUT/kdos-bootctl" mark-good >/dev/null 2>&1; }
+lon KDOS_MOUNTS="$LO/live-mounts" KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" \
+    KDOS_SYSROOT="$LO/noneroot" KDOS_BOOTCTL_ESPS=
+lon KDOS_BOOTSTATE="$LO/nomenu/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot" KDOS_BOOTCTL_ESPS=
+lon KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" KDOS_SYSROOT="$LO/noneroot"
+lon KDOS_BOOTSTATE="$LO/neg/EFI/kdos/bootstate" KDOS_BOOTCTL_ESPS=
+! test -e "$LO/noneroot/var/lib/kdos/loaders-searched" && cmp -s "$LD/plain.conf" "$LO/neg/limine.conf" \
+    || { echo "  the live medium, a missing menu or an unbounded fixture searched"; exit 1; }
+echo "  a v0.2 root's first confirmed boot adds Windows and another disk's loader, once; a new slot searches again; an armed boot, a bare machine, the live medium and a fixture searching this host do not"
 
 echo
 echo "==> on UEFI a candidate gets one boot, through BootNext"
@@ -9155,6 +12023,25 @@ for want in 'VERSION="0.2.14"' 'TREE="5555666677778888"' 'TREE_TIME="1761600000"
     grep -qxF "$want" "$SV/esp/EFI/kdos/b/release" \
         || { echo "  deploy did not record $want for slot b"; exit 1; }
 done
+# The installer writes a slot's first record and `deploy` every later one,
+# rewriting it only when its bytes differ: the installer's header, rendered
+# from install.c with kbase.h's macros spliced in, over this record's data
+# lines must be left in place (same inode) by a deploy of the same root.
+python3 - "$SV/esp/EFI/kdos/b/release" <<'PYEOF' || { echo "  could not render kinstall's slot release"; exit 1; }
+import re, sys
+s = open('src/system/kinstall-core/install.c').read()
+defs = dict(re.findall(r'#define (KB_\w+)((?:[^\n]*\\\n)*[^\n]*)',
+                       open('src/libs/libkbase/kbase.h').read()))
+m = re.search(r'write_slot_release\(const char \*slot\)\n\{.*?kb_buf_printf\(&b, (.*?), slot\);', s, re.S)
+arg = re.sub(r'\bKB_\w+\b', lambda t: defs[t.group(0)], m.group(1))
+head = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', arg)).encode().decode('unicode_escape')
+rel = open(sys.argv[1]).read().splitlines(True)
+open(sys.argv[1], 'w').write(head % 'b' + ''.join(l for l in rel if not l.startswith('#')))
+PYEOF
+_ino=$(stat -c %i "$SV/esp/EFI/kdos/b/release")
+sv deploy "$SV/b" b >/dev/null || { echo "  second deploy failed"; exit 1; }
+test "$(stat -c %i "$SV/esp/EFI/kdos/b/release")" = "$_ino" \
+    || { echo "  deploy rewrote the installer's record of an unchanged slot:"; cat "$SV/esp/EFI/kdos/b/release"; exit 1; }
 sv list --json=short > "$SV/list"
 printf '%s\n' '[{"type":"kdos-slot","id":"kdos-a","title":"KDOS 0.2.13 (slot A)","showTitle":"KDOS 0.2.13 (slot A)","version":"0.2.13","isDefault":true,"isSelected":true},{"type":"kdos-slot","id":"kdos-b","title":"KDOS 0.2.14 (slot B)","showTitle":"KDOS 0.2.14 (slot B)","version":"0.2.14","isDefault":false,"isSelected":false}]' \
     | cmp -s - "$SV/list" || { echo "  list --json=short printed:"; cat "$SV/list"; exit 1; }
@@ -9327,7 +12214,17 @@ ntenv "$OUT/kdos" update notes --json | grep -qF '"previous":"0.2.14","went_back
 ntrec 0.2.12 bbbb2222 '' > "$NT/esp/EFI/kdos/b/release"
 ntenv "$OUT/kdos" update notes --json | grep -qF '"previous":"0.2.12","went_back":false' \
     || { echo "  an update between records with no tree time is not named as one:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
-echo "  a fresh install names nothing, an update its version before, a rollback the version it left"
+# The pairs kdos-bootctl settle kept are listed after the notes, and in
+# `kept`, empty when there are none.
+ntenv "$OUT/kdos" update notes --json | grep -qF '"kept":[]}' \
+    || { echo "  notes with nothing kept do not say so:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
+mkdir -p "$NT/a/var/lib/kdos"
+printf '/etc/hostname\n/etc/sddm.conf.d/kde_settings.conf\n' > "$NT/a/var/lib/kdos/etc-kept"
+ntenv "$OUT/kdos" update notes --json | grep -qF '"kept":["/etc/hostname","/etc/sddm.conf.d/kde_settings.conf"]}' \
+    || { echo "  the kept pairs are not in the notes:"; ntenv "$OUT/kdos" update notes --json; exit 1; }
+ntenv "$OUT/kdos" update notes | grep -qx '  /etc/sddm.conf.d/kde_settings.conf' \
+    || { echo "  the plain notes do not list the kept pairs"; ntenv "$OUT/kdos" update notes; exit 1; }
+echo "  a fresh install names nothing, an update its version before, a rollback the version it left; kept /etc pairs listed"
 echo
 echo "==> kdos update apply stops on SIGINT the way it stops on SIGTERM"
 # A SIGINT sent to the apply alone ends the run through the same cancel as
@@ -9561,9 +12458,11 @@ if [ -n "$_asroot" ]; then
     test "$rc" != 0 && grep -qF 'is not mounted, so there is nowhere to install the candidate; an update stopped while writing it, and --mount finishes it. Mount it' "$RF/out" \
         || { echo "  the refusal on the unmounted slot exited $rc and said:"; cat "$RF/out"; exit 1; }
     # With the running root behind the slot, the slot is the candidate and
-    # the real run arms it, so the dry run must not call it a refill.
+    # the real run arms it, so the dry run must not call it a refill. The
+    # slot is mounted, so the run holds its mountpoint until it ends: a
+    # sanitizer build checks for leaks on this one.
     printf '0.9 1\n' > "$RF/db/one"
-    refill "$OUT/kdos" update apply --source --dry-run >"$RF/out" 2>&1 \
+    refill ASAN_OPTIONS="$ASAN_OPTIONS:detect_leaks=1" "$OUT/kdos" update apply --source --dry-run >"$RF/out" 2>&1 \
         || { echo "  the dry run with the running root behind failed:"; cat "$RF/out"; exit 1; }
     grep -qF 'slot b already holds every package of 0.2.14' "$RF/out" && \
         ! grep -q 'finishing it' "$RF/out" \
@@ -9618,6 +12517,134 @@ if [ -n "$_asroot" ]; then
     echo "  the slot is checked, deployed and no longer unfilled, untried; a dry run says so and writes nothing, calls a slot ahead of the running root the candidate, and reads the mark of a slot that is not mounted"
 else
     echo "  skipped — not root and no user namespace to run apply as root in"
+fi
+
+echo
+echo "==> a slot that failed its check is written again by the next apply"
+# A slot whose `kpkg check` fails holds a damaged file in a package nothing
+# behind would install again. The failed check is recorded slot-check-failed,
+# not build-failed, and leaves the slot unfilled; the next apply checks it
+# first and installs every package the check names again, so the slot is not
+# taken as it is and refused on every retry. With the running root behind the
+# slot is armed; with it current the slot is finished without a trial. Root,
+# or root in user, mount and PID namespaces: the source lane chroots into the
+# slot with /proc mounted there, and a stand-in chroot runs the stand-in kpkg.
+# Root is taken only once it has mounted a /proc: root in a container without
+# CAP_SYS_ADMIN (testing/devdeps-image.sh) cannot, and apply would stop at
+# build-failed with every later block unrun.
+_abroot=
+mkdir -p "$OUT/abprobe"
+if [ "$(id -u)" = 0 ] && unshare -m mount -t proc proc "$OUT/abprobe" 2>/dev/null; then _abroot=env
+elif unshare -rmpf --mount-proc true 2>/dev/null; then _abroot="unshare -rmpf --mount-proc env"
+fi
+rmdir "$OUT/abprobe" 2>/dev/null
+if [ -n "$_abroot" ]; then
+    SD="$OUT/slotdamage"
+    rm -rf "$SD"
+    mkdir -p "$SD/esp/EFI/kdos" "$SD/bin" "$SD/db" "$SD/src" "$SD/sys/etc" "$SD/sys/var/log" \
+             "$SD/slot/etc" "$SD/slot/boot" "$SD/slot$SD/db"
+    for p in one two; do
+        mkdir -p "$SD/ports/core/misc/$p"
+        printf 'name = %s\nversion = 1.0\nrelease = 1\n' "$p" > "$SD/ports/core/misc/$p/kpkgbuild"
+        : > "$SD/ports/core/misc/$p/build.sh"
+        printf '1.0 1\n' > "$SD/slot$SD/db/$p"
+    done
+    printf 'kdos-tree 1\ncommit 29d742c14cc8aef873af7f1f28e267d6318facc2\ntime 1761600000\nversion 0.2.14\n' \
+        > "$SD/ports/TREE"
+    printf 'VERSION="0.2.13"\n' > "$SD/sys/etc/kdos-release"
+    printf 'not a bzImage\n' > "$SD/slot/boot/vmlinuz-kdos"
+    printf 'not an initramfs\n' > "$SD/slot/boot/initramfs.cpio.gz"
+    printf 'kdos_slot=a root=UUID=AAAA-1111 rw\n' > "$SD/cmdline"
+    # `two`'s file in the slot is changed until `two` is installed again
+    # while $SD/repairable exists.
+    cat > "$SD/bin/kpkg" <<EOF
+#!/bin/sh
+case "\$1" in
+check)
+    log=
+    while [ \$# -gt 0 ]; do [ "\$1" = --log ] && log=\$2; shift; done
+    if [ -e "$SD/two-whole" ]; then
+        printf '2 packages checked: 0 missing, 0 changed, 0 mode, 0 config, 0 unowned\n' | tee "\$log"
+        exit 0
+    fi
+    printf 'two: changed ./usr/bin/two\ntwo: unreadable ./etc/two.conf\none: config ./etc/one.conf\nunowned ./usr/bin/stray\n2 packages checked: 0 missing, 1 changed, 0 mode, 1 config, 1 unowned\n' | tee "\$log"
+    exit 1 ;;
+install)
+    echo "\$3" >> "$SD/installed"
+    [ "\$3" = two ] && [ -e "$SD/repairable" ] && : > "$SD/two-whole"
+    exit 0 ;;
+esac
+exit 0
+EOF
+    printf '#!/bin/sh\nshift\nexec "$@"\n' > "$SD/bin/chroot"
+    chmod +x "$SD/bin/kpkg" "$SD/bin/chroot"
+    ln -sf "$OUT/kdos-tools" "$SD/bin/kdos-bootctl"
+    sdrun() {
+        $_abroot PATH="$SD/bin:$PATH" PORT_REPO="$SD/ports/core" KPKG_CONF=/nonexistent \
+            PKGDB_DIR="$SD/db" SOURCE_DIR="$SD/src" KDOS_UPDATE_STATE="$SD/state" \
+            KDOS_UPDATE_CACHE="$SD/cache" KDOS_UPDATE_SYSROOT="$SD/sys" KDOS_UPDATE_SLOT="$SD/slot" \
+            KDOS_UPDATE_TREE="$SD/nowhere" KDOS_BOOTSTATE="$SD/esp/EFI/kdos/bootstate" \
+            KDOS_CMDLINE="$SD/cmdline" KDOS_SYSROOT="$SD/sys" KDOS_BOOT_ID=slotdamage-boot \
+            SOURCE_DATE_EPOCH=1735689600 KDOS_REBOOT_ENTRY="$SD/reboot-entry" "$@"
+    }
+    sdrun "$OUT/kdos-bootctl" set-slot a AAAA-1111 >/dev/null
+    sdrun "$OUT/kdos-bootctl" set-slot b BBBB-2222 >/dev/null
+    # The running root behind, the slot complete and holding every package:
+    # the slot is taken whole, fails its check, and is recorded so.
+    printf '0.9 1\n' > "$SD/db/one"
+    printf '0.9 1\n' > "$SD/db/two"
+    rc=0; sdrun "$OUT/kdos" update apply --source --progress 3 3>"$SD/prog" >"$SD/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF 'slot b already holds every package of 0.2.14' "$SD/out" \
+        || { echo "  the apply on the damaged slot exited $rc and said:"; cat "$SD/out"; exit 1; }
+    grep -q '^apply slot-check-failed [0-9]* slot b failed `kpkg check` on two$' "$SD/state" \
+        || { echo "  the failed slot check recorded:"; cat "$SD/state"; exit 1; }
+    grep -qxF 'error slot b failed `kpkg check` on two' "$SD/prog" \
+        || { echo "  the failed slot check's progress lines are:"; cat "$SD/prog"; exit 1; }
+    grep -qx 'unfilled = b' "$SD/esp/EFI/kdos/bootstate" && grep -qx 'try      = ' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the failed slot check left the boot state:"; cat "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    # The retry checks the slot first and installs `two` again; a package
+    # the check names only for an unreadable etc/ file, a config file or an
+    # unowned one is no fault.
+    : > "$SD/repairable"
+    sdrun "$OUT/kdos" update apply --source --dry-run >"$SD/out" 2>&1 \
+        || { echo "  the dry run on the incomplete slot failed:"; cat "$SD/out"; exit 1; }
+    grep -qF 'slot b was left incomplete: without --dry-run it is checked first, and every package the check finds damaged is installed again' "$SD/out" \
+        && test ! -e "$SD/installed" \
+        || { echo "  the dry run on the incomplete slot said:"; cat "$SD/out"; exit 1; }
+    # A machine that has never downloaded a source has no source cache; the
+    # build in the slot binds one in all the same.
+    rmdir "$SD/src"
+    sdrun "$OUT/kdos" update apply --source --progress 3 3>"$SD/prog" >"$SD/out" 2>&1 \
+        || { echo "  the retry on the damaged slot failed:"; cat "$SD/out" "$SD/state"; exit 1; }
+    grep -qxF 'slot b: `kpkg check` finds 1 package damaged (two); installing it again' "$SD/out" \
+        && ! grep -q 'already holds every package' "$SD/out" \
+        || { echo "  the retry said:"; cat "$SD/out"; exit 1; }
+    test "$(cat "$SD/installed")" = two \
+        || { echo "  the retry installed:"; cat "$SD/installed"; exit 1; }
+    test "$(head -n1 "$SD/prog")" = 'verified source 0.2.14 1 0' && test "$(tail -n1 "$SD/prog")" = 'armed b 0.2.14' \
+        || { echo "  the retry's progress lines are:"; cat "$SD/prog"; exit 1; }
+    grep -q '^apply ok [0-9]* slot b 0.2.14$' "$SD/state" && grep -qx 'unfilled = ' "$SD/esp/EFI/kdos/bootstate" \
+        && grep -qx 'try      = b' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the retry recorded:"; cat "$SD/state" "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    # The running root current: the repaired slot is finished, not tried.
+    sdrun "$OUT/kdos-bootctl" cancel >/dev/null
+    sdrun "$OUT/kdos-bootctl" unfill b >/dev/null
+    printf '1.0 1\n' > "$SD/db/one"
+    printf '1.0 1\n' > "$SD/db/two"
+    printf 'VERSION="0.2.14"\n' > "$SD/sys/etc/kdos-release"
+    rm -f "$SD/two-whole" "$SD/installed" "$SD/reboot-entry"
+    sdrun "$OUT/kdos" update apply --source >"$SD/out" 2>&1 \
+        || { echo "  the refill of the damaged slot failed:"; cat "$SD/out" "$SD/state"; exit 1; }
+    grep -qxF 'slot b holds every package of 0.2.14 but was left incomplete; finishing it' "$SD/out" \
+        && grep -qxF 'slot b is complete again and holds 0.2.14, the version running; nothing is tried' "$SD/out" \
+        && test "$(cat "$SD/installed")" = two \
+        || { echo "  the refill of the damaged slot said:"; cat "$SD/out"; exit 1; }
+    grep -q '^apply ok [0-9]* slot b written again$' "$SD/state" && grep -qx 'unfilled = ' "$SD/esp/EFI/kdos/bootstate" \
+        && grep -qx 'try      = ' "$SD/esp/EFI/kdos/bootstate" \
+        || { echo "  the refill of the damaged slot recorded:"; cat "$SD/state" "$SD/esp/EFI/kdos/bootstate"; exit 1; }
+    echo "  a failed slot check is slot-check-failed and leaves the slot unfilled; the retry installs the damaged package again and arms, or finishes, the slot"
+else
+    echo "  skipped — neither root that may mount /proc nor a user namespace with its own mounts to run apply as root in"
 fi
 
 echo
@@ -9781,6 +12808,90 @@ test "$rc" = 1 && cmp -s <(_imlist "$IM/v1") <(_imlist "$IM/A") \
 echo "  signed; patched by its delta with the full image withheld; tampered delta, edited manifest, stranger's key and seed-as-target refused"
 
 echo
+echo "==> a slot image's bundle cut off is continued with a Range request, not read again"
+# A curl shim cuts the full bundle at half on its first download. The fill
+# asks for the rest from that byte (-C <n>) and the root is 0.3.1, the stream
+# zstd read unbroken; a server that cannot serve a range (curl exit 33) sends
+# the bundle whole and the half already given is read past. Every download
+# of the bundle carries the stall limit and no --retry, which on a pipe would
+# send the bytes already given twice.
+mkdir -p "$IM/shim"
+cat > "$IM/shim/curl" <<EOF
+#!/bin/sh
+url=
+for a; do url=\$a; done
+case \$url in *.full.*) printf '%s\n' "\$*" >> "$IM/curl.log" ;; *) exec "$(command -v curl)" "\$@" ;; esac
+[ -e "$IM/stall" ] && exit 28
+case " \$* " in *" -C "*) [ -e "$IM/norange" ] && exit 33; exec "$(command -v curl)" "\$@" ;; esac
+[ -e "$IM/cutonce" ] || exec "$(command -v curl)" "\$@"
+rm -f "$IM/cutonce"
+"$(command -v curl)" "\$@" | head -c $((_imfull / 2))
+exit 18
+EOF
+chmod +x "$IM/shim/curl"
+_imcut() {  # <what>
+    rm -rf "$IM/R" "$IM/curl.log"; mkdir "$IM/R"; : > "$IM/cutonce"
+    PATH="$IM/shim:$PATH" img unpack "$IM/r2" "$IM/R" > "$IM/out" 2>&1 \
+        || { echo "  $1: the cut bundle was not continued:"; cat "$IM/out" "$IM/curl.log"; exit 1; }
+    cmp -s <(_imlist "$IM/v2") <(_imlist "$IM/R") \
+        || { echo "  $1: the root written from the cut bundle is not 0.3.1"; exit 1; }
+}
+_imcut "a server that serves a range"
+grep -q -- "-C $((_imfull / 2)) -- " "$IM/curl.log" && test "$(wc -l < "$IM/curl.log")" = 2 \
+    || { echo "  the rest was not asked for from byte $((_imfull / 2)):"; cat "$IM/curl.log"; exit 1; }
+grep -q -- '--speed-limit [0-9]* --speed-time [0-9]*' "$IM/curl.log" && ! grep -q -- '--retry' "$IM/curl.log" \
+    || { echo "  the bundle's downloads lack the stall limit, or carry --retry:"; cat "$IM/curl.log"; exit 1; }
+: > "$IM/norange"
+_imcut "a server that cannot serve a range"
+test "$(wc -l < "$IM/curl.log")" = 3 && test "$(grep -c -- ' -C ' "$IM/curl.log")" = 1 \
+    || { echo "  a refused range did not download the bundle whole:"; cat "$IM/curl.log"; exit 1; }
+rm -f "$IM/norange"
+# A bundle that stalls on every try: three downloads in a row that bring
+# nothing end the fill, and the reason says it stalled in the words update.c
+# takes for fetch-failed.
+rm -rf "$IM/R" "$IM/curl.log"; mkdir "$IM/R"; : > "$IM/stall"
+rc=0; PATH="$IM/shim:$PATH" img unpack "$IM/r2" "$IM/R" > "$IM/out" 2>&1 || rc=$?
+rm -f "$IM/stall"
+test "$rc" != 0 && test "$(wc -l < "$IM/curl.log")" = 3 && \
+    grep -q "the image's bundle could not be read from .*: it stalled" "$IM/out" \
+    || { echo "  a bundle stalled on every try was not given up after three, said as stalled (exit $rc):"; cat "$IM/out" "$IM/curl.log"; exit 1; }
+echo "  cut at half, continued from that byte; a refused range read whole past the half; stall limit, no --retry; stalled three times, given up"
+
+echo
+echo "==> the ISO records its release's signed slot image manifest"
+# script/lib/imagerecord.sh, which 110_iso.sh runs over the stage: on a
+# release build the image's manifest and signature become the root's
+# /var/lib/kdos/image/MANIFEST, byte for byte; an image of another version
+# or tree, or one that does not verify, stops it; a build that is no
+# release, or has no image yet, ships no record, and a stale one goes.
+_irec() { bash script/lib/imagerecord.sh --root "$IM/iso" --image "$IM/r2" \
+              --keys "$IM/keys" --kdos "$OUT/kdos" "$@"; }
+rm -rf "$IM/iso"; mkdir -p "$IM/iso/var/lib/kdos/image"
+printf 'stale\n' > "$IM/iso/var/lib/kdos/image/MANIFEST"
+_irec --release "" > "$IM/out" 2>&1 && test ! -e "$IM/iso/var/lib/kdos/image/MANIFEST" \
+    || { echo "  a build that is no release kept a record:"; cat "$IM/out"; exit 1; }
+_irec --release 0.3.1 --tree 2222222222222222222222222222222222222222 > "$IM/out" 2>&1 \
+    || { echo "  the release's image was not recorded:"; cat "$IM/out"; exit 1; }
+cmp -s "$IM/r2/kdos-image.manifest" "$IM/iso/var/lib/kdos/image/MANIFEST" && \
+    cmp -s "$IM/r2/kdos-image.manifest.sig" "$IM/iso/var/lib/kdos/image/MANIFEST.sig" \
+    || { echo "  the record is not the image's signed manifest"; exit 1; }
+for _bad in "--release 0.3.2" "--release 0.3.1 --tree 1111111111111111111111111111111111111111"; do
+    rc=0; _irec $_bad > "$IM/out" 2>&1 || rc=$?
+    test "$rc" = 1 && test ! -e "$IM/iso/var/lib/kdos/image/MANIFEST" \
+        || { echo "  an image of another version or tree was recorded ($_bad, exit $rc):"; cat "$IM/out"; exit 1; }
+done
+cp "$IM/r2/kdos-image.manifest" "$IM/manifest.good"
+sed -i 's/^time .*/time 1761700009/' "$IM/r2/kdos-image.manifest"
+rc=0; _irec --release 0.3.1 > "$IM/out" 2>&1 || rc=$?
+cp "$IM/manifest.good" "$IM/r2/kdos-image.manifest"
+test "$rc" = 1 && test ! -e "$IM/iso/var/lib/kdos/image/MANIFEST" \
+    || { echo "  a manifest edited after signing was recorded (exit $rc)"; exit 1; }
+bash script/lib/imagerecord.sh --root "$IM/iso" --image "$IM/none" --keys "$IM/keys" \
+    --kdos "$OUT/kdos" --release 0.3.1 > "$IM/out" 2>&1 && grep -q 'no image record' "$IM/out" \
+    || { echo "  a release with no image yet did not ship without a record:"; cat "$IM/out"; exit 1; }
+echo "  recorded byte for byte; another version or tree, an edited manifest refused; none for no release or no image"
+
+echo
 echo "==> the release index says where every update file is, and nothing it does not name is taken"
 # A published release as ports/publish --release lays it out: flat assets in
 # releases of their own — the binhost sharded at the cap, the slot image in
@@ -9809,6 +12920,13 @@ test "$(rel_asset swcatalog/xml/kdos-binhost.xml)" = swcatalog--xml--kdos-binhos
     test "$(rel_gh_name 'libsigc++3-3.6.0-1.tar.xz')" = libsigc.3-3.6.0-1.tar.xz && \
     test "$(rel_gh_name 'libcdio-paranoia-10.2+2.0.2-1.tar.xz')" = libcdio-paranoia-10.2.2.0.2-1.tar.xz \
     || { echo "  a path is not made flat, or GitHub's renaming is not predicted"; exit 1; }
+printf 'NAME="KDOS"\nPRETTY_NAME="KDOS 0.3 — Winter edition"\n' > "$RI/os-release.ed"
+printf 'NAME="KDOS"\nPRETTY_NAME="KDOS 0.4"\n' > "$RI/os-release.plain"
+test "$(rel_title v0.3 "$RI/os-release.ed")" = "KDOS v0.3 — Winter edition" && \
+    test "$(rel_title v0.4 "$RI/os-release.plain")" = "KDOS v0.4" && \
+    rel_titled "KDOS v0.3 — Winter edition" v0.3 && rel_titled "KDOS v0.3" v0.3 && \
+    ! rel_titled "KDOS v0.3: binhost 01" v0.3 && ! rel_titled "KDOS v0.31" v0.3 \
+    || { echo "  the release title does not carry the edition, or its own release is not told from a lane's"; exit 1; }
 rel_entries "$IM/r2/kdos-update.idx" | while read -r sha size rel asset path; do
     cp "$IM/r2/$asset" "$RI/rel/image-0.3.1/$asset"
     printf '%s %s image-0.3.1 %s %s\n' "$sha" "$size" "$asset" "$path"
@@ -9860,8 +12978,8 @@ echo
 echo "==> a slot is armed with this machine's own configuration"
 # kdt_image_carry, which every arm runs: a file a package installed and
 # nobody edited takes the slot's newer copy; an edited or unowned one keeps
-# this machine's, the slot's beside it as .kdos-new; accounts merge by name;
-# fstab keeps the slot's root line; the slot's release record stays its own;
+# this machine's, the slot's beside it as .kdos-new; accounts merge by name,
+# less the ones the machine removed; fstab keeps the slot's root line; the slot's release record stays its own;
 # machine state under /var follows whole.
 CY="$OUT/carry"
 rm -rf "$CY"
@@ -9928,7 +13046,233 @@ test "$(cat "$CY/slot/etc/sddm.conf.d/kde_settings.conf")" = "$(printf '[Autolog
     test -f "$CY/slot/etc/sddm.conf.d/.kde_settings.conf.kdos-new" && \
     test ! -e "$CY/slot/etc/sddm.conf.d/kde_settings.conf.kdos-new" \
     || { echo "  a .d file's new default is not a dotfile:"; ls -a "$CY/slot/etc/sddm.conf.d"; exit 1; }
-echo "  untouched takes the new default, edited keeps its own, accounts merge, fstab keeps the slot's root, state follows; mount points made, .d defaults hidden"
+# An account an account list of the running root names
+# (usr/share/kdos/accounts-pristine/<release>) and the running root lacks is
+# one the machine removed: the installer renamed the live account kdos to
+# kd here, and the owner removed mosquitto. The slot's entries for both stay
+# out of every account file; an account the slot adds (tor) and every one
+# of the machine's are merged in. Without the lists, as on a root no release
+# wrote them for, the slot's entries come in by name.
+rm -rf "$CY"
+mkdir -p "$CY/run/etc" "$CY/run/usr/share/kdos/accounts-pristine" "$CY/slot/etc"
+printf 'root:x:0:0::/root:/bin/sh\nkd:x:1000:1000::/home/kd:/bin/bash\n' > "$CY/run/etc/passwd"
+printf 'root:x:0:\nwheel:x:10:kd\nkd:x:1000:\n' > "$CY/run/etc/group"
+printf 'root:!:1::::::\nkd:$6$own$hash:1::::::\n' > "$CY/run/etc/shadow"
+printf 'kd:100000:65536\n' > "$CY/run/etc/subuid"
+printf 'root:x:0:0::/root:/bin/sh\nkdos:x:1000:1000::/home/kdos:/bin/bash\nmosquitto:x:979:979::/:/sbin/nologin\ntor:x:70:70::/:/sbin/nologin\n' \
+    > "$CY/slot/etc/passwd"
+printf 'root:x:0:\nwheel:x:10:kdos\nkdos:x:1000:\nmosquitto:x:979:\ntor:x:70:\n' > "$CY/slot/etc/group"
+printf 'root:!:1::::::\nkdos:$6$live$hash:1::::::\nmosquitto:!:1::::::\ntor:!:1::::::\n' > "$CY/slot/etc/shadow"
+printf 'kdos:100000:65536\n' > "$CY/slot/etc/subuid"
+cp -a "$CY/slot" "$CY/slot.orig"
+printf '# release 1\nuser root\nuser kdos\nuser mosquitto\ngroup root\ngroup wheel\ngroup kdos\ngroup mosquitto\n' \
+    > "$CY/run/usr/share/kdos/accounts-pristine/image"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null \
+    || { echo "  the carry with account lists failed"; exit 1; }
+test "$(cut -d: -f1 "$CY/slot/etc/passwd" | tr '\n' ' ')" = "root kd tor " && \
+    test "$(cut -d: -f1 "$CY/slot/etc/group" | tr '\n' ' ')" = "root wheel kd tor " && \
+    test "$(cut -d: -f1 "$CY/slot/etc/shadow" | tr '\n' ' ')" = "root kd tor " && \
+    test "$(cut -d: -f1 "$CY/slot/etc/subuid" | tr '\n' ' ')" = "kd " \
+    || { echo "  an account the machine removed came back:"; head "$CY/slot/etc/passwd" "$CY/slot/etc/group" "$CY/slot/etc/subuid"; exit 1; }
+rm -rf "$CY/run/usr/share/kdos/accounts-pristine" "$CY/slot"
+mv "$CY/slot.orig" "$CY/slot"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null && \
+    test "$(cut -d: -f1 "$CY/slot/etc/passwd" | tr '\n' ' ')" = "root kd kdos mosquitto tor " \
+    || { echo "  without account lists the accounts did not merge by name:"; cat "$CY/slot/etc/passwd"; exit 1; }
+echo "  untouched takes the new default, edited keeps its own, accounts merge less the ones the machine removed, fstab keeps the slot's root, state follows; mount points made, .d defaults hidden"
+echo
+echo "==> a release's untouched /etc default takes the next release's, at the arm and on the root an update wrote"
+# fs/etc and the files the image build writes under /etc are owned by no
+# package, so only a release list (/usr/share/kdos/etc-pristine/<release>,
+# `<sha256>  etc/<path>`) says a kept copy is a default nobody edited. kdos image carry reads the lists of
+# the running root and of the slot; kdos-bootctl settle, which the initramfs
+# runs on every disk boot, puts the .kdos-new of such a file in its place on
+# a root a carry without the lists armed, and lists every other pair in
+# /var/lib/kdos/etc-kept.
+relsha() { printf '%b' "$1" | sha256sum | cut -d' ' -f1; }
+CY="$OUT/carry-rel"
+rm -rf "$CY"
+mkdir -p "$CY/run/etc/init.d" "$CY/run/var/lib/kpkg/db/.files" "$CY/slot/etc/init.d" \
+         "$CY/slot/usr/share/kdos/etc-pristine"
+printf 'VERSION="0.2"\n' > "$CY/run/etc/os-release"
+printf 'VERSION="0.3"\n' > "$CY/slot/etc/os-release"
+printf 'old rcS\n' > "$CY/run/etc/init.d/rcS"
+printf 'new rcS\n' > "$CY/slot/etc/init.d/rcS"
+printf 'mine\n' > "$CY/run/etc/shells"
+printf 'new shells\n' > "$CY/slot/etc/shells"
+{
+    echo '# a release list'
+    printf '%s  etc/os-release\n' "$(relsha 'VERSION="0.2"\n')"
+    printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')"
+    printf '%s  etc/shells\n' "$(relsha 'shipped shells\n')"
+} > "$CY/slot/usr/share/kdos/etc-pristine/v0.2"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null \
+    || { echo "  the carry with a release list failed"; exit 1; }
+grep -qx 'VERSION="0.3"' "$CY/slot/etc/os-release" && \
+    test "$(cat "$CY/slot/etc/init.d/rcS")" = "new rcS" && \
+    test ! -e "$CY/slot/etc/os-release.kdos-new" && \
+    test ! -e "$CY/slot/etc/init.d/.rcS.kdos-new" \
+    || { echo "  a release's untouched default did not take the slot's newer copy"; ls -a "$CY/slot/etc" "$CY/slot/etc/init.d"; exit 1; }
+test "$(cat "$CY/slot/etc/shells")" = mine && \
+    test "$(cat "$CY/slot/etc/shells.kdos-new")" = "new shells" \
+    || { echo "  an edited release default was not kept with the new default beside it"; exit 1; }
+# The running root's own list counts as much as the slot's.
+rm -rf "$CY/slot" && mkdir -p "$CY/slot/etc/init.d" "$CY/run/usr/share/kdos/etc-pristine"
+mv "$CY/run/etc/shells" "$CY/shells.mine"
+printf 'new rcS\n' > "$CY/slot/etc/init.d/rcS"
+printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')" > "$CY/run/usr/share/kdos/etc-pristine/image"
+"$OUT/kdos" image carry "$CY/run" "$CY/slot" >/dev/null && \
+    test "$(cat "$CY/slot/etc/init.d/rcS")" = "new rcS" \
+    || { echo "  the running root's own release list was not read"; exit 1; }
+
+# A root a carry without the lists armed: each kept default and its new
+# copy beside it, as the v0.2 client leaves them.
+ST="$OUT/settle"
+rm -rf "$ST"
+mkdir -p "$ST/etc/init.d" "$ST/etc/sddm.conf.d" "$ST/usr/share/kdos/etc-pristine" "$OUT/settle-out"
+printf 'VERSION="0.2"\n' > "$ST/etc/os-release"
+printf 'VERSION="0.3"\n' > "$ST/etc/os-release.kdos-new"
+printf 'old rcS\n' > "$ST/etc/init.d/rcS"
+printf 'new rcS\n' > "$ST/etc/init.d/.rcS.kdos-new"
+chmod 755 "$ST/etc/init.d/.rcS.kdos-new"
+printf '[General]\nold\n' > "$ST/etc/sddm.conf.d/00-kdos.conf"
+printf '[General]\nnew\n' > "$ST/etc/sddm.conf.d/.00-kdos.conf.kdos-new"
+printf 'mine\n' > "$ST/etc/shells"
+printf 'new shells\n' > "$ST/etc/shells.kdos-new"
+printf 'myhost\n' > "$ST/etc/hostname"
+printf 'kdos\n' > "$ST/etc/hostname.kdos-new"
+printf 'outside\n' > "$OUT/settle-out/target"
+ln -s "$OUT/settle-out/target" "$ST/etc/linked"
+printf 'new linked\n' > "$ST/etc/linked.kdos-new"
+{
+    printf '%s  etc/os-release\n' "$(relsha 'VERSION="0.2"\n')"
+    printf '%s  etc/init.d/rcS\n' "$(relsha 'old rcS\n')"
+    printf '%s  etc/sddm.conf.d/00-kdos.conf\n' "$(relsha '[General]\nold\n')"
+    printf '%s  etc/linked\n' "$(relsha 'outside\n')"
+    printf '%s  etc/shells\n' "$(relsha 'shipped shells\n')"
+} > "$ST/usr/share/kdos/etc-pristine/v0.2"
+ln -sf "$OUT/kdos-tools" "$OUT/settle-out/kdos-bootctl"
+"$OUT/settle-out/kdos-bootctl" settle "$ST" > "$OUT/settle-out/log" \
+    || { echo "  kdos-bootctl settle failed:"; cat "$OUT/settle-out/log"; exit 1; }
+grep -qx 'VERSION="0.3"' "$ST/etc/os-release" && \
+    test "$(cat "$ST/etc/init.d/rcS")" = "new rcS" && \
+    test "$(stat -c %a "$ST/etc/init.d/rcS")" = 755 && \
+    test "$(printf '[General]\nnew')" = "$(cat "$ST/etc/sddm.conf.d/00-kdos.conf")" && \
+    test ! -e "$ST/etc/os-release.kdos-new" && test ! -e "$ST/etc/init.d/.rcS.kdos-new" && \
+    test ! -e "$ST/etc/sddm.conf.d/.00-kdos.conf.kdos-new" \
+    || { echo "  a kept release default did not take its new copy:"; ls -aR "$ST/etc"; exit 1; }
+test "$(cat "$ST/etc/shells")" = mine && test -f "$ST/etc/shells.kdos-new" && \
+    test "$(cat "$ST/etc/hostname")" = myhost && test -f "$ST/etc/hostname.kdos-new" \
+    || { echo "  an edited file or one no list names was replaced"; exit 1; }
+test -L "$ST/etc/linked" && test "$(cat "$OUT/settle-out/target")" = outside && \
+    test -f "$ST/etc/linked.kdos-new" \
+    || { echo "  settle replaced a link, or wrote through it"; exit 1; }
+printf '/etc/hostname\n/etc/linked\n/etc/shells\n' | cmp -s - "$ST/var/lib/kdos/etc-kept" \
+    || { echo "  the kept pairs are not listed:"; cat "$ST/var/lib/kdos/etc-kept"; exit 1; }
+grep -qx '3 configuration files took the new default' "$OUT/settle-out/log" \
+    || { echo "  settle did not say what it replaced:"; cat "$OUT/settle-out/log"; exit 1; }
+# Settled once is settled: nothing changes, and the list keeps its inode.
+_ino=$(stat -c %i "$ST/var/lib/kdos/etc-kept")
+"$OUT/settle-out/kdos-bootctl" settle "$ST" > "$OUT/settle-out/log2" && \
+    ! grep -q 'took the new default' "$OUT/settle-out/log2" && \
+    test "$(stat -c %i "$ST/var/lib/kdos/etc-kept")" = "$_ino" \
+    || { echo "  a second settle changed the root:"; cat "$OUT/settle-out/log2"; exit 1; }
+# A pair resolved by hand leaves the list; with none left the list goes.
+rm "$ST/etc/shells.kdos-new" "$ST/etc/hostname.kdos-new" "$ST/etc/linked.kdos-new"
+"$OUT/settle-out/kdos-bootctl" settle "$ST" >/dev/null && test ! -e "$ST/var/lib/kdos/etc-kept" \
+    || { echo "  the list outlived its pairs"; exit 1; }
+# A root that cannot be written keeps its pairs and fails without stopping
+# anything; the next boot settles it.
+if [ "$(id -u)" != 0 ]; then
+    printf 'VERSION="0.2"\n' > "$ST/etc/os-release"
+    printf 'VERSION="0.3"\n' > "$ST/etc/os-release.kdos-new"
+    chmod 555 "$ST/etc"
+    "$OUT/settle-out/kdos-bootctl" settle "$ST" >/dev/null 2>&1 \
+        && { chmod 755 "$ST/etc"; echo "  a settle that could not replace a file reported success"; exit 1; }
+    chmod 755 "$ST/etc"
+    grep -qx 'VERSION="0.2"' "$ST/etc/os-release" && test -f "$ST/etc/os-release.kdos-new" \
+        || { echo "  a failed settle lost a file"; exit 1; }
+fi
+"$OUT/kdos" image settle "$ST" >/dev/null && grep -qx 'VERSION="0.3"' "$ST/etc/os-release" \
+    || { echo "  kdos image settle did not settle the root"; exit 1; }
+
+# The live account's groups are the owner's. A group the slot brings and the
+# machine lacks arrives as the image wrote it, naming kdos, whichever carry
+# armed the slot: merged by name without the account lists, as 0.2's client
+# merges, and with them, as this release's does. The settle gives each such
+# membership to the account the machine numbers 1000, never wheel, and drops
+# it where there is none; a machine that kept kdos keeps it as it is. The
+# machines: `renamed` (kdos is ada), `oem` (kdos dropped, no account made
+# yet) and `kept`.
+_members() {   # <root> <how>: the root an update armed, carried and settled
+    rm -rf "$1"
+    mkdir -p "$1/run/etc" "$1/slot/etc"
+    case $2 in
+        kept) _u=kdos ;;
+        *)    _u=ada ;;
+    esac
+    if [ "$2" = oem ]; then
+        printf 'root:x:0:0::/root:/bin/sh\n' > "$1/run/etc/passwd"
+        printf 'root:x:0:\naudio:x:12:\nwheel:x:998:\n' > "$1/run/etc/group"
+        printf 'root:!::\naudio:!::\nwheel:!::\n' > "$1/run/etc/gshadow"
+    else
+        printf 'root:x:0:0::/root:/bin/sh\n%s:x:1000:1000::/home/%s:/bin/bash\n' "$_u" "$_u" > "$1/run/etc/passwd"
+        printf 'root:x:0:\naudio:x:12:%s\nwheel:x:998:%s\n%s:x:1000:\n' "$_u" "$_u" "$_u" > "$1/run/etc/group"
+        printf 'root:!::\naudio:!::%s\nwheel:!::%s\n%s:!::\n' "$_u" "$_u" "$_u" > "$1/run/etc/gshadow"
+    fi
+    printf 'root:x:0:0::/root:/bin/sh\n' > "$1/slot/etc/passwd"
+    printf 'root:x:0:\naudio:x:12:kdos\nwheel:x:998:kdos\nbrlapi:x:979:kdos\nvboxsf:x:74:kdos,ada\nadmins:x:75:root,kdos\ntor:x:70:\n' \
+        > "$1/slot/etc/group"
+    printf 'root:!::\naudio:!::kdos\nwheel:!::kdos\nbrlapi:!:kdos:kdos\nvboxsf:!::kdos,ada\nadmins:!::root,kdos\ntor:!::\n' \
+        > "$1/slot/etc/gshadow"
+    chmod 600 "$1/slot/etc/gshadow"
+}
+MB="$OUT/members"
+for _lists in without with; do
+    for _how in renamed oem kept; do
+        _members "$MB" "$_how"
+        if [ "$_lists" = with ]; then
+            mkdir -p "$MB/run/usr/share/kdos/accounts-pristine"
+            printf 'user root\nuser kdos\ngroup root\ngroup audio\ngroup wheel\ngroup kdos\n' \
+                > "$MB/run/usr/share/kdos/accounts-pristine/v0.2"
+        fi
+        "$OUT/kdos" image carry "$MB/run" "$MB/slot" >/dev/null \
+            || { echo "  the carry $_lists account lists failed on the $_how machine"; exit 1; }
+        grep -qx 'brlapi:x:979:kdos' "$MB/slot/etc/group" \
+            || { echo "  the carry $_lists lists did not bring brlapi as the image wrote it:"; cat "$MB/slot/etc/group"; exit 1; }
+        "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" > "$MB/log" \
+            || { echo "  the settle failed on the $_how machine:"; cat "$MB/log"; exit 1; }
+        case $_how in
+            renamed) _want='root:x:0:|audio:x:12:ada|wheel:x:998:ada|ada:x:1000:|brlapi:x:979:ada|vboxsf:x:74:ada|admins:x:75:root,ada|tor:x:70:'
+                     _wsh='root:!::|audio:!::ada|wheel:!::ada|ada:!::|brlapi:!:ada:ada|vboxsf:!::ada|admins:!::root,ada|tor:!::' ;;
+            oem)     _want='root:x:0:|audio:x:12:|wheel:x:998:|brlapi:x:979:|vboxsf:x:74:ada|admins:x:75:root|tor:x:70:'
+                     _wsh='root:!::|audio:!::|wheel:!::|brlapi:!::|vboxsf:!::ada|admins:!::root|tor:!::' ;;
+            kept)    _want='root:x:0:|audio:x:12:kdos|wheel:x:998:kdos|kdos:x:1000:|brlapi:x:979:kdos|vboxsf:x:74:kdos,ada|admins:x:75:root,kdos|tor:x:70:'
+                     _wsh='root:!::|audio:!::kdos|wheel:!::kdos|kdos:!::|brlapi:!:kdos:kdos|vboxsf:!::kdos,ada|admins:!::root,kdos|tor:!::' ;;
+        esac
+        test "$(tr '\n' '|' < "$MB/slot/etc/group")" = "$_want|" && \
+            test "$(tr '\n' '|' < "$MB/slot/etc/gshadow")" = "$_wsh|" \
+            || { echo "  after the carry $_lists account lists and the settle, the $_how machine's groups are not its owner's:"
+                 cat "$MB/slot/etc/group" "$MB/slot/etc/gshadow"; exit 1; }
+        test "$(stat -c %a "$MB/slot/etc/gshadow")" = "$(stat -c %a "$MB/run/etc/gshadow")" \
+            || { echo "  the settle changed gshadow's mode"; exit 1; }
+        _ino=$(stat -c %i "$MB/slot/etc/group")
+        "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" > "$MB/log2" && \
+            test "$(stat -c %i "$MB/slot/etc/group")" = "$_ino" && ! grep -q kdos "$MB/log2" \
+            || { echo "  a second settle changed the $_how machine's groups:"; cat "$MB/log2"; exit 1; }
+    done
+done
+# A wheel the slot alone holds gives the owner nothing: being an
+# administrator is the installer's answer.
+_members "$MB" renamed
+sed -i '/^wheel:/d' "$MB/run/etc/group" "$MB/run/etc/gshadow"
+"$OUT/kdos" image carry "$MB/run" "$MB/slot" >/dev/null && \
+    "$OUT/settle-out/kdos-bootctl" settle "$MB/slot" >/dev/null && \
+    grep -qx 'wheel:x:998:' "$MB/slot/etc/group" && grep -qx 'wheel:!::' "$MB/slot/etc/gshadow" \
+    || { echo "  the settle made the owner an administrator:"; cat "$MB/slot/etc/group"; exit 1; }
+rm -rf "$MB"
+rm -rf "$CY" "$ST" "$OUT/settle-out"
+echo "  a listed release default takes the new copy at the arm and at boot; edited, unlisted and linked files kept and listed; settled once is settled; the live account's new groups are the owner's after either carry"
 
 echo
 echo "==> kdos update offers a newer slot image and writes it into the inactive slot"
@@ -10088,6 +13432,50 @@ printf 'wanted2\n' > "$UI/run/var/lib/kdos/world"
 rc=0; uim "$OUT/kdos" update apply --dry-run --progress 3 3>"$UI/prog" >/dev/null 2>&1 || rc=$?
 ! grep -q 'of what was installed on purpose' "$UI/prog" \
     || { echo "  a build-only port no N: line names refused the image (exit $rc):"; cat "$UI/prog"; exit 1; }
+# Coverage is judged under the build config of the release, the index's own
+# B:, which the slot's chroot.env holds once the image is written: this
+# root's chroot.env saying other flags refuses nothing, and a package whose
+# B: is not its index's is refused whatever this root says.
+mkdir -p "$UI/run/etc/kdos"
+printf 'CFLAGS="-O1 -fthe-running-root"\nLDFLAGS=""\n' > "$UI/run/etc/kdos/chroot.env"
+rc=0; uim "$OUT/kdos" update apply --dry-run --progress 3 3>"$UI/prog" >/dev/null 2>&1 || rc=$?
+! grep -q 'of what was installed on purpose' "$UI/prog" \
+    || { echo "  the running root's build config refused the image (exit $rc):"; cat "$UI/prog"; exit 1; }
+rm -f "$UI/run/etc/kdos/chroot.env"
+cp "$UI/wbh/PACKAGES" "$UI/wbh/PACKAGES.good"
+awk '$0 == "P:wanted2" { s = 1 } s && /^B:/ { print "B:" sprintf("%064d", 0); s = 0; next } { print }' \
+    "$UI/wbh/PACKAGES.good" > "$UI/wbh/PACKAGES" && rm -f "$UI/wbh/PACKAGES.sig"
+kpkg_bh kpkg sign "$UI/wbh/PACKAGES" "$BH/builder.key" >/dev/null 2>&1 \
+    || { echo "  the edited world binhost index was not signed"; exit 1; }
+_bhidx "$UI/wbh" "$BH/builder.key" 0.3.1
+cp "$UI/wbh/PACKAGES" "$UI/wbh/PACKAGES.sig" "$UI/cache/"
+cp "$UI/wbh/kdos-update.idx" "$UI/cache/INDEX"
+cp "$UI/wbh/kdos-update.idx.sig" "$UI/cache/INDEX.sig"
+rc=0; uim "$OUT/kdos" update apply --dry-run --progress 3 3>"$UI/prog" >/dev/null 2>&1 || rc=$?
+test "$rc" = 3 && grep -q '^refused 1 package of what was installed on purpose is not in release 0.3.1.s binhost (wanted2)' "$UI/prog" \
+    || { echo "  a package built under another config than its index's was not refused (exit $rc):"; cat "$UI/prog"; exit 1; }
+cp "$UI/wbh/PACKAGES.good" "$UI/wbh/PACKAGES" && rm -f "$UI/wbh/PACKAGES.sig"
+kpkg_bh kpkg sign "$UI/wbh/PACKAGES" "$BH/builder.key" >/dev/null 2>&1
+_bhidx "$UI/wbh" "$BH/builder.key" 0.3.1
+cp "$UI/wbh/PACKAGES" "$UI/wbh/PACKAGES.sig" "$UI/cache/"
+cp "$UI/wbh/kdos-update.idx" "$UI/cache/INDEX"
+cp "$UI/wbh/kdos-update.idx.sig" "$UI/cache/INDEX.sig"
+# A world package the release has no port for is said, not skipped: the
+# image dry run names it as left out, and the check names it in both forms.
+printf 'wanted2\ngone-app\n' > "$UI/run/var/lib/kdos/world"
+uim "$OUT/kdos" update apply --dry-run > "$UI/plan" 2>&1 \
+    || { echo "  a dropped world package refused the image:"; cat "$UI/plan"; exit 1; }
+grep -q '==> left out: 1 package installed on purpose has no port in release 0.3.1 (gone-app); the slot is written without it' "$UI/plan" \
+    || { echo "  the image dry run did not name the dropped world package:"; cat "$UI/plan"; exit 1; }
+uim "$OUT/kdos" update check --json 2>/dev/null | grep -qF '"dropped":["gone-app"]' \
+    || { echo "  the update document does not list the dropped world package"; exit 1; }
+mkdir -p "$UI/run/var/lib/kpkg/db"
+uim "$OUT/kdos" update check 2>/dev/null | grep -q 'dropped: 1 package installed on purpose has no port in this tree (gone-app)' \
+    || { echo "  the check does not name the dropped world package"; exit 1; }
+rm -rf "$UI/run/var/lib/kpkg"
+printf 'wanted2\n' > "$UI/run/var/lib/kdos/world"
+uim "$OUT/kdos" update check --json 2>/dev/null | grep -qF '"dropped":[]' \
+    || { echo "  the update document lists a dropped package with none dropped"; exit 1; }
 printf 'wanted3\n' > "$UI/run/var/lib/kdos/world"
 printf 'wanted source\n' > "$UI/run/var/lib/kdos/origin"
 rc=0; uim "$OUT/kdos" update apply --dry-run --progress 3 3>"$UI/prog" >/dev/null 2>&1 || rc=$?
@@ -10257,7 +13645,49 @@ if [ "$(id -u)" = 0 ]; then
     grep -q '^fetch no-key ' "$UI/state" && grep -q '^binhost no-key ' "$UI/state" && \
         grep -q '^image no-key ' "$UI/state" && ! grep -q '==>' "$UI/out" \
         || { echo "  a fetch with no key reached for the network:"; cat "$UI/state" "$UI/out"; exit 1; }
-    echo "  offered by its delta's size; slot b, slot a, refused on trial; acquired, carried, armed; tampered index and image refused"
+    # An unnamed build's image, which its manifest names by the tree's
+    # commit, is recorded as a fresh install of it records itself: the
+    # image's VERSION_ID and `+` the commit, never the bare commit, which
+    # the boot menu and the splash would show as the release.
+    cp -a "$IM/v2" "$IM/v3"
+    printf 'kdos-tree 1\ncommit 3333333333333333333333333333333333333333\ntime 1761800000\n' \
+        > "$IM/v3/ports/TREE"
+    printf 'NAME="KDOS"\nVERSION_ID="0.3"\n' > "$IM/v3/etc/os-release"
+    img make "$IM/v3" "$IM/r3" --key "$IM/release.key" --level 3 --version 333333333333 >/dev/null \
+        || { echo "  the unnamed image was not made"; exit 1; }
+    UI="$OUT/updimage-unnamed"
+    rm -rf "$UI"
+    mkdir -p "$UI/run" "$UI/cache/image" "$UI/slot/etc" "$UI/esp/EFI/kdos" "$UI/bin" "$UI/keys"
+    img unpack "$IM/r1" "$UI/run" >/dev/null || { echo "  the running fixture did not unpack"; exit 1; }
+    printf 'VERSION="0.3.0"\nTREE_TIME="1761600000"\n' > "$UI/run/etc/kdos-release"
+    printf 'UUID=AAAA-1111\t/\text4\tdefaults\t0 1\n' > "$UI/run/etc/fstab"
+    printf 'UUID=BBBB-2222\t/\text4\tdefaults\t0 1\n' > "$UI/slot/etc/fstab"
+    cp "$IM/r3/kdos-image.manifest" "$UI/cache/image/MANIFEST"
+    cp "$IM/r3/kdos-image.manifest.sig" "$UI/cache/image/MANIFEST.sig"
+    cp "$IM/r3/kdos-update.idx" "$UI/cache/image/INDEX"
+    cp "$IM/r3/kdos-update.idx.sig" "$UI/cache/image/INDEX.sig"
+    printf 'file://%s\n' "$IM/r3" > "$UI/cache/image/ORIGIN"
+    printf 'kdos_slot=a root=UUID=AAAA-1111 rw\n' > "$UI/cmdline"
+    ln -sf "$OUT/kdos-tools" "$UI/bin/kdos-bootctl"
+    ln -sf "$OUT/kdos-kpkg" "$UI/bin/kpkg"
+    cp "$IM/release.pub" "$BH/builder.pub" "$UI/keys/"
+    uim "$UI/bin/kdos-bootctl" set-slot a AAAA-1111 >/dev/null
+    uim "$UI/bin/kdos-bootctl" set-slot b BBBB-2222 >/dev/null
+    uim "$OUT/kdos" update apply --acquire >"$UI/out" 2>&1 && \
+        uim "$OUT/kdos" update apply --arm >>"$UI/out" 2>&1 \
+        || { echo "  the unnamed image's apply failed:"; cat "$UI/out"; exit 1; }
+    grep -qxF 'VERSION="0.3+333333333333"' "$UI/slot/etc/kdos-release" && \
+        grep -q '^TREE="333333333333' "$UI/slot/etc/kdos-release" \
+        || { echo "  the unnamed image's slot is not recorded as 0.3+333333333333:"; cat "$UI/slot/etc/kdos-release"; exit 1; }
+    # --root takes the same image into a root of its own and records it the
+    # same way.
+    mkdir -p "$UI/other/etc"
+    uim "$OUT/kdos" update apply --root "$UI/other" >"$UI/out" 2>&1 \
+        || { echo "  the unnamed image's apply under --root failed:"; cat "$UI/out"; exit 1; }
+    grep -qxF 'VERSION="0.3+333333333333"' "$UI/other/etc/kdos-release" && \
+        grep -q '^TREE="333333333333' "$UI/other/etc/kdos-release" \
+        || { echo "  the unnamed image under --root is not recorded as 0.3+333333333333:"; cat "$UI/other/etc/kdos-release" "$UI/out"; exit 1; }
+    echo "  offered by its delta's size; slot b, slot a, refused on trial; acquired, carried, armed; tampered index and image refused; an unnamed image recorded as a fresh install of it, in a slot and under --root"
 else
     echo "  offered by its delta's size; slot b, slot a, refused on trial (acquire, arm and fetch need root)"
 fi
@@ -10266,11 +13696,12 @@ echo
 echo "==> kdos-sysupdated answers Discover, over fixture slots"
 # org.freedesktop.sysupdate1 and io.kdos.Slots1 on a bus of their own, with
 # every file under a fixture root (--session --root): Discover's call order
-# and the replies it acts on, the API diffed against the XML Discover 6.8.2
+# and the replies it acts on, the API diffed against the XML Discover 6.8.4
 # generates its proxies from and against the System Versions page's contract,
 # polkit's action ids and its interaction flag, the AppStream file, and the
-# two-mark bless including the greeter's. testing/fixtures/sysupdated/drive.sh
-# holds the cases; `kdos` there is a stub and `kdos-bootctl` the real one.
+# two-mark bless including the greeter's, also across a wall clock stepped
+# back (clockstep.so). testing/fixtures/sysupdated/drive.sh holds the cases;
+# `kdos` there is a stub and `kdos-bootctl` the real one.
 if [ -n "$TRAY_SDBUS" ] && command -v dbus-daemon >/dev/null 2>&1 &&
    command -v busctl >/dev/null 2>&1 && command -v dbus-send >/dev/null 2>&1; then
     SUO="$OUT/sysupdated"
@@ -10285,8 +13716,12 @@ if [ -n "$TRAY_SDBUS" ] && command -v dbus-daemon >/dev/null 2>&1 &&
             $(pkg-config --libs "$TRAY_SDBUS") \
             || { echo "  FAIL  the $_t fixture does not build"; exit 1; }
     done
+    cc -shared -fPIC -o "$SUO/clockstep.so" \
+        testing/fixtures/sysupdated/clockstep.c \
+        || { echo "  FAIL  the clockstep fixture does not build"; exit 1; }
     bash testing/fixtures/sysupdated/drive.sh "$SUO/t" "$SUO/kdos-sysupdated" \
-        "$SUO/sysupclient" "$SUO/polkitstub" "$OUT/kdos-tools" || exit 1
+        "$SUO/sysupclient" "$SUO/polkitstub" "$OUT/kdos-tools" \
+        "$SUO/clockstep.so" || exit 1
 else
     echo "  kdos-sysupdated (skipped — no sd-bus, dbus-daemon, busctl or dbus-send on this host)"
 fi
@@ -10927,13 +14362,28 @@ grep -qF "No KDOS media; tried: $_sm/dev/sda (another KDOS medium (aaaaaaaaaaaaa
 unset -f _scan_id _pvd
 unset _sm _d
 # The id the scan compares is the one every live entry carries.
-[ "$(grep -c '^    cmdline: root=/dev/ram0 rw .* kdos.medium=\$MEDIUM_ID$' script/phases/70_image/110_iso.sh)" = 3 ] \
+[ "$(grep -c '^    cmdline: root=/dev/ram0 rw .* kdos.medium=\$MEDIUM_ID$' script/phases/70_image/110_iso.sh)" = 4 ] \
     && grep -qF 'printf '"'"'%s\n'"'"' "$MEDIUM_ID" > $ISO_ROOT/kdos-medium.id' script/phases/70_image/110_iso.sh \
-    || { echo "  the three live entries do not all carry the medium's kdos.medium= id"; exit 1; }
+    || { echo "  the four live entries do not all carry the medium's kdos.medium= id"; exit 1; }
+# The screen-reader entry is the second, one Down from the default, and is
+# the first entry's command line plus the one word 64_live-screenreader reads.
+python3 -I - script/phases/70_image/110_iso.sh <<'PYEOF' || exit 1
+import re, sys
+s = open(sys.argv[1]).read()
+heads = re.findall(r"^/(.+)$", s.split("cat > $ISO_ROOT/boot/limine/limine.conf <<EOF", 1)[1].split("\nEOF", 1)[0], re.M)
+if heads[:2] != ["KDOS Live", "KDOS Live (screen reader)"]:
+    sys.exit("  the screen-reader entry is not second on the live menu: %r" % heads)
+lines = re.findall(r"^    cmdline: (.*)$", s, re.M)
+if lines[1] != lines[0].replace(" kdos.medium=", " kdos.screenreader kdos.medium=", 1):
+    sys.exit("  the screen-reader entry is not the first entry plus kdos.screenreader:\n  %s\n  %s" % (lines[0], lines[1]))
+PYEOF
+grep -qx '        \[ "\$_w" = kdos.screenreader \] && return 0' fs/etc/init.d/64_live-screenreader.sh \
+    || { echo "  64_live-screenreader does not read the word the menu passes"; exit 1; }
+echo "  the live menu's second entry starts the screen reader"
 echo "  the medium scan takes only the medium whose kdos-medium.id matches kdos.medium="
-[ "$(grep -c 'module_path: boot():/boot/initrd.img$' script/phases/70_image/110_iso.sh)" = 3 ] \
+[ "$(grep -c 'module_path: boot():/boot/initrd.img$' script/phases/70_image/110_iso.sh)" = 4 ] \
     && grep -q 'cp /kdos/build/initramfs.cpio.gz \$ISO_ROOT/boot/initrd.img$' script/phases/70_image/110_iso.sh \
-    || { echo "  the medium's initramfs is not boot/initrd.img in all three live entries"; exit 1; }
+    || { echo "  the medium's initramfs is not boot/initrd.img in all four live entries"; exit 1; }
 # THE LIVE-MEDIUM RULE MATCHES BY DEVICE NUMBER. Its two PROGRAMs, run here
 # with / for /mnt/iso: the node of the device mounted there must match, and a
 # path naming the same device another way (Ventoy's swapped partition node)
@@ -10984,7 +14434,7 @@ done
 echo "  fs/etc/vtrgb matches kcol_vtrgb(default), and every accent differs"
 
 echo
-echo "==> the boot splash draws two motions, and the command line picks one"
+echo "==> the boot splash draws three motions, and the command line picks one"
 # kdos-splash runs before any root filesystem exists, so its one setting is a
 # word on the kernel command line, and nothing but a boot reads that word. The
 # preview renders with the frame code the boot runs and no framebuffer: the
@@ -11024,11 +14474,36 @@ for _c in ph:phosphor mo:modern case:modern none:modern missing:modern; do
     cmp -s "$SP/cl.ppm" "$SP/${_c#*:}.ppm" \
         || { echo "  cl-${_c%%:*} did not give ${_c#*:}"; exit 1; }
 done
+# Snow is Modern with flakes for its first seconds, behind the mark and
+# never on the stage list, and Modern's frame pixel for pixel once they have
+# fallen: the end state a hand-off holds and KSplash takes over from.
+spl 2 snow.ppm snow && spl 30 snow-late.ppm snow && spl 30 modern-late.ppm modern \
+    || { echo "  preview of the snow motion failed"; exit 1; }
+cmp -s "$SP/snow.ppm" "$SP/modern.ppm" && { echo "  the snow motion draws no snow at 2 s"; exit 1; }
+cmp -s "$SP/snow-late.ppm" "$SP/modern-late.ppm" \
+    || { echo "  the snow motion does not settle on Modern's frame"; exit 1; }
+# At 1920x1080 the rule sits a little past the middle; nothing under it,
+# the bar and the stage list, may differ. 320x200 lays the rule out below
+# the screen, so that size cannot show it.
+( cd "$SP" && ./kdos-splash preview 1920x1080 2 snow-hd.ppm snow \
+             && ./kdos-splash preview 1920x1080 2 modern-hd.ppm modern ) \
+    || { echo "  preview at 1920x1080 in the snow motion failed"; exit 1; }
+cmp -s "$SP/snow-hd.ppm" "$SP/modern-hd.ppm" && { echo "  no snow at 1920x1080"; exit 1; }
+cmp -s <(tail -c +"$((18 + 700 * 5760))" "$SP/snow-hd.ppm") <(tail -c +"$((18 + 700 * 5760))" "$SP/modern-hd.ppm") \
+    || { echo "  snow fell on the stage list"; exit 1; }
+printf 'quiet kdos.splash=snow\n' > "$SP/cl-sn"
+printf 'kdos.splash=snow kdos.splash=phosphor\n' > "$SP/cl-snph"
+for _c in sn:snow snph:phosphor; do
+    KDOS_SPLASH_CMDLINE="$SP/cl-${_c%%:*}" spl 2 "cl.ppm" \
+        || { echo "  preview under cl-${_c%%:*} failed"; exit 1; }
+    cmp -s "$SP/cl.ppm" "$SP/${_c#*:}.ppm" \
+        || { echo "  cl-${_c%%:*} did not give ${_c#*:}"; exit 1; }
+done
 spl 2 bad.ppm sepia 2>/dev/null \
     && { echo "  preview took a motion that does not exist"; exit 1; }
 spl 2 bad.ppm modern sepia 2>/dev/null \
     && { echo "  preview took a scheme that does not exist"; exit 1; }
-echo "  Modern is flat and starts from black, Phosphor has scanlines, the command line chooses"
+echo "  Modern is flat and starts from black, Phosphor has scanlines, snow settles on Modern, the command line chooses"
 
 # A FAILURE DETAIL LINE WIDER THAN THE PANEL ENDS IN AN ELLIPSIS AT A WORD.
 # At 1920 wide the panel holds 67 cells of half-scale text (16 px each) under
@@ -12081,6 +15556,16 @@ grep -q 'hunter2-sentinel' "$OUT/saved.conf" \
 grep -q '^luks  *= *1' "$OUT/saved.conf" \
     || { echo "  --save lost the luks flag"; exit 1; }
 "$KI" --dump bogus >/dev/null 2>&1 && { echo "  --dump took a bad subject"; exit 1; }
+# A passphrase the boot prompt types differently is refused, and the refusal
+# reaches the plan dump, the install log and the --events line: it names the
+# keymap and the layout, never a character of the passphrase.
+printf 'disk = /dev/x\npassword = p\nluks = 1\nluks_passphrase = Secr~et9\nxkb_layout = fr\n' > "$OUT/kmiss.conf"
+"$KI" --config "$OUT/kmiss.conf" --dump plan > "$OUT/kmiss.txt" 2>&1
+"$KI" --config "$OUT/kmiss.conf" --dump plan --json > "$OUT/kmiss.json" 2>&1
+grep -q 'fr-pc' "$OUT/kmiss.txt" && grep -q 'fr-pc' "$OUT/kmiss.json" \
+    || { echo "  the plan does not refuse a passphrase fr-pc types differently"; cat "$OUT/kmiss.txt"; exit 1; }
+grep -q '~' "$OUT/kmiss.txt" "$OUT/kmiss.json" \
+    && { echo "  a character of the passphrase reached the refusal"; grep '~' "$OUT/kmiss.txt" "$OUT/kmiss.json"; exit 1; }
 echo "  no secret reaches a dump or the answer file it writes"
 # ROOT'S PAYLOAD, HANDED ON. A walk as the live account reads less of the
 # tree than root's, so the graphical installer passes its first root probe's
@@ -12100,6 +15585,8 @@ assert b["install_bytes"] > a["install_bytes"], (a["install_bytes"], b["install_
 # A reused root keeps 2 GiB free past the copy, and a disk the margin too.
 assert a["root_need_bytes"] == a["install_bytes"] + (2048 << 20), a
 assert a["need_bytes"] == a["root_need_bytes"] + (768 << 20), a
+# The memory line a front end warns under is kinstall's, rcS's 2.75 GiB.
+assert a["memory_low_kb"] == 2883584, a
 PYEOF
 "$KI" --payload-kb 4963328 >/dev/null 2>&1 \
     && { echo "  --payload-kb was taken without --dump"; exit 1; }
@@ -12225,6 +15712,24 @@ if uid != "0":
     f = [l for l in lines if l["t"] == "F"]
     assert rc == 1 and f and f[0]["step"] == 0 and "root" in f[0]["text"], lines
 PYEOF
+# WHAT THE ANSWERS LOST IS LOGGED: a name dropped from ports, apps or groups, a word
+# past what a key holds and an unknown key reach the install's log, once
+# each, as log lines before the first step, not standard error alone, which
+# an unattended or graphical install shows nobody.
+printf 'disk = kidisk\npassword = p\nports = gimp nosuchport nosuchport\napps = app.nosuch\ngroups = kde-games offic\npacks = x\n' > "$OUT/evdrop.conf"
+(cd "$OUT" && KDOS_GROUPS="$OLDPWD/ports/groups" KDOS_CATALOGUE="$OLDPWD/src/system/kdos-appbox/catalogue" \
+    "$KI" --dry-run --unattended --events json --config evdrop.conf > evdrop.json 2>/dev/null) || true
+python3 - "$OUT/evdrop.json" <<'PYEOF' || { echo "  what the answers lost is not in the install's log"; cat "$OUT/evdrop.json"; exit 1; }
+import json, sys
+lines = [json.loads(l) for l in open(sys.argv[1])]
+first = next(i for i, l in enumerate(lines) if l["t"] == "S")
+log = [l["text"] for l in lines[:first] if l["t"] == "L"]
+for want in ("ports: no port named 'nosuchport'", "apps: no group or application named 'app.nosuch'; dropped",
+             "groups: no group named 'offic'; dropped", "evdrop.conf: unknown key 'packs' ignored"):
+    got = [t for t in log if want in t]
+    assert len(got) == 1, (want, log)
+PYEOF
+echo "  a name the answers drop is in the install's log"
 # PACKS WEIGHS ITS DOWNLOAD ONLY WHEN A BINHOST IS NAMED: with none the chosen
 # groups go to groups-pending and the step keeps its short weight; a binhost
 # from the environment or a release named in the TREE beside the groups file
@@ -12273,6 +15778,489 @@ assert L[1]["step"] == -1 and "encrypted root" in L[1]["text"], L[1]
 assert L[2]["status"] == 2, L[2]' "$OUT/ev2.json" \
     || { echo "  autologin on a plain root was not refused before the install"; exit 1; }
 echo "  --events json: plan, events, exit; refused answers stop at status 2"
+# THE PACKS STEP NEVER STOPS THE INSTALL. The Packs and Firmware steps run
+# into a directory of their own (harness packs) with a `kdos` on PATH that
+# fails each way a group can: an exit, a kill, a crash, a 64 KiB line with
+# no newline, bytes that are no UTF-8, a full root, a hang, and no `kdos` at
+# all; and a fetch of the index that hangs. Each ends in `D` with no `F`,
+# one warning naming the group, the group in groups-pending, the Firmware
+# step run after it, and every line valid UTF-8 for the JSON stream.
+PK="$OUT/packs" && rm -rf "$PK" && mkdir -p "$PK/bin" "$PK/none"
+printf 'group pk-one Packs one\ntiny\n' > "$PK/groups"
+cat > "$PK/bin/kdos" <<'SHEOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$PK_LOG"
+# A download as `kdos update install` makes one: a line as it starts, then
+# nothing while the bytes arrive in the cache, 5 s of them.
+pk_slow() {
+    echo "==> downloading $1.kpkg (1.0 GiB)"
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        printf x >> "$KDOS_UPDATE_CACHE/$1.kpkg.part"; sleep 0.5
+    done
+}
+case "$1 $2" in
+"update fetch") [ "$PK_MODE" = fetchhang ] && exec sleep 600
+    [ "$PK_MODE" = picksoff ] && { echo "kdos update: the network could not be reached"; exit 1; }
+    printf '%s\n' "$KDOS_UPDATE_STATE" >> "$PK_LOG.state"; echo fetched; exit 0 ;;
+"firmware sync") [ "$PK_MODE" = slowdl ] && pk_slow linux-firmware
+    [ "$PK_MODE" = term ] && printf 'Writing inode tables:   0/144\b\b\b\b\b\b\b       \b\b\b\b\b\b\bdone                            \ngr\303\266\303\237e\b\bXY\nlong text\rshort\n'
+    echo synced; exit 0 ;;
+"update install") ;;
+*) exit 2 ;;
+esac
+for pk_last; do :; done
+case "$PK_MODE" in
+ok) echo "==> pk-one: tiny (1 of 1)"; exit 0 ;;
+term) printf '==> pk-one: tiny (1 of 1)\n 50%%\b\b\b\b100%%\r\n'; exit 0 ;;
+picks|picksoff) [ "$pk_last" = bad ] && { echo "kdos update: bad: refused"; exit 1; }; exit 0 ;;
+slowdl) pk_slow tiny; echo "==> installing tiny (prebuilt)"; exit 0 ;;
+exit1) echo "kdos update: refused"; exit 1 ;;
+kill) kill -KILL $$ ;;
+segv) kill -SEGV $$ ;;
+longline) head -c 65536 /dev/zero | tr '\0' x; printf 'a\rb\rc\r'; exit 1 ;;
+badutf8) printf 'bad \377\376 \303( end \342\202\n'; exit 1 ;;
+enospc) echo "kpkg: tiny: write error: No space left on device"; exit 1 ;;
+hang) exec sleep 600 ;;
+esac
+exit 3
+SHEOF
+chmod +x "$PK/bin/kdos"
+# <mode> <answers> <path>: one run's protocol lines in $PK/<mode>.ev, the
+# fake kdos's argv in $PK/<mode>.log, its root $PK/<mode>.root.
+PKTIMEOUT=$(command -v timeout)
+pk_run() {
+    rm -rf "$PK/$1.root" "$PK/$1.log" "$PK/$1.log.state" && mkdir -p "$PK/$1.root"
+    : > "$PK/$1.log"
+    PK_MODE=$1 PK_LOG="$PK/$1.log" PATH="$3" KDOS_GROUPS="$PK/groups" \
+        KDOS_CATALOGUE="$OUT/cat-none" KDOS_UPDATE_BINHOST=/srv/binhost \
+        "$PKTIMEOUT" 60 "$KC" packs "$2" "$PK/$1.root" 2 > "$PK/$1.ev" 2>/dev/null
+}
+printf 'groups = pk-one\nswap = none\n' > "$PK/answers"
+for m in exit1 kill segv longline badutf8 enospc hang fetchhang absent; do
+    path="$PK/bin:$PATH"
+    [ "$m" = absent ] && path="$PK/none"
+    t0=$(date +%s)
+    pk_run "$m" "$PK/answers" "$path" || true
+    t1=$(date +%s)
+    python3 - "$PK/$m.ev" "$PK/$m.root" "$m" "$((t1 - t0))" <<'PYEOF' || { echo "  the Packs step with a kdos that does '$m' sent:"; cat -v "$PK/$m.ev"; exit 1; }
+import os, sys
+ev, root, mode, took = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+raw = open(ev, "rb").read()
+text = raw.decode("utf-8")
+lines = text.splitlines()
+assert lines and lines[-1] == "D", "the stream does not end in D"
+assert not [l for l in lines if l.startswith("F")], "a failure was sent"
+w = [l for l in lines if l.startswith("W") and "pk-one" in l]
+assert len(w) == 1, "%d warnings name the group" % len(w)
+pend = os.path.join(root, "var/lib/kdos/groups-pending")
+assert "pk-one" in open(pend).read().split("\n"), "pk-one is not pending"
+assert [l for l in lines if l.startswith("W") and "firmware" in l] or \
+    [l for l in lines if l == "Linstalled the firmware this machine's devices name"], \
+    "the Firmware step did not run"
+assert took < 30, "the run took %d s" % took
+PYEOF
+done
+echo "  the Packs step ends in a warning for each way a group's install can fail"
+# A DOWNLOAD PRINTS NOTHING UNTIL ITS FILE IS WHOLE, so bytes arriving in the
+# target's download cache count as output: a group, and the firmware, whose
+# file takes 5 s to arrive with nothing printed install under a 2 s silence
+# limit, where the `hang` run above, whose cache never changes, is stopped.
+pk_run slowdl "$PK/answers" "$PK/bin:$PATH" \
+    || { echo "  the Packs step with a slow silent download failed"; cat -v "$PK/slowdl.ev"; exit 1; }
+! grep -q '^W' "$PK/slowdl.ev" \
+    && ! test -e "$PK/slowdl.root/var/lib/kdos/groups-pending" \
+    && grep -qxF "Linstalled the firmware this machine's devices name" "$PK/slowdl.ev" \
+    && test "$(tail -1 "$PK/slowdl.ev")" = D \
+    || { echo "  a group and firmware whose downloads print nothing for 5 s ended with:"; cat -v "$PK/slowdl.ev"; exit 1; }
+echo "  a download that grows the cache in silence is not stopped as a hang"
+# A LINE IS LOGGED AS A TERMINAL DRAWS IT: mke2fs counts in place with
+# backspaces, and a carriage return starts a line over; what reaches the log
+# is the line as it ends, a backspace over a multibyte character taking the
+# whole of it, never the control bytes. Where a parser reads the lines
+# (`kdos update install`'s), a carriage return ends one.
+pk_run term "$PK/answers" "$PK/bin:$PATH" \
+    || { echo "  the Packs step with a kdos that redraws its lines failed"; cat -v "$PK/term.ev"; exit 1; }
+python3 - "$PK/term.ev" <<'PYEOF' || { echo "  a redrawn line reached the log as:"; cat -v "$PK/term.ev"; exit 1; }
+import sys
+L = open(sys.argv[1], "rb").read().decode("utf-8").splitlines()
+assert not [l for l in L if "\b" in l or "\r" in l], [l for l in L if "\b" in l or "\r" in l]
+for want in ["LWriting inode tables: done", "Lgr\u00f6XY", "Lshorttext", "L==> pk-one: tiny (1 of 1)", "L100%"]:
+    assert want in L, (want, L)
+PYEOF
+echo "  a command's line reaches the log as a terminal draws it"
+# THE ROOM THE SWAP FILE IS MADE IN IS KEPT: Packs runs before Configure
+# makes the swap file, so `kdos update install` keeps the swap file's size
+# and the 128 MiB floor free (--keep), and a target whose free space is no
+# more than that keep gets a warning for the group and no install at all.
+printf 'groups = pk-one\nswap = file\nswap_mb = 256\nplan = wipe\nlvm = 0\n' > "$PK/answers.swap"
+pk_run ok "$PK/answers.swap" "$PK/bin:$PATH" \
+    || { echo "  the Packs step with a group that installs failed"; cat -v "$PK/ok.ev"; exit 1; }
+grep -qxF "update install --prebuilt --keep 384 --root $PK/ok.root pk-one" "$PK/ok.log" \
+    && ! grep -q '^W' "$PK/ok.ev" && ! test -e "$PK/ok.root/var/lib/kdos/groups-pending" \
+    && test "$(tail -1 "$PK/ok.ev")" = D \
+    || { echo "  a group that installs was run as, or ended with:"; cat "$PK/ok.log" "$PK/ok.ev"; exit 1; }
+# The index goes into the target, so the fetch's outcome goes into the
+# target's update.state with it: on the live root's, a `binhost ok` with no
+# index beside it stops kdos-sysupdated fetching for --refresh-after.
+test "$(cat "$PK/ok.log.state")" = "$PK/ok.root/var/lib/kdos/update.state" \
+    || { echo "  the Packs step's index fetch recorded its outcome in:"; cat "$PK/ok.log.state"; exit 1; }
+pkfree=$(df -Pm "$PK" | awk 'NR == 2 { print $4 }')
+printf 'groups = pk-one\nswap = file\nswap_mb = %s\nplan = wipe\nlvm = 0\n' "$((pkfree + 1024))" > "$PK/answers.full"
+pk_run ok "$PK/answers.full" "$PK/bin:$PATH" || true
+! grep -q '^update install' "$PK/ok.log" \
+    && test "$(grep -c '^W.*pk-one.*swap file' "$PK/ok.ev")" = 1 \
+    && grep -qx pk-one "$PK/ok.root/var/lib/kdos/groups-pending" \
+    && test "$(tail -1 "$PK/ok.ev")" = D \
+    || { echo "  a group with no room past the swap file was run as, or ended with:"; cat "$PK/ok.log" "$PK/ok.ev"; exit 1; }
+echo "  the Packs step keeps the swap file's room and the 128 MiB floor free"
+# SINGLE PROGRAMS GO IN BESIDE THE GROUPS: one `kdos update install` for each
+# chosen group and one for each picked port its groups do not already hold
+# (tiny is pk-one's), and a port that does not install is a warning and a
+# line of groups-pending, which `kdos update install --pending` takes as a
+# port. The picks' recipes stand beside the groups file, as on /ports.
+for p in tiny solo bad; do
+    mkdir -p "$PK/core/test/$p" && printf 'name = %s\nsource = x\n' "$p" > "$PK/core/test/$p/kpkgbuild"
+done
+printf 'groups = pk-one\nports = solo tiny bad\nswap = none\n' > "$PK/answers.picks"
+pk_run picks "$PK/answers.picks" "$PK/bin:$PATH" || true
+rm -rf "$PK/core"
+test "$(grep '^update install' "$PK/picks.log")" = "$(printf '%s\n' \
+        "update install --prebuilt --keep 128 --root $PK/picks.root pk-one" \
+        "update install --prebuilt --keep 128 --root $PK/picks.root solo" \
+        "update install --prebuilt --keep 128 --root $PK/picks.root bad")" \
+    && test "$(grep -c '^W' "$PK/picks.ev")" = 1 && grep -q '^Wbad did not install (exit 1)' "$PK/picks.ev" \
+    && test "$(grep -v '^#' "$PK/picks.root/var/lib/kdos/groups-pending")" = bad \
+    && test "$(tail -1 "$PK/picks.ev")" = D \
+    || { echo "  picked ports beside a group were run as, or ended with:"; cat "$PK/picks.log" "$PK/picks.ev"; exit 1; }
+# A PICKED PORT THE LIVE ROOT HOLDS IS NO PICK: the copy brings it, so it is
+# neither run nor recorded. Online only solo is run; offline (a fetch of
+# the index that finds no network) only solo is pending, and the warning
+# names solo alone.
+mkdir -p "$PK/db" && printf '1.0 1\n' > "$PK/db/held"
+for p in held solo; do
+    mkdir -p "$PK/core/test/$p" && printf 'name = %s\nsource = x\n' "$p" > "$PK/core/test/$p/kpkgbuild"
+done
+printf 'ports = held solo\nswap = none\n' > "$PK/answers.held"
+for m in picks picksoff; do
+    rm -rf "$PK/held.root" && mkdir -p "$PK/held.root" && : > "$PK/held.log"
+    PK_MODE=$m PK_LOG="$PK/held.log" PATH="$PK/bin:$PATH" PKGDB_DIR="$PK/db" \
+        KDOS_GROUPS="$PK/groups" KDOS_CATALOGUE="$OUT/cat-none" KDOS_UPDATE_BINHOST=/srv/binhost \
+        "$PKTIMEOUT" 60 "$KC" packs "$PK/answers.held" "$PK/held.root" 2 > "$PK/held.ev" 2>/dev/null || true
+    if [ "$m" = picks ]; then
+        test "$(grep '^update install' "$PK/held.log")" = \
+            "update install --prebuilt --keep 128 --root $PK/held.root solo" \
+            && ! test -e "$PK/held.root/var/lib/kdos/groups-pending"
+    else
+        ! grep -q '^update install' "$PK/held.log" \
+            && test "$(grep -v '^#' "$PK/held.root/var/lib/kdos/groups-pending")" = solo \
+            && grep -q '^W.*ports (solo) are recorded' "$PK/held.ev"
+    fi && grep -qxF 'Lport held is in the system already' "$PK/held.ev" \
+        && test "$(tail -1 "$PK/held.ev")" = D \
+        || { echo "  a picked port the live root holds ($m) was run as, or ended with:"
+             cat "$PK/held.log" "$PK/held.ev" "$PK/held.root/var/lib/kdos/groups-pending" 2>/dev/null; rm -rf "$PK/core"; exit 1; }
+done
+rm -rf "$PK/core"
+# A boxed pick is recorded by its own id beside the groups ticked whole, for
+# `kdos app install --pending`, which takes either.
+printf 'apps = office app.scribus\nswap = none\n' > "$PK/answers.apps"
+rm -rf "$PK/apps.root" && mkdir -p "$PK/apps.root"
+PATH="$PK/none" KDOS_GROUPS="$PK/groups" KDOS_CATALOGUE=src/system/kdos-appbox/catalogue \
+    KDOS_UPDATE_BINHOST=/srv/binhost "$PKTIMEOUT" 60 "$KC" packs "$PK/answers.apps" "$PK/apps.root" 2 \
+    > "$PK/apps.ev" 2>/dev/null || true
+test "$(grep -v '^#' "$PK/apps.root/var/lib/kdos/apps-pending")" = "$(printf 'office\napp.scribus')" \
+    && test "$(tail -1 "$PK/apps.ev")" = D \
+    || { echo "  apps = office app.scribus recorded:"; cat "$PK/apps.root/var/lib/kdos/apps-pending" "$PK/apps.ev"; exit 1; }
+echo "  the Packs step installs picked ports beside the groups, and records boxed picks by id"
+# --DUMP RESOLVE IS WHAT THE PICKS BRING: the packages the Packs step's
+# `kdos update install --prebuilt` calls would put in, asked of the release's
+# own solver by a dry run of each, every package once with the picks that
+# need it and its sizes. Over a signed index of its own: app1 and app2 need
+# lib1, which needs lib0, already on the live root; app2 needs lib2 too;
+# gmeta is a meta port of app2 and solo; ghost has a recipe and no package.
+# bt is a ports/buildonly port that needs lib2: app1 depends on it and its
+# stanza's empty N: says it needs none of it at run time, and tooly depends
+# on it and its N: names it. The groups are g1 (app1), g2 (app1 app2) and gm
+# (gmeta).
+RS="$OUT/resolve"
+rm -rf "$RS" && mkdir -p "$RS/tree/core/s" "$RS/repo" "$RS/keys" "$RS/db" \
+    "$RS/cache" "$RS/nocache" "$RS/sys" "$RS/bin" "$RS/pl"
+ln -sf "$OUT/kdos-tools" "$RS/bin/kdos"
+rs_port() {  # <name> <depends> [meta]
+    mkdir -p "$RS/tree/core/s/$1" && : > "$RS/tree/core/s/$1/build.sh"
+    { printf 'name        = %s\nversion     = 1.0\nrelease     = 1\n' "$1"
+      [ "$3" = meta ] || printf 'source      = https://example.invalid/%s-1.0.tar.gz\nsha256      = %064d  %s-1.0.tar.gz\n' "$1" 0 "$1"
+      printf 'description = the %s fixture\n' "$1"
+      [ -z "$2" ] || printf 'depends     = %s\n' "$2"; } > "$RS/tree/core/s/$1/kpkgbuild"
+}
+rs_port lib0 ""; rs_port lib1 lib0; rs_port lib2 ""; rs_port app1 "lib1 bt"
+rs_port app2 "lib1 lib2"; rs_port solo ""; rs_port gmeta "app2 solo" meta
+rs_port ghost lib1; rs_port bt lib2; rs_port tooly bt
+printf 'bt\n' > "$RS/tree/buildonly"
+printf 'group g1 Group one\napp1\ngroup g2 Group two\napp1 app2\ngroup gm Meta group\ngmeta\n' > "$RS/tree/groups"
+_n=1
+for p in lib0 lib1 lib2 app1 app2 solo gmeta bt tooly; do
+    mkdir -p "$RS/pl/$p" && head -c $((_n * 4096)) /dev/urandom > "$RS/pl/$p/f"
+    tar -C "$RS/pl/$p" -cJf "$RS/repo/$p-1.0-1.tar.xz" f
+    _n=$((_n + 1))
+done
+( cd "$RS" && "$OUT/kdos-kpkg" kpkg keygen builder >/dev/null 2>&1 ) && cp "$RS/builder.pub" "$RS/keys/" \
+    && env PORT_REPO="$RS/tree/core" KPKG_CONF=/nonexistent PKGDB_DIR=/dev/null KPKG_KEYRING="$RS/keys" \
+        SOURCE_DATE_EPOCH=1735689600 "$OUT/kdos-kpkg" kpkg index "$RS/repo" --sign "$RS/builder.key" >/dev/null 2>&1 \
+    && awk '{ print } $0 == "P:app1" { print "N:" } $0 == "P:tooly" { print "N:bt" }' "$RS/repo/PACKAGES" > "$RS/P" \
+    && mv "$RS/P" "$RS/repo/PACKAGES" && rm -f "$RS/repo/PACKAGES.sig" \
+    && env KPKG_CONF=/nonexistent PKGDB_DIR=/dev/null KPKG_KEYRING="$RS/keys" \
+        "$OUT/kdos-kpkg" kpkg sign "$RS/repo/PACKAGES" "$RS/builder.key" >/dev/null 2>&1 \
+    && _bhidx "$RS/repo" "$RS/builder.key" 0.3.0 \
+    || { echo "  the resolve fixture's binhost was not made"; exit 1; }
+cp "$RS/repo/PACKAGES" "$RS/repo/PACKAGES.sig" "$RS/cache/"
+cp "$RS/repo/kdos-update.idx" "$RS/cache/INDEX"
+cp "$RS/repo/kdos-update.idx.sig" "$RS/cache/INDEX.sig"
+printf 'file://%s\n' "$RS/repo" > "$RS/cache/ORIGIN"
+printf '1.0 1\n' > "$RS/db/lib0"
+rs_env() {
+    env PATH="$RS/bin:$PATH" PORT_REPO="$RS/tree/core" KPKG_CONF=/nonexistent PKGDB_DIR="$RS/db" \
+        KPKG_KEYRING="$RS/keys" KDOS_UPDATE_SYSROOT="$RS/sys" KDOS_UPDATE_TREE="$RS/nowhere" \
+        KDOS_UPDATE_BINHOST= KDOS_NET_ROOT="$KINET/down" KDOS_GROUPS="$RS/tree/groups" \
+        KDOS_CATALOGUE=src/system/kdos-appbox/catalogue SOURCE_DATE_EPOCH=1735689600 "$@"
+}
+# <name> <answers> [<cache>]: the dump's JSON in $RS/<name>.json
+rs_resolve() {
+    printf '%b' "$2" > "$RS/$1.conf"
+    rs_env KDOS_UPDATE_CACHE="${3:-$RS/cache}" "$KC" resolve "$RS/$1.conf" > "$RS/$1.json" 2> "$RS/$1.err"
+}
+# The package set is the union of what `kdos update install --dry-run
+# --prebuilt` lists for each pick, the group by its id, and nothing the
+# live root holds.
+rs_resolve set 'groups = g2\nports = solo\n' \
+    && for p in g2 solo; do
+        rs_env KDOS_UPDATE_CACHE="$RS/cache" kdos update install --dry-run --prebuilt "$p" 2>/dev/null
+    done | awk '$2 == "prebuilt" { print $1 }' | sort -u > "$RS/set.want" \
+    && python3 -I - "$RS/set.json" "$RS/set.want" <<'PYEOF' || { echo "  resolve: the package set is not kdos update install --dry-run's:"; cat "$RS/set.json" "$RS/set.want" "$RS/set.err"; exit 1; }
+import json, sys
+d = json.load(open(sys.argv[1]))
+want = open(sys.argv[2]).read().split()
+names = [p["name"] for p in d["packages"]]
+assert d["source"] == "index", d["source"]
+assert len(names) == len(set(names)), names
+assert sorted(names) == sorted(want) and len(want) == 5, (names, want)
+assert "lib0" not in names, names
+PYEOF
+echo "  resolve: the package set equals kdos update install --dry-run's"
+# needed_by names every pick the package is in the closure of; a pick is
+# `picked` and needs nothing to bring it.
+python3 -I - "$RS/set.json" <<'PYEOF' || { echo "  resolve: needed_by does not name every picked ancestor:"; cat "$RS/set.json"; exit 1; }
+import json, sys
+p = {x["name"]: x for x in json.load(open(sys.argv[1]))["packages"]}
+assert p["lib1"]["needed_by"] == ["app1", "app2"] and not p["lib1"]["picked"], p["lib1"]
+assert p["lib2"]["needed_by"] == ["app2"], p["lib2"]
+for n in ("app1", "app2", "solo"):
+    assert p[n]["picked"] and p[n]["needed_by"] == [], p[n]
+assert p["app1"]["version"] == "1.0-1", p["app1"]
+PYEOF
+echo "  resolve: needed_by names every picked ancestor"
+# An edge into ports/buildonly is followed only where the solver follows it:
+# where the index's N: line names the port. app1 reaches lib2 only through
+# bt, which its N: leaves out, so nothing app1 needs comes through bt; tooly's
+# N: names bt, so bt and lib2 come for tooly.
+rs_resolve bo 'ports = app1 tooly\n' \
+    && python3 -I - "$RS/bo.json" <<'PYEOF' || { echo "  resolve: needed_by follows an edge into ports/buildonly the solver does not:"; cat "$RS/bo.json" "$RS/bo.err"; exit 1; }
+import json, sys
+p = {x["name"]: x for x in json.load(open(sys.argv[1]))["packages"]}
+assert sorted(p) == ["app1", "bt", "lib1", "lib2", "tooly"], sorted(p)
+assert p["lib2"]["needed_by"] == ["tooly"] and p["bt"]["needed_by"] == ["tooly"], (p["lib2"], p["bt"])
+assert p["lib1"]["needed_by"] == ["app1"], p["lib1"]
+PYEOF
+echo "  resolve: needed_by crosses into ports/buildonly only where the index's N: line does"
+# A port in two picks (two groups, and the same port again alone) is
+# listed once, and a pick another pick needs is both: picked, and needed.
+# A meta port's group needs nothing by the meta port's name: what it
+# stands for are the picks.
+rs_resolve twice 'groups = g1 g2 gm\nports = app1 lib2\n' \
+    && python3 -I - "$RS/twice.json" <<'PYEOF' || { echo "  resolve: a port in two picks is not listed once with both reasons:"; cat "$RS/twice.json" "$RS/twice.err"; exit 1; }
+import json, sys
+pk = json.load(open(sys.argv[1]))["packages"]
+names = [x["name"] for x in pk]
+assert len(names) == len(set(names)), names
+p = {x["name"]: x for x in pk}
+assert p["app1"]["picked"] and p["app1"]["needed_by"] == [], p["app1"]
+assert p["lib2"]["picked"] and p["lib2"]["needed_by"] == ["app2"], p["lib2"]
+assert p["lib1"]["needed_by"] == ["app1", "app2"], p["lib1"]
+assert p["gmeta"]["picked"] and p["solo"]["picked"] and p["solo"]["needed_by"] == [], (p["gmeta"], p["solo"])
+assert "gmeta" not in p["app2"]["needed_by"], p["app2"]
+PYEOF
+echo "  resolve: a port in two picks is listed once with both reasons"
+# A pick the index does not cover (ghost, which has a recipe and no package)
+# is refused with the solver's reason, brings nothing, and needs nothing.
+rs_resolve ghost 'ports = ghost app1\n' \
+    && python3 -I - "$RS/ghost.json" <<'PYEOF' || { echo "  resolve: a pick the index does not cover is not refused:"; cat "$RS/ghost.json" "$RS/ghost.err"; exit 1; }
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert [x["name"] for x in d["refused"]] == ["ghost"] and "source build" in d["refused"][0]["why"], d["refused"]
+p = {x["name"]: x for x in d["packages"]}
+assert sorted(p) == ["app1", "lib1"] and p["lib1"]["needed_by"] == ["app1"], p
+PYEOF
+echo "  resolve: a pick the index does not cover is refused, and needs nothing"
+# No index in the cache, and none to fetch (no network, not root): the
+# closure comes from the recipes' depends, past what the live root holds,
+# and no size is known.
+rs_resolve offline 'groups = g2\nports = solo\n' "$RS/nocache" \
+    && python3 -I - "$RS/offline.json" "$RS/set.json" <<'PYEOF' || { echo "  resolve: offline does not fall back to recipes with sizes null:"; cat "$RS/offline.json" "$RS/offline.err"; exit 1; }
+import json, sys
+d, on = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+assert d["source"] == "recipes", d["source"]
+assert sorted(x["name"] for x in d["packages"]) == sorted(x["name"] for x in on["packages"]), d["packages"]
+assert all(x["download"] is None and x["installed"] is None for x in d["packages"]), d["packages"]
+assert d["download"] is None and d["installed"] is None and d["free_after"] is None, d
+p = {x["name"]: x for x in d["packages"]}
+assert p["lib1"]["needed_by"] == ["app1", "app2"] and p["app2"]["version"] == "1.0-1", p
+PYEOF
+echo "  resolve: offline falls back to recipes, sizes null"
+# Root, with no index in the cache, fetches the release's into it as the
+# Packs step does: here the boot medium's binhost of the tree's release,
+# which needs no network. `kdos update`'s state goes beside the index and
+# nowhere else. A fetch needs root, so this runs as root or in a user
+# namespace; update.conf is read from its fixed path, so a host whose
+# update.conf names a binhost skips the case.
+if ! grep -qs '^binhost' /etc/kdos/update.conf && { [ "$(id -u)" = 0 ] || unshare -r true 2>/dev/null; }; then
+    _rsu= && { [ "$(id -u)" = 0 ] || _rsu="unshare -r"; }
+    mkdir -p "$RS/sys/mnt/iso/sources" && cp -r "$RS/repo" "$RS/sys/mnt/iso/sources/binhost"
+    printf 'kdos-tree 1\ncommit 29d742c14cc8aef873af7f1f28e267d6318facc2\ntime 1761600000\nversion 0.3.0\n' > "$RS/tree/TREE"
+    printf 'groups = g2\n' > "$RS/fetch.conf"
+    rs_env KDOS_UPDATE_CACHE="$RS/fetched" $_rsu "$KC" resolve "$RS/fetch.conf" > "$RS/fetch.json" 2> "$RS/fetch.err" \
+        && test -s "$RS/fetched/PACKAGES" && grep -q '^binhost ok ' "$RS/fetched/update.state" \
+        && python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["source"] == "index", d["source"]
+assert sorted(x["name"] for x in d["packages"]) == ["app1", "app2", "lib1", "lib2"], d["packages"]' "$RS/fetch.json" \
+        || { echo "  resolve as root with no index did not fetch one into its cache:"; cat "$RS/fetch.json" "$RS/fetch.err"; ls -la "$RS/fetched"; exit 1; }
+    # Root's probe starts the same fetch and does not wait for it, since the
+    # graphical installer probes as root and resolves as the session's user,
+    # who cannot fetch. The index it leaves is readable by anybody, and a
+    # resolve by a user who can write nothing in the cache takes it.
+    rs_env KDOS_UPDATE_CACHE="$RS/probed" $_rsu "$KC" probe "$RS/fetch.conf" > "$RS/probe.json" 2> "$RS/probe.err" \
+        && python3 -I -c 'import json, sys; json.load(open(sys.argv[1]))' "$RS/probe.json" \
+        || { echo "  root's --dump probe failed:"; cat "$RS/probe.json" "$RS/probe.err"; exit 1; }
+    _w=0
+    while ! grep -qs '^binhost ok ' "$RS/probed/update.state" && [ "$_w" -lt 120 ]; do
+        sleep 0.5; _w=$((_w + 1))
+    done
+    test -s "$RS/probed/PACKAGES" && grep -q '^binhost ok ' "$RS/probed/update.state" \
+        && test -z "$(find "$RS/probed" ! -perm -o=r)" \
+        || { echo "  root's --dump probe did not leave the release's index in the cache, readable by all:"; cat "$RS/probe.err"; ls -laR "$RS/probed"; exit 1; }
+    chmod -R a-w "$RS/probed"
+    rs_resolve probed 'groups = g2\n' "$RS/probed"
+    _rc=$?
+    chmod -R u+w "$RS/probed"
+    test "$_rc" = 0 && python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["source"] == "index", d["source"]
+assert sorted(x["name"] for x in d["packages"]) == ["app1", "app2", "lib1", "lib2"], d["packages"]
+assert d["download"] is not None, d' "$RS/probed.json" \
+        || { echo "  a resolve over the index root's probe fetched did not take it:"; cat "$RS/probed.json" "$RS/probed.err"; exit 1; }
+    rm -rf "$RS/sys/mnt" "$RS/tree/TREE" "$RS/fetched" "$RS/probed"
+    echo "  resolve: root fetches the release's index into the cache, its state beside it"
+    echo "  resolve: root's probe leaves the index fetching for a later resolve by any user"
+else
+    echo "  (neither root nor a user namespace: resolve's index fetch is not exercised)"
+fi
+# Each package's download is its file's size in the index and its installed
+# size the index's I:, and the totals are their sums.
+python3 -I - "$RS/set.json" "$RS/cache/PACKAGES" <<'PYEOF' || { echo "  resolve: the totals are not the sums of the listed sizes:"; cat "$RS/set.json"; exit 1; }
+import json, sys
+d = json.load(open(sys.argv[1]))
+ix = {}
+for st in open(sys.argv[2]).read().split("\n\n"):
+    kv = dict(l.split(":", 1) for l in st.splitlines() if ":" in l)
+    if "P" in kv:
+        ix[kv["P"]] = (int(kv["S"]), int(kv["I"]))
+for x in d["packages"]:
+    assert (x["download"], x["installed"]) == ix[x["name"]], (x, ix[x["name"]])
+assert d["download"] == sum(x["download"] for x in d["packages"]) > 0, d
+assert d["installed"] == sum(x["installed"] for x in d["packages"]) > 0, d
+assert d["free_after"] is None, d
+PYEOF
+echo "  resolve: totals are the sums of the listed sizes"
+# Nothing is written but the cache the dump was given: the live root's
+# package database, its system files and the ports tree are as they were,
+# and no target is mounted or made.
+find "$RS/db" "$RS/sys" "$RS/tree" "$RS/repo" -printf '%p %s %T@\n' | sort > "$RS/before"
+_tgt=$(test -e /mnt/kinstall && echo y || :)
+rs_resolve write 'groups = g1 g2 gm\nports = solo\napps = app.scribus\n' \
+    && find "$RS/db" "$RS/sys" "$RS/tree" "$RS/repo" -printf '%p %s %T@\n' | sort > "$RS/after" \
+    && cmp -s "$RS/before" "$RS/after" && test "$(test -e /mnt/kinstall && echo y || :)" = "$_tgt" \
+    && python3 -I - "$RS/write.json" <<'PYEOF' || { echo "  resolve: wrote outside its cache, or lists no boxed pick:"; diff "$RS/before" "$RS/after"; cat "$RS/write.json" "$RS/write.err"; exit 1; }
+import json, sys
+d = json.load(open(sys.argv[1]))
+b = d["boxed"]
+assert [x["id"] for x in b] == ["app.scribus"] and b[0]["runtime"] == "rt-qt" and b[0]["bytes"] > 0, b
+PYEOF
+echo "  resolve: writes nothing to the target or the live root"
+# Nothing picked is nothing to install, as kinstall itself says it.
+"$KI" --dump resolve --json < /dev/null | python3 -I -c 'import json, sys
+d = json.load(sys.stdin)
+assert d["packages"] == [] and d["boxed"] == [] and d["download"] == 0 and d["installed"] == 0, d' \
+    || { echo "  kinstall --dump resolve --json with nothing picked is not empty"; exit 1; }
+printf 'groups = g2\n' > "$RS/text.conf"
+rs_env KDOS_UPDATE_CACHE="$RS/cache" "$KC" resolve "$RS/text.conf" text > "$RS/text.out" 2>/dev/null \
+    && grep -qE '^source +index$' "$RS/text.out" && grep -qE '^  lib1 +1\.0-1 .*needed by app1, app2$' "$RS/text.out" \
+    || { echo "  --dump resolve's text form is:"; cat "$RS/text.out"; exit 1; }
+echo "  resolve: nothing picked is nothing to install, and the text form renders"
+# The graphical installer's test fixtures are the shapes these dumps print:
+# every object of `--dump apps --json` and `--dump resolve --json` carries
+# the keys its fixture's does, no more and no fewer, so a key one side
+# renames or drops fails here and not in a front end that reads nothing.
+GF=src/desktop/kdos-installer-gui/tests/fixtures
+printf 'groups = kde-games\nports = gimp\napps = science app.scribus\n' > "$RS/shape.conf"
+KDOS_GROUPS=ports/groups KDOS_CATALOGUE=src/system/kdos-appbox/catalogue "$OUT/kinstall" \
+    --config "$RS/shape.conf" --dump apps --json > "$RS/shape-apps.json" \
+    && python3 -I - "$RS/shape-apps.json" "$GF/apps.json" "$RS/ghost.json" "$RS/write.json" "$GF"/resolve*.json <<'PYEOF' || { echo "  the graphical installer's fixtures are not the shapes kinstall's dumps print"; exit 1; }
+import json, sys
+def shape(d, path, out):
+    if isinstance(d, dict):
+        out.setdefault(path, set()).update(d)
+        for k, v in d.items():
+            shape(v, path + "." + k, out)
+    elif isinstance(d, list):
+        for v in d:
+            shape(v, path + "[]", out)
+    return out
+def same(core, fix, name):
+    for path in sorted(set(core) & set(fix)):
+        assert core[path] == fix[path], (name, path, "kinstall:", sorted(core[path]), "fixture:", sorted(fix[path]))
+    missing = [p for p in core if p not in fix and p.count("[]") <= 2]
+    assert not missing, (name, "the fixture has none of", missing)
+apps_core = shape(json.load(open(sys.argv[1])), "", {})
+same(apps_core, shape(json.load(open(sys.argv[2])), "", {}), "apps.json")
+res_core = shape(json.load(open(sys.argv[3])), "", {})
+shape(json.load(open(sys.argv[4])), "", res_core)
+for f in sys.argv[5:]:
+    fix = shape(json.load(open(f)), "", {})
+    assert fix[""] == res_core[""], (f, sorted(fix[""]), sorted(res_core[""]))
+    for path in fix:
+        assert path in res_core and fix[path] == res_core[path], (f, path, sorted(fix[path]), sorted(res_core.get(path, ())))
+PYEOF
+echo "  the graphical installer's fixtures are the shapes kinstall's dumps print"
+# RSYNC'S PROGRESS IS SENT AT MOST EVERY 100 MS, and its last line always: a
+# copy prints a line per file, and each line's P and N pair would otherwise
+# be most of the stream a front end reads and keeps.
+cat > "$PK/rsync" <<'PYEOF'
+import sys, time
+n = 100000
+for i in range(1, n + 1):
+    pct = i * 100 // n
+    sys.stdout.write("%13s %3d%%   45.67MB/s    0:00:12 (xfr#%d, to-chk=%d/%d)\r"
+                     % (format(i * 4096, ","), pct, i, n - i, n))
+    if i % 10000 == 0:
+        sys.stdout.flush()
+        time.sleep(0.1)
+PYEOF
+"$KC" rsync python3 -I "$PK/rsync" > "$PK/rsync.ev" \
+    || { echo "  the Copy step's reader over a fake rsync failed"; exit 1; }
+np=$(grep -c '^P' "$PK/rsync.ev")
+test "$np" -le 300 && test "$(grep '^P' "$PK/rsync.ev" | tail -1)" = P1.0000 \
+    && test "$(grep -c '^N' "$PK/rsync.ev")" = "$np" \
+    || { echo "  100,000 rsync lines sent $np P lines, the last $(grep '^P' "$PK/rsync.ev" | tail -1)"; exit 1; }
+echo "  the Copy step sends rsync's progress at most every 100 ms, and its last line"
 
 # THE ANSWERS ARRIVE ON STANDARD INPUT, which is how the graphical installer
 # hands pkexec's kinstall the passwords without a file holding them.
@@ -12292,8 +16280,184 @@ assert d["desks"] == ["kdos", "dock", "tiling"], d["desks"]' \
 printf 'disk = /dev/x\noem = 1\nautologin = yes\nluks = 1\nluks_passphrase = q\n' > "$OUT/kc1.conf"
 "$KC" check "$OUT/kc1.conf" | grep -q 'OEM' || { echo "  OEM with autologin was accepted"; exit 1; }
 printf 'disk = /dev/x\nusername = sddm\npassword = p\n' > "$OUT/kc2.conf"
-"$KC" check "$OUT/kc2.conf" | grep -q 'cannot be a user name' \
+"$KC" check "$OUT/kc2.conf" | grep -q 'belongs to the system' \
     || { echo "  a system account's name was accepted"; exit 1; }
+# EVERY ACCOUNT THE MEDIUM HOLDS OR A PORT MAKES IS REFUSED as a user name:
+# the live root's users and groups and ports/accounts, never the live
+# account, which is the one renamed. The Accounts step refuses renaming onto
+# a name the target's passwd or group already holds.
+for u in tor avahi postgres wheel users lp bin plasma-setup; do
+    printf 'disk = /dev/x\nusername = %s\npassword = p\n' "$u" > "$OUT/kc2.conf"
+    "$KC" check "$OUT/kc2.conf" | grep -q "^$u belongs to the system" \
+        || { echo "  the system's name $u was accepted as a user name"; exit 1; }
+done
+"$KC" reserved | grep -qx kdos && { echo "  the live account's own name is refused"; exit 1; }
+"$KC" reserved | sort -c || { echo "  --dump look's reserved names are not sorted"; exit 1; }
+test "$("$KC" clash "$OUT/liveroot" kdos sddm)" = /etc/passwd \
+    && test "$("$KC" clash "$OUT/liveroot" kdos wheel)" = /etc/group \
+    && test "$("$KC" clash "$OUT/liveroot" kdos ann)" = none \
+    && test "$("$KC" clash "$OUT/liveroot" kdos kdos)" = none \
+    || { echo "  the Accounts step's clash check reads the target's passwd and group wrongly"; exit 1; }
+# THE COPY CARRIES EVERYTHING A BOXED APPLICATION OF THE LIVE SESSION STANDS
+# ON when the store is kept, and none of it when the store is left out, the
+# install is OEM or the account is renamed: the store's containers are made
+# for /home/kdos, and a box whose own directory (its `bin`) stayed behind
+# does not start. The rest of the live home stays on the medium. The Copy
+# step's own filter rules, run by rsync over a fixture home.
+KS="$OUT/kcs"
+rm -rf "$KS" && mkdir -p "$KS"
+store_files=".local/share/containers/storage/db.sql .config/containers/storage.conf
+.local/share/kdos/boxes/app.x/bin/.keep .local/share/kdos/boxes/app.x/upper/f
+.config/kdos/boxes/app.x.conf .local/share/kdos/alien-apps
+.local/share/applications/app.x.desktop .local/share/icons/hicolor/48x48/apps/app.x.png
+.local/share/pixmaps/app.y.png .local/bin/glxinfo@app.x"
+live_files=".config/plasma-org.kde.plasma.desktop-appletsrc .config/kdos/accent
+.local/share/kwalletd/kdewallet.kwl .local/share/kdos/desk-backup/x
+.local/state/kdos/session-boxes .cache/kdos/plocate.db .local/share/kdos/boxesx"
+for f in $store_files $live_files .cache/bat/syntaxes.bin; do
+    mkdir -p "$(dirname "$KS/src/home/kdos/$f")" && echo x > "$KS/src/home/kdos/$f"
+done
+kcopy() {
+    printf 'disk = /dev/x\npassword = p\n%b\n' "$1" > "$KS/c.conf"
+    "$KC" copyargv "$KS/c.conf" "$KS/src/" "$KS/dst/" > "$KS/argv" || return 1
+    rm -rf "$KS/dst"
+    command -v rsync >/dev/null || return 0
+    mapfile -t kf < <(grep -E '^--(include|exclude)=' "$KS/argv")
+    rsync -a "${kf[@]}" "$KS/src/" "$KS/dst/"
+}
+kcopy 'alien_apps = 1\nusername = kdos' \
+    || { echo "  the Copy step's rsync rules did not run"; exit 1; }
+for f in $store_files; do
+    k=no d=$f
+    while :; do
+        grep -qx -- "--include=/home/kdos/$d" "$KS/argv" && { k=yes; break; }
+        case $d in */*) d=${d%/*} ;; *) break ;; esac
+    done
+    [ "$k" = yes ] || { echo "  the Copy step names no rule that keeps ~/$f"; exit 1; }
+done
+if command -v rsync >/dev/null; then
+    for f in $store_files .cache/bat/syntaxes.bin; do
+        test -f "$KS/dst/home/kdos/$f" \
+            || { echo "  the box store was kept but ~/$f was not copied"; exit 1; }
+    done
+    for f in $live_files; do
+        test -e "$KS/dst/home/kdos/$f" \
+            && { echo "  the live session's ~/$f was copied"; exit 1; }
+    done
+    for a in 'alien_apps = 0\nusername = kdos' 'alien_apps = 1\nusername = ann' \
+             'alien_apps = 1\noem = 1'; do
+        kcopy "$a"
+        test -f "$KS/dst/home/kdos/.cache/bat/syntaxes.bin" \
+            || { echo "  bat's cache was not copied ($a)"; exit 1; }
+        for f in $store_files; do
+            test -e "$KS/dst/home/kdos/$f" \
+                && { echo "  ~/$f was copied with the store left out ($a)"; exit 1; }
+        done
+    done
+fi
+echo "  the Copy step keeps every path a live box stands on, and only when the store is kept"
+# EACH FILESYSTEM'S MKFS IS GIVEN ITS OWN TOOL'S LABEL AND FORCE FLAGS: a
+# flag the tool does not take fails the Format step after the disk is
+# already repartitioned. The fakes take only the real tools' flags for the
+# two (e2fsprogs -F -L, btrfs-progs -f -L, xfsprogs -f -L, f2fs-tools -f -l)
+# and refuse any other, as the tools do; where a real tool and blkid are
+# present, it makes the filesystem in a file and the label is read back.
+FK="$OUT/kmkfs"
+rm -rf "$FK" && mkdir -p "$FK"
+for t in ext4:F:L btrfs:f:L xfs:f:L f2fs:f:l; do
+    IFS=: read -r fs fo lo <<< "$t"
+    {
+        echo '#!/bin/sh'
+        echo 'force= label='
+        echo "while getopts \"$fo$lo:\" o; do"
+        echo "    case \$o in $fo) force=1 ;; $lo) label=\$OPTARG ;; *) exit 1 ;; esac"
+        echo 'done'
+        echo 'shift $((OPTIND - 1))'
+        echo "echo \"\$force \$label \$*\" > \"$FK/$fs.out\""
+    } > "$FK/mkfs.$fs"
+    chmod +x "$FK/mkfs.$fs"
+    PATH="$FK:$PATH" "$KC" mkfs "$fs" KDOS_T /dev/fixture0 2>/dev/null \
+        && test "$(cat "$FK/$fs.out" 2>/dev/null)" = "1 KDOS_T /dev/fixture0" \
+        || { echo "  the Format step's mkfs.$fs command is not -$fo -$lo KDOS_T: $(cat "$FK/$fs.out" 2>/dev/null)"; exit 1; }
+done
+SP="$PATH:/usr/sbin:/sbin"
+for fs in ext4 btrfs xfs f2fs; do
+    tool=$(PATH="$SP" command -v "mkfs.$fs") || continue
+    PATH="$SP" command -v blkid >/dev/null || continue
+    rm -f "$FK/fs.img" && truncate -s 400M "$FK/fs.img"
+    PATH="${tool%/*}:$PATH" "$KC" mkfs "$fs" KDOS_T "$FK/fs.img" >/dev/null 2>&1 \
+        || { echo "  $tool refused the Format step's command"; exit 1; }
+    test "$(PATH="$SP" blkid -p -s LABEL -o value "$FK/fs.img")" = KDOS_T \
+        || { echo "  $tool's filesystem does not carry the label the Format step gave it"; exit 1; }
+    rm -f "$FK/fs.img"
+    echo "    (mkfs.$fs measured on this host)"
+done
+echo "  the Format step gives each mkfs its own label and force flags"
+# A VALUE OVER ITS LIMIT IS REFUSED WITH IT, NEVER CUT: 127 bytes of a
+# password or the passphrase, 63 of the host and full names, 32 of the user
+# name, whether ASCII or UTF-8; at the limit each passes. A full name that is
+# not UTF-8 is refused.
+kclen() { printf 'disk = /dev/x\npassword = p\n%s\n' "$1" > "$OUT/kcl.conf"; "$KC" check "$OUT/kcl.conf"; }
+rep_() { printf "%${2}s" '' | sed "s/ /$1/g"; }
+for t in "password = $(rep_ a 128)|the password is longer than 127 bytes" \
+         "password = $(rep_ é 64)|the password is longer than 127 bytes" \
+         "root_locked = 0\nroot_password = $(rep_ r 128)|root's password is longer than 127 bytes" \
+         "luks = 1\nluks_passphrase = $(rep_ p 128)|the passphrase is longer than 127 bytes" \
+         "hostname = $(rep_ h 64)|the host name is longer than 63 bytes" \
+         "username = $(rep_ u 33)|the user name is longer than 32 bytes" \
+         "fullname = $(rep_ é 32)|the full name is longer than 63 bytes" \
+         "fullname = $(printf 'Ann \377')|not UTF-8" \
+         "password = $(rep_ a 127)|ok" "fullname = $(rep_ é 31)a|ok" \
+         "hostname = $(rep_ h 63)|ok" "username = $(rep_ u 32)|ok"; do
+    got=$(kclen "$(printf "${t%%|*}")") || true
+    case "$got" in *"${t##*|}"*) ;; *) echo "  answers '${t%%|*}' read '$got', not '${t##*|}'" | cut -c1-200; exit 1 ;; esac
+done
+# THE PASSPHRASE IS TYPED AGAIN AT THE BOOT PROMPT, on the console map
+# libkbase's table gives the layout it was typed on, and is refused without
+# luks_console_ack when a character of it is typed differently there, or the
+# layout types a script the console does not (ru, in) or cannot be matched to
+# the map (a keymap named by hand). With no layout the wizard typed it on the
+# console map itself.
+kck() { printf 'disk = /dev/x\npassword = p\nluks = 1\n%s\n' "$1" > "$OUT/kck.conf"; "$KC" check "$OUT/kck.conf"; }
+for t in "xkb_layout = tr\nluks_passphrase = şifre-ıİ1|ok" \
+         "xkb_layout = de\nluks_passphrase = Grüße-zZ~|ok" \
+         "xkb_layout = es\nluks_passphrase = clave-2026|ok" \
+         "xkb_layout = es\nluks_passphrase = año|keymap es-cp850 types the passphrase differently from the layout es" \
+         "xkb_layout = de\nluks_passphrase = a^b|keymap de-latin1-nodeadkeys types the passphrase differently from the layout de" \
+         "xkb_layout = us\nluks_passphrase = é|types the passphrase differently" \
+         "xkb_layout = ru\nluks_passphrase = пароль|keymap ru, which cannot be matched to the layout ru" \
+         "xkb_layout = in\nluks_passphrase = abc|keymap us, which cannot be matched to the layout in" \
+         "xkb_layout = de\nkeymap = us\nluks_passphrase = abc|cannot be matched" \
+         "xkb_layout = ru\nluks_passphrase = пароль\nluks_console_ack = yes|ok" \
+         "xkb_layout = de\nluks_passphrase = a^b\nluks_console_ack = yes|ok" \
+         "xkb_layout = us,ru\nluks_passphrase = abc|ok" \
+         "luks_passphrase = é|ok"; do
+    got=$(kck "$(printf "${t%%|*}")") || true
+    case "$got" in *"${t##*|}"*) ;; *) echo "  answers '${t%%|*}' read '$got', not '${t##*|}'"; exit 1 ;; esac
+done
+printf 'xkb_layout = tr\n' | "$KI" --config - --dump keymap --json | python3 -c 'import json,sys
+d = json.load(sys.stdin)
+assert d["keymap"] == "trq" and d["judged"] and d["latin"] and d["differ"] == "", d
+assert "ı" in d["same"] and "ş" in d["same"], d' \
+    && printf 'xkb_layout = ru\n' | "$KI" --config - --dump keymap --json | python3 -c 'import json,sys
+d = json.load(sys.stdin)
+assert d["keymap"] == "ru" and not d["judged"] and not d["latin"] and d["same"] == "", d' \
+    || { echo "  --dump keymap does not give tr trq, judged, and ru unjudged"; exit 1; }
+# The plan names the console map the install writes: the layout's, for an
+# answer that names only a layout, and a keymap named by hand over it.
+printf 'xkb_layout = de\n' | "$KI" --config - --dump plan > "$OUT/kmplan.txt" \
+    && grep -qx 'keymap        de-latin1-nodeadkeys' "$OUT/kmplan.txt" \
+    && grep -qx 'keyboard      de-latin1-nodeadkeys, session de' "$OUT/kmplan.txt" \
+    && printf 'xkb_layout = fr\n' | "$KI" --config - --dump plan --json \
+        | python3 -c 'import json,sys; d = json.load(sys.stdin); assert d["keymap"] == "fr-pc", d["keymap"]' \
+    && printf 'xkb_layout = de\nkeymap = us\n' | "$KI" --config - --dump plan | grep -qx 'keymap        us' \
+    || { echo "  --dump plan does not name the console map the install writes:"; grep -E '^(keymap|keyboard) ' "$OUT/kmplan.txt"; exit 1; }
+echo "  a passphrase the boot prompt types differently is refused without luks_console_ack"
+# --save names a file it cannot write, and why.
+"$KI" --save "$OUT/no-such-dir/a.conf" 2>"$OUT/save.err" \
+    && { echo "  --save to a missing directory succeeded"; exit 1; }
+grep -q "^kinstall: cannot write $OUT/no-such-dir/a.conf: No such file or directory$" "$OUT/save.err" \
+    || { echo "  --save failed in silence:"; cat "$OUT/save.err"; exit 1; }
 printf 'disk = /dev/x\npassword = p\ndesk = cubes\n' > "$OUT/kc3.conf"
 "$KC" check "$OUT/kc3.conf" | grep -q 'not a desk' || { echo "  an unknown desk was accepted"; exit 1; }
 # An OEM install makes no account, and still must not unlock root with an
@@ -12335,20 +16499,71 @@ echo "  answers on stdin, the look the backend takes, the rules every front end 
 # THE A/B LAYOUT. Two slots, the swap and a home of their own fit, or slot A
 # takes the whole disk and the swap stays where the person asked for it. The
 # slot is the system and half again, or 30% of the room past the swap,
-# whichever is larger, never under 8 GiB, a whole GiB; the box store lives in
-# the home, so it is not counted into a slot.
+# whichever is larger, never under 11 GiB, a whole GiB; the box store lives in
+# the home, so it is not counted into a slot. 0.3's 5.1 GiB system gets two
+# slots from 27 GiB with no swap and from 31 GiB with the default 4 GiB swap;
+# 0.2's smallest two-slot disk, 21025 MiB with no swap, gets one.
 "$KC" ab 256 12000000 2000000 4096 | grep -qx 'ab=1 slot=77824 swap=4096 part_swap=0 part_root=3' \
     || { echo "  a 256 GiB disk's slots are not 30% of the room each"; "$KC" ab 256 12000000 2000000 4096; exit 1; }
 "$KC" ab 40 4200000 0 0 | grep -qx 'ab=1 slot=12288 swap=0 part_swap=0 part_root=3' \
     || { echo "  a 40 GiB disk does not give a 4 GB base 12 GiB slots"; "$KC" ab 40 4200000 0 0; exit 1; }
 "$KC" ab 40 12000000 0 4096 | grep -qx 'ab=0 slot=18432 swap=4096 part_swap=3 part_root=4' \
     || { echo "  a disk too small for two slots was laid out for them"; exit 1; }
-"$KC" ab 24 1000000 0 0 | grep -qx 'ab=1 slot=8192 swap=0 part_swap=0 part_root=3' \
-    || { echo "  a small disk's slot is not the 8 GiB floor"; exit 1; }
+"$KC" ab 27 5335040 0 0 | grep -qx 'ab=1 slot=11264 swap=0 part_swap=0 part_root=3' \
+    || { echo "  a small disk's slot is not the 11 GiB floor"; "$KC" ab 27 5335040 0 0; exit 1; }
+"$KC" ab 26 5335040 0 0 | grep -q '^ab=0 ' \
+    && "$KC" ab 20 5335040 0 0 | grep -q '^ab=0 ' \
+    || { echo "  a disk under two 11 GiB slots and the least home got two slots"; exit 1; }
+"$KC" ab 31 5335040 0 4096 | grep -qx 'ab=1 slot=11264 swap=4096 part_swap=0 part_root=3' \
+    && "$KC" ab 30 5335040 0 4096 | grep -q '^ab=0 ' \
+    || { echo "  31 GiB with the default swap is not the least two-slot disk"; "$KC" ab 31 5335040 0 4096; exit 1; }
 "$KC" ab 256 12000000 0 4096 0 | grep -q '^ab=0 ' \
     || { echo "  A/B was laid out without LVM"; exit 1; }
 echo "  A/B: two slots, the swap and /home where they fit, one root where not"
+# EVERY PAGE THAT GIVES THE LEAST TWO-SLOT DISK GIVES kinstall-core's: two
+# slots at KI_SLOT_MIN_MB, the least home, the volume metadata, the ESP and
+# the BIOS boot partition, with the default swap and with none, to a tenth
+# of a GiB, as script/site/mksite.py holds the release notes and the site
+# to them. A floor moved in the code and not on a page sends a person with
+# too small a disk to an install with no rollback.
+python3 -I - src/system/kinstall-core/kinstall-core.h src/system/kinstall-core/conf.c \
+    docs/kdos/02-user-guide/installation.md docs/kdos/04-programs/kinstall.md \
+    docs/kdos/06-reference/known-gaps.md docs/kdos/05-developer/testing.md \
+    docs/kdos/05-developer/developing.md docs/kfs/16-wiki/ab-slots-and-rollback.md \
+    src/system/kinstall-core/conf.c <<'PYEOF' || exit 1
+import re, sys
+def define(path, name):
+    m = re.search(r"#define\s+%s\s+(\d+)" % name, open(path).read())
+    assert m, (path, name)
+    return int(m.group(1))
+h, c = sys.argv[1], sys.argv[2]
+fixed = (define(c, "KI_VOLUME_META_MB") + 2 * define(h, "KI_SLOT_MIN_MB") + define(h, "KI_HOME_MIN_MB")
+         + define(h, "KI_ESP_MB") + define(h, "KI_BIOS_BOOT_MB"))
+swap = int(re.search(r"^\s*cfg\.swap_mb\s*=\s*(\d+);", open(c).read(), re.M).group(1))
+want = {"%.1f GiB" % ((fixed + swap) / 1024.0), "%.1f GiB" % (fixed / 1024.0)}
+bad = []
+for page in sys.argv[3:]:
+    said = set(re.findall(r"\d+\.\d GiB", " ".join(open(page).read().split())))
+    if not want <= said:
+        bad.append("  %s does not give %s, the least two-slot disk kinstall-core computes" % (page, " and ".join(sorted(want - said))))
+if bad:
+    sys.exit("\n".join(bad))
+PYEOF
+echo "  every page gives the least two-slot disk kinstall-core computes"
 
+# NO PLAIN SWAP BESIDE AN ENCRYPTED ROOT: a swap partition beside one root
+# is outside the container and refused; on two slots the swap is a volume
+# inside it, and a swap file is in the encrypted root, so both pass the rule
+# (and reach the next one, cryptsetup on this host or ok).
+for t in "lvm = 0|partition|refused" "lvm = 1|partition|passes" "lvm = 0|file|passes"; do
+    printf 'password = p\nluks = 1\nluks_passphrase = q\n%s\nswap = %s\nswap_mb = 1024\n' \
+        "${t%%|*}" "$(echo "$t" | cut -d'|' -f2)" > "$OUT/sec.conf"
+    got=$("$KC" target 65536 4963328 "$OUT/sec.conf") || true
+    case "${t##*|}:$got" in
+        refused:"an encrypted root cannot have a swap partition outside it"*) ;;
+        passes:"an encrypted root"*|refused:*) echo "  LUKS with ${t%|*}: $got"; exit 1 ;;
+    esac
+done
 # THE SWAP BESIDE ONE ROOT is counted before the disk is erased: a 7748 MiB
 # disk holds a 4847 MiB install with the 768 MiB margin and the 2048 MiB the
 # root keeps free, and not the default 4096 MiB swap file beside them; the
@@ -13110,18 +17325,24 @@ grep -qx 'krohnkiteEnabled=true' "$KR/etc/xdg/kwinrc" \
     || { echo "  the tiling desk does not switch Krohnkite on for the first login"; exit 1; }
 test "$(cat "$KR/etc/kdos/accent")" = amber || { echo "  /etc/kdos/accent is not the accent"; exit 1; }
 test "$(wc -l < "$KR/etc/vtrgb")" = 3 || { echo "  /etc/vtrgb is not three palette rows"; exit 1; }
-test "$(cat "$KR/etc/keymap")" = de-latin1 || { echo "  the console keymap is not the one nearest de"; exit 1; }
-# kbd's bare de, dk, sg and fr_CH are the 7-bit ISO-646 maps and its bare pt
-# is the OLPC laptop's: with both installed, the -latin1 map is the answer.
+test "$(cat "$KR/etc/keymap")" = de-latin1-nodeadkeys || { echo "  the console keymap is not de(nodeadkeys)'s"; exit 1; }
+# The console map is libkbase's table's for the first layout and its
+# variant, when installed; kbd's bare de, dk, sg and fr_CH are the 7-bit
+# ISO-646 maps and the table names none of them. A row whose map is missing
+# leaves us, however near another installed name (azerty's bare fr), and so
+# does a variant the table does not hold.
 KX="$OUT/kixkb/keymaps/i386"
-rm -rf "$OUT/kixkb" && mkdir -p "$KX/qwertz" "$KX/qwerty" "$KX/olpc"
-for _m in qwerty/us qwertz/de qwertz/de-latin1 qwertz/sg qwertz/sg-latin1 \
-          qwertz/fr_CH qwertz/fr_CH-latin1 qwerty/dk qwerty/dk-latin1 \
-          qwerty/pt-latin1 olpc/pt; do
+rm -rf "$OUT/kixkb" && mkdir -p "$KX/qwertz" "$KX/qwerty" "$KX/azerty"
+for _m in qwerty/us qwertz/de qwertz/de-latin1 qwertz/de-latin1-nodeadkeys \
+          qwertz/sg qwertz/sg-latin1 qwertz/fr_CH qwertz/fr_CH-latin1 \
+          qwerty/dk qwerty/dk-latin1 qwerty/pt-latin1 qwerty/trq \
+          qwerty/br-abnt2 qwerty/jp106 azerty/fr; do
     : > "$KX/$_m.map.gz"
 done
-for _c in "de::de-latin1" "dk::dk-latin1" "pt::pt-latin1" "ch::sg-latin1" \
-          "ch:fr:fr_CH-latin1" "it::us"; do
+for _c in "de::de-latin1-nodeadkeys" "de:mac:de-latin1" "dk::dk-latin1" \
+          "pt::pt-latin1" "ch::sg-latin1" "ch:fr:fr_CH-latin1" "tr::trq" \
+          "br::br-abnt2" "jp::jp106" "fr::us" "it::us" "de:nosuch:us" \
+          "tr,de:,nodeadkeys:trq"; do
     _l=${_c%%:*}; _v=${_c#*:}; _v=${_v%%:*}
     test "$("$KC" xkb "$OUT/kixkb" "$_l" "$_v")" = "${_c##*:}" \
         || { echo "  the console map nearest $_l($_v) is not ${_c##*:}: $("$KC" xkb "$OUT/kixkb" "$_l" "$_v")"; exit 1; }
@@ -13141,6 +17362,39 @@ test "$(cat "$KR/etc/xdg/kxkbrc")" = "$(printf '[Layout]\nLayoutList=de\nVariant
 cmp -s "$KR/var/lib/sddm/.config/plasmarc" testing/fixtures/kinstall/root/usr/share/kdos/greeter/amber/plasmarc \
     && cmp -s "$KR/var/lib/sddm/kdos-background.png" testing/fixtures/kinstall/root/usr/share/kdos/greeter/amber/background.png \
     || { echo "  the login screen did not get the accent's set"; exit 1; }
+# THE SCREEN READER FOLLOWS THE LIVE SESSION INTO THE INSTALL: off unless the
+# live account's kaccessrc has it on, and then on at the login screen (the
+# sddm account's kaccessrc, which the KDOS greeter reads) and for the
+# account, every other key of an existing file kept; on an OEM install skel
+# carries it to the account plasma-setup makes. `screen_reader =` overrides.
+find "$KR" -name kaccessrc | grep -q . && { echo "  the screen reader was written with Orca off"; exit 1; }
+"$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": false' \
+    || { echo "  the plan has the screen reader on with Orca off in the live session"; exit 1; }
+SR="$OUT/srlive" && rm -rf "$SR" && cp -a "$OUT/liveroot" "$SR" && mkdir -p "$SR/home/kdos/.config"
+printf '[ScreenReader]\nEnabled=false\nEnabled = true\n' > "$SR/home/kdos/.config/kaccessrc"
+KDOS_LIVE_ROOT="$SR" "$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": true' \
+    && KDOS_LIVE_ROOT="$SR" "$KI" --dump plan 2>/dev/null | grep -q '^screen reader on, from the login screen$' \
+    || { echo "  the plan does not carry Orca on from the live session"; exit 1; }
+for t in '[ScreenReader]\nEnabled=true\nEnabled=false' '[Other]\nEnabled=true\n[ScreenReader]\nEnabled=false'; do
+    printf "$t\n" > "$SR/home/kdos/.config/kaccessrc"
+    KDOS_LIVE_ROOT="$SR" "$KI" --dump plan --json 2>/dev/null | grep -q '"screen_reader": false' \
+        || { echo "  Orca read on from a live kaccessrc that has it off: $t"; exit 1; }
+done
+mkdir -p "$KR/home/ann/.config"
+printf '[Keyboard]\nStickyKeys=true\n' > "$KR/home/ann/.config/kaccessrc"
+printf 'screen_reader = yes\n' | cat "$OUT/kw1.conf" - > "$OUT/kw1sr.conf"
+"$KC" write "$OUT/kw1sr.conf" "$KR" >/dev/null || { echo "  the screen-reader writer failed"; exit 1; }
+test "$(cat "$KR/var/lib/sddm/.config/kaccessrc")" = "$(printf '[ScreenReader]\nEnabled=true')" \
+    && grep -qx 'StickyKeys=true' "$KR/home/ann/.config/kaccessrc" \
+    && test "$(sed -n '/^\[ScreenReader\]$/,/^\[/p' "$KR/home/ann/.config/kaccessrc" | grep -c '^Enabled=true$')" = 1 \
+    || { echo "  Orca is not on for the login screen and the account, other keys kept"; cat "$KR/home/ann/.config/kaccessrc"; exit 1; }
+printf 'oem = 1\nscreen_reader = yes\n' > "$OUT/kwsr.conf"
+rm -rf "$KR" && cp -a testing/fixtures/kinstall/root "$KR"
+"$KC" write "$OUT/kwsr.conf" "$KR" >/dev/null || exit 1
+grep -qx 'Enabled=true' "$KR/etc/skel/.config/kaccessrc" && test ! -e "$KR/home" \
+    || { echo "  an OEM install with Orca on does not carry it in skel"; exit 1; }
+rm -rf "$KR" && cp -a testing/fixtures/kinstall/root "$KR"
+"$KC" write "$OUT/kw1.conf" "$KR" >/dev/null || exit 1
 # The lock left out is "no password after the disk passphrase"; autologin off
 # leaves no group at all; OEM leaves plasma-setup armed and no autologin.
 printf 'autologin_lock = 0\n' >> "$OUT/kw1.conf"
@@ -13162,6 +17416,29 @@ printf 'oem = 1\n' > "$OUT/kw3.conf"
 "$KC" write "$OUT/kw3.conf" "$KR" >/dev/null || exit 1
 test ! -e "$KR/etc/plasma-setup-done" || { echo "  an OEM install did not arm plasma-setup"; exit 1; }
 echo "  login, look and keyboard files: in place, per answer, OEM armed"
+# THE FORMATS FOLLOW THE ZONE'S COUNTRY: zone.tab's one code first, then
+# zone1970.tab's first, whose column may list a dozen; a zone with no row
+# (UTC) has none, and the writer then removes the file it wrote.
+KZ="$OUT/kizone"
+rm -rf "$KZ" && mkdir -p "$KZ" && cp testing/fixtures/kinstall/zoneinfo/zone1970.tab "$KZ/"
+printf '# fixture\nDE\t+5230+01322\tEurope/Berlin\nOM\t+2336+05835\tAsia/Dubai\n' > "$KZ/zone.tab"
+for _c in "Europe/Berlin:DE" "Asia/Dubai:OM" "America/Puerto_Rico:PR" "Asia/Kolkata:IN" "Europe/Andorra:AD"; do
+    test "$("$KC" zone "$KZ" "${_c%%:*}")" = "${_c##*:}" \
+        || { echo "  the country of ${_c%%:*} is not ${_c##*:}: $("$KC" zone "$KZ" "${_c%%:*}")"; exit 1; }
+done
+unset _c
+! "$KC" zone "$KZ" UTC && ! "$KC" zone "$KZ" Europe/Ber && ! "$KC" zone "$KZ" "" \
+    || { echo "  a zone with no row was given a country"; exit 1; }
+rm -rf "$KR" && cp -a testing/fixtures/kinstall/root "$KR"
+mkdir -p "$KR/usr/share/zoneinfo" && cp "$KZ/zone.tab" "$KZ/zone1970.tab" "$KR/usr/share/zoneinfo/"
+printf 'username = ann\npassword = p\ntimezone = Europe/Berlin\ntimezone_label = Europe/Berlin\n' > "$OUT/kw4.conf"
+"$KC" write "$OUT/kw4.conf" "$KR" >/dev/null || exit 1
+test "$(cat "$KR/etc/xdg/plasma-localerc")" = "$(printf '[Formats]\nLANG=en_DE.UTF-8')" \
+    || { echo "  Europe/Berlin did not write German formats"; cat "$KR/etc/xdg/plasma-localerc"; exit 1; }
+printf 'username = ann\npassword = p\ntimezone = UTC\ntimezone_label = UTC\n' > "$OUT/kw4.conf"
+"$KC" write "$OUT/kw4.conf" "$KR" >/dev/null || exit 1
+test ! -e "$KR/etc/xdg/plasma-localerc" || { echo "  UTC kept the formats of a zone chosen before it"; exit 1; }
+echo "  the formats follow the time zone's country, and none for UTC"
 
 # THE ACCOUNT'S HALF: the Theme step's runs of `kdos theme --account` into
 # /etc/skel and the account's home, both holding the image's bone seeds as
@@ -13224,8 +17501,8 @@ echo "  the Theme step seeds skel and the account's home in the chosen accent, b
 # kinstall links libkbase, libktui and libkcolor and nothing else, which is what
 # lets it live in the bootstrap phase — so catalogue.c is compiled IN rather
 # than shelled out to, and this asserts the four answers that decide what an
-# install carries: `essential` is preselected, an answer file's choice wins, an
-# UNKNOWN id falls back rather than failing after the point of no return, and
+# install carries: NOTHING is preselected, an answer file's choice wins, an
+# UNKNOWN id is dropped rather than failing after the point of no return, and
 # the page says which ROUTE the applications will take.
 mkdir -p "$OUT/cat"
 cat > "$OUT/cat/catalogue" <<'CAT'
@@ -13237,8 +17514,6 @@ app     app.gimp   rt-gtk  gimp
 app     app.krita  rt-qt   krita
 app     app.meld   rt-gtk  meld
 
-group essential  What a new machine starts with
-group essential  app.gimp
 group creative   Images and painting
 group creative   app.gimp app.krita
 group dev        Programming
@@ -13251,20 +17526,19 @@ CAT
 kiapp() { KDOS_CATALOGUE="$OUT/cat/catalogue" "$KI" --config "$1" --dump plan 2>&1; }
 kiappj() { KDOS_CATALOGUE="$OUT/cat/catalogue" "$KI" --config "$1" --dump plan --json 2>/dev/null; }
 : > "$OUT/none.conf"
-kiapp "$OUT/none.conf" | grep -qE '^apps +essential$' \
-    || { echo "  essential was not preselected"; exit 1; }
+kiapp "$OUT/none.conf" | grep -qE '^apps +none$' \
+    || { echo "  a group was preselected"; kiapp "$OUT/none.conf"; exit 1; }
 printf 'apps = creative\n' > "$OUT/a1.conf"
 kiapp "$OUT/a1.conf" | grep -qE '^apps +creative$' \
     || { echo "  an answer file's choice was ignored"; exit 1; }
 printf 'apps = nosuchgroup\n' > "$OUT/a2.conf"
-kiapp "$OUT/a2.conf" | grep -qE '^apps +essential$' \
-    || { echo "  an unknown id did not fall back to essential"; exit 1; }
-# AND IT IS IDEMPOTENT — an answer file that does not name essential must not
-# leave essential ticked from the preselect that ran before it.
-kiapp "$OUT/a1.conf" | grep -qE '^apps +essential' \
-    && { echo "  a group survived an answer file that did not name it"; exit 1; }
-# `none` is no group at all — the one way an answer file says it, because an
-# empty line reads back as the default.
+kiapp "$OUT/a2.conf" | grep -qE '^apps +none$' \
+    || { echo "  an unknown id chose a group"; kiapp "$OUT/a2.conf"; exit 1; }
+# An unknown id beside a known one drops only itself.
+printf 'apps = nosuchgroup dev\n' > "$OUT/a4.conf"
+kiapp "$OUT/a4.conf" | grep -qE '^apps +dev$' \
+    || { echo "  an unknown id took a known one with it"; kiapp "$OUT/a4.conf"; exit 1; }
+# `none` is no group at all, and says so on the route line.
 printf 'apps = none\n' > "$OUT/a3.conf"
 kiapp "$OUT/a3.conf" | grep -qE '^apps route +nothing chosen$' \
     || { echo "  apps = none still chose a group"; kiapp "$OUT/a3.conf"; exit 1; }
@@ -13277,9 +17551,10 @@ kiapp "$OUT/none.conf" | grep -qE '^apps route +' \
 kiappj "$OUT/none.conf" | python3 -c 'import json,sys
 d = json.load(sys.stdin)
 ids = [g["id"] for g in d["apps"]]
-assert ids == ["essential"], ids
-assert d["apps_bytes"] == 96468992, d["apps_bytes"]
-assert d["apps_route"] in ("none", "import", "network", "pending"), d["apps_route"]' \
+assert ids == [], ids
+assert d["apps_bytes"] == 0, d["apps_bytes"]
+assert d["apps_count"] == 0, d["apps_count"]
+assert d["apps_route"] == "none", d["apps_route"]' \
     || { echo "  the json plan disagrees with the text one"; exit 1; }
 # A GROUP'S ESTIMATE COUNTS EACH MEMBER ONCE AND NO RUNTIME. The shared layers
 # under two GTK applications are stored once, so summing per-application
@@ -13288,7 +17563,7 @@ kiappj "$OUT/a1.conf" | python3 -c 'import json,sys
 d = json.load(sys.stdin)
 assert d["apps_bytes"] == 96468992 + 188000000, d["apps_bytes"]' \
     || { echo "  a group's size estimate is not the sum of its members"; exit 1; }
-echo "  the catalogue: essential preselected, unknown falls back, route named"
+echo "  the catalogue: nothing preselected, unknown dropped, route named"
 
 # The root filesystem choice, read back as what it actually becomes. The three
 # things that must move together are the mkfs, its overwrite flag and the fstab
@@ -13694,10 +17969,31 @@ acfull splash phosphor "ok phosphor" "the splash motion reaches the boot menu"
     || { echo "  FAIL  kdos-bootctl was not run as \`splash phosphor\`"; ac_fail=1; }
 ACW_BOOTCTL_RC=1 acfull splash modern "ok modern (boot menu unchanged)" \
     "a boot menu that cannot take the motion is said"
+# Snow is the holiday look before a login: the boot menu's word and, while
+# it holds, the set's winter picture on the login screen; any other motion
+# gives the accent's own picture back.
+printf 'not really a winter png\000\002' > "$ACW/amber-winter.png"
+cp "$ACW/amber-winter.png" "$ACW/sets/amber/winter.png"
+acfull accent amber "ok amber" "the accent again, before the snow"
+acfull splash snow "ok snow" "the snow motion reaches the boot menu and the login screen"
+[ "$(tail -n1 "$ACW/bootctl.args" 2>/dev/null)" = "splash snow" ] \
+    && [ -e "$ACW/etc/kdos/season" ] \
+    && cmp -s "$ACW/amber-winter.png" "$ACW/sddm/kdos-background.png" \
+    && echo "  ok    and the greeter shows the set's winter picture" \
+    || { echo "  FAIL  snow did not reach kdos-bootctl, the season file and the greeter"; ac_fail=1; }
+acfull accent amber "ok amber" "an accent switch while the snow holds"
+cmp -s "$ACW/amber-winter.png" "$ACW/sddm/kdos-background.png" \
+    && echo "  ok    and keeps the winter picture" \
+    || { echo "  FAIL  an accent switch dropped the winter picture"; ac_fail=1; }
+acfull splash modern "ok modern" "the snow taken off"
+[ ! -e "$ACW/etc/kdos/season" ] && cmp -s "$ACW/amber-dark.png" "$ACW/sddm/kdos-background.png" \
+    && echo "  ok    and the greeter's own picture is back" \
+    || { echo "  FAIL  modern left the winter picture or the season file"; ac_fail=1; }
+rm "$ACW/sets/amber/winter.png"
 _n=$(wc -l < "$ACW/bootctl.args")
-acfull splash crt "err not a splash motion (phosphor or modern)" \
-    "a third motion is refused"
-acfull splash "phosphor; reboot" "err not a splash motion (phosphor or modern)" \
+acfull splash crt "err not a splash motion (phosphor, snow or modern)" \
+    "a fourth motion is refused"
+acfull splash "phosphor; reboot" "err not a splash motion (phosphor, snow or modern)" \
     "and so is anything that merely starts with one"
 [ "$(wc -l < "$ACW/bootctl.args")" = "$_n" ] \
     && echo "  ok    and a refused motion ran nothing" \
@@ -14067,8 +18363,19 @@ else
     "$OUT/kdos-energyd" 2>&1 | grep -q "powercap" \
         || { echo "  an unreadable counter did not stop the daemon"; exit 1; }
 fi
-KDOS_ENERGYD_SOCKET="$OUT/nothing.sock" "$OUT/kdos-energy" 2>&1 \
-    | grep -q "no kdos-energyd" || { echo "  no message for a dead daemon"; exit 1; }
+# A daemon that is not running is started by hand only where 56_energyd.sh
+# starts it at all: on a machine with no RAPL counter the script skips it,
+# so the client names the missing counter there instead of the command.
+mkdir -p "$OUT/rapl-none" "$OUT/rapl-one/intel-rapl:0"
+: > "$OUT/rapl-one/intel-rapl:0/energy_uj"
+_en=$(KDOS_ENERGYD_SOCKET="$OUT/nothing.sock" KDOS_ENERGY_POWERCAP="$OUT/rapl-one" \
+    "$OUT/kdos-energy" 2>&1) && _enrc=0 || _enrc=$?
+case "$_en" in *"no kdos-energyd"*"service start energyd"*) ;; *) _enrc=x ;; esac
+[ "$_enrc" = 1 ] || { echo "  a dead daemon on a RAPL machine said '$_en'"; exit 1; }
+_en=$(KDOS_ENERGYD_SOCKET="$OUT/nothing.sock" KDOS_ENERGY_POWERCAP="$OUT/rapl-none" \
+    "$OUT/kdos-energy" 2>&1) && _enrc=0 || _enrc=$?
+case "$_en" in *"service start"*) _enrc=x ;; *"no RAPL energy counter"*) ;; *) _enrc=x ;; esac
+[ "$_enrc" = 1 ] || { echo "  a machine with no RAPL counter said '$_en'"; exit 1; }
 echo "  the fixture replays: nesting, the wrap, the roll-up and the residue"
 
 echo
@@ -14195,6 +18502,21 @@ grep -q "would kill kdosbuild" "$OUT/oomd4.txt" \
     || { echo "  without the profiles the answer should be the larger host process"
          cat "$OUT/oomd4.txt"; exit 1; }
 echo "  a box over its own declared budget is preferred, and the check is load-bearing"
+# A profile is read as root out of a tree its owner controls: one that is a
+# FIFO, or a link, is no budget, and the daemon answers at once rather than
+# waiting on a writer that never comes.
+mkdir -p "$OUT/oomd-prof/real" "$OUT/oomd-prof/fifo" "$OUT/oomd-prof/link"
+cp testing/fixtures/oomd/overbudget/profiles/arch.conf "$OUT/oomd-prof/real/"
+mkfifo "$OUT/oomd-prof/fifo/arch.conf"
+ln -s ../real/arch.conf "$OUT/oomd-prof/link/arch.conf"
+for pr in fifo link; do
+    rc=0; KDOS_BOX_PROFILES="$OUT/oomd-prof/$pr" timeout 10 \
+        "$OUT/kdos-oomd" --fixture testing/fixtures/oomd/overbudget > "$OUT/oomd-prof.txt" || rc=$?
+    [ "$rc" = 0 ] && grep -q "would kill kdosbuild" "$OUT/oomd-prof.txt" \
+        || { echo "  a profile that is a $pr was read as a budget, or held the daemon (exit $rc)"
+             cat "$OUT/oomd-prof.txt"; exit 1; }
+done
+echo "  a profile that is a FIFO or a link is no budget, and holds nothing up"
 
 # …and a stall is not a shortage. One copy streaming through the page cache
 # stalls every task that wants to run — itself — with most of memory still
@@ -14280,10 +18602,13 @@ $CC $STD $WARN -shared -fPIC -o "$OUT/fakelogin/libelogind.so.0" \
     testing/fixtures/oomd/sdlogin.c
 "$OUT/kdos-oomd" --explain root | grep -q "permitted" \
     || { echo "  root may not read kdos-oomd"; exit 1; }
-LD_LIBRARY_PATH="$OUT/fakelogin" KDOS_TEST_UID_STATE="65534=active" \
+# nobody's uid is the passwd file's: 65534 on most hosts, another number in
+# a KDOS root.
+_nbu=$(id -u nobody)
+LD_LIBRARY_PATH="$OUT/fakelogin" KDOS_TEST_UID_STATE="$_nbu=active" \
     "$OUT/kdos-oomd" --explain nobody | grep -q "in an active session — permitted" \
     || { echo "  a user in an active session may not read kdos-oomd"; exit 1; }
-LD_LIBRARY_PATH="$OUT/fakelogin" KDOS_TEST_UID_STATE="65534=online" \
+LD_LIBRARY_PATH="$OUT/fakelogin" KDOS_TEST_UID_STATE="$_nbu=online" \
     "$OUT/kdos-oomd" --explain nobody >/dev/null \
     && { echo "  a user logged in but not at the machine may read kdos-oomd"; exit 1; }
 LD_LIBRARY_PATH="$OUT/fakelogin" "$OUT/kdos-oomd" --explain nobody >/dev/null \
@@ -14430,12 +18755,128 @@ int main(void)
         want("gimp-3.0 %U", one, 1, "gimp-3.0|/tmp/a b.png");
         want("foo %%bar %i %c baz", NULL, 0, "foo|%bar|baz");
         want("keep %U codes", NULL, -1, "keep|%U|codes");
+        /* The string escapes come off before the quoting does, as KConfig
+         * takes them off before KShell splits. */
+        want("sh -c \"echo \\\\$HOME\\\\\\\\x\"", NULL, 0, "sh|-c|echo $HOME\\x");
+        want("a\\sb \"c\\\\\"\"d\"", NULL, 0, "a|b|c\"d");
+        /* Inside double quotes a backslash before anything but " ` $ \
+         * stays, as KShell keeps it. */
+        want("x \"a\\\\b\"", NULL, 0, "x|a\\b");
         return fail;
 }
 EOF
 "$OUT/execsplit" || { echo "  kxdg_exec_split does not read back what it writes"
                       exit 1; }
-echo "  Exec quoting round-trips, and a field code with no file vanishes"
+# A WRITTEN WORD MUST REACH THE APPLICATION THROUGH KIO, NOT THROUGH A SHELL.
+# Plasma reads a launcher's Exec with KConfig (the string escapes) and then
+# KShell::splitArgs(AbortOnMeta), and runs any line holding one of KShell's
+# metacharacters through `/bin/sh -c` on the host. So every word with a
+# character KShell or the desktop-entry spec reserves is double-quoted, nothing
+# reserved is left outside the quotes, every backslash written opens a string
+# escape KConfig decodes, and kxdg_exec_split still reads the word back whole.
+$CC $STD $WARN -o "$OUT/execquote" -Isrc/libs/libkxdg -Isrc/libs/libkbase \
+    -x c - src/libs/libkxdg/kxdg_exec.c <<'EOF'
+#include <stdio.h>
+#include <string.h>
+#include "kxdg.h"
+static int fail;
+static void want(const char *w)
+{
+        char q[512], store[512];
+        const char *a[4];
+        const char *bad = " \t\n\r\"'\\><~|&;$*?#()`{}[]";
+        int inq = 0;
+
+        if (kxdg_exec_quote(w, q, sizeof q) != 0) {
+                printf("  quote [%s] refused\n", w);
+                fail = 1;
+                return;
+        }
+        for (const char *p = q; *p; p++) {
+                if (*p == '\\') {
+                        if (!p[1] || !strchr("\\tnr", p[1])) {
+                                printf("  [%s] -> [%s]: a backslash opens no string escape\n", w, q);
+                                fail = 1;
+                                break;
+                        }
+                        p++;
+                        continue;
+                }
+                if (*p == '"')
+                        inq = !inq;
+                else if (!inq && strchr(bad, *p)) {
+                        printf("  [%s] -> [%s]: '%c' left bare\n", w, q, *p);
+                        fail = 1;
+                }
+        }
+        if (kxdg_exec_split(q, NULL, -1, store, sizeof store, a, 4) != 1 ||
+            strcmp(a[0], w)) {
+                printf("  [%s] -> [%s] does not read back as one word\n", w, q);
+                fail = 1;
+        }
+}
+static void same(const char *w, const char *expect)
+{
+        char q[64];
+
+        if (kxdg_exec_quote(w, q, sizeof q) != 0 || strcmp(q, expect)) {
+                printf("  [%s] -> [%s], wanted [%s]\n", w, q, expect);
+                fail = 1;
+        }
+}
+/* Every size short of the whole quoted word is refused, and nothing is
+ * written past the size given: the bytes beyond it are a guard band. */
+static void fits(const char *w, const char *expect)
+{
+        size_t need = strlen(expect) + 1;
+
+        for (size_t n = 0; n <= need; n++) {
+                char q[80];
+                int rc;
+
+                memset(q, '#', sizeof q);
+                rc = kxdg_exec_quote(w, q, n);
+                for (size_t i = n; i < sizeof q; i++)
+                        if (q[i] != '#') {
+                                printf("  [%s] into %zu bytes wrote byte %zu\n", w, n, i);
+                                fail = 1;
+                                break;
+                        }
+                if (n < need ? rc != -1 : (rc != 0 || strcmp(q, expect))) {
+                        printf("  [%s] into %zu bytes returned %d, needs %zu\n", w, n, rc, need);
+                        fail = 1;
+                }
+        }
+}
+int main(void)
+{
+        const char *words[] = {
+                ";touch x", "|touch", "&touch", ">/tmp/x", "&&", "x>y",
+                "$(touch x)", "`touch x`", "*", "a?b", "#y", "a(b)", "[ab]",
+                "~/file", "{a,b}", "a<b", "with space", "it's", "$HOME",
+                "a\\b", "a\\\"b", "a\\$b", "x\\sy", "FOO=1", "tab\there",
+                "line\nbreak", "cr\rhere", "", "plain", "--flag=v", "%U",
+        };
+
+        for (size_t i = 0; i < sizeof words / sizeof *words; i++)
+                want(words[i]);
+        same("--flag=v", "--flag=v");
+        same("%U", "%U");
+        same("/usr/bin/okapp", "/usr/bin/okapp");
+        same("FOO=1", "\"FOO=1\"");
+        same("$HOME", "\"\\\\$HOME\"");
+        same("a\\b", "\"a\\\\\\\\b\"");
+        same("", "\"\"");
+        fits("", "\"\"");
+        fits("a b", "\"a b\"");
+        fits("$HOME", "\"\\\\$HOME\"");
+        fits("plain", "plain");
+        return fail;
+}
+EOF
+"$OUT/execquote" || { echo "  kxdg_exec_quote leaves a word KIO would run through a shell"
+                      exit 1; }
+echo "  Exec quoting round-trips, a field code with no file vanishes, and no quoted word reaches a shell"
 
 echo
 echo "==> genlaunchers names a boxed launcher with the app id KWin gives its windows"
@@ -14531,15 +18972,24 @@ test ! -e "$PA/app.one.desktop" && test ! -e "$PD/icons/hicolor/48x48/apps/app.o
     && test -f "$PD/icons/hicolor/48x48/apps/someone-else.png" \
     || { echo "  FAIL  a gone pack's launcher and icons are swept, and only those"; exit 1; }
 echo "  ok    launcher ids, exported icons, the mime cache, the table and the rules agree"
-# The container flags follow the PROGRAM, not the desktop id: VSCodium's
-# release names its entry com.visualstudio.CodeOSS, and a lookup by id drops
-# all three flags and ships a launcher that does not start. Its NoDisplay URL
+# The engine flags follow the PROGRAM, not the desktop id, and the image's
+# engine record says which programs those are: VSCodium's release names its
+# entry com.visualstudio.CodeOSS, and a lookup by id drops all three flags and
+# ships a launcher that does not start. A Chromium build gets the
+# password-store flag alone, and a program the record does not name gets none. Its NoDisplay URL
 # handler lends nothing; upstream's StartupWMClass is kept, and an X11
 # program in the WMCLASS table gets its measured class.
 PKV="$OUT/packsv"; FSV="$OUT/fsrootv"
 rm -rf "$PKV" "$FSV"
 mkdir -p "$PKV/app.vscodium/usr/share/applications" "$PKV/app.imagej/usr/share/applications" \
-         "$PKV/app.grace/usr/share/applications" "$FSV"
+         "$PKV/app.grace/usr/share/applications" "$PKV/app.chrome/usr/share/applications" \
+         "$PKV/app.vscodium/usr/share/kdos-appbox" "$PKV/app.chrome/usr/share/kdos-appbox" "$FSV"
+printf 'chromium chrome-sandbox\nelectron codium\n' > "$PKV/app.vscodium/usr/share/kdos-appbox/engines"
+printf 'chromium google-chrome-stable\n' > "$PKV/app.chrome/usr/share/kdos-appbox/engines"
+printf '[Desktop Entry]\nType=Application\nName=Chrome\nExec=/usr/bin/google-chrome-stable %%U\nCategories=Network;\n' \
+    > "$PKV/app.chrome/usr/share/applications/google-chrome.desktop"
+printf '[Desktop Entry]\nType=Application\nName=Chrome helper\nExec=/usr/bin/chrome-helper %%U\nCategories=Network;\n' \
+    > "$PKV/app.chrome/usr/share/applications/chrome-helper.desktop"
 printf '[Desktop Entry]\nType=Application\nName=VSCodium\nExec=/usr/share/codium/codium %%F\nStartupWMClass=VSCodium\nCategories=Development;\n' \
     > "$PKV/app.vscodium/usr/share/applications/com.visualstudio.CodeOSS.desktop"
 printf '[Desktop Entry]\nType=Application\nName=VSCodium - URL Handler\nExec=/usr/share/codium/codium --open-url %%U\nNoDisplay=true\nMimeType=x-scheme-handler/vscodium;\n' \
@@ -14550,15 +19000,28 @@ printf '[Desktop Entry]\nType=Application\nName=Grace\nExec=xmgrace %%f\nCategor
     > "$PKV/app.grace/usr/share/applications/grace.desktop"
 printf '[Desktop Entry]\nType=Application\nName=XTerm\nExec=xterm\nCategories=System;\n' \
     > "$PKV/app.grace/usr/share/applications/debian-xterm.desktop"
+mkdir -p "$PKV/app.chat/usr/share/applications" "$PKV/app.chat/usr/share/kdos-appbox"
+printf 'electron chatapp\n' > "$PKV/app.chat/usr/share/kdos-appbox/engines"
+printf '[Desktop Entry]\nType=Application\nName=Chat\nExec=/usr/bin/chatapp --url -- %%u\nCategories=Network;\n' \
+    > "$PKV/app.chat/usr/share/applications/chatapp.desktop"
 "$OUT/kdos-appbox" genlaunchers --packs-dir "$PKV" "$FSV" >/dev/null 2>&1 \
     || { echo "  genlaunchers --packs-dir failed"; exit 1; }
 PV="$FSV/etc/skel/.local/share/applications"
-grep -qx 'Exec=kdos-appbox -b app.vscodium -l app.vscodium run /usr/share/codium/codium --no-sandbox --ozone-platform-hint=auto --disable-gpu-compositing %F' \
+grep -qx 'Exec=kdos-appbox -b app.vscodium -l app.vscodium run /usr/share/codium/codium --ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret %F' \
     "$PV/app.vscodium.desktop" \
     && grep -qx 'StartupWMClass=VSCodium' "$PV/app.vscodium.desktop" \
     && grep -q '^vscodium	' "$FSV/usr/share/kdos/alien-apps" \
     && ! grep -q 'x-scheme-handler/vscodium' "$PV/mimeinfo.cache" \
     || { echo "  FAIL  a renamed VSCodium entry keeps its flags and its shim name"; cat "$PV/app.vscodium.desktop"; exit 1; }
+grep -qx 'Exec=kdos-appbox -b app.chat -l app.chat run /usr/bin/chatapp --url --ozone-platform-hint=auto --disable-gpu-compositing --password-store=gnome-libsecret -- %u' \
+    "$PV/app.chat.desktop" \
+    || { echo "  FAIL  the engine flags land before a -- that ends the options"; cat "$PV/app.chat.desktop"; exit 1; }
+grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.google-chrome-stable run /usr/bin/google-chrome-stable --password-store=gnome-libsecret %U' \
+    "$PV/app.chrome.google-chrome-stable.desktop" \
+    && grep -qx 'Exec=kdos-appbox -b app.chrome -l app.chrome.chrome-helper run /usr/bin/chrome-helper %U' \
+    "$PV/app.chrome.chrome-helper.desktop" \
+    && ! grep -q 'no-sandbox' "$PV"/*.desktop \
+    || { echo "  FAIL  a Chromium build gets the password-store flag alone, a program the record does not name none"; cat "$PV"/app.chrome*.desktop; exit 1; }
 grep -qx 'StartupWMClass=ij-ImageJ' "$PV/app.imagej.desktop" \
     && test -f "$PV/app.grace.desktop" && ! grep -q '^xterm	' "$FSV/usr/share/kdos/alien-apps" \
     || { echo "  FAIL  an X11 class from the table, and no launcher for a dependency's entry"; exit 1; }
@@ -14638,9 +19101,12 @@ lrun() {  # <boxsock mode> <mount source> — runs one launch of app.one
         DBUS_SESSION_BUS_ADDRESS="unix:path=$LX/nobus" KDOS_PACKD_SOCKET="$LX/nopackd" \
         KDOS_BOXSOCK="$LX/bin/boxsock" FAKE_LOG="$LX/log" FAKE_BOXSOCK="$1" \
         FAKE_MOUNT="$2" FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 \
-        KDOS_LOCALTIME="$LX/localtime" \
+        KDOS_LOCALTIME="$LX/localtime" KDOS_X11_DIR="$LX/x11" \
         "$OUT/kdos-appbox" -b app.one -l app.one run one 2>"$LX/log/stderr"
 }
+# No X server: the display of the session this suite runs under would
+# otherwise be found and every launch judged to reach X11.
+mkdir -p "$LX/x11"
 ln -sfn ../usr/share/zoneinfo/Europe/Berlin "$LX/localtime"
 LST="$LX/run/kdos/boxes/app.one.state"
 LPV="$LX/run/kdos/box/app.one"
@@ -14671,12 +19137,66 @@ grep -qx -- '--filter' "$LX/log/proxy.args" \
     || { echo "  FAIL  the keeper's proxy filters the session bus"; cat "$LX/log/proxy.args"; kill $FAKE_CONMON; exit 1; }
 grep -q " run app.one	one$" "$LX/log/ledger" \
     || { echo "  FAIL  the launch is in the box's ledger"; kill $FAKE_CONMON; exit 1; }
+# A shell `kdos-box enter` opens gets the same filtered bus as a launch, and
+# only while the session's own bus is there to proxy.
+lenter() {
+    rm -f "$LX/log/exec.argv"
+    env -i PATH="$LX/bin:/usr/bin:/bin" HOME="$LX/home" XDG_RUNTIME_DIR="$LX/run" \
+        KDOS_PACKD_SOCKET="$LX/nopackd" FAKE_LOG="$LX/log" FAKE_CONMON="$FAKE_CONMON" \
+        FAKE_MOUNT="$LPV" LANG=C.UTF-8 "$OUT/kdos-box" enter app.one true </dev/null 2>>"$LX/log/stderr"
+}
+lenter
+grep -qx 'true' "$LX/log/exec.argv" && ! grep -q 'DBUS_SESSION_BUS_ADDRESS' "$LX/log/exec.argv" \
+    || { echo "  FAIL  an enter with no session bus is handed none"; cat "$LX/log/exec.argv" "$LX/log/stderr"; kill $FAKE_CONMON; exit 1; }
+python3 -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$LX/run/bus"
+lenter
+grep -qx -- "--env=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UIDN/dbus-proxy" "$LX/log/exec.argv" \
+    || { echo "  FAIL  an enter is handed the box's filtered bus"; cat "$LX/log/exec.argv" "$LX/log/stderr"; kill $FAKE_CONMON; exit 1; }
+rm -f "$LX/run/bus"
 ln -sfn ../usr/share/zoneinfo/../../../etc/shadow "$LX/localtime"
 lrun ok "$LPV" || { echo "  FAIL  a launch with a strange zone link ran"; kill $FAKE_CONMON; exit 1; }
 ! grep -q '^TZ=' "$LX/log/exec.argv" \
     || { echo "  FAIL  a zone link that leaves the zone database reached TZ"; cat "$LX/log/exec.argv"; kill $FAKE_CONMON; exit 1; }
 ln -sfn ../usr/share/zoneinfo/Europe/Berlin "$LX/localtime"
 echo "  ok    confined: its own runtime directory, a filtered bus, the private engine, the host's zone"
+# A PACK BOX HAS A PID NAMESPACE OF ITS OWN, SO ITS APPLICATION STARTS AT ONE
+# OF ITS TRAY PIDS: the exec is root's, through kdos-boxinit --launch with this
+# user's ids and the box's four tray pids, and its proxy may own the tray
+# names of each. `processes = shared` is the plain exec as the user.
+LTP=$(grep -A3 -x -- '--launch' "$LX/log/exec.argv" | sed -n 4p)
+LT1=${LTP%%,*} LT4=${LTP##*,}
+grep -qx -- '--user=0:0' "$LX/log/exec.argv" \
+    && grep -A6 -x 'app.one' "$LX/log/exec.argv" | tr '\n' ' ' \
+       | grep -q "^app.one /usr/libexec/kdos-boxinit --launch $UIDN $(id -g) [0-9]*,[0-9]*,[0-9]*,[0-9]* env " \
+    && [ "$LT1" -ge 1024 ] && [ "$LT4" -lt 32768 ] && [ $((LT4 - LT1)) -eq $((3 * 7936)) ] \
+    && grep -qx -- "--own=org.freedesktop.StatusNotifierItem-$LT1-1" "$LX/log/proxy.args" \
+    && grep -qx -- "--own=org.kde.StatusNotifierItem-$LT4-4" "$LX/log/proxy.args" \
+    || { echo "  FAIL  a pack box's application starts at its tray pids and its proxy owns their names"; cat "$LX/log/exec.argv" "$LX/log/proxy.args"; kill $FAKE_CONMON; exit 1; }
+printf 'processes=shared\n' >> "$LX/home/.config/kdos/boxes/app.one.conf"
+lrun ok "$LPV" || { echo "  FAIL  a launch into a box sharing the host's processes ran"; kill $FAKE_CONMON; exit 1; }
+grep -qx -- "--user=$UIDN:$(id -g)" "$LX/log/exec.argv" \
+    && ! grep -q 'kdos-boxinit' "$LX/log/exec.argv" \
+    || { echo "  FAIL  a box sharing the host's processes runs the application as the user, directly"; cat "$LX/log/exec.argv"; kill $FAKE_CONMON; exit 1; }
+echo "  ok    a pack box starts its application at its tray pids, a shared one as the user"
+# A LAUNCHER EXPORTED INTO A RUNNING BOX OWNS ITS NAME AT ITS FIRST LAUNCH. The
+# keeper's proxy was started with the launchers the box had then; a launch
+# whose box has one the proxy does not own has the keeper start a proxy with
+# the new policy at the same path, and the one already serving the box's
+# open applications keeps running.
+mkdir -p "$LX/home/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=New\nExec=kdos-appbox -b app.one -l app.one-new run newapp\nX-KDOS-Box=app.one\nX-KDOS-Upstream=org.example.NewApp\n' \
+    > "$LX/home/.local/share/applications/app.one-new.desktop"
+lrun ok "$LPV" || { echo "  FAIL  a launch after an export into the running box ran"; kill $FAKE_CONMON; exit 1; }
+grep -qx -- '--own=org.example.NewApp' "$LX/log/proxy.args" \
+    && grep -qx -- '--own=org.example.NewApp.*' "$LX/log/proxy.args" \
+    && [ "$(pgrep -c -f "$LX/bin/xdg-dbus-proxy")" -ge 2 ] && test -S "$LPV/dbus-proxy" \
+    || { echo "  FAIL  a launcher exported into a running box may own its name, and the open proxy stays"; cat "$LX/log/proxy.args"; kill $FAKE_CONMON; exit 1; }
+rm -f "$LX/home/.local/share/applications/app.one-new.desktop"
+: > "$LX/log/proxy.args"
+lrun ok "$LPV" || { echo "  FAIL  a launch into a box whose proxy owns every launcher ran"; kill $FAKE_CONMON; exit 1; }
+[ ! -s "$LX/log/proxy.args" ] \
+    || { echo "  FAIL  a launch into a box whose proxy owns every launcher starts no proxy"; kill $FAKE_CONMON; exit 1; }
+echo "  ok    a launcher exported into a running box owns its name, and the open proxy stays"
 printf 'base=pack:app.one\nwayland=yes\naudio=yes\n' > "$LX/home/.config/kdos/boxes/app.one.conf"
 : > "$LX/log/boxsock.calls"
 lrun ok "$LPV" || { echo "  FAIL  a default launch ran"; kill $FAKE_CONMON; exit 1; }
@@ -14697,6 +19217,11 @@ grep -qx 'confinement = unconfined' "$LST" \
     && grep -q 'reason      = kdos-boxsock: the compositor has no security-context-v1' "$LST" \
     && test ! -e "$LX/log/exec.argv" \
     || { echo "  FAIL  a refused launch records why and runs nothing"; cat "$LST"; kill $FAKE_CONMON; exit 1; }
+# The box was started before the socket was asked for: the refusal names the
+# application, never the box, as what did not start.
+grep -q 'the application was not started rather than started untagged; the box itself may be running' "$LX/log/stderr" \
+    && ! grep -q 'the box was not started' "$LX/log/stderr" \
+    || { echo "  FAIL  a refused launch says the application, not the box, was not started"; cat "$LX/log/stderr"; kill $FAKE_CONMON; exit 1; }
 if lrun hang "$LPV"; then echo "  FAIL  a launch whose socket never came started"; kill $FAKE_CONMON; exit 1; fi
 grep -q 'reason      = kdos-boxsock gave no answer within 5 s' "$LST" \
     || { echo "  FAIL  a socket that never comes is a refusal with its reason"; cat "$LST"; kill $FAKE_CONMON; exit 1; }
@@ -15039,7 +19564,7 @@ FAKE
     WT0=$(date +%s%N)
     env -i PATH="$RE/bin:/usr/bin:/bin" HOME="$RE/home" XDG_RUNTIME_DIR="$RE/run" \
         FAKE_LOG="$RE/log" LANG=C.UTF-8 SHELL=/bin/sh KDOS_BOX_SETUP_WAIT=1 \
-        script -qec 'kdos-box enter t6 --shell' /dev/null < <(sleep 3; echo) > "$RE/log/tty" 2>&1 || true
+        timeout -k 5 60 script -qec 'kdos-box enter t6 --shell' /dev/null < <(sleep 3; echo) > "$RE/log/tty" 2>&1 || true
     WT=$(( ($(date +%s%N) - WT0) / 1000000 ))
     [ "$WT" -ge 2500 ] && grep -q 'kdos-box: setting up t6 for its first use' "$RE/log/tty" \
         && grep -q 'kdos-box: t6 did not finish setting up in 1 s' "$RE/log/tty" \
@@ -15132,7 +19657,7 @@ cat > "$TW/bin/podman" <<'FAKE'
 echo "$*" >> "$FAKE_LOG/podman.calls"
 last=${!#}
 case "$1 $2" in
-    "container exists") exit 0 ;;
+    "container exists") [ -z "$FAKE_NOBOX" ]; exit $? ;;
     "logs "*) echo container_setup_done; exit 0 ;;
 esac
 case "$1" in
@@ -15140,10 +19665,12 @@ case "$1" in
     exec) printf '%s\n' "$@" > "$FAKE_LOG/exec.argv"; exit 0 ;;
     inspect)
         case "$*" in
-            *Mounts*) printf '/run/user/%s\t%s\n' "$(id -u)" "$XDG_RUNTIME_DIR/kdos/box/$last" ;;
+            *Mounts*) printf '/run/user/%s\t%s\n' "$(id -u)" "$XDG_RUNTIME_DIR/kdos/box/$last"
+                      [ -z "$FAKE_MOUNTS" ] || printf '%b' "$FAKE_MOUNTS" ;;
             *ConmonPid*) echo "running $FAKE_CONMON" ;;
             *CgroupParent*) echo "" ;;
             *State.Running*) echo "true 1767225600 0 -62135596800 0" ;;
+            *State.Status*) echo "${FAKE_STATE:-running}" ;;
             *) echo running ;;
         esac
         exit 0 ;;
@@ -15168,10 +19695,11 @@ chmod +x "$TW/bin/podman" "$TW/bin/packd"
 FAKE_LOG="$TW/log" "$TW/bin/packd" "$TW/packd.sock" & TWPACKD=$!
 sleep 60 & FAKE_CONMON=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$TW/packd.sock" ] && break; sleep 0.2; done
+mkdir -p "$TW/media"
 twrun() {  # <file>
     env -i PATH="$TW/bin:/usr/bin:/bin" HOME="$TW/home" XDG_RUNTIME_DIR="$TW/run" \
         XDG_DATA_HOME="$TW/home/.local/share" XDG_CONFIG_HOME="$TW/home/.config" \
-        WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" \
+        WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" KDOS_RUN_MEDIA="$TW/media" \
         KDOS_BOXSOCK="$TW/bin/boxsock" FAKE_LOG="$TW/log" FAKE_BOXSOCK=ok \
         FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
         "$OUT/kdos-appbox" throwaway --pack app.viewer "$1" 2>"$TW/log/stderr"
@@ -15191,9 +19719,16 @@ grep -qx 'type=tmpfs,destination=/tmp,tmpfs-mode=1777' "$CA" \
     && ! grep -qx '/tmp:/tmp:rslave' "$CA" && ! grep -qx '/dev:/dev:rslave' "$CA" \
     && ! grep -qx -- '--pid' "$CA" && ! grep -qx -- '--ipc' "$CA" \
     || twfail "a /tmp of its own, and no host /dev, pid, ipc or network"
+grep -q -- '^--shm-size=[0-9]*k$' "$CA" && ! grep -q '^/dev/shm:' "$CA" \
+    || twfail "private ipc is a /dev/shm of its own, never the host's bound in"
+grep -qx -- '--cap-add=CAP_CHECKPOINT_RESTORE' "$CA" \
+    && ! grep -q -- 'unmask' "$CA" \
+    && grep -qx -- '--launch' "$TW/log/exec.argv" \
+    || twfail "a box with its own PID namespace may choose its applications' pids, and does"
 grep -qx "$TW/home/.local/share/kdos/boxes/$TWB/home:$TW/home:rslave" "$CA" \
     && ! grep -qx "$TW/home:$TW/home:rslave" "$CA" \
-    || twfail "a private home at the home path, never the user's"
+    && ! grep -q ':/run/media' "$CA" \
+    || twfail "a private home at the home path, never the user's, and no removable media"
 tail -1 "$TW/log/exec.argv" | grep -qx "$TW/docs/report.pdf" \
     && grep -qx "$TWB" "$TW/log/exec.argv" \
     || twfail "the application is handed the file"
@@ -15218,7 +19753,300 @@ if twrun "$TW/docs/report.pdf"; then twfail "a throwaway beside a running single
 grep -q '^create' "$TW/log/podman.calls" && twfail "and nothing was created"
 grep -q 'close it first' "$TW/log/stderr" || twfail "and it says why"
 echo "  ok    and refused while the same application runs in its own box"
+# A SHARED HOME HAS THE BOX'S OWN ~/.local/bin OVER IT. The host's holds the
+# store's shims, links to a binary the box does not have, so a boxed program
+# writing its own command there follows one into the box's /usr/local/bin
+# (Logseq's CLI: EACCES), or puts a box-only command on the host's PATH. The
+# host directory is made by kdos-appbox as the user, never by the engine.
+twmake() {  # a launch of app.viewer that makes its box
+    rm -f "$TW/log/create.argv"
+    env -i PATH="$TW/bin:/usr/bin:/bin" HOME="$TW/home" XDG_RUNTIME_DIR="$TW/run" \
+        XDG_DATA_HOME="$TW/home/.local/share" XDG_CONFIG_HOME="$TW/home/.config" \
+        WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" KDOS_RUN_MEDIA="$TW/media" \
+        KDOS_BOXSOCK="$TW/bin/boxsock" FAKE_LOG="$TW/log" FAKE_BOXSOCK=ok FAKE_NOBOX=1 \
+        FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+        "$OUT/kdos-appbox" -b app.viewer -l app.viewer run viewer 2>"$TW/log/stderr" \
+        || twfail "a launch that makes its box ran"
+}
+rm -rf "$TW/home/.local/bin"
+twmake
+grep -qx "$TW/home:$TW/home:rslave" "$TW/log/create.argv" \
+    && grep -qx "$TW/home/.local/share/kdos/boxes/app.viewer/bin:$TW/home/.local/bin" "$TW/log/create.argv" \
+    && [ -d "$TW/home/.local/share/kdos/boxes/app.viewer/bin" ] \
+    && [ "$(stat -c %u "$TW/home/.local/bin")" = "$(id -u)" ] \
+    || { cat "$TW/log/create.argv"; twfail "a shared home gets the box's own ~/.local/bin, the host's made by the user"; }
+echo "  ok    a shared home has the box's own ~/.local/bin over the host's shims"
+grep -A1 -x -- '--ipc' "$TW/log/create.argv" | grep -qx host \
+    && grep -qx '/dev/shm:/dev/shm' "$TW/log/create.argv" \
+    && ! grep -q -- '^--shm-size' "$TW/log/create.argv" \
+    || { cat "$TW/log/create.argv"; twfail "shared ipc is the host's IPC namespace and its /dev/shm"; }
+echo "  ok    shared ipc binds the host's /dev/shm, private ipc has one of its own"
+# REMOVABLE MEDIA REACH A BOX WITH A SHARED HOME. The file dialog's portal
+# hands a box the host's own path of a file on a USB stick, under /run/media,
+# so the directory is bound at that path, rslave, for the mounts udisks makes
+# after the box was created. A host with no such directory binds nothing: a
+# bind whose source is missing would stop the box from starting.
+grep -qx "$TW/media:/run/media:rslave" "$TW/log/create.argv" \
+    || { cat "$TW/log/create.argv"; twfail "a shared home gets /run/media at its own path, rslave"; }
+rmdir "$TW/media"
+twmake
+[ -s "$TW/log/create.argv" ] && ! grep -q ':/run/media' "$TW/log/create.argv" \
+    || { cat "$TW/log/create.argv"; twfail "a host with no /run/media binds none"; }
+echo "  ok    removable media under /run/media reach a box with a shared home, and only when there"
+# NO BOX RUNS OVER THE HOST'S ~/.local/bin. A layer directory the user cannot
+# write (one a root daemon made) is a refusal with the reason, never a box
+# made without the bind; and a container made without it is made again.
+if [ "$(id -u)" != 0 ]; then
+    rm -rf "$TW/home/.local/share/kdos/boxes/app.viewer/bin"
+    chmod 0555 "$TW/home/.local/share/kdos/boxes/app.viewer"
+    rm -f "$TW/log/create.argv"
+    if env -i PATH="$TW/bin:/usr/bin:/bin" HOME="$TW/home" XDG_RUNTIME_DIR="$TW/run" \
+        XDG_DATA_HOME="$TW/home/.local/share" XDG_CONFIG_HOME="$TW/home/.config" \
+        WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" KDOS_RUN_MEDIA="$TW/media" \
+        KDOS_BOXSOCK="$TW/bin/boxsock" FAKE_LOG="$TW/log" FAKE_BOXSOCK=ok FAKE_NOBOX=1 \
+        FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+        "$OUT/kdos-appbox" -b app.viewer -l app.viewer run viewer 2>"$TW/log/stderr"; then
+        chmod 0755 "$TW/home/.local/share/kdos/boxes/app.viewer"
+        twfail "a box whose private ~/.local/bin cannot be made started"
+    fi
+    chmod 0755 "$TW/home/.local/share/kdos/boxes/app.viewer"
+    test ! -e "$TW/log/create.argv" && grep -q "private ~/.local/bin" "$TW/log/stderr" \
+        || { cat "$TW/log/stderr"; twfail "and it was refused, with the reason, before any create"; }
+    echo "  ok    a box whose own ~/.local/bin cannot be made is refused, never made over the host's"
+fi
+twstale() {  # a launch of app.viewer over a container that exists, stopped
+    : > "$TW/log/podman.calls"
+    env -i PATH="$TW/bin:/usr/bin:/bin" HOME="$TW/home" XDG_RUNTIME_DIR="$TW/run" \
+        XDG_DATA_HOME="$TW/home/.local/share" XDG_CONFIG_HOME="$TW/home/.config" \
+        WAYLAND_DISPLAY=wayland-0 KDOS_PACKD_SOCKET="$TW/packd.sock" KDOS_RUN_MEDIA="$TW/media" \
+        KDOS_BOXSOCK="$TW/bin/boxsock" FAKE_LOG="$TW/log" FAKE_BOXSOCK=ok FAKE_STATE=exited \
+        FAKE_MOUNTS="$1" FAKE_CONMON="$FAKE_CONMON" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+        "$OUT/kdos-appbox" -b app.viewer -l app.viewer run viewer >/dev/null 2>&1 || true
+}
+twstale ""
+grep -qx 'rm -f -t 0 app.viewer' "$TW/log/podman.calls" \
+    || { cat "$TW/log/podman.calls"; twfail "a container made without the box's own ~/.local/bin is made again"; }
+twstale "$TW/home/.local/bin\t$TW/home/.local/share/kdos/boxes/app.viewer/bin\n"
+! grep -q '^rm ' "$TW/log/podman.calls" \
+    || { cat "$TW/log/podman.calls"; twfail "a container with its own ~/.local/bin is kept"; }
+echo "  ok    and a container made over the host's ~/.local/bin is made again, one with its own is kept"
 kill $TWPACKD $FAKE_CONMON; wait $TWPACKD $FAKE_CONMON 2>/dev/null || true
+# A PACK BOX'S ROOT IS COMPOSED BEFORE IT STARTS, OR IT DOES NOT START. With
+# kdos-packd gone, podman would start the box over whatever root was left
+# mounted under it; the start is refused and names the daemon. A box that
+# stops releases its stack, so an install or a pack rollback is not refused
+# over a box that is down.
+PB="$SOCKD/packbox"
+rm -rf "$PB"; mkdir -p "$PB/bin" "$PB/home/.config/kdos/boxes" "$PB/log" \
+    "$PB/home/.local/share/kdos/boxes/app.pb/upper/etc" "$PB/home/.local/bin"
+mkdir -m 0700 "$PB/run"
+printf 'base=pack:app.pb\n' > "$PB/home/.config/kdos/boxes/app.pb.conf"
+cat > "$PB/bin/podman" <<'FAKE'
+#!/bin/bash
+echo "$*" >> "$FAKE_LOG/podman.calls"
+last=${!#}
+case "$1 $2" in
+    "container exists") [ "$last" = app.pb ]; exit ;;
+esac
+case "$1" in
+    unshare) shift; exec "$@" ;;
+    inspect)
+        case "$*" in
+            *Mounts*) printf '/run/user/%s\t%s\n%s\t%s\n' "$(id -u)" "$XDG_RUNTIME_DIR/kdos/box/$last" \
+                          "$HOME/.local/bin" "$HOME/.local/share/kdos/boxes/$last/bin" ;;
+            *State.Status*) echo exited ;;
+            *) echo "" ;;
+        esac ;;
+esac
+exit 0
+FAKE
+cat > "$PB/bin/packd" <<'FAKE'
+#!/usr/bin/env python3
+import os, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1]); s.listen(8)
+log = open(os.path.join(os.environ["FAKE_LOG"], "packd.calls"), "a")
+while True:
+    c, _ = s.accept()
+    req = c.makefile().readline().strip()
+    log.write(req + "\n"); log.flush()
+    w = req.split()
+    c.sendall(("ok %s/merged\n" % os.environ["FAKE_LOG"] if w and w[0] == "compose" else "ok\n").encode())
+    c.close()
+FAKE
+chmod +x "$PB/bin/podman" "$PB/bin/packd"
+pbrun() {
+    env -i PATH="$PB/bin:/usr/bin:/bin" HOME="$PB/home" XDG_RUNTIME_DIR="$PB/run" \
+        XDG_CONFIG_HOME="$PB/home/.config" KDOS_PACKD_SOCKET="${PBSOCK:-$PB/nopackd}" \
+        FAKE_LOG="$PB/log" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" "$OUT/kdos-box" "$@"
+}
+: > "$PB/log/podman.calls"
+if pbrun start app.pb > "$PB/log/out" 2>&1; then
+    echo "  FAIL  a pack box started with kdos-packd gone"; cat "$PB/log/out"; exit 1
+fi
+! grep -qx 'start app.pb' "$PB/log/podman.calls" && grep -q 'kdos-packd is not running' "$PB/log/out" \
+    || { echo "  FAIL  a pack box whose root cannot be composed is not started, and says why"; cat "$PB/log/out" "$PB/log/podman.calls"; exit 1; }
+echo "  ok    a pack box whose root cannot be composed does not start, and names kdos-packd"
+FAKE_LOG="$PB/log" "$PB/bin/packd" "$PB/packd.sock" & PBPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$PB/packd.sock" ] && break; sleep 0.2; done
+PBSOCK="$PB/packd.sock" pbrun stop app.pb > "$PB/log/out" 2>&1 || true
+grep -qx 'decompose app.pb' "$PB/log/packd.calls" \
+    || { echo "  FAIL  a pack box that stops releases its stack"; cat "$PB/log/out" "$PB/log/packd.calls"; kill $PBPACKD; exit 1; }
+echo "  ok    and a pack box that stops releases its stack"
+
+# A SNAPSHOT AND A ROLLBACK ARE MADE IN THE BOX'S USER NAMESPACE, where what
+# the box's root wrote is readable, and neither leaves half a copy: a snapshot
+# whose copy fails is not listed, and a rollback whose copy fails leaves the
+# upper as it was. An unreadable file stands for one only that namespace can
+# read; the fake `podman unshare` runs the copy as the user.
+UP="$PB/home/.local/share/kdos/boxes/app.pb/upper"
+echo one > "$UP/etc/a"
+PBSOCK="$PB/packd.sock" pbrun snapshot app.pb t1 > "$PB/log/out" 2>&1 \
+    && grep -q '^unshare cp -a -- .*/upper/\. .*/snapshots/t1$' "$PB/log/podman.calls" \
+    && [ "$(cat "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t1/etc/a")" = one ] \
+    || { echo "  FAIL  a snapshot is copied in the box's user namespace"; cat "$PB/log/out" "$PB/log/podman.calls"; kill $PBPACKD; exit 1; }
+echo two > "$UP/etc/a"
+PBSOCK="$PB/packd.sock" pbrun rollback app.pb t1 > "$PB/log/out" 2>&1 \
+    && [ "$(cat "$UP/etc/a")" = one ] && test ! -e "$UP.old" && test ! -e "$UP.rollback" \
+    && grep -qx 'decompose app.pb' "$PB/log/packd.calls" \
+    || { echo "  FAIL  a rollback puts the snapshot back and leaves nothing beside it"; cat "$PB/log/out"; kill $PBPACKD; exit 1; }
+if [ "$(id -u)" != 0 ]; then
+    echo three > "$UP/etc/b"; chmod 000 "$UP/etc/b"
+    if PBSOCK="$PB/packd.sock" pbrun snapshot app.pb t2 > "$PB/log/out" 2>&1; then
+        echo "  FAIL  a snapshot whose copy failed succeeded"; kill $PBPACKD; exit 1
+    fi
+    test ! -e "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t2" \
+        || { echo "  FAIL  a snapshot whose copy failed is left behind"; cat "$PB/log/out"; kill $PBPACKD; exit 1; }
+    chmod 644 "$UP/etc/b"
+    mkdir -p "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t3/etc"
+    echo four > "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t3/etc/c"
+    chmod 000 "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t3/etc/c"
+    if PBSOCK="$PB/packd.sock" pbrun rollback app.pb t3 > "$PB/log/out" 2>&1; then
+        echo "  FAIL  a rollback whose copy failed succeeded"; kill $PBPACKD; exit 1
+    fi
+    chmod 644 "$PB/home/.local/share/kdos/boxes/app.pb/snapshots/t3/etc/c"
+    [ "$(cat "$UP/etc/a")" = one ] && [ "$(cat "$UP/etc/b")" = three ] && test ! -e "$UP.rollback" \
+        || { echo "  FAIL  a rollback whose copy failed left the upper changed"; cat "$PB/log/out"; ls -la "$UP" "$UP/etc"; kill $PBPACKD; exit 1; }
+fi
+kill $PBPACKD; wait $PBPACKD 2>/dev/null || true
+echo "  ok    a snapshot and a rollback copy in the box's user namespace, and a failed copy changes nothing"
+# A CLONE COPIES THE WORK IN THE SAME NAMESPACE, into a new box whose stack
+# is released first, and a copy that fails is a failed clone with an empty
+# layer, never `cloned` over half of it.
+PBPACKD=""
+FAKE_LOG="$PB/log" "$PB/bin/packd" "$PB/packd.sock.2" & PBPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$PB/packd.sock.2" ] && break; sleep 0.2; done
+: > "$PB/log/podman.calls"; : > "$PB/log/packd.calls"
+CL="$PB/home/.local/share/kdos/boxes/app.pc/upper"
+PBSOCK="$PB/packd.sock.2" pbrun clone app.pb app.pc > "$PB/log/out" 2>&1 \
+    && grep -q '^unshare cp -a -- .*/app\.pb/upper/\. .*/app\.pc/upper$' "$PB/log/podman.calls" \
+    && grep -qx 'decompose app.pc' "$PB/log/packd.calls" \
+    && [ "$(cat "$CL/etc/a" 2>/dev/null)" = one ] \
+    || { echo "  FAIL  a clone copies the work in the box's user namespace"; cat "$PB/log/out" "$PB/log/podman.calls" "$PB/log/packd.calls"; kill $PBPACKD; exit 1; }
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$UP/etc/b"
+    if PBSOCK="$PB/packd.sock.2" pbrun clone app.pb app.pd > "$PB/log/out" 2>&1; then
+        chmod 644 "$UP/etc/b"
+        echo "  FAIL  a clone whose copy failed succeeded"; cat "$PB/log/out"; kill $PBPACKD; exit 1
+    fi
+    chmod 644 "$UP/etc/b"
+    [ -z "$(ls -A "$PB/home/.local/share/kdos/boxes/app.pd/upper" 2>/dev/null)" ] \
+        && ! grep -q 'cloned to' "$PB/log/out" \
+        || { echo "  FAIL  a clone whose copy failed leaves an empty layer and says so"; cat "$PB/log/out"; kill $PBPACKD; exit 1; }
+fi
+kill $PBPACKD; wait $PBPACKD 2>/dev/null || true
+echo "  ok    a clone copies the work in the box's user namespace, and a failed copy is a failed clone"
+
+# /run/media AND /dev/mqueue AT EVERY BOOT COME WITH THE PACKAGE WHOSE BOXES
+# NEED THEM. A box made with the /run/media bind does not start after a reboot
+# until the directory is back, podman will not create a box with a private
+# /dev and the host's IPC namespace without /dev/mqueue, and a one-slot
+# machine updated in place keeps its fs/ and so its rcS, so both boot steps
+# are in kdos-appbox's package: numbered init.d scripts, which every rcS runs
+# with `start`. build.sh runs for real with a stub compiler, and every script
+# it installs runs with stub mkdir, chown, chmod and mount that log their
+# arguments, and a mountpoint that finds nothing mounted.
+RM="$SOCKD/runmedia"
+rm -rf "$RM"; mkdir -p "$RM/bin" "$RM/stub" "$RM/build" "$RM/pkg"
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && : > "$2"; shift; done\nexit 0\n' > "$RM/bin/gcc"
+for _t in mkdir chown chmod mount; do
+    printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$_t" "$RM" > "$RM/stub/$_t"
+done
+printf '#!/bin/sh\nexit 1\n' > "$RM/stub/mountpoint"
+chmod +x "$RM/bin/gcc" "$RM/stub/"*
+_rmsrc="$PWD/src/system/kdos-appbox"
+(cd "$RM/build" && env -i PATH="$RM/bin:/usr/bin:/bin" PORT_SRC="$_rmsrc" PKG="$RM/pkg" \
+    bash "$_rmsrc/build.sh") > "$RM/build.log" 2>&1 \
+    || { echo "  FAIL  kdos-appbox's build.sh runs with a stub compiler"; cat "$RM/build.log"; exit 1; }
+_rmn=0
+for _s in "$RM/pkg/etc/init.d/"[0-9][0-9]_*.sh; do
+    [ -x "$_s" ] || continue
+    _rmn=$((_rmn + 1))
+    env -i PATH="$RM/stub:/usr/bin:/bin" bash "$_s" start >/dev/null \
+        || { echo "  FAIL  $(basename "$_s") start exits 0"; exit 1; }
+done
+[ "$_rmn" -gt 0 ] && grep -qx 'mkdir -p /run/media' "$RM/calls" \
+    && grep -qx 'chown root:root /run/media' "$RM/calls" \
+    && grep -qx 'chmod 0755 /run/media' "$RM/calls" \
+    || { echo "  FAIL  kdos-appbox's package makes /run/media, root's at 0755, from a script rcS runs"
+         ls -l "$RM/pkg/etc/init.d" 2>&1; cat "$RM/calls" 2>/dev/null; exit 1; }
+grep -q '/run/media' fs/etc/init.d/rcS \
+    && { echo "  FAIL  rcS leaves /run/media to kdos-appbox's script"; exit 1; }
+echo "  ok    kdos-appbox's package makes /run/media at every boot, from a script every rcS runs"
+grep -qx 'mkdir -p /dev/mqueue' "$RM/calls" \
+    && grep -qx 'mount -t mqueue -o nosuid,nodev,noexec mqueue /dev/mqueue' "$RM/calls" \
+    || { echo "  FAIL  kdos-appbox's package mounts /dev/mqueue from a script rcS runs"
+         ls -l "$RM/pkg/etc/init.d" 2>&1; cat "$RM/calls" 2>/dev/null; exit 1; }
+grep -q 'mqueue' fs/etc/init.d/rcS \
+    && { echo "  FAIL  rcS leaves /dev/mqueue to kdos-appbox's script"; exit 1; }
+echo "  ok    and mounts /dev/mqueue at every boot, from a script every rcS runs"
+# A STORE IMAGE'S ENTRY THAT IS A LINK names a file in the image: Discord's
+# discord.desktop is `../discord/discord.desktop`. Copied out as a link it
+# dangles on the host and the application gets no launcher, so the file it
+# names is copied in its place. The fake engine copies out of a fixture image
+# as `podman cp` does, links as links.
+SL="$SOCKD/storelink"
+rm -rf "$SL"; mkdir -p "$SL/bin" "$SL/home" "$SL/img/usr/share/applications" "$SL/img/usr/share/chat"
+mkdir -m 0700 "$SL/run"
+printf '[Desktop Entry]\nType=Application\nName=Chat\nExec=/usr/bin/chatapp %%u\nCategories=Network;\n' \
+    > "$SL/img/usr/share/chat/chat.desktop"
+ln -s ../chat/chat.desktop "$SL/img/usr/share/applications/chat.desktop"
+cat > "$SL/bin/podman" <<'FAKE'
+#!/bin/bash
+case "$1" in
+    ps) echo app.url; exit 0 ;;
+    create) echo c0ffee; exit 0 ;;
+    cp) src=${2#c0ffee:}; [ -e "$FAKE_IMG$src" ] || exit 1; cp -R "$FAKE_IMG$src" "$3"; exit 0 ;;
+esac
+exit 0
+FAKE
+cat > "$SL/bin/packd" <<'FAKE'
+#!/usr/bin/env python3
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(8)
+while True:
+    c, _ = s.accept(); c.makefile().readline(); c.sendall(b"ok\n"); c.close()
+FAKE
+chmod +x "$SL/bin/podman" "$SL/bin/packd"
+# An exported <cmd>@<box> shim points at the dispatcher a store shim names;
+# the store rewrite below must leave it, or every exported command is gone
+# after one `kdos app install`.
+mkdir -p "$SL/home/.local/bin"
+ln -s /usr/local/bin/kdos-appbox "$SL/home/.local/bin/gnome-text-editor@dev"
+"$SL/bin/packd" "$SL/packd.sock" & SLPACKD=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -S "$SL/packd.sock" ] && break; sleep 0.2; done
+env -i PATH="$SL/bin:/usr/bin:/bin" HOME="$SL/home" XDG_RUNTIME_DIR="$SL/run" \
+    KDOS_PACKD_SOCKET="$SL/packd.sock" KDOS_CATALOGUE=testing/fixtures/catalogue/catalogue \
+    FAKE_IMG="$SL/img" LANG=C.UTF-8 ASAN_OPTIONS="$ASAN_OPTIONS" \
+    "$OUT/kdos-appbox" genlaunchers --packs --user > "$SL/out" 2>&1
+kill $SLPACKD; wait $SLPACKD 2>/dev/null || true
+grep -qx 'Exec=kdos-appbox -b app.url -l app.url run /usr/bin/chatapp %u' \
+    "$SL/home/.local/share/applications/app.url.desktop" 2>/dev/null \
+    || { echo "  FAIL  a store entry that is a link gets its launcher"; cat "$SL/out"; exit 1; }
+test -L "$SL/home/.local/bin/gnome-text-editor@dev" \
+    || { echo "  FAIL  a store rewrite keeps the shims kdos-box export wrote"; ls -l "$SL/home/.local/bin"; exit 1; }
+echo "  ok    a store rewrite keeps the shims kdos-box export wrote"
+echo "  ok    a store image's entry that is a link gets its launcher"
 
 echo
 echo "==> kdos-appbox open resolves a path to the thing that opens it"
@@ -15293,20 +20121,55 @@ else
         || { echo "  file:// was not unwrapped: $out"; exit 1; }
     echo "$out" | grep -q "^exec	kdos-appbox	run	gimp	$OPENH/files/shot.png$" \
         || { echo "  file:// reached the handler unwrapped: $out"; exit 1; }
+    # THE CHOOSER IS ASKED THE WAY THE PORTAL ANSWERS. OpenURI refuses a
+    # file:// URI from any caller ("Not handling file uri") after its call has
+    # already returned a request handle, so a file goes to OpenFile with a
+    # descriptor on it and a URL to OpenURI. The fake gdbus records its
+    # arguments and what the descriptor it was handed names.
+    mkdir -p "$OPENH/bin"
+    cat > "$OPENH/bin/gdbus" <<'GDBUS'
+#!/bin/sh
+for a; do
+    printf '%s\n' "$a"
+    case $a in "handle "*) readlink "/proc/$$/fd/${a#handle }" || echo "no-fd" ;; esac
+done > "$OPENH_LOG"
+GDBUS
+    chmod +x "$OPENH/bin/gdbus"
+    choose() {
+        PATH="$OPENH/bin:$PATH" OPENH_LOG="$OPENH/gdbus.log" HOME="$OPENH" \
+        XDG_CONFIG_HOME="$OPENH/.config" XDG_DATA_HOME="$FSR/etc/skel/.local/share" \
+        XDG_DATA_DIRS="$FSR/usr/share" "$OUT/kdos-appbox" open --choose "$1"
+    }
+    rm -f "$OPENH/gdbus.log"
+    choose "$OPENH/files/shot.png" || { echo "  open --choose on a file failed"; exit 1; }
+    grep -qx "org.freedesktop.portal.OpenURI.OpenFile" "$OPENH/gdbus.log" &&
+        grep -q "^handle [0-9]" "$OPENH/gdbus.log" &&
+        grep -qx "$(readlink -f "$OPENH/files/shot.png")" "$OPENH/gdbus.log" &&
+        grep -qx "{'ask': <true>}" "$OPENH/gdbus.log" \
+        || { echo "  open --choose did not hand the portal's OpenFile a descriptor on the file:"; cat "$OPENH/gdbus.log"; exit 1; }
+    rm -f "$OPENH/gdbus.log"
+    choose "https://example.com/page.html" || { echo "  open --choose on a URL failed"; exit 1; }
+    grep -qx "org.freedesktop.portal.OpenURI.OpenURI" "$OPENH/gdbus.log" &&
+        grep -qx "https://example.com/page.html" "$OPENH/gdbus.log" \
+        || { echo "  open --choose did not hand a URL to OpenURI:"; cat "$OPENH/gdbus.log"; exit 1; }
     echo "  mime by longest glob, mimeapps and the cache, field codes,"
-    echo "  a URL by its scheme, file:// unwrapped, xdg-open last"
+    echo "  a URL by its scheme, file:// unwrapped, xdg-open last,"
+    echo "  the chooser asked by OpenFile for a file and OpenURI for a URL"
 fi
 
 echo
 echo "==> kdos cve compares pins against the vendored security database"
-# Six ports and an eleven-row table, which is enough to exercise every rule
+# Seven ports and a twelve-row table, which is enough to exercise every rule
 # the real 4 099-row one exercises: a pin behind two fixes, a pin that only
 # LOOKS behind one because Alpine's `-rN` packaging revision is not upstream's
 # version, a port whose Alpine name differs (`secdb =`), a port Alpine has
 # never heard of — which must read as UNKNOWN and never as clean — and two on
 # a branch: one whose CVEs its own branch's row closed although a newer
 # branch's row names them too, which is clean, and one still behind its own
-# branch's fix, whose CVE that only the newer branch fixed stays open.
+# branch's fix, whose CVE that only the newer branch fixed stays open. The
+# seventh is behind one row of sixty CVEs, longer than any fixed buffer a
+# finding could be held in: every one of them is counted and listed, as a
+# browser engine's hundred are.
 CV="$OUT/cve.txt"
 ln -sf kdos-tools "$OUT/kdos"
 if PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
@@ -15331,10 +20194,18 @@ if grep -q "branchpkg" "$CV"; then
 fi
 grep -q "branchold .*3.6.5 .*fixed in 4.1.1 .*CVE-2026-7001,CVE-2026-7002" "$CV" \
     || { echo "  a pin behind its own branch's fix was not reported"; cat "$CV"; exit 1; }
-grep -q "6 checked, 1 not in the database, 3 behind a recorded fix" "$CV" \
+grep -q "longpkg .*1.0 .*fixed in 1.1 .*CVE-2026-100001,CVE-2026-100002,CVE-2026-100003 \.\.\.$" "$CV" \
+    && grep -q "^ *+57 more$" "$CV" \
+    || { echo "  a pin behind sixty CVEs was not shown with the other fifty-seven counted"; cat "$CV"; exit 1; }
+grep -q "7 checked, 1 not in the database, 4 behind a recorded fix" "$CV" \
     || { echo "  the summary miscounted"; cat "$CV"; exit 1; }
 grep -q "the database is .* days old" "$CV" \
     || { echo "  a stale database was not called stale"; exit 1; }
+PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
+    PKGDB_DIR=/dev/null KDOS_SECDB="$PWD/testing/fixtures/cve/secdb.txt" \
+    "$OUT/kdos" cve --json longpkg > "$CV" 2>&1 || true
+grep -q "\"cves\": \"$(seq 100001 100060 | sed 's/^/CVE-2026-/' | paste -sd,)\"}" "$CV" \
+    || { echo "  --json did not carry all sixty CVEs of one finding"; cat "$CV"; exit 1; }
 rc=0
 PORT_REPO="$PWD/testing/fixtures/cve/ports" KPKG_CONF=/nonexistent \
     PKGDB_DIR=/dev/null KDOS_SECDB=/nonexistent-secdb "$OUT/kdos" cve \
@@ -15624,11 +20495,18 @@ grep -q '^LookAndFeelPackage=org.kdos.ice.desktop$' "$FA/.config/kdeglobals" \
     || { echo "  --account outside a session changed the machine's accent"; exit 1; }
 _rc=0; fa_run --account || _rc=$?
 [ "$_rc" = 2 ] || { echo "  --account with no accent exited $_rc, not 2"; exit 1; }
+# The live medium's form: kdos-powerd applies the accent but cannot write the
+# boot menu, and kdos-power exits 0 with the note on stderr. The run's last
+# line says what stayed as it was.
+printf '#!/bin/sh\necho "kdos-power: (boot menu unchanged)" >&2\n' > "$FA/bin/kdos-power"
+fa_run ice || true
+[ "$(tail -n 1 "$FA/out")" = "boot menu unchanged" ] \
+    || { echo "  a boot menu left as it was was not said last: $(cat "$FA/out")"; exit 1; }
 rm -rf "$FA"
-echo "  the account's accent written, the machine's left; without --account both"
+echo "  the account's accent written, the machine's left; without --account both; a boot menu left as it was said last"
 
 echo
-echo "==> kdos theme in a session moves only what is KDOS's, and phosphor puts every key back"
+echo "==> kdos theme in a session moves only what is KDOS's, and phosphor and season put every key back"
 # Plasma is faked on a private bus (testing/fixtures/kdos-command/fakesession.py:
 # KWin's effect interface and the io.kdos.Crt1 object, a Konsole window,
 # plasmashell, the notification server) and KConfig by a kwriteconfig6 that
@@ -15636,7 +20514,10 @@ echo "==> kdos theme in a session moves only what is KDOS's, and phosphor puts e
 # The person's own Konsole default profile, an open tab on their own profile and
 # a wallpaper of their own are never moved (P8); Phosphor mode's off writes
 # back every key its on changed, raw, and deletes every key on found absent;
-# software rendering is refused before anything is written.
+# software rendering is refused before anything is written. The holiday look
+# (kdos season) is held to the same: its off gives kdeglobals and
+# kscreenlockerrc back byte for byte and sends plasmashell the desktops its
+# on recorded, which the fake answers from $FAKE_SEASON.
 if ! command -v dbus-run-session >/dev/null 2>&1 ||
    ! python3 -c 'import dbus, gi' 2>/dev/null ||
    ! { [ -e /usr/lib/libbasu.so.0 ] || ldconfig -p 2>/dev/null | grep -q 'libsystemd.so.0\|libbasu.so.0'; }; then
@@ -15651,6 +20532,25 @@ else
         printf '#!/bin/sh\necho "%s $*" >> "$KDOS_FAKE_LOG"\n' "$_p" > "$SH/bin/$_p"
         chmod +x "$SH/bin/$_p"
     done
+    # The global theme writes its colour scheme into kdeglobals whole, keys
+    # the file never held included, as Plasma's does.
+    cat >> "$SH/bin/plasma-apply-lookandfeel" <<'LNFEOF'
+_t=$(echo "$2" | sed -n 's/^org\.kdos\.\(.\)\(.*\)\.desktop$/\1 \2/p')
+set -- $_t
+_c="$SH/share/color-schemes/KDOS$(echo "$1" | tr a-z A-Z)$2.colors"
+[ -f "$_c" ] || exit 0
+while IFS= read -r _l; do
+    case "$_l" in
+    \[*\]) _g=${_l#?}; _g=${_g%?} ;;
+    *=*) kwriteconfig6 --file kdeglobals --group "$_g" --key "${_l%%=*}" -- "${_l#*=}" ;;
+    esac
+done < "$_c"
+LNFEOF
+    mkdir -p "$SH/share/color-schemes"
+    printf '[ColorEffects:Disabled]\nColor=10,10,9\n\n[Colors:Window]\nBackgroundNormal=24,24,22\n\n[General]\nColorScheme=KDOSBone\nName=KDOS Bone\n\n[WM]\nactiveBackground=24,24,22\n' \
+        > "$SH/share/color-schemes/KDOSBone.colors"
+    printf '[ColorEffects:Disabled]\nColor=0,20,0\n\n[Colors:Window]\nBackgroundNormal=0,24,0\n\n[General]\nColorScheme=KDOSPhosphor\nName=KDOS Phosphor\n\n[WM]\nactiveBackground=0,24,0\n' \
+        > "$SH/share/color-schemes/KDOSPhosphor.colors"
     for _t in Bone Amber Phosphor Paper; do
         printf '[General]\nName=KDOS %s\n\n[Appearance]\nColorScheme=KDOS-%s\nFont=JetBrains Mono,10\n' \
             "$_t" "$_t" > "$SH/share/konsole/KDOS-$_t.profile"
@@ -15709,13 +20609,34 @@ cmp -s "$SH/kg.0" "$SH/.config/kdeglobals" && cmp -s "$SH/kw.0" "$SH/.config/kwi
     cmp -s "$SH/kc.0" "$SH/.config/konsolerc" || fail "on then off did not give back kdeglobals, kwinrc and konsolerc byte for byte"
 [ -e "$SH/.local/share/konsole/KDOS-Terminus.profile" ] && fail "the Terminus profile outlived off"
 kdos phosphor off | grep -qx 'phosphor mode is already off' || fail "a second off was not a no-op"
-# B19: bone pairs to phosphor, and off gives bone back.
+# The tuning is the one thing off keeps: the next on starts from the look last
+# chosen, and the pages that say off puts back what on found except it.
+kdos phosphor on --preset retro > /dev/null 2>&1 || fail "phosphor on --preset retro failed"
+kdos phosphor off > /dev/null 2>&1 || fail "phosphor off after a preset failed"
+grep -qx 'Scanlines=60' "$SH/.config/kwinrc" && grep -qx 'Curve=30' "$SH/.config/kwinrc" \
+    || fail "off did not keep the tuning on --preset wrote"
+grep -q 'kdos_crtEnabled' "$SH/.config/kwinrc" && fail "off after a preset left the Plugins keys behind"
+cp "$SH/kw.0" "$SH/.config/kwinrc"
+# B19: bone pairs to phosphor, and off gives bone back, with kdeglobals byte
+# for byte although both switches wrote whole schemes, and a konsolerc that
+# was not there not there again.
 kdos theme bone > /dev/null 2>&1
+printf '[ColorEffects:Disabled]\nChangeSelectionColor=true\n\n[General]\nfixed=JetBrains Mono,10\n' > "$SH/.config/kdeglobals"
+mv "$SH/.config/konsolerc" "$SH/kc.mine"
+cp "$SH/.config/kdeglobals" "$SH/kg.b"
 kdos phosphor on > /dev/null 2>&1 || fail "phosphor on from bone failed"
 [ "$(kdos theme)" = phosphor ] || fail "bone was not paired to phosphor"
+grep -qx 'activeBackground=0,24,0' "$SH/.config/kdeglobals" || fail "the fake global theme wrote no scheme"
 kdos phosphor status --json | grep -q '"previous_accent": "bone"' || fail "the previous accent was not kept"
+: > "$KDOS_FAKE_LOG"
 kdos phosphor off > /dev/null 2>&1
 [ "$(kdos theme)" = bone ] || fail "off did not give bone back"
+grep -q '^loadEffect login' "$KDOS_FAKE_LOG" && grep -q '^loadEffect sessionquit' "$KDOS_FAKE_LOG" \
+    || fail "the bone pairing's off did not load KWin's login and sessionquit back: $(tr '\n' '|' < "$KDOS_FAKE_LOG")"
+cmp -s "$SH/kg.b" "$SH/.config/kdeglobals" \
+    || fail "the bone pairing's off did not give kdeglobals back byte for byte: $(diff "$SH/kg.b" "$SH/.config/kdeglobals" | tr '\n' '|')"
+[ -e "$SH/.config/konsolerc" ] && fail "off left a konsolerc that was not there before on: $(cat "$SH/.config/konsolerc" | tr '\n' '|')"
+mv "$SH/kc.mine" "$SH/.config/konsolerc"
 # An accent picked while the mode is on is kept by off, and so are its
 # Konsole profiles: the keys recorded for bone's pairing are not written
 # back under it.
@@ -15725,7 +20646,80 @@ kdos phosphor off > /dev/null 2>&1
 [ "$(kdos theme)" = ice ] || fail "off replaced the accent picked while the mode was on"
 grep -qx 'DarkThemeProfile=KDOS Ice' "$SH/.config/konsolerc" \
     || fail "off put the pairing's Konsole profile back under another accent"
+# The holiday look: the accent's winter picture on the desktops that showed a
+# KDOS one, the winter sounds over none, the person's own lock-screen picture
+# kept, the machine's splash only when asked; off byte for byte, and the
+# desktops it recorded sent back.
+: > "$KDOS_FAKE_LOG"
+printf '1=file:///usr/share/wallpapers/KDOS-Ice/\n2=\n' > "$SH/season-reply"
+cp "$SH/.config/kdeglobals" "$SH/kg.s"; cp "$SH/.config/kscreenlockerrc" "$SH/kl.s"
+kdos season status --json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d == {"on": False, "snow": False, "splash": False, "desktops": 0, "accent": None, "snow_supported": True}, d' \
+    || fail "season status --json before on"
+kdos season on --splash > "$SH/out" 2>&1 || fail "season on failed: $(cat "$SH/out")"
+tail -1 "$SH/out" | grep -qx 'the holiday look is on' || fail "season on said: $(cat "$SH/out")"
+grep -qx 'Theme=kdos-winter' "$SH/.config/kdeglobals" || fail "the winter sound theme was not set"
+grep -q "^evaluateScript const season = 'on'; const img = \"file:///usr/share/wallpapers/org.kdos.winter.ice/\"; const snow = false;" "$KDOS_FAKE_LOG" \
+    || fail "the winter wallpaper script was not sent"
+cmp -s "$SH/kl.s" "$SH/.config/kscreenlockerrc" || fail "the person's own lock-screen picture was replaced"
+grep -qx 'kdos-power splash snow' "$KDOS_FAKE_LOG" || fail "the snow splash was not asked of kdos-powerd"
+kdos season status --json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d == {"on": True, "snow": False, "splash": True, "desktops": 2, "accent": "ice", "snow_supported": True}, d' \
+    || fail "season status --json did not record the two desktops"
+kdos season on --splash | grep -qx 'the holiday look is already on' || fail "a second on was not a no-op"
+: > "$KDOS_FAKE_LOG"
+kdos season off > "$SH/out" 2>&1 || fail "season off failed: $(cat "$SH/out")"
+cmp -s "$SH/kg.s" "$SH/.config/kdeglobals" && cmp -s "$SH/kl.s" "$SH/.config/kscreenlockerrc" \
+    || fail "season on then off did not give back kdeglobals and kscreenlockerrc byte for byte"
+grep -q "^evaluateScript const season = 'off'; const rec = {\"1\": \"file:///usr/share/wallpapers/KDOS-Ice/\", \"2\": \"\"}; const kdos = \"file:///usr/share/wallpapers/KDOS-Ice/\";" "$KDOS_FAKE_LOG" \
+    || fail "off did not send the recorded desktops back"
+grep -qx 'kdos-power splash modern' "$KDOS_FAKE_LOG" || fail "off did not put the Modern splash back"
+kdos season off | grep -qx 'the holiday look is already off' || fail "a second season off was not a no-op"
+# A KDOS lock-screen picture takes the winter one and follows an accent
+# switch; a sound theme the person chose is left; Snowfall is asked for.
+# Phosphor mode's CRT keeps the splash, and its off gives the snow back.
+kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image \
+    --group General --key Image file:///usr/share/wallpapers/KDOS-Ice/
+kwriteconfig6 --file kdeglobals --group Sounds --key Theme freedesktop
+cp "$SH/.config/kdeglobals" "$SH/kg.s"; cp "$SH/.config/kscreenlockerrc" "$SH/kl.s"
+kdos phosphor terminus off > /dev/null 2>&1
+kdos phosphor on > "$SH/out" 2>&1 || fail "phosphor on before season failed: $(cat "$SH/out")"
+: > "$KDOS_FAKE_LOG"
+kdos season on --snow --splash > /dev/null 2>&1 || fail "season on --snow failed"
+grep -q "const snow = true;" "$KDOS_FAKE_LOG" || fail "Snowfall was not asked for"
+grep -q 'splash' "$KDOS_FAKE_LOG" && fail "season on moved the splash under Phosphor mode"
+grep -qx 'Theme=freedesktop' "$SH/.config/kdeglobals" || fail "season on replaced the person's own sound theme"
+grep -qx 'Image=file:///usr/share/wallpapers/org.kdos.winter.ice/' "$SH/.config/kscreenlockerrc" \
+    || fail "the KDOS lock-screen picture did not take the winter one"
+kdos phosphor off > /dev/null 2>&1
+grep -qx 'kdos-power splash snow' "$KDOS_FAKE_LOG" || fail "phosphor off did not give the season's snow splash back"
+kdos theme amber > /dev/null 2>&1
+grep -qx 'Image=file:///usr/share/wallpapers/org.kdos.winter.amber/' "$SH/.config/kscreenlockerrc" \
+    || fail "the winter lock-screen picture did not follow the accent"
+grep -q "^evaluateScript const season = 'follow'; const rec = {\"1\"" "$KDOS_FAKE_LOG" \
+    || fail "the winter desktops were not asked to follow the accent"
+kdos season off > /dev/null 2>&1 || fail "season off after an accent switch failed"
+grep -qx 'Image=file:///usr/share/wallpapers/KDOS-Amber/' "$SH/.config/kscreenlockerrc" \
+    || fail "off put the lock screen back on the old accent's picture"
+grep -qx 'Theme=freedesktop' "$SH/.config/kdeglobals" || fail "season off moved the person's own sound theme"
+# A sound theme chosen while the look is on is the person's, and off keeps it.
+kwriteconfig6 --file kdeglobals --group Sounds --key Theme --delete
+kdos season on > /dev/null 2>&1 || fail "season on for the kept-choice case failed"
+grep -qx 'Theme=kdos-winter' "$SH/.config/kdeglobals" || fail "the winter sounds were not set over none"
+kwriteconfig6 --file kdeglobals --group Sounds --key Theme ocean
+kdos season off > /dev/null 2>&1 || fail "season off for the kept-choice case failed"
+grep -qx 'Theme=ocean' "$SH/.config/kdeglobals" || fail "season off replaced a sound theme chosen while it was on"
+kdos theme ice > /dev/null 2>&1
 kill "$FP"; wait "$FP" 2>/dev/null
+_rc=0; kdos season on 2> "$SH/err" || _rc=$?
+[ "$_rc" = 2 ] && [ "$(tail -1 "$SH/err")" = 'the holiday look needs a running Plasma session' ] \
+    || fail "season on with no session exited $_rc: $(cat "$SH/err")"
+kdos season status --json | grep -q '"on": false' || fail "a refused season on recorded itself as on"
+kdos season status --json | grep -q '"snow_supported": null' || fail "with no KWin, snow_supported was not null"
 # Software rendering: refused with the sentence, exit 3, nothing written.
 rm -f "$SH/ready"
 FAKE_SUPPORTED=0 python3 "$FIX/fakesession.py" & FP=$!
@@ -15737,6 +20731,17 @@ _rc=0; kdos phosphor on 2> "$SH/err" || _rc=$?
     || fail "the refusal said: $(cat "$SH/err")"
 [ -e "$SH/.config/kdos/phosphor" ] && fail "a refused on wrote its state file"
 cmp -s "$SH/kw.1" "$SH/.config/kwinrc" || fail "a refused on wrote kwinrc"
+# Falling snow is refused the same way, and the look without it is not.
+cp "$SH/.config/kdeglobals" "$SH/kg.g"; rm -f "$SH/.config/kdos/season"
+_rc=0; kdos season on --snow 2> "$SH/err" || _rc=$?
+[ "$_rc" = 3 ] || fail "season on --snow on software rendering exited $_rc, not 3"
+[ "$(tail -1 "$SH/err")" = 'falling snow needs GPU rendering (this session renders in software)' ] \
+    || fail "the snow refusal said: $(cat "$SH/err")"
+[ -e "$SH/.config/kdos/season" ] && fail "a refused season on --snow wrote its state file"
+cmp -s "$SH/kg.g" "$SH/.config/kdeglobals" || fail "a refused season on --snow wrote kdeglobals"
+kdos season status --json | grep -q '"snow_supported": false' || fail "snow_supported was not false on software rendering"
+kdos season on > /dev/null 2>&1 || fail "season on without snow was refused on software rendering"
+kdos season off > /dev/null 2>&1 || fail "season off after the software-rendering on failed"
 kdos phosphor status --json | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -15755,10 +20760,10 @@ SHEOF
         XDG_DATA_HOME="$SH/.local/share" XDG_CACHE_HOME="$SH/.cache" \
         XDG_CONFIG_DIRS="$SH/xdg" XDG_DATA_DIRS="$SH/share" XDG_RUNTIME_DIR="$SH/run" \
         KDE_FULL_SESSION=true KDOS_FAKE_LOG="$SH/log" KDOS_FAKE_READY="$SH/ready" \
-        FAKE_PROFILE="My Own" SH="$SH" FIX="$PWD/testing/fixtures/kdos-command" \
+        FAKE_PROFILE="My Own" FAKE_SEASON="$SH/season-reply" SH="$SH" FIX="$PWD/testing/fixtures/kdos-command" \
         dbus-run-session -- bash "$SH/run.sh" || exit 1
     rm -rf "$SH"
-    echo "  the person's own profile, tab and lock-screen wallpaper kept; on and off byte for byte; software refused"
+    echo "  the person's own profile, tab and lock-screen wallpaper kept; phosphor and season on and off byte for byte; software refused"
 fi
 
 echo
@@ -15856,6 +20861,10 @@ fi
 kdos toggle night-light > /dev/null && grep -qx 'Active=true' .config/kwinrc || fail "the night light flip"
 kdos toggle night-light off > /dev/null
 export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+# A setter waits for the polkit agent's dialog, which has no deadline of its
+# own: the fake answers this one 16 s on, past the deadline of every other
+# call, and the command must still be waiting for it.
+kdos hostname slowbox 2>"$SH/slow.err" & SLOW=$!
 [ "$(kdos timezone)" = UTC ] || fail "timezone did not print the zone"
 kdos timezone Europe/Paris && [ "$(kdos timezone)" = Europe/Paris ] || fail "timezone was not set"
 grep -qx 'SetTimezone Europe/Paris True' "$KDOS_FAKE_LOG" || fail "SetTimezone was not interactive"
@@ -15866,6 +20875,9 @@ kdos locale LANG=en_GB.UTF-8 LC_TIME=en_DK.UTF-8 && [ "$(kdos locale | tr '\n' '
     || fail "the locale list did not replace the old one whole"
 _rc=0; kdos locale nonsense 2>/dev/null || _rc=$?; [ "$_rc" = 2 ] || fail "a bad assignment exited $_rc"
 kdos keymap de && grep -qx 'SetVConsoleKeyboard de  True True' "$KDOS_FAKE_LOG" || fail "keymap"
+_rc=0; wait "$SLOW" || _rc=$?
+[ "$_rc" = 0 ] && [ "$(kdos hostname)" = slowbox ] ||
+    fail "a setter answered after 16 s exited $_rc: $(cat "$SH/slow.err")"
 kill "$FP"; wait "$FP" 2>/dev/null
 exit 0
 SHEOF
@@ -15876,7 +20888,13 @@ SHEOF
         SH="$SH" FIX="$PWD/testing/fixtures/kdos-command" \
         dbus-run-session -- bash "$SH/run.sh" || exit 1
     rm -rf "$SH"
-    echo "  tiling, desks and undo, notify, KRunner, the panel, the toggles, and the zone, name, locale and keymap"
+    # The setters' deadline outlasts the longest a polkit question stays open
+    # in kdos-settingsd, so its refusal arrives before a timeout of our own.
+    _iw=$(sed -n 's/^#define KDT_BUS_INTERACTIVE_US \([0-9]*\)ULL$/\1/p' src/system/kdos-tools/bus.c)
+    _sw=$(sed -n 's/^#define KS_AUTH_WAIT_LONG (\([0-9]*\)ULL \* 1000000ULL)$/\1/p' src/daemons/kdos-settingsd/main.c)
+    [ -n "$_iw" ] && [ -n "$_sw" ] && [ "$_iw" -gt $((_sw * 1000000)) ] ||
+        { echo "  kdos's interactive deadline (${_iw:-none} us) is not past kdos-settingsd's polkit wait (${_sw:-none} s)"; exit 1; }
+    echo "  tiling, desks and undo, notify, KRunner, the panel, the toggles, and the zone, name, locale and keymap, a slow polkit answer waited for"
 fi
 
 echo
@@ -15900,6 +20918,166 @@ _rc=0; _out=$(env -i HOME="$_hh" PATH=/usr/bin:/bin "$OUT/kdos" nosuchverb --hel
 [ "$_rc" = 1 ] && [ -z "$_out" ] || { echo "  an unknown verb with --help exited $_rc"; exit 1; }
 rm -rf "$_hh"
 echo "  each verb's usage, and an unknown verb is still an error"
+
+echo
+echo "==> kdos report writes no string from a planted secret list"
+# A fixture root and a home hold the secrets where a machine keeps them:
+# people in passwd (and their full names), the host name, NetworkManager's
+# connection files, and log lines carrying MAC, IPv4 and IPv6 addresses and
+# an ssid. Stubs for lspci, lsusb, dmesg, kinstall and nmcli print more,
+# nmcli the names a user can read: the connections', the networks in range,
+# and the network of a Wi-Fi connection whose name is not its network's,
+# which a log line names with no label. Each secret is first shown to be
+# in the inputs, so a report that copied them through would fail here; then
+# none may be in the report, and the lines around them, the shipped `kdos`
+# names and a loopback address must still be. The three failures an issue
+# has to be diagnosed from have their records here too: an install's
+# kinstall.log, an update's state, slot check and source build logs, and an
+# app's newest store build log with the boxes podman knows and its newest
+# one's log (podman is a stub).
+RP="$OUT/report"
+rm -rf "$RP"
+mkdir -p "$RP/root/etc/NetworkManager/system-connections" "$RP/root/proc" \
+    "$RP/root/run/kdos" "$RP/root/var/log/kdos-build" "$RP/root/var/lib/kdos" "$RP/bin" \
+    "$RP/home/.local/share/sddm" "$RP/home/.cache/kdos-appbox" "$RP/rt/ksvc"
+cat > "$RP/secrets" <<'EOF'
+zelda
+Zelda Quokka
+/home/zelda
+marvin2
+myhost-7731
+CoffeeShopWiFi
+NeighbourNet5G
+SecretAttic
+HiddenAtticNet
+a4:5e:60:c1:22:9f
+DE-AD-BE-EF-01-02
+192.168.31.47
+10.4.0.200
+fe80::1c2b:3aff:fe4d:5e6f
+2001:db8:85a3:0:0:8a2e:370:7334
+52:54:00:12:34:56
+00:16:3e:aa:bb:cc
+203.0.113.77
+EOF
+printf 'root:x:0:0:root:/root:/bin/sh\nkdos:x:1000:1000:KDOS User:/home/kdos:/bin/bash\nzelda:x:1001:1001:Zelda Quokka,,,:/home/zelda:/bin/bash\nmarvin2:x:1002:1002::/home/marvin2:/bin/bash\nnobody:x:65534:65534::/:/bin/false\n' \
+    > "$RP/root/etc/passwd"
+printf 'myhost-7731\n' > "$RP/root/etc/hostname"
+printf '[connection]\nid=CoffeeShopWiFi\ntype=wifi\n[wifi]\nssid=CoffeeShopWiFi\n' \
+    > "$RP/root/etc/NetworkManager/system-connections/CoffeeShopWiFi.nmconnection"
+printf 'BOOT_IMAGE=/kdos/vmlinuz kdos_slot=a quiet\n' > "$RP/root/proc/cmdline"
+printf '{"slot":"a","state":"confirmed"}\n' > "$RP/root/run/kdos/slot.json"
+printf 'NAME="KDOS"\nVERSION_ID=0.3\n' > "$RP/root/etc/os-release"
+{
+    printf 'Dec  1 10:22:33 myhost-7731 kernel: wlan0: associated with a4:5e:60:c1:22:9f\n'
+    printf 'Dec  1 10:22:34 myhost-7731 NetworkManager: dhcp4 address 192.168.31.47/24 via 10.4.0.200\n'
+    printf 'Dec  1 10:22:35 myhost-7731 NetworkManager: ipv6 fe80::1c2b:3aff:fe4d:5e6f and 2001:db8:85a3:0:0:8a2e:370:7334\n'
+    printf "Dec  1 10:22:36 myhost-7731 wpa_supplicant: CTRL-EVENT-CONNECTED SSID 'SecretAttic' completed\n"
+    printf "Dec  1 10:22:36 myhost-7731 NetworkManager: device (wlan0): Activation: (wifi) connected to wireless network 'HiddenAtticNet'\n"
+    printf 'Dec  1 10:22:37 myhost-7731 sudo: zelda : TTY=pts/0 ; PWD=/home/zelda/src ; COMMAND=/usr/bin/kdos update\n'
+    printf 'Dec  1 10:22:38 myhost-7731 sshd: listening on 127.0.0.1 port 22 and ::1, card DE-AD-BE-EF-01-02\n'
+    printf 'Dec  1 10:22:39 myhost-7731 kernel: DROP IN=wlan0 OUT= MAC=52:54:00:12:34:56:00:16:3e:aa:bb:cc:08:00 SRC=::ffff:203.0.113.77 LEN=60\n'
+} > "$RP/root/var/log/messages"
+printf 'sddm: user marvin2 logged in from 192.168.31.47\n' > "$RP/root/var/log/sddm.log"
+printf 'kdos-svc: NetworkManager started for Zelda Quokka\n' > "$RP/root/run/kdos-svc.networkmanager.log"
+printf 'kwin_wayland: opened /home/zelda/Pictures/x.png\n' > "$RP/home/.local/share/sddm/wayland-session.log"
+printf 'pipewire: bluez a4:5e:60:c1:22:9f connected\n' > "$RP/rt/ksvc/kdos-svc.zelda-sync.log"
+printf '[10:01:02] mkfs.ext4 for zelda on myhost-7731\n[10:01:09] kinstall: limine bios-install exited 1\n' \
+    > "$RP/root/var/log/kinstall.log"
+printf 'fetch ok 1767225600 -\napply build-failed 1767225700 the build of zelda-tools stopped\n' \
+    > "$RP/root/var/lib/kdos/update.state"
+printf 'check: /home/zelda/.bashrc config differs\nslot check: 3 faults\n' > "$RP/root/var/log/kdos-update-check.log"
+printf 'make: *** [all] Error 2 at 10.4.0.200\n' > "$RP/root/var/log/kdos-build/zelda-tools.log"
+printf 'E: Unable to locate package oldthing\n' > "$RP/home/.cache/kdos-appbox/build-app.old.log"
+printf 'STEP 3/7: RUN apt-get install newthing\nE: Unable to locate package newthing for zelda\n' \
+    > "$RP/home/.cache/kdos-appbox/build-app.new.log"
+touch -d '2026-01-01 00:00' "$RP/home/.cache/kdos-appbox/build-app.old.log"
+touch -d '2026-02-01 00:00' "$RP/home/.cache/kdos-appbox/build-app.new.log"
+cat > "$RP/bin/podman" <<'FAKE'
+#!/bin/sh
+case "$1" in
+    ps) printf 'app.viewer\tExited (127) 2 minutes ago\n' ;;
+    logs) echo 'kdos-boxinit: no user zelda in the box' ;;
+esac
+FAKE
+printf '#!/bin/sh\necho "00:14.3 Network controller [0280]: Intel Wi-Fi [8086:a0f0]"\necho "  Subsystem: card at a4:5e:60:c1:22:9f"\n' > "$RP/bin/lspci"
+printf '#!/bin/sh\necho "Bus 001 Device 002: ID 8087:0026 Intel Bluetooth"\n' > "$RP/bin/lsusb"
+printf '#!/bin/sh\necho "[    4.100000] wlan0: authenticate with a4:5e:60:c1:22:9f, ssid=NeighbourNet5G"\n' > "$RP/bin/dmesg"
+printf '#!/bin/sh\necho "probe: host myhost-7731 user zelda ip 10.4.0.200"\n' > "$RP/bin/kinstall"
+printf '#!/bin/sh\ncase "$*" in\n*802-11-wireless.ssid*HomeRouter) echo HiddenAtticNet ;;\n*NAME,TYPE*connection*) echo HomeRouter:802-11-wireless; echo "Wired connection 1:802-3-ethernet" ;;\n*connection*) echo CoffeeShopWiFi; echo SecretAttic; echo HomeRouter ;;\n*wifi*) echo NeighbourNet5G ;;\nesac\n' > "$RP/bin/nmcli"
+chmod +x "$RP"/bin/*
+while IFS= read -r _s; do
+    grep -rqF -- "$_s" "$RP/root" "$RP/home" "$RP/rt" "$RP/bin" ||
+        { echo "  the planted secret '$_s' is in no input, so the check proves nothing"; exit 1; }
+done < "$RP/secrets"
+_rc=0
+_out=$(env -i HOME="$RP/home" XDG_RUNTIME_DIR="$RP/rt" USER=zelda PATH="$RP/bin:/usr/bin:/bin" \
+    "$OUT/kdos" report --root "$RP/root" --out "$RP/report.txt" 2>"$RP/err") || _rc=$?
+[ "$_rc" = 0 ] && [ "$_out" = "$RP/report.txt" ] ||
+    { echo "  kdos report exited $_rc and printed '$_out'"; cat "$RP/err"; exit 1; }
+[ "$(stat -c %a "$RP/report.txt")" = 600 ] || { echo "  the report is not mode 0600"; exit 1; }
+while IFS= read -r _s; do
+    grep -qiF -- "$_s" "$RP/report.txt" &&
+        { echo "  the report carries the secret '$_s':"; grep -niF -- "$_s" "$RP/report.txt"; exit 1; }
+done < "$RP/secrets"
+for _want in 'COMMAND=/usr/bin/kdos update' 'listening on 127.0.0.1 port 22 and ::1' \
+    'dhcp4 address <ip>/24 via <ip>' "SSID '<ssid>' completed" 'PWD=<home>/src' \
+    '00:14.3 Network controller [0280]' 'Dec  1 10:22:33 <host> kernel' \
+    'Intel Bluetooth' '==== /run/kdos/slot.json ====' 'kdos_slot=a quiet' \
+    'NetworkManager started for <user>' 'user <user> logged in from <ip>' \
+    'opened <home>/Pictures/x.png' 'bluez <mac> connected' 'ssid=<ssid>' \
+    'kdos-svc.<user>-sync.log (last 50 lines) ====' 'OUT= MAC=<mac> SRC=<ip6> LEN=60' \
+    "connected to wireless network '<ssid>'" \
+    '==== /var/log/kinstall.log (last 400 lines) ====' 'mkfs.ext4 for <user> on <host>' \
+    'kinstall: limine bios-install exited 1' \
+    '==== /var/lib/kdos/update.state ====' 'apply build-failed 1767225700 the build of <user>-tools stopped' \
+    '==== kdos update check --json ====' \
+    '==== /var/log/kdos-update-check.log (last 200 lines) ====' 'check: <home>/.bashrc config differs' \
+    'kdos-build/<user>-tools.log (last 200 lines) ====' 'Error 2 at <ip>' \
+    '.cache/kdos-appbox/build-app.new.log (the newest of 2, last 200 lines) ====' \
+    'E: Unable to locate package newthing for <user>' \
+    '==== podman ps --all ====' 'Exited (127) 2 minutes ago' \
+    '==== podman logs --latest --tail 200 ====' 'kdos-boxinit: no user <user> in the box'; do
+    grep -qF -- "$_want" "$RP/report.txt" ||
+        { echo "  the report lost '$_want':"; cat "$RP/report.txt"; exit 1; }
+done
+! grep -q 'oldthing' "$RP/report.txt" ||
+    { echo "  the report carries an older store build log than the newest"; exit 1; }
+# An installed system has no kinstall.log: the part says where it is instead.
+rm "$RP/root/var/log/kinstall.log"
+env -i HOME="$RP/home" XDG_RUNTIME_DIR="$RP/rt" USER=zelda PATH="$RP/bin:/usr/bin:/bin" \
+    "$OUT/kdos" report --root "$RP/root" --out "$RP/report2.txt" >/dev/null 2>&1
+grep -qF "(none here: an install's log is kept only in the live session it ran from)" "$RP/report2.txt" ||
+    { echo "  a report with no kinstall.log does not say where it is"; exit 1; }
+# A FLOOD OF LOGS STILL FITS AN ISSUE'S 25 MB ATTACHMENT: 120 service logs of
+# 50 lines of 6 KiB each, every one at the 256 KiB a part keeps, would make a
+# 30 MiB file; the parts past the report's limit are named and left out, and
+# the parts an install, update or app failure needs come before them.
+head -c 6000 /dev/zero | tr '\0' 'x' > "$RP/line"
+for _ in $(seq 50); do cat "$RP/line"; echo; done > "$RP/root/run/kdos-svc.flood-0.log"
+for _i in $(seq 1 119); do ln "$RP/root/run/kdos-svc.flood-0.log" "$RP/root/run/kdos-svc.flood-$_i.log"; done
+_rc=0
+env -i HOME="$RP/home" XDG_RUNTIME_DIR="$RP/rt" USER=zelda PATH="$RP/bin:/usr/bin:/bin" \
+    "$OUT/kdos" report --root "$RP/root" --out "$RP/report3.txt" >/dev/null 2>&1 || _rc=$?
+_sz=$(stat -c %s "$RP/report3.txt" 2>/dev/null || echo 0)
+[ "$_rc" = 0 ] && [ "$_sz" -lt 25000000 ] && [ "$_sz" -gt 15000000 ] ||
+    { echo "  a report over 120 full logs exited $_rc at $_sz bytes, not under 25 MB"; exit 1; }
+grep -q '^(left out: [0-9]* bytes would take the report past 20 MiB)$' "$RP/report3.txt" &&
+    grep -qF 'kdos-boxinit: no user <user> in the box' "$RP/report3.txt" &&
+    grep -qF 'apply build-failed' "$RP/report3.txt" ||
+    { echo "  a report past its limit does not say what it left out, or lost the failure records"; exit 1; }
+_rc=0; "$OUT/kdos" report --frob >/dev/null 2>&1 || _rc=$?
+[ "$_rc" = 2 ] || { echo "  a bad report option exited $_rc"; exit 1; }
+_rc=0; "$OUT/kdos" report --root "$RP/root" --out "$RP/no/such/dir/r.txt" >/dev/null 2>&1 || _rc=$?
+[ "$_rc" = 1 ] || { echo "  an unwritable report exited $_rc"; exit 1; }
+# --out is made new like the default name: a file already there is refused
+# and keeps what it held, so `sudo kdos report --out` truncates nothing.
+echo keep > "$RP/existing.txt"
+_rc=0; "$OUT/kdos" report --root "$RP/root" --out "$RP/existing.txt" >/dev/null 2>&1 || _rc=$?
+[ "$_rc" = 1 ] && [ "$(cat "$RP/existing.txt")" = keep ] ||
+    { echo "  a report over an existing --out file exited $_rc and left: $(head -c 80 "$RP/existing.txt")"; exit 1; }
+rm -rf "$RP"
+echo "  eighteen planted secrets, none written; the lines around them kept; the install, update and app records in; under 25 MB; an existing --out file refused"
 
 echo
 echo "==> kdos backup run hands restic the configuration as written, and refuses a readable password"
@@ -15957,8 +21135,25 @@ done
 cmp -s "$SFX/complete.wav" "$SFX.2/complete.wav" || { echo "  two renders differ"; exit 1; }
 _rc=0; "$OUT/kdos-sfx" render "$SFX.3" --format mp3 2>/dev/null || _rc=$?
 [ "$_rc" = 2 ] || { echo "  an unknown format exited $_rc"; exit 1; }
-rm -rf "$SFX" "$SFX.2"
-echo "  eight RIFF/WAVE files, byte-stable, with the mute ignored"
+# The winter voice is three sounds, each its own, in a theme that inherits
+# the kdos one for the rest; an unknown voice is refused.
+"$OUT/kdos-sfx" render "$SFX.w" --format wav --voice winter \
+    || { echo "  the winter render failed"; exit 1; }
+[ "$(ls "$SFX.w" | tr '\n' ' ')" = "desktop-login.wav desktop-logout.wav message-new-instant.wav " ] \
+    || { echo "  the winter render wrote: $(ls "$SFX.w" | tr '\n' ' ')"; exit 1; }
+for _s in desktop-login desktop-logout message-new-instant; do
+    cmp -s "$SFX/$_s.wav" "$SFX.w/$_s.wav" && { echo "  winter's $_s is the kdos voice's"; exit 1; }
+done
+_rc=0; "$OUT/kdos-sfx" render "$SFX.4" --voice sleigh 2>/dev/null || _rc=$?
+[ "$_rc" = 2 ] && [ ! -e "$SFX.4" ] || { echo "  an unknown voice exited $_rc"; exit 1; }
+_rc=0; "$OUT/kdos-sfx" --voice winter 2>/dev/null || _rc=$?
+[ "$_rc" = 2 ] || { echo "  a voice with no sound exited $_rc"; exit 1; }
+_rc=0; KDOS_NO_SFX=1 "$OUT/kdos-sfx" --voice winter error || _rc=$?
+[ "$_rc" = 0 ] || { echo "  a sound the winter voice lacks was not the kdos voice's ($_rc)"; exit 1; }
+grep -qx 'Inherits=kdos,ocean,freedesktop' src/art/kdos-sounds/winter.theme \
+    || { echo "  the winter theme does not inherit kdos first"; exit 1; }
+rm -rf "$SFX" "$SFX.2" "$SFX.w"
+echo "  eight RIFF/WAVE files, byte-stable, with the mute ignored; winter's three of its own"
 
 echo
 echo "==> kdos privacy names who holds the microphone, the camera and the screen"
@@ -16013,8 +21208,72 @@ _rc=0; pv stop pw:40 2>/dev/null || _rc=$?
 _rc=0; pv stop -x 2>/dev/null || _rc=$?
 [ "$_rc" = 2 ] || { echo "  an id starting with - exited $_rc"; exit 1; }
 kill "$_shell" 2>/dev/null; wait "$_shell" 2>/dev/null || true
+# A box with a PID namespace of its own, under a fake /proc
+# (KDOS_PRIVACY_PROC) whose every exe link is a file under $PH. A native
+# client's application.process.id is its in-box pid and its pipewire.sec.pid
+# the host pid, which alone tells two boxes running pw-cat at in-box pid 42
+# apart. A PulseAudio client's sec.pid is pipewire-pulse's (an exe that is
+# the server's file, KDOS_PRIVACY_PIPEWIRE), a portal-opened camera client's
+# (pipewire.access portal) the portal's, and one client's names no process;
+# each is translated from its in-box pid, the NSpid line's last field, while
+# a host process of the same number (493, 77) runs something else. Box
+# app.vorta is named by KDOS_BOX in another mount namespace (its parecord's
+# environment is gone, its init's is not), box web-mail by KDOS_BOX for
+# 30700's namespace and only by its cgroup scope for 30900, whose namespace
+# no process with the variable shares. Two boxes running pacat at in-box pid
+# 700, and a claimed 555 whose only process runs bash, name no pid rather
+# than a wrong one.
+FP="$PH/proc"
+mkdir -p "$FP/self/ns" "$PH/exe"; : > "$FP/self/ns/mnt"
+for _n in vorta mail tb; do : > "$PH/ns-$_n"; done
+printf '\177ELF\n' > "$PH/pipewire"
+for _e in kdos-boxinit pw-cat pacat bash thunderbird firefox xdg-desktop-portal; do
+    printf '\177ELF %s\n' "$_e" > "$PH/exe/$_e"
+done
+_fp() {  # pid "nspid fields" comm exe(name under $PH/exe, or -) mnt-file environ(or -) [cgroup]
+    mkdir -p "$FP/$1/ns"
+    printf 'Name:\t%s\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t%s\nPid:\t%s\nNSpid:\t%s\nThreads:\t1\n' \
+        "$3" "$1" "$1" "$(printf '%s' "$2" | tr ' ' '\t')" > "$FP/$1/status"
+    printf '%s\n' "$3" > "$FP/$1/comm"
+    [ "$4" = - ] || ln -s "$PH/exe/$4" "$FP/$1/exe"
+    ln "$5" "$FP/$1/ns/mnt"
+    [ "$6" = - ] || printf 'HOME=/home/k\0KDOS_BOX=%s\0' "$6" > "$FP/$1/environ"
+    printf '%s\n' "${7:-0::/c4/session}" > "$FP/$1/cgroup"
+}
+_fp 2121 '2121' pipewire-pulse - "$FP/self/ns/mnt" -
+ln -s "$PH/pipewire" "$FP/2121/exe"
+_fp 4100 '4100' xdg-desktop-por xdg-desktop-portal "$FP/self/ns/mnt" -
+_fp 3755 '3755 1' kdos-boxinit kdos-boxinit "$PH/ns-vorta" app.vorta
+_fp 10411 '10411 491' pw-record pw-cat "$PH/ns-vorta" app.vorta
+_fp 10434 '10434 493' parecord pacat "$PH/ns-vorta" -
+_fp 493 '493' kworker/3:1 - "$FP/self/ns/mnt" -
+_fp 10442 '10442' parecord pacat "$FP/self/ns/mnt" -
+_fp 10438 '10438' pw-record pw-cat "$FP/self/ns/mnt" -
+_fp 20700 '20700 700' parecord pacat "$PH/ns-vorta" app.vorta
+_fp 30700 '30700 700' parecord pacat "$PH/ns-mail" web-mail
+_fp 555 '555' bash bash "$FP/self/ns/mnt" -
+_fp 30900 '30900 9' thunderbird thunderbird "$PH/ns-tb" - \
+    '0::/user/app-kdos-web\x2dmail-1700000000.scope'
+_fp 20042 '20042 42' pw-record pw-cat "$PH/ns-vorta" -
+_fp 30042 '30042 42' pw-record pw-cat "$PH/ns-mail" -
+_fp 77 '77' kthreadd - "$FP/self/ns/mnt" -
+_fp 20077 '20077 77' firefox firefox "$PH/ns-vorta" -
+_fp 20088 '20088 88' pw-record pw-cat "$PH/ns-vorta" -
+env KDOS_FAKE_PW="$PWD/testing/fixtures/kdos-command/pw-dump-nspid.json" \
+    KDOS_PRIVACY_PROC="$FP" KDOS_PRIVACY_PIPEWIRE="$PH/pipewire" \
+    PATH="$PH/bin:$PWD/testing/fixtures/kdos-command:$PATH" "$OUT/kdos" privacy --json | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+got = [(e["id"], e["box"], e["pid"]) for e in d["mic"] + d["camera"]]
+want = [("pw:81", "app.vorta", 10411), ("pw:89", "app.vorta", 10434),
+        ("pw:73", None, 10442), ("pw:97", None, 10438), ("pw:101", None, 0),
+        ("pw:105", None, 0), ("pw:113", "web-mail", 30900),
+        ("pw:121", "web-mail", 30042), ("pw:133", "app.vorta", 20088),
+        ("pw:130:131", "app.vorta", 20077)]
+assert got == want, got' \
+    || { echo "  a client in a PID namespace of its own was not named with its box"; exit 1; }
 rm -rf "$PH"
-echo "  named by client, KWin's casts as the screen but the shell's thumbnail, followed by --watch, muted and stopped through PipeWire's own tools"
+echo "  named by client, KWin's casts as the screen but the shell's thumbnail, followed by --watch, muted and stopped through PipeWire's own tools; a boxed client by its host pid"
 
 echo
 echo "==> kdos places adds to KDE's Places file, and never makes one"
@@ -16198,8 +21457,27 @@ kbn LINES=25 > "$KBN/out25"
 kbn LINES=8 > "$KBN/out8"
 [ "$(wc -l < "$KBN/out8")" = 7 ] && tail -1 "$KBN/out8" | grep -q '^sys 7 ' \
     || { echo "  kdos-banner overflows an 8-row screen:"; cat "$KBN/out8"; exit 1; }
+# The fetch's Alien apps row is the number `kdos status` prints on its Alien
+# apps line, with an exported launcher in the home that both could miscount.
+# The shipped fetch layout is two copies, the port's and the skeleton's.
+cmp -s fs/etc/skel/.config/fastfetch/config.jsonc ports/core/sysmon/fastfetch/config.jsonc \
+    || { echo "  the skeleton's fastfetch layout is not the port's"; exit 1; }
+mkdir -p "$KBN/home/.local/share/applications"
+: > "$KBN/home/.local/share/applications/gimp.desktop"
+_alien=$(python3 -c '
+import json, re, sys
+for l in open(sys.argv[1]):
+    if "\"Alien apps\"" in l:
+        print(json.loads(l.strip().rstrip(","))["text"])
+' fs/etc/skel/.config/fastfetch/config.jsonc)
+[ -n "$_alien" ] || { echo "  the fetch layout has no Alien apps row"; exit 1; }
+_fa=$(env -i PATH=/usr/bin:/bin HOME="$KBN/home" sh -c "$_alien")
+_sa=$(env -i PATH=/usr/bin:/bin HOME="$KBN/home" XDG_DATA_HOME="$KBN/home/.local/share" \
+    "$OUT/kdos" status | sed -n 's/^Alien apps *//p')
+[ -n "$_sa" ] && [ "$_fa" = "$_sa" ] ||
+    { echo "  the fetch counts '$_fa' alien apps where kdos status counts '$_sa'"; exit 1; }
 rm -rf "$KBN"
-echo "  the logo goes first, then whole fetch sections from the end, and the login calls no oracle"
+echo "  the logo goes first, then whole fetch sections from the end, and the login calls no oracle; Alien apps is kdos status's count"
 
 echo
 echo "==> kdos help --keys groups the shortcuts in force as the key card does"
@@ -16208,7 +21486,7 @@ rm -rf "$KH"; mkdir -p "$KH/.config" "$KH/share/kglobalaccel"
 # The chords are separated as kglobalaccel writes them, by the two characters
 # `\t`; [kwin][$InverseAction] pairs an action with its opposite and holds no
 # chord at all.
-printf '[kwin]\nWindow Close=Meta+Q\\tAlt+F4,Alt+F4,Close Window\nOverview=none,Meta+W,Toggle Overview\nWindow Maximize=Meta+PgUp,Meta+PgUp,Maximize\\, Window\n_k_friendly_name=KWin\n\n[kwin][$InverseAction]\nCycle Overview=Cycle Overview Opposite\n' \
+printf '[kwin]\nWindow Close=Meta+Q\\tAlt+F4,Alt+F4,Close Window\nOverview=none,Meta+W,Toggle Overview\nWindow Maximize=Meta+PgUp,Meta+PgUp,Maximize\\, Window\nWalk Through Windows of Current Application Reverse=Alt+~\\tMeta+~,Alt+~,Walk Through Windows of Current Application (Reverse)\n_k_friendly_name=KWin\n\n[kwin][$InverseAction]\nCycle Overview=Cycle Overview Opposite\n' \
     > "$KH/.config/kglobalshortcutsrc"
 cp src/system/kdos-tools/kglobalaccel/org.kdos.tiling.desktop "$KH/share/kglobalaccel/"
 env HOME="$KH" XDG_CONFIG_HOME="$KH/.config" XDG_CONFIG_DIRS="$KH/xdg" \
@@ -16224,6 +21502,14 @@ grep -q 'tAlt\|Meta+Qt' "$KH/out" && { echo "  the tab between two chords was re
 grep -q 'Meta+PgUp .*Maximize, Window$' "$KH/out" \
     || { echo "  an escaped comma in a friendly name was not kept"; cat "$KH/out"; exit 1; }
 grep -q 'Opposite' "$KH/out" && { echo "  [kwin][\$InverseAction] was read as shortcuts"; cat "$KH/out"; exit 1; }
+# A description that would run past column 80 wraps at a space, and its rest
+# starts the next line at the description column: an 80-column console would
+# otherwise break the line wherever the column ran out.
+awk 'length > 80 { bad = 1 } END { exit bad }' "$KH/out" \
+    || { echo "  a line runs past 80 columns"; awk 'length > 80' "$KH/out"; exit 1; }
+grep -A1 'Alt+~ / Meta+~ .*Walk Through Windows of Current Application$' "$KH/out" | tail -n 1 \
+    | grep -qx '                               (Reverse)' \
+    || { echo "  a long description did not wrap at the description column"; cat "$KH/out"; exit 1; }
 # A chord list wider than the 28-column key field takes its line alone, the
 # description indented to column 31 under it; a launch entry reads `Start
 # <Name>` and carries no desktop id.
@@ -16255,14 +21541,15 @@ grep -q 'Meta+Shift+T .*Toggle Auto-Tiling$' "$KH/out" \
     || { echo "  a KDOS entry's action name was rewritten"; cat "$KH/out"; exit 1; }
 rm -rf "$KH"
 echo "  the person's rebinding, a KDOS service key, no unbound action and no KConfig bookkeeping"
-echo "  a long chord list wraps, and a launch key names the program it starts"
+echo "  a long chord list and a long description wrap within 80 columns, and a launch key names the program it starts"
 
 echo
 echo "==> kdos-mpctl mpris answers for mpd on the session bus, and lets go when mpd does"
 # testing/fixtures/kdos-command/fakempd.py speaks mpd's protocol, `idle`
 # included. The bridge must own org.mpris.MediaPlayer2.mpd while mpd is up,
 # report its state and track, carry PlayPause, Volume and Seek to mpd's own
-# verbs, announce a change with PropertiesChanged, and release the name the
+# verbs, announce a change with PropertiesChanged and a jump with Seeked,
+# advance Position between idle wakes while playing, and release the name the
 # moment mpd goes.
 if ! command -v dbus-run-session >/dev/null 2>&1 || ! command -v gdbus >/dev/null 2>&1 ||
    ! { [ -e /usr/lib/libbasu.so.0 ] || ldconfig -p 2>/dev/null | grep -q 'libsystemd.so.0\|libbasu.so.0'; }; then
@@ -16302,6 +21589,23 @@ grep -qx 'mpd play' "$KDOS_FAKE_LOG" && grep -qx 'mpd setvol 75' "$KDOS_FAKE_LOG
     grep -qx 'mpd seekcur -2.000' "$KDOS_FAKE_LOG" || fail "the calls were not mpd's verbs: $(cat "$KDOS_FAKE_LOG")"
 sleep 3
 grep -q PropertiesChanged "$XDG_RUNTIME_DIR/mon" || fail "no PropertiesChanged followed mpd's idle"
+# mpd's elapsed is 12.5 s and stays so with no idle wake: while playing,
+# Position must have moved on by the seconds since, not repeat it.
+POS=$(q -m org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player Position |
+    sed -n 's/.*int64 \([0-9]*\).*/\1/p')
+[ -n "$POS" ] && [ "$POS" -gt 14000000 ] && [ "$POS" -le 200000000 ] ||
+    fail "Position did not advance while playing: ${POS:-none}"
+# A wake that moves playback off the course the clients extrapolate (a seek,
+# a repeat back to 0:00) is Seeked with the new position; the wakes above,
+# which kept to the course, are not.
+grep -q 'Player.Seeked' "$XDG_RUNTIME_DIR/mon" && fail "a wake on course was announced as Seeked"
+(timeout 3 gdbus monitor --session -d org.mpris.MediaPlayer2.mpd > "$XDG_RUNTIME_DIR/mon2" 2>&1 &)
+sleep 0.5
+q -m org.mpris.MediaPlayer2.Player.SetPosition /org/mpd/Track/7 1000000 >/dev/null || fail "SetPosition failed"
+sleep 2
+grep -qx 'mpd seekcur 1.000' "$KDOS_FAKE_LOG" || fail "SetPosition was not mpd's seekcur"
+grep -Eq 'Player\.Seeked \(int64 1[0-9]{6},\)' "$XDG_RUNTIME_DIR/mon2" ||
+    fail "a jump to 0:01 was not announced with Seeked: $(cat "$XDG_RUNTIME_DIR/mon2")"
 kill "$M"; sleep 1
 gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
     -m org.freedesktop.DBus.NameHasOwner org.mpris.MediaPlayer2.mpd | grep -q false ||
@@ -16313,8 +21617,41 @@ MPEOF
         KDOS_FAKE_LOG="$MP/log" FIX="$PWD/testing/fixtures/kdos-command" \
         dbus-run-session -- bash "$MP/run.sh" || exit 1
     rm -rf "$MP"
-    echo "  owned while mpd runs, mpd's state and verbs, PropertiesChanged on idle, released when mpd goes"
+    echo "  owned while mpd runs, mpd's state and verbs, PropertiesChanged on idle, Seeked on a jump, Position advancing while playing, released when mpd goes"
 fi
+
+echo
+echo "==> 62_plasma-setup status: pending until the marker, running while the wizard is"
+# The wizard removes its autologin file as it starts, so while it runs only
+# the plasma-setup account's processes say so; the marker alone says setup
+# is done. The script's paths are moved into a fixture root.
+PS="$OUT/plasmasetup"
+rm -rf "$PS" && mkdir -p "$PS/etc/sddm.conf.d" "$PS/proc/1" "$PS/proc/700"
+sed -e "s|^DONE=/etc/|DONE=$PS/etc/|" -e "s|^AUTOLOGIN=/etc/|AUTOLOGIN=$PS/etc/|" \
+    -e "s|^PASSWD=/etc/|PASSWD=$PS/etc/|" -e "s|^PROC=/proc\$|PROC=$PS/proc|" \
+    fs/etc/init.d/62_plasma-setup.sh > "$PS/62_plasma-setup.sh"
+grep -v '^[[:space:]]*#' "$PS/62_plasma-setup.sh" | grep -q '=/etc/\|=/proc$\|/proc/' \
+    && { echo "  62_plasma-setup.sh names a path the fixture does not move"; exit 1; }
+printf 'root:x:0:0::/root:/bin/bash\nplasma-setup:x:988:988::/run/plasma-setup:/bin/sh\n' > "$PS/etc/passwd"
+printf '/dev/sda2 / ext4 rw 0 0\n' > "$PS/proc/mounts"
+printf 'Name:\tinit\nUid:\t0\t0\t0\t0\n' > "$PS/proc/1/status"
+printf 'Name:\tplasma-setup\nUid:\t0\t0\t0\t0\n' > "$PS/proc/700/status"
+pss() { _rc=0; _st=$(bash "$PS/62_plasma-setup.sh" status) || _rc=$?; echo "$_rc $_st"; }
+: > "$PS/etc/sddm.conf.d/99-plasma-setup.conf"
+test "$(pss)" = "0 [ OK ] plasma-setup: pending; armed for the next login" \
+    || { echo "  armed reads: $(pss)"; exit 1; }
+rm "$PS/etc/sddm.conf.d/99-plasma-setup.conf"
+test "$(pss)" = "1 [DOWN] plasma-setup: pending, not armed and the wizard is not running; the next boot arms it" \
+    || { echo "  a root process named plasma-setup was taken for the wizard: $(pss)"; exit 1; }
+mkdir -p "$PS/proc/800"
+printf 'Name:\tplasma-setup\nUid:\t988\t988\t988\t988\n' > "$PS/proc/800/status"
+test "$(pss)" = "0 [ OK ] plasma-setup: pending; the first-boot wizard is running" \
+    || { echo "  the running wizard reads: $(pss)"; exit 1; }
+: > "$PS/etc/plasma-setup-done"
+test "$(pss)" = "0 [ OK ] plasma-setup: set up" \
+    || { echo "  the finished setup reads: $(pss)"; exit 1; }
+rm -rf "$PS"
+echo "  armed, running with its file removed, pending and not running, set up"
 
 echo
 echo "==> a login shell, service list and a restored session, as an ordinary user"
@@ -16627,7 +21964,7 @@ assert [p["port"] for p in d["ports"]] == ["firmware-amd", "firmware-nvidia", "f
 assert d["unshipped"] == ["nope/unknown.bin"] and d["kernel_log"] and d["modules"], d
 ' "$FW/doc" || { echo "  the JSON plan is wrong:"; cat "$FW/doc"; exit 1; }
 fw sync --dry-run --all --root "$FW/root" | cut -d' ' -f1 | tr '\n' ' ' > "$FW/all" || :
-test "$(cat "$FW/all")" = "firmware-amd firmware-misc firmware-nvidia firmware-qualcomm " ||
+test "$(cat "$FW/all")" = "firmware-amd firmware-broadcom firmware-nvidia firmware-qualcomm " ||
     { echo "  --all is not every uninstalled port of the map: $(cat "$FW/all")"; exit 1; }
 printf '20260916 1\n' > "$FW/root/var/lib/kpkg/db/firmware-nvidia"
 if fw sync --dry-run --root "$FW/root" 2>/dev/null | grep -q firmware-nvidia; then
@@ -16661,6 +21998,51 @@ else
     echo "  without root: refused before anything runs"
 fi
 echo "  devices, modules and the kernel log map to vendor ports; nothing unshipped is guessed"
+
+echo
+echo "==> kdos in-vm names the hypervisor the guest services start on, and a Surface is no guest"
+# A /sys with one DMI vendor and product per case. The guest-tools init
+# scripts test these exact words, so a vendor string that maps to another
+# word, or hardware that names one, starts the wrong service or none; and the
+# session gives a machine the bare form says yes to the VM defaults, so a
+# laptop taken for a guest never dims, locks or suspends. Microsoft and Google
+# make laptops too and write the same sys_vendor as their hypervisors: only
+# the guest's product name makes either a guest. Both forms read one table,
+# so the bare form's exit status is checked beside each word.
+VMN="$OUT/in-vm"
+rm -rf "$VMN"
+for case in "QEMU|Standard PC (Q35 + ICH9, 2009)|qemu" \
+    "innotek GmbH|VirtualBox|virtualbox" "VMware, Inc.|VMware Virtual Platform|vmware" \
+    "Microsoft Corporation|Virtual Machine|hyperv" \
+    "Microsoft Corporation|Surface Laptop 5|" "Microsoft Corporation||" \
+    "Google|Google Compute Engine|google" "Google|Eve|" \
+    "LENOVO|21AH00ABUS|" "Dell Inc.|XPS 13 9310|"; do
+    vendor=${case%%|*} rest=${case#*|}
+    product=${rest%%|*} want=${rest#*|}
+    rm -rf "$VMN/root"
+    mkdir -p "$VMN/root/sys/class/dmi/id"
+    printf '%s\n' "$vendor" > "$VMN/root/sys/class/dmi/id/sys_vendor"
+    [ -n "$product" ] && printf '%s\n' "$product" > "$VMN/root/sys/class/dmi/id/product_name"
+    rc=0
+    got=$(env KDOS_IN_VM_SYSROOT="$VMN/root" "$OUT/kdos-tools" kdos in-vm --name) || rc=$?
+    brc=0
+    bare=$(env KDOS_IN_VM_SYSROOT="$VMN/root" "$OUT/kdos-tools" kdos in-vm) || brc=$?
+    if [ -n "$want" ]; then
+        test "$rc" = 0 && test "$got" = "$want" && test "$brc" = 0 && test -z "$bare" ||
+            { echo "  '$vendor' '$product' gave '$got' (exit $rc, bare $brc), not '$want'"; exit 1; }
+    else
+        test "$rc" = 1 && test -z "$got" && test "$brc" = 1 && test -z "$bare" ||
+            { echo "  hardware '$vendor' '$product' gave '$got' (exit $rc, bare $brc), not nothing and 1"; exit 1; }
+    fi
+done
+rm -rf "$VMN/root"
+rc=0; env KDOS_IN_VM_SYSROOT="$VMN/none" "$OUT/kdos-tools" kdos in-vm --name > "$VMN.out" || rc=$?
+test "$rc" = 1 && ! test -s "$VMN.out" || { echo "  no DMI table gave exit $rc"; exit 1; }
+rc=0; "$OUT/kdos-tools" kdos in-vm --bogus 2>/dev/null || rc=$?
+test "$rc" = 2 || { echo "  'kdos in-vm --bogus' exited $rc, not 2"; exit 1; }
+rc=0; "$OUT/kdos-tools" kdos in-vm --name extra 2>/dev/null || rc=$?
+test "$rc" = 2 || { echo "  'kdos in-vm --name extra' exited $rc, not 2"; exit 1; }
+echo "  QEMU, VirtualBox, VMware, Hyper-V and GCE by name; a Surface, a Chromebook, other hardware and no table print nothing and exit 1, bare or named"
 
 echo
 echo "==> kdos-notice says each change once, and blesses only a desktop that stays up"
@@ -16939,12 +22321,17 @@ printf '1 1\n./\n./usr/\n./usr/bin/\n./usr/bin/ours\n./usr/share/\n./usr/share/l
 cp LICENSE "$_lu/root/usr/share/licenses/kdos/LICENSE"
 ln -s ../kdos/LICENSE "$_lu/root/usr/share/licenses/ours/LICENSE"
 ln -s ../kdos/LICENSE "$_lu/root/usr/share/licenses/stray/LICENSE"
+# Both caches update-desktop-database writes are generated, like the rest of
+# GENERATED.
+mkdir -p "$_lu/root/usr/share/applications"
+printf '[MIME Cache]\n' > "$_lu/root/usr/share/applications/mimeinfo.cache"
+printf '[Intent Cache]\n' > "$_lu/root/usr/share/applications/intent.cache"
 _lurc=0
 python3 -B testing/unowned.py --root "$_lu/root" --fs "$_lu/fs" --all > "$_lu/out" 2>&1 || _lurc=$?
 [ "$_lurc" = 1 ] && grep -qx '    usr/share/licenses/stray/LICENSE' "$_lu/out" \
     && grep -q '^unowned: 1 paths' "$_lu/out" \
     || { echo "  unowned.py did not report exactly the stray licence link"; cat "$_lu/out"; exit 1; }
-echo "  the MIT text is subtracted, an owned link is owned, a stray one is reported"
+echo "  the MIT text and the desktop caches are subtracted, an owned link is owned, a stray one is reported"
 
 echo
 echo "==> the greeter shows no Hibernate button while elogind refuses hibernation"
@@ -16961,6 +22348,21 @@ if not m or not re.search(r"(?m)^\+\s*visible: sddm\.canHibernate$", m.group(1))
     print("  kdos-sddm.patch leaves the Hibernate button visible where it cannot act")
     sys.exit(1)
 print("  the Hibernate button is hidden where elogind answers CanHibernate=no")
+EOS
+
+echo
+echo "==> the greeter's password field has an accessible name"
+# Qt Quick gives a field in the password-edit state no name of its own, and
+# Breeze's Login.qml sets none, so the screen reader would find only the
+# description; the theme's patch names it after its placeholder.
+python3 -I - src/art/kdos-sddm-theme/kdos-sddm.patch <<'EOS'
+import re, sys
+patch = open(sys.argv[1]).read()
+m = re.search(r"(?s)^\+\+\+ b/Login\.qml\n(.*?)(?=^--- |\Z)", patch, re.M)
+if not m or not re.search(r'(?m)"Password"\)\n(?:\+\s*//.*\n)*\+\s*Accessible\.name: placeholderText$', m.group(1)):
+    print("  kdos-sddm.patch leaves the greeter's password field unnamed")
+    sys.exit(1)
+print("  the greeter's password field is named after its placeholder")
 EOS
 
 echo
@@ -17007,7 +22409,7 @@ t _kdos_bootctl "short" "pretty" kdos-bootctl list --json = s
 t _kdos_appbox "run open install uninstall catalogue" "" kdos-appbox ""
 t _kdos_bootctl "status try deploy theme" "" kdos-bootctl ""
 t _kdos_bootctl "a b" "" kdos-bootctl try ""
-t _kdos_kinstall "probe plan apps look" "" kinstall --dump ""
+t _kdos_kinstall "probe plan apps resolve look" "" kinstall --dump ""
 t _kdos "$1/usr/bin" "" kdos why "$1/usr/b"
 t _kdos "bash bash-completion" "" kdos why bas
 (cd "$1" && t _kdos "bash" "usr init.d db" kdos why "")
@@ -17015,6 +22417,49 @@ grep -q "completions/ksvc" fs/usr/share/bash-completion/startup/ksvc.bash \
     || { echo "  startup/ksvc.bash does not load ksvc"; exit 1; }
 ' _ "$_cp" || exit 1
 echo "  service, kpkg, kdos-box, kdos-appbox, kdos-bootctl, kinstall and kdos why complete"
+
+echo "==> zsh completion offers the same verbs, and each verb's next words"
+# zsh's completion builtins exist only inside a completion widget, so each is
+# a function here that records what it was handed; the files are sourced and
+# their functions run on a word line as zsh would set it. The verb lists
+# themselves are testing/clicheck.py's; this is the branching after them.
+if command -v zsh >/dev/null 2>&1; then
+    zsh -f -c '
+D=fs/usr/share/zsh/site-functions
+for f in _kdos _kpkg _ksvc; do zsh -n $D/$f || { print "  $f does not parse"; exit 1; }; done
+typeset -ga GOT
+compadd() { while (( $# )); do case $1 in
+    --) shift; GOT+=("$@"); return 0 ;;
+    -a) GOT+=("${(@P)2}"); shift 2 ;;
+    -*) shift ;;
+    *) GOT+=("$@"); return 0 ;; esac; done; }
+_describe() { local -a t; t=("${(@P)${@[-1]}}"); GOT+=("${(@)t%%:*}"); }
+_files() { GOT+=("<files>"); }
+_arguments() { GOT+=("<arguments>"); }
+t() {
+    local fn=$1 svc=$2 want=$3 w; shift 3
+    GOT=(); words=("$@"); CURRENT=$#words; PREFIX=${words[CURRENT]}; service=$svc
+    $fn
+    for w in ${=want}; do
+        (( ${GOT[(Ie)$w]} )) || { print "  [$*] lacks $w: $GOT"; exit 1; }
+    done
+}
+source $D/_kdos; source $D/_kpkg; source $D/_ksvc
+t _kdos kdos "search update app why" kdos ""
+t _kdos kdos "remove removable" kdos update ""
+t _kdos kdos "--ports --groups --apps" kdos search -
+t _kdos kdos "list tui" kdos app ""
+t _kdos kdos "--all" kdos app list ""
+t _kdos kdos-shot "region qr" kdos-shot ""
+t _kpkg kpkg "install binhost help" kpkg ""
+t _kpkg kpkg "--json" kpkg info -
+t _ksvc service "list start --user" service ""
+t _ksvc ksvc "supervise check" ksvc ""
+' || exit 1
+    echo "  kdos, kdos update, kdos search, kpkg, service and ksvc complete under zsh"
+else
+    echo "  (no zsh here: the zsh completion's branching is not run; clicheck still compares its verbs)"
+fi
 
 echo "==> ports/publish release notes state RELEASE's sentences once"
 _rn=$(mktemp -d)
@@ -17043,8 +22488,701 @@ grep -qF 'The image carries the base system;' "$_rn/without.md" \
     && grep -qF 'logged in as `kdos` (password `kdos`, also root'"'"'s), and installs' "$_rn/without.md" \
     && grep -qF '## What it needs' "$_rn/without.md" \
     || { echo "  notes without RELEASE lost a sentence:"; cat "$_rn/without.md"; exit 1; }
+bash -c '
+D=$1
+. "$D/fns.sh"
+src_part_name() { printf "%s.part%02d\n" "$1" "$((10#$2))"; }
+KDOS_REPO=o/r tag=v9 commit=c REPO_ROOT=/x nparts=1 iso_name=k.iso iso_size=1781471232
+need_ab=25088 need_noswap=20992 need_swap=4096 need_one=10000 UNSIGNED=0 keyid=0123456789abcdef
+full_name=kdos-full-v9.iso full_size=21474836480 full_nparts=11
+git() { return 1; }
+release_notes > "$D/full.md"
+' _ "$_rn" || { echo "  release_notes with a full ISO failed"; exit 1; }
+sed -n '/^## The full offline ISO/,/^## Updating/p' "$_rn/full.md" > "$_rn/fullsec"
+grep -qF '`kdos-full-v9.iso` (20.00 GiB)' "$_rn/fullsec" \
+    && grep -qF 'stored in 11 parts, `kdos-full-v9.iso.part01` to `kdos-full-v9.iso.part11`' "$_rn/fullsec" \
+    && ! grep -qi 'sourceforge\|mirror' "$_rn/fullsec" \
+    && grep -qxF 'sh kdos-get-full.sh v9' "$_rn/fullsec" \
+    && grep -qxF 'cat kdos-full-v9.iso.part* > kdos-full-v9.iso' "$_rn/fullsec" \
+    && grep -qxF "grep ' kdos-full-v9.iso\$' SHA256SUMS | sha256sum -c" "$_rn/fullsec" \
+    && grep -qxF "grep ' k.iso\$' SHA256SUMS | sha256sum -c" "$_rn/full.md" \
+    && ! grep -q -- '--ignore-missing' "$_rn/full.md" \
+    && grep -qF 'the release key `0123456789abcdef`' "$_rn/fullsec" \
+    && ! grep -q '^## The full offline ISO' "$_rn/with.md" \
+    || { echo "  the notes' full offline ISO section is:"; cat "$_rn/fullsec"; exit 1; }
 rm -rf "$_rn"
-echo "  with RELEASE the Download section keeps only the ISO and the medium"
+echo "  with RELEASE the Download section keeps only the ISO and the medium; a full ISO gets its parts and join"
+
+echo "==> ports/publish follows an asset listing's rel=\"next\" and fails only on this release's detached draft"
+# release_assets reads pages until the answer's Link header names no next
+# page, whatever each page's length: three pages of 30, 30 and 5 assets are
+# 65, never the first 30. release_audit fails a detached draft titled for
+# the tag being published and warns about one titled for another release,
+# leaving RC alone, since that release is already public.
+_pa=$(mktemp -d)
+awk '/^link_next\(\) \{/,/^\}/ { print } /^ra_set\(\) \{/,/^\}/ { print } /^ra_unset\(\) \{/,/^\}/ { print }
+     /^release_assets\(\) \{/,/^\}/ { print } /^release_audit\(\) \{/,/^\}/ { print }' ports/publish > "$_pa/fns.sh"
+bash -c '
+D=$1
+. "$D/fns.sh"
+. ports/releaselib.sh
+TMP=$D GH_API=http://api KDOS_REPO=o/r RC=0
+declare -A RA_ID=() RA_NAME=() RA_DIG=() RA_SIZE=() RA_STATE=() RA_LABEL=() RA_KEYS=() RA_N=() RA_LOADED=()
+fail() { echo "  FAILED   $*" >&2; RC=1; }
+gh() {
+    local pg=1 n i first
+    case $2 in *page=2*) pg=2 ;; *page=3*) pg=3 ;; esac
+    case $pg in 1|2) n=30 ;; 3) n=5 ;; esac
+    first=$(( (pg - 1) * 30 + 1 ))
+    { printf "[\n"
+      for ((i = first; i < first + n; i++)); do
+          printf "{\"url\": \"http://api/repos/o/r/releases/assets/%d\", \"id\": %d, \"name\": \"a%d.bin\", \"label\": \"\", \"state\": \"uploaded\", \"size\": 1, \"digest\": null},\n" "$i" "$i" "$i"
+      done
+      printf "]\n"; } > "$TMP/body"
+    { printf "HTTP/2 200\r\n"
+      [ "$pg" = 3 ] || printf "link: <http://api/repos/o/r/releases/7/assets?per_page=100&page=%d>; rel=\"next\", <http://api/repos/o/r/releases/7/assets?per_page=100&page=3>; rel=\"last\"\r\n" $((pg + 1))
+      printf "\r\n"; } > "$TMP/hdr"
+    HTTP=200
+}
+release_assets o/r 7 || exit 1
+[ "${RA_N[7]}" = 65 ] || { echo "  release_assets read ${RA_N[7]} assets of 65"; exit 1; }
+[ -n "${RA_ID[7/a65.bin]:-}" ] || { echo "  release_assets missed the last page"; exit 1; }
+releases_list() { printf "1\037v9\0370\037KDOS v9\n2\037untagged-dd\0371\037KDOS v9.2\n"; }
+release_audit v9 2> "$D/other.err"
+[ "$RC" = 0 ] && grep -q "WARNING  release 2 is a draft named untagged-dd" "$D/other.err" \
+    || { echo "  another release'"'"'s detached draft: RC=$RC"; cat "$D/other.err"; exit 1; }
+releases_list() { printf "1\037v9\0370\037KDOS v9\n3\037untagged-ee\0371\037KDOS v9 — Winter\n"; }
+release_audit v9 2> "$D/own.err"
+[ "$RC" = 1 ] && grep -q "FAILED   release 3 is a draft named untagged-ee" "$D/own.err" \
+    || { echo "  this release'"'"'s detached draft: RC=$RC"; cat "$D/own.err"; exit 1; }
+' _ "$_pa" || { rm -rf "$_pa"; exit 1; }
+rm -rf "$_pa"
+echo "  65 assets over three pages of 30, 30 and 5; another release's draft warns, this one's fails"
+
+echo "==> ports/publish splits the live ISO only at GitHub's 2 GiB asset limit"
+# A live ISO at the 2,040 MiB size gate is larger than one 1,900 MiB part and
+# still one asset; from 2 GiB it goes up as parts of KDOS_PART_SIZE.
+_ip=$(mktemp -d)
+awk '/^iso_nparts\(\) \{/,/^\}/' ports/publish > "$_ip/fn.sh"
+bash -c '
+. "$1"
+ISO_ASSET_MAX=2147483648 SRC_PART_SIZE=1992294400
+for c in 1781471232:1 2139095040:1 2147483647:1 2147483648:2 4000000000:3; do
+    got=$(iso_nparts "${c%%:*}")
+    [ "$got" = "${c#*:}" ] || { echo "  an ISO of ${c%%:*} bytes goes up as $got asset(s), not ${c#*:}"; exit 1; }
+done
+' _ "$_ip/fn.sh" || exit 1
+[ -s "$_ip/fn.sh" ] && grep -q 'nparts=$(iso_nparts "$iso_size")' ports/publish \
+    || { echo "  ports/publish --release does not take the ISO's parts from iso_nparts"; exit 1; }
+rm -rf "$_ip"
+echo "  2,040 MiB is one asset; 2 GiB and over is parts of 1,900 MiB"
+
+echo "==> kdos-get-full.sh checks the list's signature, resumes, fetches a bad part again and joins"
+# A release laid out as GitHub serves it, behind a server that answers
+# ranges and serves <file>.once in place of <file> one time: part02 comes
+# corrupt the first time, part01 is half downloaded already, and the join is
+# checked against the list. $_gf/rel keeps the release's own bytes. Run
+# under dash, as a person's /bin/sh may be.
+if command -v openssl >/dev/null 2>&1 && command -v xxd >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+    _gf=$(mktemp -d)
+    mkdir -p "$_gf/srv/gh/v9.9" "$_gf/rel" "$_gf/k"
+    ( cd "$_gf/k" && "$OUT/kdos-kpkg" kpkg keygen rel >/dev/null 2>&1 && "$OUT/kdos-kpkg" kpkg keygen other >/dev/null 2>&1 ) \
+        || { echo "  keygen failed"; exit 1; }
+    _gk=$(cut -d' ' -f2 "$_gf/k/rel.pub" | xxd -r -p | sha256sum | cut -c1-16)
+    head -c 300000 /dev/urandom > "$_gf/img"
+    ( cd "$_gf/rel" && split -b 100000 -d -a 2 --numeric-suffixes=1 "$_gf/img" kdos-full-v9.9.iso.part \
+      && { printf '%s  kdos-full-v9.9.iso\n' "$(sha256sum "$_gf/img" | cut -d' ' -f1)"; sha256sum kdos-full-v9.9.iso.part0*; } > SHA256SUMS ) \
+        || { echo "  the release could not be laid out"; exit 1; }
+    "$OUT/kdos-kpkg" kpkg sign "$_gf/rel/SHA256SUMS" "$_gf/k/rel.key" >/dev/null 2>&1 \
+        || { echo "  SHA256SUMS could not be signed"; exit 1; }
+    cp "$_gf/k/rel.pub" "$_gf/rel/kdos-release.pub"
+    cp "$_gf/rel/"* "$_gf/srv/gh/v9.9/"
+    _gbad() {  # <part> <name to write it as>: the part with one byte changed
+        cp "$_gf/rel/$1" "$_gf/srv/gh/v9.9/$2"
+        printf 'X' | dd of="$_gf/srv/gh/v9.9/$2" bs=1 seek=500 conv=notrunc 2>/dev/null
+    }
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02.once
+    cat > "$_gf/srv.py" <<'PYEOF'
+import os, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+root, portfile, log = sys.argv[1:4]
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        path = os.path.realpath(os.path.join(root, self.path.lstrip('/')))
+        rng = self.headers.get('Range', '')
+        with open(log, 'a') as f: f.write('%s %s\n' % (self.path, rng or '-'))
+        if not path.startswith(root + '/') or not os.path.isfile(path):
+            return self.send_error(404)
+        once = path + '.once'
+        if os.path.isfile(once):
+            os.replace(once, path + '.served')
+            path = path + '.served'
+        size, start = os.path.getsize(path), 0
+        if rng.startswith('bytes='):
+            start = int(rng[6:].split('-')[0] or 0)
+            if start >= size:
+                self.send_response(416); self.send_header('Content-Range', 'bytes */%d' % size)
+                self.send_header('Content-Length', '0'); self.end_headers(); return
+            self.send_response(206); self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, size - 1, size))
+        else:
+            self.send_response(200)
+        self.send_header('Content-Length', str(size - start)); self.end_headers()
+        with open(path, 'rb') as f:
+            f.seek(start); self.wfile.write(f.read())
+s = ThreadingHTTPServer(('127.0.0.1', 0), H)
+open(portfile + '.t', 'w').write(str(s.server_address[1])); os.rename(portfile + '.t', portfile)
+s.serve_forever()
+PYEOF
+    python3 -I "$_gf/srv.py" "$(realpath "$_gf/srv")" "$_gf/port" "$_gf/log" &
+    _gs=$!
+    _i=0; while [ ! -s "$_gf/port" ] && [ $_i -lt 100 ]; do sleep 0.05; _i=$((_i + 1)); done
+    _gp=$(cat "$_gf/port")
+    _gsh=sh; command -v dash >/dev/null 2>&1 && _gsh=dash
+    _get() {  # <dir> [args…]
+        local d=$1; shift
+        KDOS_GET_GITHUB=http://127.0.0.1:$_gp/gh "$_gsh" script/kdos-get-full.sh -d "$d" "$@" v9.9
+    }
+    rc=0; _get "$_gf/o0" > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF "kdos-release.pub is key $_gk, not the release key" "$_gf/out" && [ ! -e "$_gf/o0/kdos-full-v9.9.iso.part01" ] \
+        || { kill $_gs; echo "  a key other than the script's was not refused ($rc):"; cat "$_gf/out"; exit 1; }
+    mkdir -p "$_gf/o1"
+    head -c 40000 "$_gf/rel/kdos-full-v9.9.iso.part01" > "$_gf/o1/kdos-full-v9.9.iso.part01.dl"
+    : > "$_gf/log"
+    rc=0; _get "$_gf/o1" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 0 && cmp -s "$_gf/img" "$_gf/o1/kdos-full-v9.9.iso" \
+        && grep -qx '/gh/v9.9/kdos-full-v9.9.iso.part01 bytes=40000-' "$_gf/log" \
+        && [ "$(grep -cx '/gh/v9.9/kdos-full-v9.9.iso.part02 -' "$_gf/log")" = 2 ] \
+        && grep -qF 'kdos-full-v9.9.iso.part02 does not match SHA256SUMS; discarded' "$_gf/out" \
+        && ! ls "$_gf/o1" | grep -q '\.dl$\|\.tmp$\|^\.kdos-get-full' \
+        || { kill $_gs; echo "  the resumed run with a corrupt part exited $rc:"; cat "$_gf/out" "$_gf/log"; exit 1; }
+    printf 'Y' | dd of="$_gf/o1/kdos-full-v9.9.iso.part03" bs=1 seek=7 conv=notrunc 2>/dev/null
+    rm "$_gf/o1/kdos-full-v9.9.iso"
+    : > "$_gf/log"
+    rc=0; _get "$_gf/o1" -k "$_gk" --remove-parts > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 0 && cmp -s "$_gf/img" "$_gf/o1/kdos-full-v9.9.iso" \
+        && grep -qx '/gh/v9.9/kdos-full-v9.9.iso.part03 -' "$_gf/log" && ! grep -q 'part01\|part02' "$_gf/log" \
+        && ! ls "$_gf/o1" | grep -q '\.part0' \
+        || { kill $_gs; echo "  a corrupt part on disk was not fetched again ($rc):"; cat "$_gf/out" "$_gf/log"; exit 1; }
+    : > "$_gf/log"
+    rc=0; _get "$_gf/o1" -k "$_gk" --remove-parts > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 0 && grep -qxF 'kdos-full-v9.9.iso: OK' "$_gf/out" && ! grep -q '\.part' "$_gf/log" \
+        || { kill $_gs; echo "  a run over a checked image downloaded parts again ($rc):"; cat "$_gf/out" "$_gf/log"; exit 1; }
+    # BusyBox's wget, the one a system without curl or GNU wget has, exits 1
+    # for the 416 a whole .dl of other bytes is answered with.
+    if [ -x /usr/bin/busybox ] && /usr/bin/busybox wget --help >/dev/null 2>&1; then
+        mkdir -p "$_gf/bb" "$_gf/o4"
+        for _t in sh dash openssl xxd sha256sum cut awk sort grep cat mv rm mkdir printf head; do
+            _p=$(type -P "$_t") && ln -s "$(readlink -f "$_p")" "$_gf/bb/$_t"
+        done
+        ln -s /usr/bin/busybox "$_gf/bb/wget"
+        head -c 100000 /dev/zero > "$_gf/o4/kdos-full-v9.9.iso.part01.dl"
+        rc=0; PATH="$_gf/bb" _get "$_gf/o4" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
+        test "$rc" = 0 && cmp -s "$_gf/img" "$_gf/o4/kdos-full-v9.9.iso" \
+            || { kill $_gs; echo "  BusyBox wget kept a whole .dl of other bytes ($rc):"; cat "$_gf/out"; exit 1; }
+    fi
+    "$OUT/kdos-kpkg" kpkg sign "$_gf/srv/gh/v9.9/SHA256SUMS" "$_gf/k/other.key" >/dev/null 2>&1
+    rc=0; _get "$_gf/o2" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF "SHA256SUMS.sig carries no signature by key $_gk" "$_gf/out" && [ ! -e "$_gf/o2/kdos-full-v9.9.iso.part01" ] \
+        || { kill $_gs; echo "  a list signed by another key was taken ($rc):"; cat "$_gf/out"; exit 1; }
+    cp "$_gf/rel/SHA256SUMS.sig" "$_gf/srv/gh/v9.9/"
+    printf '# edited\n' >> "$_gf/srv/gh/v9.9/SHA256SUMS"
+    rc=0; _get "$_gf/o2" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF "SHA256SUMS does not verify against key $_gk" "$_gf/out" && [ ! -e "$_gf/o2/kdos-full-v9.9.iso.part01" ] \
+        || { kill $_gs; echo "  an edited list was taken ($rc):"; cat "$_gf/out"; exit 1; }
+    cp "$_gf/rel/SHA256SUMS" "$_gf/srv/gh/v9.9/"
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02
+    _gbad kdos-full-v9.9.iso.part02 kdos-full-v9.9.iso.part02.once
+    rc=0; _get "$_gf/o3" -k "$_gk" > "$_gf/out" 2>&1 || rc=$?
+    test "$rc" = 1 && grep -qF 'cannot download kdos-full-v9.9.iso.part02 whole; run again to resume' "$_gf/out" \
+        && [ ! -e "$_gf/o3/kdos-full-v9.9.iso" ] \
+        || { kill $_gs; echo "  a part that came corrupt twice was not refused ($rc):"; cat "$_gf/out"; exit 1; }
+    kill $_gs; wait $_gs 2>/dev/null || :
+    rm -rf "$_gf"
+    echo "  a foreign key, a foreign signature and an edited list are refused before any part; a half part resumes, a corrupt one is fetched again once"
+else
+    echo "  (no openssl, xxd or curl here: kdos-get-full.sh is not exercised)"
+fi
+
+echo "==> script/lib/ociimage.py writes one image, byte for byte, from one root"
+# The SDK image is pinned by its sha256 (ports/sdk.idx), so a second run over
+# the same root must give the same bytes whatever the files' times: a writer
+# that leaks an mtime, an owner name or a dict order publishes an image no
+# rebuild can match. The root spells a file through a lib -> usr/lib link, as
+# kpkg manifests do, and the layer must carry it under usr/lib.
+_oi=$(mktemp -d)
+mkdir -p "$_oi/root/usr/bin" "$_oi/root/usr/lib" "$_oi/root/etc" "$_oi/root/tmp"
+chmod 1777 "$_oi/root/tmp"
+printf '#!/bin/sh\necho hi\n' > "$_oi/root/usr/bin/hi"
+chmod 755 "$_oi/root/usr/bin/hi"
+ln -s hi "$_oi/root/usr/bin/hey"
+ln -s usr/lib "$_oi/root/lib"
+echo hello > "$_oi/root/usr/lib/greeting"
+ln "$_oi/root/usr/lib/greeting" "$_oi/root/usr/lib/greeting2"
+echo 'root:x:0:0::/root:/bin/sh' > "$_oi/root/etc/passwd"
+printf './\n./usr/bin/hi\n./usr/bin/hey\n./lib/greeting\n./usr/lib/greeting2\n./lib\n./etc/passwd\n./tmp/\n' > "$_oi/list"
+_oimk() {
+    python3 -I script/lib/ociimage.py --root "$_oi/root" --list "$_oi/list" \
+        --name localhost/kdos-sdk:selftest --out "$1" --epoch 1735689600 \
+        --label org.opencontainers.image.version=selftest --env PATH=/usr/bin \
+        --workdir /workspace --cmd /usr/bin/hi --dir workspace:0755 > /dev/null
+}
+_oimk "$_oi/a.tar.xz" || { echo "  ociimage.py failed"; exit 1; }
+touch -d '2030-06-01 12:00' "$_oi/root/usr/lib/greeting" "$_oi/root/etc/passwd" "$_oi/root/usr/bin"
+_oimk "$_oi/b.tar.xz" || { echo "  ociimage.py failed the second time"; exit 1; }
+cmp -s "$_oi/a.tar.xz" "$_oi/b.tar.xz" \
+    || { echo "  two runs over one root wrote different bytes"; exit 1; }
+xz -dc "$_oi/a.tar.xz" > "$_oi/a.tar" || { echo "  the image is not xz"; exit 1; }
+python3 -I - "$_oi/a.tar" <<'PYEOF' || exit 1
+import hashlib, io, json, sys, tarfile
+def fail(m):
+    print("  " + m); sys.exit(1)
+outer = tarfile.open(sys.argv[1])
+names = outer.getnames()
+if names != sorted(names):
+    fail(f"the archive's names are not sorted: {names}")
+for want in ("index.json", "manifest.json", "oci-layout"):
+    if want not in names:
+        fail(f"the archive has no {want}")
+blob = lambda n: outer.extractfile(n).read()
+for m in outer.getmembers():
+    if (m.uid, m.gid, m.uname, m.gname, m.mtime) != (0, 0, "", "", 1735689600):
+        fail(f"{m.name}: owner or time is not 0/0 at the epoch")
+    if m.isfile() and m.name.startswith("blobs/sha256/") \
+            and hashlib.sha256(blob(m.name)).hexdigest() != m.name.rsplit("/", 1)[1]:
+        fail(f"{m.name}: the blob is not its own sha256")
+dm = json.loads(blob("manifest.json"))
+if dm[0]["RepoTags"] != ["localhost/kdos-sdk:selftest"]:
+    fail(f"manifest.json names {dm[0]['RepoTags']}")
+conf = json.loads(blob(dm[0]["Config"]))
+layer = blob(dm[0]["Layers"][0])
+if conf["rootfs"]["diff_ids"] != ["sha256:" + hashlib.sha256(layer).hexdigest()]:
+    fail("the config's diff_id is not the layer's sha256")
+if conf["config"]["Labels"] != {"org.opencontainers.image.version": "selftest"} \
+        or conf["config"]["WorkingDir"] != "/workspace" or conf["created"] != "2025-01-01T00:00:00Z":
+    fail(f"the config is not what was asked: {conf}")
+idx = json.loads(blob("index.json"))["manifests"][0]
+om = json.loads(blob("blobs/sha256/" + idx["digest"].split(":")[1]))
+if idx["annotations"]["io.containerd.image.name"] != "localhost/kdos-sdk:selftest" \
+        or om["config"]["digest"] != "sha256:" + dm[0]["Config"].rsplit("/", 1)[1]:
+    fail("index.json does not lead to manifest.json's config")
+lt = tarfile.open(fileobj=io.BytesIO(layer))
+got = {m.name: m for m in lt.getmembers()}
+want = ["etc", "etc/passwd", "lib", "tmp", "usr", "usr/bin", "usr/bin/hey", "usr/bin/hi",
+        "usr/lib", "usr/lib/greeting", "usr/lib/greeting2", "workspace"]
+if sorted(got) != want:
+    fail(f"the layer holds {sorted(got)}, not {want}")
+if not got["lib"].issym() or got["lib"].linkname != "usr/lib":
+    fail("lib is not the link to usr/lib")
+if not got["usr/lib/greeting2"].islnk() or got["usr/lib/greeting2"].linkname != "usr/lib/greeting":
+    fail("the hard link is not a link to the first name")
+if got["tmp"].mode != 0o1777 or got["usr/bin/hi"].mode != 0o755:
+    fail("a mode was not kept")
+if any((m.uid, m.gid, m.mtime) != (0, 0, 1735689600) for m in got.values()):
+    fail("a layer entry is not 0/0 at the epoch")
+PYEOF
+echo './usr/lib/absent' >> "$_oi/list"
+_oimk "$_oi/c.tar.xz" 2> "$_oi/err" && { echo "  a listed path the root lacks was not refused"; exit 1; }
+grep -q 'usr/lib/absent' "$_oi/err" || { echo "  the refusal does not name the path:"; cat "$_oi/err"; exit 1; }
+[ ! -e "$_oi/c.tar.xz" ] && [ ! -e "$_oi/c.tar.xz.layer" ] && [ ! -e "$_oi/c.tar.xz.new" ] \
+    || { echo "  a refused run left a file behind"; exit 1; }
+rm -rf "$_oi"
+echo "  two runs are identical; the layer is sorted, 0/0 at the epoch, through the root's links"
+
+echo
+echo "==> passplan names the phase, the forced ports and the 10_bootstrap steps a change needs"
+if ! command -v git >/dev/null 2>&1; then
+    echo "  skipped: no git on this host"
+else
+_pp=$(mktemp -d)
+(
+set -e
+_ppsrc=$PWD
+cd "$_pp"
+mkdir -p testing ports/core/math/gmp ports/core/devel/gcc \
+    src/system/kdos-tools src/system/kdos-installer src/system/kinstall-core \
+    src/system/kdos-doc src/system/kdos-kfs src/libs/libkpkg src/libs/libktui \
+    script/phases/10_bootstrap script/phases/20_selfhost \
+    script/phases/41_system/packages.d script/phases/42_graphics/packages.d \
+    script/phases/70_image script/book docs/kdos docs/kfs fs/etc
+cp "$_ppsrc/testing/passplan.sh" testing/
+for n in gmp gcc; do
+    d=$(ls -d ports/core/*/$n)
+    printf 'name = %s\nversion = 1\nrelease = 1\nsource = https://x/%s-1.tar.gz\nsha256 = 00  %s-1.tar.gz\n' \
+        "$n" "$n" "$n" > "$d/kpkgbuild"
+    echo 'make' > "$d/build.sh"
+done
+echo 'depends = gmp' >> ports/core/devel/gcc/kpkgbuild
+for n in kdos-tools kdos-installer kdos-doc kdos-kfs; do
+    printf 'name = %s\nversion = 1\nrelease = 1\n' "$n" > "src/system/$n/kpkgbuild"
+    echo 'gcc' > "src/system/$n/build.sh"
+done
+echo 'int t;' > src/system/kdos-tools/main.c
+echo 'int i;' > src/system/kdos-installer/main.c
+echo 'int c;' > src/system/kinstall-core/core.c
+echo 'int k;' > src/libs/libkpkg/kp.c
+echo 'int u;' > src/libs/libktui/kt.c
+ln -s ../../../docs/kdos src/system/kdos-doc/kdos
+ln -s ../../../docs/kfs src/system/kdos-kfs/docs
+ln -s ../../../script/book src/system/kdos-kfs/book
+for s in 000_file_system.sh 120_kpkg.sh 130_kinstall.sh; do
+    echo '#!/bin/bash' > "script/phases/10_bootstrap/$s"
+done
+echo '#!/bin/bash' > script/phases/70_image/110_iso.sh
+echo gcc > script/phases/20_selfhost/packages.txt
+printf 'kdos-doc\nkdos-kfs\n  kdos-installer\n' > script/phases/41_system/packages.d/src-system.txt
+echo kdos-tools > script/phases/42_graphics/packages.d/src-system.txt
+echo '# KDOS' > docs/kdos/README.md
+echo '# KFS' > docs/kfs/README.md
+echo 'x' > script/book/kfs.lua
+echo 'NAME=KDOS' > fs/etc/os-release
+echo 'licence' > LICENSE
+for g in unowned linkcheck entrycheck accountcheck; do echo '#' > "testing/$g.py"; done
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q .
+git add -A
+git -c user.name=t -c user.email=t@t commit -qm base
+)
+[ $? -eq 0 ] || { echo "  could not lay out the scratch tree"; exit 1; }
+_ppcase() {   # <what> <file> <expected line>...
+    local what=$1 f=$2 out
+    shift 2
+    echo "/* probe */" >> "$_pp/$f"
+    out=$(cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh HEAD) \
+        || { echo "  $what: passplan failed"; exit 1; }
+    (cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null git checkout -q -- "$f")
+    for want in "$@"; do
+        grep -qxF -- "$want" <<<"$out" || {
+            echo "  $what: no line '$want' in:"; echo "$out"; exit 1; }
+    done
+    grep '^make ' <<<"$out" | grep -v ' KDOS_MAKE_BINHOST=1 ' >/dev/null && {
+        echo "  $what: a command without KDOS_MAKE_BINHOST=1:"; echo "$out"; exit 1; }
+    return 0
+}
+_ppcase "a kdos-tools edit" src/system/kdos-tools/main.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 42_graphics"'
+_ppcase "a libkpkg edit" src/libs/libkpkg/kp.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:120_kpkg.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system"'
+_ppcase "a libktui edit" src/libs/libktui/kt.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"' \
+    '# forced, the 10_bootstrap step rewrote its file: kdos-installer' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-installer"'
+_ppcase "a docs/kdos edit" docs/kdos/README.md \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-kfs"'
+_ppcase "a kinstall-core edit" src/system/kinstall-core/core.c \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:130_kinstall.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-installer"'
+_ppcase "a dependency no list names" ports/core/math/gmp/build.sh \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 20_selfhost --rebuild kdos-kfs"'
+_ppcase "an fs/ edit" fs/etc/os-release \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:000_file_system.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 41_system --rebuild kdos-kfs"'
+_ppcase "a LICENSE edit" LICENSE \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 10_bootstrap --steps 10_bootstrap:000_file_system.sh"' \
+    'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 70_image"'
+for _ppg in unowned linkcheck entrycheck accountcheck; do
+    _ppcase "an edit to $_ppg.py" "testing/$_ppg.py" \
+        'make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--continue-from 70_image"'
+done
+for _ppbad in KDOS_MAKE_BINHOST=0 BUILD_ARGS=--fresh 'X=a b'; do
+    _pprc=0
+    (cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh --make "$_ppbad" HEAD >/dev/null 2>&1) || _pprc=$?
+    [ "$_pprc" -eq 2 ] || { echo "  --make '$_ppbad' was not refused"; exit 1; }
+done
+_ppout=$(cd "$_pp" && GIT_CONFIG_GLOBAL=/dev/null testing/passplan.sh HEAD)
+grep -q '^make ' <<<"$_ppout" && { echo "  an unchanged tree planned a build:"; echo "$_ppout"; exit 1; }
+rm -rf "$_pp"
+echo "  each edit plans its phase, its forced ports and its 10_bootstrap steps"
+fi
+
+echo
+echo "==> kdos.dev's Atom feed: every release page, newest first, escaped and checked"
+# mksite.py writes /news/feed.xml from site/news and checks it in --check as
+# well; here a made-up site holds a title and a description with markup in
+# them and releases out of order, and a feed that lost an entry must stop
+# the run rather than ship.
+python3 -B -I - "$PWD/script/site" <<'EOS' || exit 1
+import sys, types
+import xml.etree.ElementTree as ET
+sys.path.insert(0, sys.argv[1])
+import mksite
+A = '{http://www.w3.org/2005/Atom}'
+def page(tag, date, heading, desc):
+    return types.SimpleNamespace(slug='news/' + tag, date=date, heading=heading,
+                                 url=mksite.CANONICAL + 'news/%s/' % tag,
+                                 meta={'description': desc})
+pages = [page('v0.9', '2026-01-02', 'KDOS 0.9', 'Old.'),
+         page('v0.10', '2026-03-04', 'KDOS 0.10 <&> "edition"', 'Has `code` & <b>.'),
+         page('v0.10.1', '2026-03-04', 'KDOS 0.10.1', 'Same day, later tag.')]
+news = sorted(pages, key=lambda p: (p.date, [int(x) for x in p.slug[6:].split('.')]),
+              reverse=True)
+site = types.SimpleNamespace(news=lambda: news, values={'AUTHOR': 'A & B'},
+                             pages={'news': types.SimpleNamespace(meta={'description': 'All.'})})
+text = mksite.atom_feed(site)
+root = ET.fromstring(text.encode('utf-8'))
+ids = [e.findtext(A + 'id') for e in root.findall(A + 'entry')]
+want = [mksite.CANONICAL + 'news/%s/' % t for t in ('v0.10.1', 'v0.10', 'v0.9')]
+fail = []
+if ids != want:
+    fail.append('entries %s, want %s' % (ids, want))
+if root.findtext(A + 'updated') != '2026-03-04T00:00:00Z':
+    fail.append('the feed is updated %s, not at its newest release' % root.findtext(A + 'updated'))
+e = root.findall(A + 'entry')[1]
+if e.findtext(A + 'title') != 'KDOS 0.10 <&> "edition"' or \
+        e.findtext(A + 'summary') != 'Has code & <b>.':
+    fail.append('title or summary not carried as text: %r %r'
+                % (e.findtext(A + 'title'), e.findtext(A + 'summary')))
+if root.find(A + 'author').findtext(A + 'name') != 'A & B':
+    fail.append('the author is not carried as text')
+try:
+    mksite.check_feed(text, news[:2])
+    fail.append('a feed holding a release the site does not list was let through')
+except mksite.SiteError:
+    pass
+try:
+    mksite.check_feed(text.replace('</feed>', ''), news)
+    fail.append('a feed that is not well-formed XML was let through')
+except mksite.SiteError:
+    pass
+if mksite.atom_feed(types.SimpleNamespace(news=lambda: [])) is not None:
+    fail.append('a site with no releases wrote a feed')
+if fail:
+    print('  ' + '\n  '.join(fail))
+    sys.exit(1)
+print('  three releases newest first, markup carried as text, a lost entry and broken XML refused')
+EOS
+
+echo
+echo "==> kdos.dev's licence limits: the ISO's ports by the terms their licences set"
+# The spec sheet and the press kit name every port of the ISO whose licence
+# limits passing it on, read from ports/base's closure. Here a made-up tree
+# holds one port of each kind in the closure, one behind ports/buildonly and
+# one outside it, and a licence id nobody has read must stop the run.
+_ll=$(mktemp -d)
+python3 -B -I - "$PWD/script/site" "$_ll" <<'EOS' || { rm -rf "$_ll"; exit 1; }
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import mksite
+tree = sys.argv[2]
+def port(name, lic, deps=''):
+    d = os.path.join(tree, 'ports', 'core', 'shelf', name)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, 'kpkgbuild'), 'w') as f:
+        f.write('name = %s\nversion = 1\nrelease = 1\nlicense = %s\ndepends = %s\n'
+                % (name, lic, deps))
+def lists(base, buildonly=''):
+    with open(os.path.join(tree, 'ports', 'base'), 'w') as f:
+        f.write('# seeds\n%s\n' % base)
+    with open(os.path.join(tree, 'ports', 'buildonly'), 'w') as f:
+        f.write(buildonly + '\n')
+port('top', 'MIT AND LicenseRef-KDE-Accepted-GPL', 'core9x fw aac tool')
+port('core9x', 'LicenseRef-Snes9x')
+port('fw', 'LicenseRef-linux-firmware')
+port('aac', 'FDK-AAC')
+port('tool', 'GPL-2.0-or-later', 'buildgx')
+port('buildgx', 'LicenseRef-Genesis-Plus-GX')
+port('elsewhere', 'CC-BY-NC-4.0')
+lists('top', 'buildgx')
+fail = []
+got = mksite.licence_limits(tree)
+want = {'sale': ['core9x'], 'binary': ['fw'], 'other': ['aac']}
+if got != want:
+    fail.append('limits %s, want %s' % (got, want))
+for name, lic in (('mystery', 'LicenseRef-Made-Up'), ('noncom', 'CC-BY-NC-SA-4.0'),
+                  ('noderiv', 'MIT OR CC-BY-ND-4.0')):
+    port(name, lic)
+    lists('top ' + name, 'buildgx')
+    try:
+        mksite.licence_limits(tree)
+        fail.append('%s (%s) in the closure was let through unread' % (name, lic))
+    except mksite.SiteError as e:
+        if name not in str(e) or lic.split()[-1] not in str(e):
+            fail.append('%s refused without naming it and its licence: %s' % (name, e))
+lists('top', 'buildgx')
+if fail:
+    print('  ' + '\n  '.join(fail))
+    sys.exit(1)
+print('  one port per kind found through depends, ports/buildonly and the rest of the tree '
+      'left out, an unread LicenseRef, NC or ND id refused')
+EOS
+rm -rf "$_ll"
+
+echo
+echo "==> plasma-probe.sh --box finds a box's windows and reads its accent"
+# A boxed Wayland window's desktop file and security-context app id are its
+# launcher id, `<box>` or `<box>.<stem>`, with the box name whole (a store box
+# is `app.<id>`), and a box whose name only begins another's must not take its
+# window; an X11 window, which Xwayland draws untagged, is the box's by its
+# process. The self-test holds both on fixture window lines and a fixture
+# /proc, and the accent call into the box against a stand-in kdos-box.
+sh testing/plasma-probe.sh --self-test > "$OUT/plasmaprobe" 2>&1 \
+    || { echo "  FAIL  plasma-probe.sh --self-test"; cat "$OUT/plasmaprobe"; exit 1; }
+echo "  $(tail -n 1 "$OUT/plasmaprobe")"
+
+echo
+echo "==> install-fail.sh arms only the live medium, and its stand-in fails"
+# The rig's forced install failure binds a stand-in over a program kinstall
+# runs. It must refuse any root but the live medium's overlay, and the
+# stand-in must exit 1 with its last lines on stderr for the console to keep.
+sh testing/install-fail.sh --self-test > "$OUT/installfail" 2>&1 \
+    || { echo "  FAIL  install-fail.sh --self-test"; cat "$OUT/installfail"; exit 1; }
+echo "  $(tail -n 1 "$OUT/installfail")"
+
+# The boot-art generators rewrite committed pictures in place, so any
+# argument but none and --check must leave both pictures untouched: --help
+# prints the usage, anything else is refused with status 2. The copies keep
+# the generators' layout (the pictures sit at ../../../fs from the script),
+# and a write is seen by the mtime, since a rewrite is byte-identical.
+echo "== the boot-art generators write only when run bare =="
+if python3 -I -c 'import PIL, numpy' 2>/dev/null; then
+    _ga="$OUT/bootart"
+    mkdir -p "$_ga/src/art/kdos-splash" "$_ga/fs/usr/share/kdos/boot"
+    cp src/art/kdos-splash/genbanner.py src/art/kdos-splash/genbackdrop.py "$_ga/src/art/kdos-splash/"
+    cp fs/usr/share/kdos/boot/kdos-banner.png fs/usr/share/kdos/boot/kdos-backdrop.png \
+        "$_ga/fs/usr/share/kdos/boot/"
+    touch -d @1000000000 "$_ga"/fs/usr/share/kdos/boot/*.png
+    for _g in genbanner genbackdrop; do
+        python3 -I "$_ga/src/art/kdos-splash/$_g.py" --help > "$_ga/help" 2>&1 &&
+            grep -q -- '--check' "$_ga/help" || {
+            echo "  $_g.py --help failed or printed no usage:"; cat "$_ga/help"; exit 1; }
+        for _a in --frobnicate -x extra; do
+            _rc=0; python3 -I "$_ga/src/art/kdos-splash/$_g.py" "$_a" > "$_ga/bad" 2>&1 || _rc=$?
+            [ "$_rc" = 2 ] || { echo "  $_g.py $_a exited $_rc, not 2:"; cat "$_ga/bad"; exit 1; }
+        done
+        python3 -I "$_ga/src/art/kdos-splash/$_g.py" --check > "$_ga/check" 2>&1 || {
+            echo "  $_g.py --check failed:"; cat "$_ga/check"; exit 1; }
+    done
+    [ "$(stat -c %Y "$_ga"/fs/usr/share/kdos/boot/*.png | sort -u)" = 1000000000 ] || {
+        echo "  an argument other than none rewrote a committed boot picture"; exit 1; }
+    echo "  --help prints the usage, an unknown argument exits 2, and neither writes a picture"
+else
+    echo "  no PIL or numpy: the boot-art generators' arguments are not exercised"
+fi
+
+# headless.sh mounts --prefix at /prefix and hands the inner run that path,
+# or `-` for none; the inner run refuses an install root that is not a
+# directory, since without it a prefix-built KCM is never found and the dump
+# reports a missing plugin. The engine is a stub that records its argv.
+echo "== atspi headless.sh hands the inner run its install root =="
+_hl="$OUT/headless"
+mkdir -p "$_hl/root/usr/bin"
+cat > "$_hl/engine" <<'EOF'
+#!/bin/sh
+[ "$1" = run ] && printf '%s\n' "$@" > "$HL_ARGV"
+exit 0
+EOF
+chmod +x "$_hl/engine"
+for _p in with without; do
+    rm -f "$_hl/argv"
+    if [ $_p = with ]; then set -- --prefix "$_hl/root"; else set --; fi
+    HL_ARGV="$_hl/argv" KDOS_ENGINE="$_hl/engine" sh testing/atspi/headless.sh \
+        "$@" --out "$_hl/out" kcm_kdos_boxes > "$_hl/log" 2>&1 || true
+    [ -s "$_hl/argv" ] || { echo "  headless.sh ($_p a prefix) never ran the engine:"; cat "$_hl/log"; exit 1; }
+    _want=-; [ $_p = with ] && _want=/prefix
+    _got=$(awk 'p { print; exit } $0 == "--inner" { getline; p = 1 }' "$_hl/argv")
+    [ "$_got" = "$_want" ] || {
+        echo "  headless.sh ($_p a prefix) handed the inner run '$_got', not '$_want'"; exit 1; }
+    if [ $_p = with ]; then
+        grep -qx -- "$_hl/root:/prefix:ro" "$_hl/argv" || {
+            echo "  headless.sh did not mount the install root at /prefix"; exit 1; }
+    fi
+done
+set --
+_rc=0; sh testing/atspi/headless.sh --inner 1 "$_hl/absent" kcm_kdos_boxes > "$_hl/log" 2>&1 || _rc=$?
+[ "$_rc" = 64 ] || { echo "  the inner run took an install root that is not there (exit $_rc):"; cat "$_hl/log"; exit 1; }
+echo "  --prefix reaches the inner run as /prefix, none as -, and a missing root is refused"
+
+#
+# THE ARCHIVE HANDLER EXTRACTS WITH A TOOL THE IMAGE CARRIES, INTO A NEW
+# DIRECTORY BESIDE THE ARCHIVE. kdos-openarchive is the default handler for
+# comic books packed as 7z or rar (fs/etc/xdg/mimeapps.list) on every live
+# session and every system installed from the ISO, so it runs 7-Zip's 7zz,
+# which the base carries, and nothing outside the base. 7zz is a stub that
+# records its arguments; the handler is started from another directory, and
+# a directory already standing where the output would go is refused.
+#
+echo "==> kdos-openarchive extracts with 7zz into a new directory beside the archive"
+_oa="$OUT/openarchive"
+_oash=$PWD/fs/usr/local/bin/kdos-openarchive
+mkdir -p "$_oa/bin" "$_oa/books" "$_oa/elsewhere"
+printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@" > "$OA_ARGV"\nfor a; do case $a in -o*) mkdir "${a#-o}";; esac; done\n' > "$_oa/bin/7zz"
+chmod 755 "$_oa/bin/7zz"
+: > "$_oa/books/issue 1.cbr"
+_oafail=""
+( cd "$_oa/elsewhere" && env -i PATH="$_oa/bin:/usr/bin:/bin" OA_ARGV="$_oa/argv" \
+    sh "$_oash" "$_oa/books/issue 1.cbr" ) \
+    > "$_oa/log" 2>&1 || _oafail="$_oafail rc"
+printf '%s\n' "$_oa/books" x "-oissue 1" -- "issue 1.cbr" > "$_oa/want"
+cmp -s "$_oa/want" "$_oa/argv" 2>/dev/null || _oafail="$_oafail argv"
+[ -d "$_oa/books/issue 1" ] || _oafail="$_oafail no-dir"
+_rc=0
+( cd "$_oa/elsewhere" && env -i PATH="$_oa/bin:/usr/bin:/bin" OA_ARGV="$_oa/argv2" \
+    sh "$_oash" "$_oa/books/issue 1.cbr" ) \
+    > "$_oa/log2" 2>&1 || _rc=$?
+[ "$_rc" = 1 ] && [ ! -e "$_oa/argv2" ] || _oafail="$_oafail overwrote"
+grep -q 'already there' "$_oa/log2" || _oafail="$_oafail no-reason"
+[ -z "$_oafail" ] || { echo "  FAIL  kdos-openarchive:$_oafail"; cat "$_oa/log" "$_oa/log2"; exit 1; }
+echo "  ok    a .cbr opened from elsewhere extracts with 7zz into issue 1/ beside it; a second open is refused"
+
+#
+# THE FIREWALL LETS `kdos share` FIND ITS RECEIVER. /usr/bin/croc always runs
+# with --local: the sender announces itself by multicast on UDP 9999 and the
+# receiver connects to the sender on TCP 9009-9013, neither of them a
+# connection coming back, so the shipped input chain has to accept both from
+# private and link-local sources, over IPv4 and IPv6, or a receive ends in
+# "found no relay addresses". The ports are croc's defaults, so the wrapper
+# must pass no --port, --ports or --multicast of its own.
+#
+echo "==> the shipped firewall accepts croc's local discovery and connections from the local network"
+_cf=""
+grep -q -- '--local "\$@"' ports/core/transfer/croc/build.sh || _cf="$_cf no-local-wrapper"
+grep -Eq -- '--(port|ports|multicast)' ports/core/transfer/croc/build.sh && _cf="$_cf ports-overridden"
+for _l in 'ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } udp dport 9999 accept' \
+          'ip6 saddr { fc00::/7, fe80::/10 } udp dport 9999 accept' \
+          'ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } tcp dport 9009-9013 accept' \
+          'ip6 saddr { fc00::/7, fe80::/10 } tcp dport 9009-9013 accept'; do
+    grep -qxF "		$_l" fs/etc/nftables.conf || _cf="$_cf missing:$_l"
+done
+[ -z "$_cf" ] || { echo "  FAIL  croc firewall:$_cf"; exit 1; }
+echo "  ok    UDP 9999 and TCP 9009-9013 are accepted from private and link-local sources"
+# The firewall page states what is always let in, and the book quotes that
+# statement word for word: a port the chain opens and the page leaves out
+# misleads a person auditing what this machine accepts.
+_fwq=src/desktop/kcm-kdos-firewall/ui/main.qml
+_fwpol=$(sed -n 's/.*"@info the firewall.s default policy", "\(.*\)")$/\1/p' "$_fwq")
+_fwdoc=$(awk '/^Above the list the page states the policy:/ { on = 1; next }
+              on && /^> / { sub(/^> /, ""); printf "%s%s", sep, $0; sep = " "; next }
+              on && seen { exit } on && /^>/ { seen = 1 } on && /^$/ && sep != "" { exit }' \
+         docs/kdos/04-programs/kdos-settings.md)
+case $_fwpol in
+    *"kdos share"*"UDP 9999"*"TCP 9009 to 9013"*) ;;
+    *) echo "  FAIL  the firewall page's policy omits kdos share's UDP 9999 and TCP 9009 to 9013:"; echo "    $_fwpol"; exit 1 ;;
+esac
+[ -n "$_fwpol" ] && [ "$_fwpol" = "$_fwdoc" ] \
+    || { echo "  FAIL  kdos-settings.md does not quote the firewall page's policy:"; echo "    page: $_fwpol"; echo "    book: $_fwdoc"; exit 1; }
+echo "  ok    the firewall page names kdos share's ports, and the book quotes the page"
+
+#
+# xdg-terminal-exec DROPS THE SEPARATORS A CALLER PUTS IN FRONT: `-e`, `--`,
+# or `-e --`, and hands Konsole the command alone. A separator that reached
+# Konsole would be taken for the program to run ("Could not find binary").
+# konsole is a stub that records its arguments.
+#
+echo "==> xdg-terminal-exec hands Konsole the command without the caller's separators"
+_xt="$OUT/xte"
+mkdir -p "$_xt/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$XT_ARGV"\n' > "$_xt/bin/konsole"
+chmod 755 "$_xt/bin/konsole"
+_xtfail=""
+for _sep in "" "-e" "--" "-e --"; do
+    # shellcheck disable=SC2086
+    env PATH="$_xt/bin:/usr/bin:/bin" XT_ARGV="$_xt/argv" \
+        sh fs/usr/local/bin/xdg-terminal-exec $_sep sh -c 'echo ok' || _xtfail="$_xtfail rc[$_sep]"
+    printf '%s\n' -e sh -c 'echo ok' | cmp -s - "$_xt/argv" || _xtfail="$_xtfail argv[$_sep]"
+done
+[ -z "$_xtfail" ] || { echo "  FAIL  xdg-terminal-exec:$_xtfail"; cat "$_xt/argv"; exit 1; }
+echo "  ok    none, -e, -- and -e -- all reach Konsole as konsole -e <command>"
 
 echo
 echo "all good"

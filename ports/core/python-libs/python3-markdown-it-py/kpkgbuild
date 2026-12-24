@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = python3-markdown-it-py
-version     = 4.2.0
+version     = 4.3.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/m/markdown-it-py/markdown_it_py-$version.tar.gz
-sha256      = 04a21681d6fbb623de53f6f364d352309d4094dd4194040a10fd51833e418d49  python3-markdown-it-py-4.2.0.tar.gz
+sha256      = 91a58fa5b72c71a40cf7177250fd767480d7a2bb3ac426ccfb76fb90305fdaaa  python3-markdown-it-py-4.3.0.tar.gz
 description = CommonMark parser for python — what rich renders Markdown with
 homepage    = https://github.com/executablebooks/markdown-it-py
 license     = MIT

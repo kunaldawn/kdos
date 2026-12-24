@@ -29,7 +29,8 @@
  * The whole run holds the database's writer lock (kp_db_lock), from the first
  * ownership read to the last index trigger: an install that scans for
  * conflicts while a removal is rewriting the table decides against files that
- * are about to be gone.
+ * are about to be gone. The filesystems are settled (kp_db_settle) before
+ * the lock is released, so a removal reported done is one a power cut keeps.
  *
  * A removed package leaves the world set and the origin record
  * (`<root>/var/lib/kdos/world`, `<root>/var/lib/kdos/origin`, kdos update):
@@ -303,7 +304,7 @@ int del_main(int argc, char **argv)
 	}
 
 	if (!n) {
-		printf("Usage: kpkgdel [--root <path>] <package>...\n");
+		fprintf(stderr, "Usage: kpkgdel [--root <path>] <package>...\n");
 		free(names);
 		return 1;
 	}
@@ -347,6 +348,9 @@ int del_main(int argc, char **argv)
 	}
 	free(gone);
 	kp_triggers_run(&trig, root);
+	if (kp_db_settle(&c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 	close(lock);
 	free(names);
 	return rc;

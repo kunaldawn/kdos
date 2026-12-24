@@ -6,6 +6,8 @@ as constant properties, so a decoration can mark the windows of a sandboxed
 client (a Flatpak, a KDOS box) the way it marks a modal or kept-above one.
 A compositor that implements only V4 answers empty strings.
 
+To offer upstream: plasma/kdecoration, with the kwin and breeze halves.
+
 diff -ruN a/src/decoratedwindow.cpp b/src/decoratedwindow.cpp
 --- a/src/decoratedwindow.cpp	2026-10-27 16:55:47.000000000 +0530
 +++ b/src/decoratedwindow.cpp	2026-10-29 03:43:12.476535623 +0530

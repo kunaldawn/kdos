@@ -16,6 +16,6 @@
         "Version": "1.0",
         "Website": "https://kdos.dev/"
     },
-    "X-Plasma-API": "javascript",
-    "X-Plasma-MainScript": "code/main.js"
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
 }

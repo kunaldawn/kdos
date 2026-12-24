@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = qmlkonsole
-version     = 26.08.2
+version     = 26.12.0
 release     = 2
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = da34a921aaa30035f0435dcbbf7ea01bc4e9989be31b68d9518c07676c278bb4  qmlkonsole-26.08.2.tar.xz
+sha256      = a5afd56dd4c2a7644a889f1e1914571862ead6a609e225bf2d6ce636645bbb86  qmlkonsole-26.12.0.tar.xz
 description = Touch terminal emulator — a Kirigami terminal with a toolbar of special keys
 homepage    = https://apps.kde.org/qmlkonsole/
 license     = GPL-2.0-or-later AND LGPL-2.0-or-later AND CC0-1.0

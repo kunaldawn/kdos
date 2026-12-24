@@ -22,27 +22,36 @@
 # it keeps their state under /run/systemd and reads it back — but not a
 # compositor's hold on its seat: the DRM and input descriptors it handed KWin
 # would survive only in a service manager's file store, and ksvc keeps none,
-# so a desktop running across an elogind restart is best logged out of.
+# so a desktop running across an elogind restart goes black: its programs
+# run on, nothing reaches the screen again, and the session has to be ended.
+#
+# THE DAEMON IS /usr/local/lib/kdos/elogind-run, which execs elogind. When
+# elogind starts under a running SDDM with no session open through it — the
+# login screen up when the bus or elogind restarted — it ends sddm once the
+# new elogind owns its name, and init's respawn of kdos-dm brings up a greeter
+# that can log in. The old one, on a dead bus connection, takes a password and
+# opens nothing. With a session open through SDDM nothing is ended.
 #
 # Its configuration is /etc/elogind/logind.conf.d/50-kdos.conf and
 # /etc/elogind/sleep.conf.d/50-kdos.conf; the runtime directories under
 # /run/user are turnstile's, not elogind's.
 
 NAME="elogind"
-DAEMON="/usr/lib/elogind/elogind"
+DAEMON="/usr/local/lib/kdos/elogind-run"
+ELOGIND="/usr/lib/elogind/elogind"
 
 case "$1" in
     start)
-        if [ ! -x "$DAEMON" ]; then
-            echo "[SKIP] $NAME: $DAEMON not found"
+        if [ ! -x "$ELOGIND" ]; then
+            echo "[SKIP] $NAME: $ELOGIND not found"
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
-        # NO SUSPEND ON virtio-gpu. Its kernel driver has no freeze or
-        # restore hook, so a resume resets the device and never recreates
-        # its queues: the display stays dark, the next console mode set
-        # (a VT switch, a session's end) blocks holding the console lock,
-        # and init's reboot and power-off then wait on that lock for ever.
+        # NO SUSPEND ON virtio-gpu until a resume is measured. A driver
+        # without freeze and restore hooks leaves the device reset with no
+        # queues: the display stays dark, the next console mode set (a VT
+        # switch, a session's end) blocks holding the console lock, and init's
+        # reboot and power-off wait on it for ever. Untested with the hooks.
         # elogind reads [Sleep] drop-ins from /run/elogind/sleep.conf.d as
         # well as /etc, so with this one CanSuspend answers `no` and
         # Plasma, SDDM and PowerDevil offer no Sleep on such a machine. It
@@ -58,8 +67,8 @@ case "$1" in
         fi
         unset _drop
         # In the foreground (no --daemon), so the supervisor watches the
-        # daemon itself; its comm is then `elogind`, the name kdos-oomd
-        # protects.
+        # daemon itself; elogind-run execs it, so its comm is `elogind`, the
+        # name kdos-oomd protects.
         #
         # SYSTEMD_REBOOT_TO_BOOT_LOADER_ENTRY=1 makes login1's
         # RebootToBootLoaderEntry the file `kdos-bootctl try` writes,

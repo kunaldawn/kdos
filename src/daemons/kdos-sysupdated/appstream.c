@@ -348,7 +348,8 @@ int appstream_write(void)
 		/* Discover's update list reads the size from here, the download
 		 * size of an artifact of the offered release; with none it
 		 * asks localhost:3129, which nothing serves, and shows the
-		 * size as Unknown. */
+		 * size as Unknown. A size of 0 writes none: Discover reads 0
+		 * from an artifact with no size and shows 0 as Unknown. */
 		if (su.size > 0) {
 			char n[32];
 

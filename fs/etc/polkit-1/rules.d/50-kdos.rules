@@ -28,9 +28,10 @@
  * WHAT THE GRANTS GIVE. The administrator at the machine edits and deletes
  * system network connections, and can read back their passphrases; mounts,
  * unlocks and formats internal disks and opens a raw device for an image
- * writer; and saves root-owned files from Kate, repartitions with GParted,
- * manages libvirt's system guests and ends other users' processes from
- * Resources after one password every five minutes. That is the group whose
+ * writer; lets GameMode set the CPU governor while a game runs; and saves
+ * root-owned files from Kate, repartitions with GParted, manages libvirt's
+ * system guests and ends other users' processes from Resources after one
+ * password every five minutes. That is the group whose
  * shipped sudoers line is `%wheel ALL=(ALL) ALL`, so each is a shortcut to
  * something they already have rather than a new capability.
  *
@@ -124,7 +125,19 @@ polkit.addRule(function (action, subject) {
         return polkit.Result.YES;
 
     /*
-     * Administrative applications, one password per agent session rather
+     * GameMode's helpers, which gamemoded runs through pkexec when a game
+     * starts and ends: the CPU governor, which cores are online, and the
+     * split-lock mitigation. Their default is no for everyone, and a game
+     * cannot answer a password prompt. The GPU clock helper is not here: it
+     * writes overclocking values, and stays refused.
+     */
+    case "com.feralinteractive.GameMode.governor-helper":
+    case "com.feralinteractive.GameMode.cpu-helper":
+    case "com.feralinteractive.GameMode.procsys-helper":
+        return polkit.Result.YES;
+
+    /*
+     * Administrative applications, one password every five minutes rather
      * than one per action: GParted re-running itself through pkexec, K3b
      * setting the burner's group and permissions, KTextEditor (Kate,
      * KDevelop) writing a file the user cannot, virt-manager reaching

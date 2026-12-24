@@ -10,7 +10,7 @@
 
 name        = furnace
 version     = 0.6.8.3
-release     = 1
+release     = 2
 _adpcm      = ef7a217154badc3b99978ac481b268c8aab67bd8
 source      = https://github.com/tildearrow/furnace/archive/refs/tags/v$version.tar.gz
 source      = furnace-adpcm-${_adpcm:0:7}.tar.gz::https://github.com/superctr/adpcm/archive/$_adpcm.tar.gz

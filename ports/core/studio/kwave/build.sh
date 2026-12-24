@@ -30,13 +30,6 @@ cmake -S . -B build -G Ninja \
 cmake --build build
 DESTDIR=$PKG cmake --install build
 
-for _size in 32 48 64 128; do
-	install -d "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps"
-	rsvg-convert -w "$_size" -h "$_size" \
-		-o "$PKG/usr/share/icons/hicolor/${_size}x${_size}/apps/org.kde.kwave.png" \
-		"$PKG/usr/share/icons/hicolor/scalable/apps/org.kde.kwave.svg"
-done
-
 cat > "$PKG/usr/share/applications/org.kde.kwave.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application

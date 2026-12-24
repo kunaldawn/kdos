@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = xwayland
-version     = 24.1.14
+version     = 24.1.15
 release     = 1
 source      = https://www.x.org/releases/individual/xserver/$name-$version.tar.xz
-sha256      = 4eb6b98d678299a4b96138d886345b294130695760345ef84596225a8224078a  xwayland-24.1.14.tar.xz
+sha256      = 7311b4bcda22cfc19cb99680eb1c35cfc1ea885981310639f0429fe2948c122e  xwayland-24.1.15.tar.xz
 description = Rootless X server that runs X11 clients on a Wayland compositor
 homepage    = https://gitlab.freedesktop.org/xorg/xserver
 license     = X11 AND MIT-open-group AND HPND AND BSD-3-Clause

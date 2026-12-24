@@ -11,6 +11,8 @@ open, so the Plasma update page under the layers stays reachable.
 A --pages run of one page with no layer open shows neither Skip nor the page
 indicator: Finish is its one exit.
 
+To offer upstream: plasma/plasma-welcome.
+
 --- a/src/app.h
 +++ b/src/app.h
 @@ -51,6 +51,11 @@ public:

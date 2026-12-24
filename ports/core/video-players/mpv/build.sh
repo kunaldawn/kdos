@@ -66,9 +66,12 @@ meson setup build \
 	-Dlcms2=enabled \
 	-Dlibbluray=enabled \
 	-Ddvdnav=enabled \
+	-Ddvda=enabled \
 	-Dcdda=enabled \
 	-Ddvbin=enabled \
 	-Dvapoursynth=disabled \
+	-Dsubrandr=disabled \
+	-Dlibcurl=disabled \
 	-Dmanpage-build=enabled
 meson compile -C build
 DESTDIR=$PKG meson install --no-rebuild -C build

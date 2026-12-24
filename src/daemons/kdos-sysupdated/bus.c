@@ -8,7 +8,7 @@
  *   bus.c — org.freedesktop.sysupdate1 and io.kdos.Slots1
  *
  * THE CALL ORDER IS DISCOVER'S, and this file is shaped by it (Discover
- * 6.8.2, libdiscover/backends/SystemdSysupdateBackend):
+ * 6.8.4, libdiscover/backends/SystemdSysupdateBackend):
  *
  *   Ping                       is the backend valid at all
  *   Manager.ListTargets        one target, host
@@ -27,7 +27,10 @@
  * release index names, a package the binhost does not cover, a slot that
  * cannot be mounted — is
  * learned before the reply: `kdos update apply` writes `verified` or
- * `refused <reason>` first, and only `verified` creates the job.
+ * `refused <reason>` first, and only `verified` creates the job. A slot an
+ * earlier run left incomplete is checked before that word, since what the
+ * check finds damaged must be covered too, so a reply can come after D-Bus's
+ * default 25 seconds; Discover calls with no timeout.
  *
  * JOBREMOVED IS SENT ONLY FOR A JOB THIS DAEMON REPLIED WITH. Discover ends
  * whatever transaction it is waiting on at the first JobRemoved it sees,
@@ -478,7 +481,10 @@ static void cont_checknew(sd_bus_message *m, void *ud, int allowed,
 	 * and on every Refresh; the first after an hour asks the network, and
 	 * the others are answered from the document, except after a fetch that
 	 * found no network, which state_fetch_time() counts as none, so the
-	 * first CheckNew once the machine is online asks again. Never while
+	 * first CheckNew once the machine is online asks again. The fetch time
+	 * is the wall clock's, the one thing that outlives a boot; one ahead of
+	 * the clock was written before a step back and counts as none too, or
+	 * the network would not be asked until the clock caught up. Never while
 	 * an update is running, which holds the lock the fetch would take. A
 	 * check already running — the one that makes the document this root's
 	 * — is waited for, so the answer is never the document it is
@@ -490,9 +496,9 @@ static void cont_checknew(sd_bus_message *m, void *ud, int allowed,
 	 * once it ends, since Acquire would refuse whatever was offered.
 	 */
 	int slots = state_slots_ok();
-	long long last = state_fetch_time();
+	long long last = state_fetch_time(), now = (long long)time(NULL);
 	int fetch = su.refresh_after > 0 && !job_child &&
-		    (long long)time(NULL) - last >= su.refresh_after;
+		    (now < last || now - last >= su.refresh_after);
 	int how = !fetch ? CHECK_LOCAL : slots ? CHECK_FETCH : CHECK_BINHOST;
 	if ((fetch || su.refresh) && bus_refresh(how) == 0) {
 		su.waiters = kb_realloc(su.waiters, (size_t)(su.nwaiters + 1) *

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = intel-media-driver
-version     = 26.3.5
+version     = 26.4.3
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/intel/media-driver/archive/refs/tags/intel-media-$version.tar.gz
-sha256      = 76f41c06cefc91d57e0b7d366b7a91b8420ec77939326491795f9fb26afca7e7  intel-media-driver-26.3.5.tar.gz
+sha256      = eb19d3aef73c57a72ca4272daef16b6398a548db28aa7e175f83686ecd10df6d  intel-media-driver-26.4.3.tar.gz
 description = Intel iHD VA-API driver for Broadwell and newer graphics
 homepage    = https://github.com/intel/media-driver
 license     = MIT AND BSD-3-Clause

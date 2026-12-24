@@ -65,6 +65,20 @@ case ":${XDG_CONFIG_DIRS:-/etc/xdg}:" in
 	*:/usr/share/kdos/xdg:*) ;;
 	*) export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:/usr/share/kdos/xdg" ;;
 esac
+# THE ACCOUNT'S GLOBAL THEME GOES IN FRONT, AS IN THE SESSION. Plasma keeps
+# what a global theme applied — the colour scheme's name, the icon theme, the
+# fonts, KWin's decoration — in ~/.config/kdedefaults, and only the list
+# startplasma builds names it. Without it here, a console, ssh or `su -`
+# shell and everything started from it read the image's default accent from
+# /usr/share/kdos/xdg where the desktop wears the account's: kreadconfig6
+# answers KDOSBone on a Phosphor desktop, and a Qt program started there takes
+# a dark accent's icon theme on Paper. A missing directory, before the
+# account's first Plasma login, is read as empty. kdos_session_xdg_dirs takes
+# it out again before Plasma starts, and startplasma puts it back first.
+case ":$XDG_CONFIG_DIRS:" in
+	*":$XDG_CONFIG_HOME/kdedefaults:"*) ;;
+	*) export XDG_CONFIG_DIRS="$XDG_CONFIG_HOME/kdedefaults:$XDG_CONFIG_DIRS" ;;
+esac
 
 # kdos-fetch-app also drops a CLI wrapper per alien app here, so `gimp` works
 # from any shell, not just from the launcher.

@@ -69,6 +69,7 @@ namespace Kdos
 
 class KdosResource;
 class KdosTransaction;
+struct SysupdateJob;
 
 // A launcher kdos-appbox genlaunchers wrote: its file and its Icon= value.
 struct BoxLauncher {
@@ -112,8 +113,6 @@ public:
 
     // What the plans are made against, as of the last refresh.
     PlanContext planContext() const;
-    // Display name for an origin string.
-    static QString originName(const QString &origin);
 
     // Called by a transaction when its last step ended, or it failed or was
     // cancelled. The machine is read again, then the status is set.
@@ -137,8 +136,15 @@ private:
     void apply(const Snapshot &snap);
     void loadPool();
     void readHostCatalogues();
+    // /ports/groups ($KDOS_GROUPS for a test), once, as the catalogue is
+    // read: both come with the system version. Each meta port among a group's members is replaced by its
+    // depends, read from the recipes beside the file
+    // (<dir>/core/<shelf>/<name>/kpkgbuild and build.sh) as the installer reads them.
+    void readNativeGroups();
     void enqueue(KdosTransaction *transaction);
     void startNext();
+    // Shows a system update kdos-sysupdated is running as a transaction.
+    void adoptSystemJob(const SysupdateJob &job);
 
     KdosResource *upsert(const Entry &entry, QSet<QString> *seen);
     // The twin of a port that a list leaves out: the one `install =` does
@@ -169,6 +175,7 @@ private:
     PlanContext m_context;
     QHash<QString, KdosResource *> m_resources; // by KdosResource::key()
     QHash<QString, AppStream::Component> m_debianByPackage;
+    QHash<QString, QString> m_debianIdByKey; // each Debian desktop application's id, by its case-folded id without a trailing .desktop
     QHash<QString, AppStream::Component> m_portsByPackage;
     QHash<QString, AppStream::Component> m_binhostByPackage;
     QSet<QString> m_hostIds; // every component id and desktop-id launchable of the kdos-ports and kdos-binhost catalogues, without a trailing .desktop
@@ -192,6 +199,7 @@ private:
     QHash<QString, BoxLauncher> m_launchers; // the user's box launchers, by box, as of the last refresh
     QHash<QString, QList<HostFace>> m_catalogueNames; // the catalogue's app rows by case-folded name, a face per package
     QHash<QString, QString> m_catalogueByPackage; // the catalogue row that packs each package, by package
+    QList<NativeGroup> m_nativeGroups; // /ports/groups, each meta member replaced by what it pulls in
     mutable bool m_categoriesRead = false; // category() has answered once
     mutable bool m_listedBoxes = false; // and its answer had the Boxes page
 };

@@ -10,7 +10,7 @@
 
 name        = rawtherapee
 version     = 5.13
-release     = 2
+release     = 3
 source      = https://github.com/RawTherapee/RawTherapee/releases/download/$version/$name-$version.tar.xz
 sha256      = 23bdff4b1817e1274c11a94b11d21cac59e9c1b1d209795d3194710ee73e77bf  rawtherapee-5.13.tar.xz
 description = RAW photo developer with non-destructive, per-image processing profiles

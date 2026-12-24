@@ -1,7 +1,16 @@
+Subject: [PATCH] Build FreeDV's PulseAudio engine and device on musl
+
+In FreeDV's own PulseAudio device and engine, wait on the device semaphore
+with `sem_timedwait` against `CLOCK_REALTIME` instead of glibc's
+`sem_clockwait` on `CLOCK_MONOTONIC`, and use the POSIX `strerror_r`, which
+returns an int, whenever the C library is not glibc. Include `<signal.h>`
+explicitly in `PulseAudioDevice.h`, which glibc's headers pull in by way of
+others and musl's do not.
+
 diff -ru a/src/audio/PulseAudioDevice.cpp b/src/audio/PulseAudioDevice.cpp
 --- a/src/audio/PulseAudioDevice.cpp
 +++ b/src/audio/PulseAudioDevice.cpp
-@@ -272,7 +272,7 @@
+@@ -303,7 +303,7 @@
          char tmpBuf[ERROR_BUFFER_SIZE];
          if ((result = rtkit_get_min_nice_level(bus, &minNiceLevel)) < 0)
          {
@@ -10,7 +19,7 @@ diff -ru a/src/audio/PulseAudioDevice.cpp b/src/audio/PulseAudioDevice.cpp
              auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
              if (rv != 0)
              {
-@@ -290,11 +290,11 @@
+@@ -321,11 +321,11 @@
                  memmove(tmpBuf, ptr, strlen(ptr) + 1);
              }
              log_warn("rtkit could not get minimum nice level: %s", tmpBuf);
@@ -24,7 +33,7 @@ diff -ru a/src/audio/PulseAudioDevice.cpp b/src/audio/PulseAudioDevice.cpp
              auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
              if (rv != 0)
              {
-@@ -312,7 +312,7 @@
+@@ -343,7 +343,7 @@
                  memmove(tmpBuf, ptr, strlen(ptr) + 1);
              }
              log_warn("rtkit could not make high priority: %s", tmpBuf);
@@ -33,7 +42,7 @@ diff -ru a/src/audio/PulseAudioDevice.cpp b/src/audio/PulseAudioDevice.cpp
          }
      }
      
-@@ -326,7 +326,7 @@
+@@ -357,7 +357,7 @@
  void PulseAudioDevice::startRealTimeWork()
  {
      sleepFallback_ = false;
@@ -42,7 +51,7 @@ diff -ru a/src/audio/PulseAudioDevice.cpp b/src/audio/PulseAudioDevice.cpp
      {
          sleepFallback_ = true;
      }
-@@ -362,7 +362,7 @@
+@@ -393,7 +393,7 @@
      ts_ = timespec_add(ts_, ts2);
  
      int rv = 0;
@@ -65,35 +74,35 @@ diff -ru a/src/audio/PulseAudioDevice.h b/src/audio/PulseAudioDevice.h
 diff -ru a/src/audio/PulseAudioEngine.cpp b/src/audio/PulseAudioEngine.cpp
 --- a/src/audio/PulseAudioEngine.cpp
 +++ b/src/audio/PulseAudioEngine.cpp
-@@ -97,7 +97,7 @@
-                 char tmpBuf[ERROR_BUFFER_SIZE];
-                 if ((result = rtkit_get_min_nice_level(bus, &minNiceLevel)) < 0)
-                 {
+@@ -93,7 +93,7 @@
+                     char tmpBuf[ERROR_BUFFER_SIZE];
+                     if ((result = rtkit_get_min_nice_level(bus, &minNiceLevel)) < 0)
+                     {
 -#if (_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE
 +#if !defined(__GLIBC__) || ((_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE)
-                     auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
-                     if (rv != 0)
-                     {
-@@ -115,11 +115,11 @@
-                         memmove(tmpBuf, ptr, strlen(ptr) + 1);
-                     }
-                     log_warn("rtkit could not get minimum nice level: %s", tmpBuf);
+                         auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
+                         if (rv != 0)
+                         {
+@@ -111,11 +111,11 @@
+                             memmove(tmpBuf, ptr, strlen(ptr) + 1);
+                         }
+                         log_warn("rtkit could not get minimum nice level: %s", tmpBuf);
 -#endif // (_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE
 +#endif // !defined(__GLIBC__) || ((_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE)
-                 }
-                 else if ((result = rtkit_make_high_priority(bus, 0, minNiceLevel)) < 0)
-                 {
+                     }
+                     else if ((result = rtkit_make_high_priority(bus, 0, minNiceLevel)) < 0)
+                     {
 -#if (_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE
 +#if !defined(__GLIBC__) || ((_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE)
-                     auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
-                     if (rv != 0)
-                     {
-@@ -137,7 +137,7 @@
-                         memmove(tmpBuf, ptr, strlen(ptr) + 1);
-                     }
-                     log_warn("rtkit could not make high priority: %s", tmpBuf);
+                         auto rv = strerror_r(-result, tmpBuf, ERROR_BUFFER_SIZE);
+                         if (rv != 0)
+                         {
+@@ -133,7 +133,7 @@
+                             memmove(tmpBuf, ptr, strlen(ptr) + 1);
+                         }
+                         log_warn("rtkit could not make high priority: %s", tmpBuf);
 -#endif // (_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE
 +#endif // !defined(__GLIBC__) || ((_POSIX_C_SOURCE >= 200112L) && !_GNU_SOURCE)
+                     }
                  }
-             }
      

@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libblockdev
-version     = 3.5.0
+version     = 3.6.0
 release     = 1
 source      = https://github.com/storaged-project/libblockdev/releases/download/$version/$name-$version.tar.gz
-sha256      = bccd30e6b5d11504de60d9889ff6a2a25b07a4ec8f04070f2387e168301b3e3a  libblockdev-3.5.0.tar.gz
+sha256      = 9c21338257746cd00c25fcf5975716d016b6d43bfde20ee21f254cbf7d0d2742  libblockdev-3.6.0.tar.gz
 description = Library for manipulating block devices: partitions, filesystems, LVM, MD RAID, crypto, NVMe
 homepage    = https://github.com/storaged-project/libblockdev
 license     = LGPL-2.1-or-later

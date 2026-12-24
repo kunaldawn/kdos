@@ -9,11 +9,12 @@
 # ---------------------------------
 
 name        = tryton
-version     = 7.0.44
+version     = 7.0.45
 release     = 1
+series      = 7.0
 source      = https://files.pythonhosted.org/packages/source/t/tryton/tryton-$version.tar.gz
-sha256      = ceb3ba429b352565eb87fca0000291221f61d8cd33f600e3844a4bf8606fdf55  tryton-7.0.44.tar.gz
-sha256      = 417d80c079ad434a3b48089a8fc1c84e6dfc0f43ef6d535eb0806173d461a941  tryton-vendor-7.0.44.tar.xz
+sha256      = 9fc8aea219f0f85d63c65a1bbd11f846845793716e3b395d4309c7fbeb1a7820  tryton-7.0.45.tar.gz
+sha256      = 51585162167264b071e651d0e15324ec47b3069ebc5a7b6a79fbad9e96badb7f  tryton-vendor-7.0.45.tar.xz
 description = Desktop client for the Tryton business platform and GNU Health, in GTK 3
 homepage    = https://www.tryton.org/
 license     = GPL-3.0-or-later

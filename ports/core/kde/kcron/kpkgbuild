@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kcron
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 3137518aaa710a46ff0974f1f206084b9dde608f3ebc9f3f48c06ad478d30deb  kcron-26.08.2.tar.xz
+sha256      = 02cae8d999a5c8ca19b862096ad44bbe4dd524a9586762ebd01192f1d1568072  kcron-26.12.0.tar.xz
 description = Task Scheduler — a System Settings page for user and system crontabs
 homepage    = https://apps.kde.org/kcron/
 license     = GPL-2.0-or-later

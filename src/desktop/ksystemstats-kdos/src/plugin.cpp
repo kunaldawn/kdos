@@ -135,7 +135,7 @@ BoxObject::BoxObject(const QString &boxName, KSysGuard::SensorContainer *parent)
     m_memory = makeProperty(this, QStringLiteral("memory"), i18nc("@title", "Memory"), KSysGuard::UnitByte, QMetaType::LongLong);
     m_memory->setDescription(i18nc("@info", "Memory charged to the box's cgroup, page cache included, or its processes' proportional share when it has no cgroup"));
     m_memoryLimit = makeProperty(this, QStringLiteral("memoryLimit"), i18nc("@title", "Memory Limit"), KSysGuard::UnitByte, QMetaType::LongLong);
-    m_memoryLimit->setDescription(i18nc("@info", "The box's memory limit from its profile; 0 when it has none"));
+    m_memoryLimit->setDescription(i18nc("@info", "The box's memory limit from its profile; 0 when it has none or is stopped"));
     m_memory->setMax(m_memoryLimit);
 
     m_ioRead = makeProperty(this, QStringLiteral("ioRead"), i18nc("@title", "Disk Read Rate"), KSysGuard::UnitByteRate, QMetaType::Double);
@@ -345,15 +345,7 @@ void KdosPlugin::update()
 
 void KdosPlugin::updateBoxes(qint64 nowMs)
 {
-    const QList<BoxScope> scopes = kdosFindBoxScopes(m_cgroupRoot, ::getuid());
-    QHash<QString, CgroupCounters> byBox;
-    for (const BoxScope &s : scopes) {
-        const CgroupCounters c = kdosReadCgroup(s.path);
-        if (!c.present) {
-            continue;
-        }
-        byBox.insert(s.box, byBox.contains(s.box) ? kdosAddCounters(byBox.value(s.box), c) : c);
-    }
+    QHash<QString, CgroupCounters> byBox = kdosReadBoxScopes(kdosFindBoxScopes(m_cgroupRoot, ::getuid()));
     /* A box with no scope — every box where elogind keeps the session's
      * cgroup.procs root's — is found by its processes instead. */
     const QHash<QString, CgroupCounters> byProcess = kdosBoxesByProcess(m_procRoot, QStringLiteral("self"), ::getuid(), byBox.keys());
@@ -386,12 +378,19 @@ void KdosPlugin::updateBoxes(qint64 nowMs)
         }
     }
 
+    /* A stopped box whose scope is kept is listed with its figures, but is
+     * not one of the running boxes the count names. */
     const int cpus = int(qMax(1L, ::sysconf(_SC_NPROCESSORS_ONLN)));
+    int running = 0;
     for (BoxObject *b : std::as_const(m_boxes)) {
-        b->sample(byBox.value(b->box), nowMs, cpus);
+        const CgroupCounters now = byBox.value(b->box);
+        b->sample(now, nowMs, cpus);
         b->setEnergy(m_boxEnergy.value(b->box));
+        if (now.populated) {
+            ++running;
+        }
     }
-    m_boxCount->setValue(int(m_boxes.size()));
+    m_boxCount->setValue(running);
 }
 
 void KdosPlugin::updateSlots()
@@ -409,10 +408,10 @@ void KdosPlugin::updateSlots()
     if (f.open(QIODevice::ReadOnly)) {
         s = kdosParseSlotState(f.read(64 * 1024));
     }
-    if (!s.configured) {
-        /* No boot state: the live medium, or an install with one root. Each
-         * is said as what it is, and the version running is os-release's,
-         * since there is no slot to carry one. */
+    if (!s.configured || s.single) {
+        /* No boot state, or one that names no second root: the live medium,
+         * or an install with one root. Each is said as what it is, as About
+         * says it, and the version running is os-release's. */
         for (auto *p : {m_slotRunning, m_slotRunningVersion, m_slotRunningState, m_slotOther, m_slotOtherVersion, m_slotOtherState, m_slotNext}) {
             p->setValue(QString());
         }

@@ -23,7 +23,7 @@
  *                          application writes is destroyed with the container
  *   devices, processes, ipc = private, and a /tmp of its own: no camera, no
  *                          view of the session's processes or of what the
- *                          host keeps in /tmp
+ *                          host keeps in /tmp and /dev/shm
  *   the file, read-only    bound into the box at its own path and nothing
  *                          beside it, so a document cannot reach its folder
  *
@@ -229,7 +229,8 @@ static void boxsock_release(const char *box)
  * its layer directory, `<data>/kdos/boxes/<box>`, where kdos-packd made the
  * upper and work directories it composed the box with. The kernel's own
  * work/work inside is root's and empty, so it is removed by name before the
- * rest of the tree.
+ * rest of the tree, which goes through box_tree_remove: what the box's root
+ * wrote in its upper belongs to a subordinate uid.
  */
 static void throwaway_clear(const char *box)
 {
@@ -245,7 +246,7 @@ static void throwaway_clear(const char *box)
 		kb_rmtree(pdir);
 	snprintf(ww, sizeof(ww), "%s/work/work", layer);
 	rmdir(ww);
-	kb_rmtree(layer);
+	box_tree_remove(layer);
 	free(layer);
 }
 

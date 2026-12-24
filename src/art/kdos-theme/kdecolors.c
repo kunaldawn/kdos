@@ -583,6 +583,25 @@ static void greeter_picture(const char *src, const char *dst, uint32_t text,
 }
 
 /*
+ * Any picture dimmed for one accent's greeter the way its own background.png
+ * is: the winter set's picture (kdos-addons) is drawn elsewhere and held to
+ * the same floor here, against the same text, so the login screen reads the
+ * same over either.
+ */
+int kth_greeter_picture(const char *src, const char *dst, const char *accent)
+{
+	const KcolScheme *sc = kcol_find(accent);
+	KthPalette pal;
+
+	if (!sc)
+		kb_die("unknown accent '%s'", accent);
+	sc = kth_dark_partner(sc);
+	kth_palette(sc, &pal);
+	greeter_picture(src, dst, pal.set[KTH_COMPLEMENTARY][KTH_FG], sc->deep);
+	return 0;
+}
+
+/*
  * The three files sddm-kcm's "Apply Plasma Settings" copies into the sddm
  * user's ~/.config, one set per accent, so the accent step of kdos-powerd and
  * sddm-kcm write the same files and neither has to generate anything as root.

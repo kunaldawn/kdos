@@ -17,7 +17,18 @@
  * A SHORT RUN IS WAITED FOR. `kdos-bootctl status`, `try` and `mark-good`
  * each read or write one small file on the ESP and exit; run_sync waits for
  * one with the bus unattended for those milliseconds rather than splitting
- * every caller into two halves.
+ * every caller into two halves. The one longer run is a root's first
+ * confirmed boot, whose `mark-good` also mounts each other ESP read-only to
+ * look for another system's loader.
+ *
+ * THE WAIT HAS A LIMIT, su.sync_limit seconds (--sync-limit, 20 by default:
+ * under the 25 seconds a D-Bus caller waits for a reply by default). A run
+ * still going then is killed with its whole process group, reported, and
+ * counts as failed with RUN_TIMEOUT; an unbounded wait would leave both names
+ * unanswered for as long as an ESP read or mount stays stuck. A child stuck
+ * in the kernel outlives SIGKILL; it is not waited for here but reaped by
+ * child_reap whenever it ends, and until then another run of the same
+ * subcommand is refused at once rather than stalling on the same device.
  *
  * Every child execs an argument vector, never a shell, starts with the
  * signals a process starts with, and has /dev/null for its input. Its output
@@ -29,9 +40,11 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "sysupdated.h"
@@ -165,12 +178,47 @@ void child_on_readable(int fd)
 	}
 }
 
+/* Short runs killed at the limit and not reaped yet, by subcommand. */
+#define LOST_MAX 8
+static struct {
+	pid_t pid;
+	char what[32];
+} lost[LOST_MAX];
+
+static int lost_find(const char *what)
+{
+	for (int i = 0; i < LOST_MAX; i++)
+		if (lost[i].pid > 0 && !strcmp(lost[i].what, what))
+			return i;
+	return -1;
+}
+
+static void lost_add(pid_t pid, const char *what)
+{
+	for (int i = 0; i < LOST_MAX; i++)
+		if (lost[i].pid <= 0) {
+			lost[i].pid = pid;
+			kb_strlcpy(lost[i].what, what, sizeof(lost[i].what));
+			return;
+		}
+}
+
+static void lost_reaped(pid_t pid)
+{
+	for (int i = 0; i < LOST_MAX; i++)
+		if (lost[i].pid == pid) {
+			lost[i].pid = 0;
+			su_log("%s, killed at the limit, has ended", lost[i].what);
+		}
+}
+
 void child_reap(void)
 {
 	int st;
 	pid_t pid;
 
 	while ((pid = waitpid(-1, &st, WNOHANG)) > 0) {
+		lost_reaped(pid);
 		Child *c = su.children;
 		while (c && c->pid != pid)
 			c = c->next;
@@ -192,17 +240,40 @@ void child_cancel(void)
 			kill(c->pid, SIGTERM);
 }
 
+/* The killed run's own words, in place of whatever it wrote to stderr. */
+static void say_timeout(KbBuf *err, const char *what, int since)
+{
+	if (!err)
+		return;
+	err->n = 0;
+	kb_buf_printf(err, "%s did not finish within %d seconds%s", what,
+		      su.sync_limit, since ? " and has not ended since" : "");
+}
+
 /*
- * A short run, waited for: stdout into `out`, stderr into `err` (or this
- * daemon's stderr when `err` is NULL). The exit status, 127 when it could not
- * run, -1 when it could not be started.
+ * A short run, waited for at most su.sync_limit seconds: stdout into `out`,
+ * stderr into `err` (or this daemon's stderr when `err` is NULL). The exit
+ * status, 127 when it could not run, -1 when it could not be started,
+ * RUN_TIMEOUT when it was killed at the limit or an earlier run of the same
+ * subcommand is still stuck; `err` then says which.
  */
 int run_sync(const char *const *argv, KbBuf *out, KbBuf *err)
 {
 	int po[2], pe[2] = { -1, -1 };
 	KbBuf sink = {0};
 	int rc;
+	char what[32];
 
+	snprintf(what, sizeof(what), "%s%s%s", argv[0], argv[1] ? " " : "",
+		 argv[1] ? argv[1] : "");
+	if (lost_find(what) >= 0) {
+		su_log("%s not run: the one killed at the limit has not ended",
+		       what);
+		say_timeout(err, what, 1);
+		if (out)
+			kb_buf_str(out, "");
+		return RUN_TIMEOUT;
+	}
 	if (!out)
 		out = &sink;
 	if (pipe2(po, O_CLOEXEC) != 0)
@@ -223,6 +294,7 @@ int run_sync(const char *const *argv, KbBuf *out, KbBuf *err)
 		return -1;
 	}
 	if (pid == 0) {
+		setpgid(0, 0);
 		child_setup();
 		dup2(po[1], STDOUT_FILENO);
 		if (err)
@@ -230,6 +302,7 @@ int run_sync(const char *const *argv, KbBuf *out, KbBuf *err)
 		execvp(argv[0], (char *const *)argv);
 		_exit(127);
 	}
+	setpgid(pid, pid);
 	close(po[1]);
 	if (err)
 		close(pe[1]);
@@ -239,12 +312,26 @@ int run_sync(const char *const *argv, KbBuf *out, KbBuf *err)
 	};
 	int open_fds = err ? 2 : 1;
 	char buf[8192];
+	struct timespec t0, t;
+	clock_gettime(CLOCK_MONOTONIC, &t0);
+	long long limit_ms = (long long)su.sync_limit * 1000;
+	int timed_out = 0;
 	while (open_fds > 0) {
-		if (poll(pfd, 2, -1) < 0) {
+		clock_gettime(CLOCK_MONOTONIC, &t);
+		long long left = limit_ms - ((t.tv_sec - t0.tv_sec) * 1000LL +
+					     (t.tv_nsec - t0.tv_nsec) / 1000000);
+		if (left <= 0) {
+			timed_out = 1;
+			break;
+		}
+		int pr = poll(pfd, 2, left > 60000 ? 60000 : (int)left);
+		if (pr < 0) {
 			if (errno == EINTR)
 				continue;
 			break;
 		}
+		if (pr == 0)
+			continue;
 		for (int i = 0; i < 2; i++) {
 			if (pfd[i].fd < 0 || !(pfd[i].revents &
 					       (POLLIN | POLLHUP | POLLERR)))
@@ -266,6 +353,27 @@ int run_sync(const char *const *argv, KbBuf *out, KbBuf *err)
 			close(pfd[i].fd);
 	int st;
 	rc = -1;
+	if (timed_out) {
+		kill(-pid, SIGKILL);
+		kill(pid, SIGKILL);
+		/* A child that dies at once is reaped here; one stuck in the
+		 * kernel is left to child_reap. */
+		for (int i = 0; i < 10; i++) {
+			if (waitpid(pid, &st, WNOHANG) == pid) {
+				pid = 0;
+				break;
+			}
+			struct timespec ms10 = { 0, 10000000 };
+			nanosleep(&ms10, NULL);
+		}
+		if (pid)
+			lost_add(pid, what);
+		su_log("%s did not finish within %d seconds: killed%s", what,
+		       su.sync_limit, pid ? ", and it has not ended yet" : "");
+		say_timeout(err, what, 0);
+		rc = RUN_TIMEOUT;
+		goto out;
+	}
 	while (waitpid(pid, &st, 0) < 0)
 		if (errno != EINTR)
 			goto out;

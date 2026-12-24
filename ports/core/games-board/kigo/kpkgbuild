@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kigo
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = ead40096100a10c564b4800d841bea0eb7914d904cde89677e272612662784c5  kigo-26.08.2.tar.xz
+sha256      = a1d0948f38b9c2ffb717f1c5ff1ce682f5258dc22524a4f99cd62a59f8a00d26  kigo-26.12.0.tar.xz
 description = Go board game, played against GNU Go or any engine that speaks GTP
 homepage    = https://apps.kde.org/kigo/
 license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

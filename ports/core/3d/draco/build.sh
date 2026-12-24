@@ -9,7 +9,6 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-patch -p1 -i "$PORT_SRC/0001-Fix-removal-of-build-dir-prefix-from-include-path.patch"
 patch -p1 -i "$PORT_SRC/0002-Install-proper-CMake-targets.patch"
 patch -p1 -i "$PORT_SRC/0004-Set-DRACO_LIBRARIES-for-backwards-compatibility.patch"
 cmake -S . -B build -G Ninja \
@@ -25,7 +24,6 @@ cmake -S . -B build -G Ninja \
 	-D DRACO_JS_GLUE=OFF \
 	-D DRACO_WASM=OFF \
 	-D DRACO_UNITY_PLUGIN=OFF \
-	-D DRACO_MAYA_PLUGIN=OFF \
-	-D DRACO_ANIMATION_ENCODING=OFF
+	-D DRACO_MAYA_PLUGIN=OFF
 cmake --build build
 DESTDIR=$PKG cmake --install build

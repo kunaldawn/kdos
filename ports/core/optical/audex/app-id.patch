@@ -4,6 +4,8 @@ Audex sets its desktop file name, and so its Wayland app_id, to
 org.kde.audex; upstream's class names no window Audex opens. No shared MIME
 database file defines application/x-audex, so that claim matches no file.
 
+To offer upstream: multimedia/audex.
+
 --- a/org.kde.audex.desktop
 +++ b/org.kde.audex.desktop
 @@ -78,10 +78,9 @@

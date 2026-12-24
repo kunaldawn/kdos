@@ -4,6 +4,8 @@ KAboutData derives the Wayland app_id from the component name, plasma-camera,
 while the entry is org.kde.plasma.camera.desktop, so the task manager can only
 match the window to its entry through StartupWMClass.
 
+To offer upstream: plasma/plasma-camera.
+
 --- a/org.kde.plasma.camera.desktop
 +++ b/org.kde.plasma.camera.desktop
 @@ -102,3 +102,4 @@

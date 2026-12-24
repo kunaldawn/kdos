@@ -2,7 +2,8 @@
 snapshot = auto
 meta app.early   Early|Office|1|dropped: above its own row
 cmd app.tool toolx
-deb app.maxima   https://api.github.com/repos/example/maxima/releases/latest amd64.deb
+deb app.maxima   github example/maxima maxima_{version}_amd64.deb
+repo app.tool    https://apt.example/debian stable main https://apt.example/key.asc 0123456789ABCDEF0123456789ABCDEF01234567
 about app.early  GPL-2.0-or-later|Early Ltd|https://early.example/|kept: an about row may stand above its row
 image   alpine    alpine:3.24.1
 base    alpine    -

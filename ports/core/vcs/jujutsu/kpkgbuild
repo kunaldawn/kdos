@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = jujutsu
-version     = 0.45.1
+version     = 0.47.1
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/jj-vcs/jj/archive/refs/tags/v$version.tar.gz
-sha256      = 72bf95905a92c592dd0e7316e2cbbad9a8f2ca04ca770cc4f4f7960495a44e15  jujutsu-0.45.1.tar.gz
-sha256      = da212f3b5c5a8f0d7e73e07bfae0b1bb50441cb6fafc511e405946f4ed675923  jujutsu-vendor-0.45.1.tar.xz
+sha256      = 838fb5ddbf474ccee6639ce68835cedf88c8285b5c812599c56688286fb0b7a6  jujutsu-0.47.1.tar.gz
+sha256      = d888e6662a0a0f4143da0ad19ea3b2f258123167a15cd182cb1939950ffdcd4d  jujutsu-vendor-0.47.1.tar.xz
 description = Git-compatible version control system with an operation log
 homepage    = https://jj-vcs.github.io/jj/
 license     = Apache-2.0

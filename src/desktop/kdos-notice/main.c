@@ -19,7 +19,8 @@
  * WHEN IT LOOKS. Nothing here polls a command:
  *
  *   /var/lib/kpkg/db changes       a package was installed or removed: ask
- *   /var/lib/kdos/update.json      `kdos restarts`, `kdos cve` and `kdos
+ *   /var/lib/kdos/update.json      `kdos restarts`, `kdos cve` (not on the
+ *                                  live medium, facts.c) and `kdos
  *                                  firmware sync --dry-run`, and read the
  *                                  installer's records, once the database
  *                                  has been quiet for ten seconds, so an
@@ -27,8 +28,15 @@
  *                                  question and not three hundred; `kdos
  *                                  update install --pending` rewrites
  *                                  groups-pending right after each group's
- *                                  packages, inside that quiet time
+ *                                  or port's packages, inside that quiet
+ *                                  time
  *   /run/kdos/bootstate.json       the slots changed: ask `kdos-bootctl`
+ *   /var/lib/kdos/apps-pending     a second after the installer's records
+ *   /var/lib/kdos/groups-pending   change: read them again, which withdraws
+ *                                  the pending notice once they name
+ *                                  nothing (`kdos app install --pending`
+ *                                  empties apps-pending and touches no
+ *                                  other watched path)
  *   every ten seconds              kdos-oomd's kill count, one line over its
  *                                  socket, which is what a kill is visible by
  *   twenty seconds after login     everything, once the session has settled
@@ -38,16 +46,15 @@
  *                                  that were waiting for a person
  *   every six hours                everything, for a secdb or a trial that
  *                                  changed under a watch that missed it, for
- *                                  the installer's apps-pending file, which
- *                                  Discover empties, for a record emptied
- *                                  by hand, and for a firmware load the
- *                                  kernel logged since
+ *                                  a firmware load the kernel
+ *                                  logged since, and for `kdos season
+ *                                  status` past Twelfth Night
  *
  * WHAT IT RUNS. The facts' commands, and the action a person clicked —
  * Konsole on `kdos cve` or `kdos restarts`, Konsole on `sudo kdos firmware
  * sync` (`su -c 'kdos firmware sync'` for an account outside `wheel`), System
- * Settings at System Versions, Discover at "Selected during install" — each
- * an argument vector; logging out is a D-Bus call to
+ * Settings at System Versions, Discover at "Selected during install",
+ * `kdos season off` for Put Away — each an argument vector; logging out is a D-Bus call to
  * Plasma's logout prompt. No shell, and no input from a notification ever
  * becomes an argument: an action is one of the fixed ids decide.c offered.
  *
@@ -157,8 +164,10 @@ static void post(const KnPost *p)
 		r = sd_bus_message_open_container(call, 'a', "s");
 	for (int i = 0; r >= 0 && p->actions[i]; i++)
 		r = sd_bus_message_append(call, "s", p->actions[i]);
-	/* A click on the notification itself is the first action. */
-	if (r >= 0 && p->actions[0])
+	/* A click on the notification itself is "default", which runs the
+	 * details action, on the kinds kn_click_acts() accepts; the others
+	 * offer no default, and the server runs nothing for a click on them. */
+	if (r >= 0 && p->actions[0] && kn_click_acts(p->kind))
 		r = sd_bus_message_append(call, "ss", "default", p->actions[1]);
 	if (r >= 0)
 		r = sd_bus_message_close_container(call);
@@ -269,9 +278,26 @@ static void look_firmware(void)
 		post(&p);
 }
 
+/* The local date decides; nothing else here reads the clock's calendar. */
+static void look_season(void)
+{
+	KnSeason se;
+	KnPost p;
+	time_t now = time(NULL);
+	struct tm tm;
+
+	if (!localtime_r(&now, &tm))
+		return;
+	kn_read_season(&se);
+	if (kn_decide_season(&se, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+			     &g_state, &p))
+		post(&p);
+}
+
 static void look_all(void)
 {
 	look_packages();
+	look_season();
 	look_firmware();
 	look_boot();
 	look_oom();
@@ -384,7 +410,8 @@ static int on_server_owner(sd_bus_message *m, void *ud, sd_bus_error *err)
 		return 0;
 	for (int k = 0; k < KN_COUNT; k++) {
 		if (g_state.id[k] && (k == KN_RESTARTS || k == KN_CVE ||
-				      k == KN_PENDING || k == KN_FIRMWARE))
+				      k == KN_PENDING || k == KN_FIRMWARE ||
+				      k == KN_SEASON))
 			g_state.key[k][0] = '\0';
 		g_state.id[k] = 0;
 		g_token[k][0] = '\0';
@@ -411,18 +438,31 @@ static const sd_bus_vtable vtable[] = {
 
 /* ── watches ───────────────────────────────────────────────────────────── */
 
+/* What a change to a watched path asks for. */
+enum { W_PKGS, W_BOOT, W_PENDING };
+
 typedef struct {
 	const char *var, *def;	/* the path, overridable for tests */
 	int dir_itself;		/* watch the path, not its parent  */
-	int boot;		/* a change asks kdos-bootctl      */
+	int asks;		/* W_*                             */
 	char path[512], dir[512], name[128];
 	int wd;
 } Watch;
 
+/* apps-pending and groups-pending share update.json's directory, so the
+ * three rows get one inotify watch descriptor and each event is told apart
+ * by its name. The installer's records have rows of their own because
+ * `kdos app install --pending` empties apps-pending and touches neither the
+ * package database nor update.json: without them the notice would stay up
+ * until the six-hour look. IN_MODIFY is in the mask because it empties the
+ * file with truncate(2), which opens nothing and so raises no
+ * IN_CLOSE_WRITE. */
 static Watch watches[] = {
-	{ "KDOS_NOTICE_PKGDB", "/var/lib/kpkg/db", 1, 0, "", "", "", -1 },
-	{ "KDOS_NOTICE_UPDATE_JSON", "/var/lib/kdos/update.json", 0, 0, "", "", "", -1 },
-	{ "KDOS_NOTICE_BOOTSTATE", "/run/kdos/bootstate.json", 0, 1, "", "", "", -1 },
+	{ "KDOS_NOTICE_PKGDB", "/var/lib/kpkg/db", 1, W_PKGS, "", "", "", -1 },
+	{ "KDOS_NOTICE_UPDATE_JSON", "/var/lib/kdos/update.json", 0, W_PKGS, "", "", "", -1 },
+	{ "KDOS_NOTICE_BOOTSTATE", "/run/kdos/bootstate.json", 0, W_BOOT, "", "", "", -1 },
+	{ "KDOS_APPS_PENDING", "/var/lib/kdos/apps-pending", 0, W_PENDING, "", "", "", -1 },
+	{ "KDOS_GROUPS_PENDING", "/var/lib/kdos/groups-pending", 0, W_PENDING, "", "", "", -1 },
 };
 
 #define NWATCH ((int)(sizeof(watches) / sizeof(watches[0])))
@@ -442,8 +482,8 @@ static void watch_add(int ifd)
 			*slash = '\0';
 		}
 		w->wd = inotify_add_watch(ifd, w->dir,
-					  IN_CLOSE_WRITE | IN_MOVED_TO |
-					  IN_CREATE | IN_DELETE);
+					  IN_CLOSE_WRITE | IN_MODIFY |
+					  IN_MOVED_TO | IN_CREATE | IN_DELETE);
 	}
 }
 
@@ -454,7 +494,7 @@ static int serve(int once)
 	long long settle = env_ms("KDOS_NOTICE_SETTLE_MS", 20000);
 	long long quiet = env_ms("KDOS_NOTICE_QUIET_MS", 10000);
 	long long oom_every = env_ms("KDOS_NOTICE_OOM_MS", OOM_MS);
-	long long t_pkgs = -1, t_boot = -1, t_full, t_oom, t_rewatch;
+	long long t_pkgs = -1, t_boot = -1, t_pend = -1, t_full, t_oom, t_rewatch;
 	int r, ifd;
 
 	signal(SIGPIPE, SIG_IGN);
@@ -531,7 +571,7 @@ static int serve(int once)
 		if (now >= t_full) {
 			look_all();
 			t_full = now + FULL_MS;
-			t_pkgs = t_boot = -1;
+			t_pkgs = t_boot = t_pend = -1;
 			t_oom = now + oom_every;
 		}
 		if (t_boot >= 0 && now >= t_boot) {
@@ -543,6 +583,10 @@ static int serve(int once)
 			look_firmware();
 			look_pending();
 			t_pkgs = -1;
+		}
+		if (t_pend >= 0 && now >= t_pend) {
+			look_pending();
+			t_pend = -1;
 		}
 		if (now >= t_oom) {
 			look_oom();
@@ -558,6 +602,8 @@ static int serve(int once)
 			next = t_boot;
 		if (t_pkgs >= 0 && t_pkgs < next)
 			next = t_pkgs;
+		if (t_pend >= 0 && t_pend < next)
+			next = t_pend;
 		if (t_oom < next)
 			next = t_oom;
 		if (ifd >= 0 && t_rewatch < next)
@@ -605,8 +651,10 @@ static int serve(int once)
 						/* The quiet time restarts with
 						 * each change: one look after
 						 * the last of them. */
-						if (w->boot)
+						if (w->asks == W_BOOT)
 							t_boot = now_ms() + 1000;
+						else if (w->asks == W_PENDING)
+							t_pend = now_ms() + 1000;
 						else
 							t_pkgs = now_ms() + quiet;
 					}

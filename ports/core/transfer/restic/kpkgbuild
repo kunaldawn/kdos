@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = restic
-version     = 0.19.1
+version     = 0.20.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/restic/restic/archive/refs/tags/v$version.tar.gz
-sha256      = bb9b1a19040744d26d8a79be029d4e6b189c45ccc9d8831d7fe367d3c33df725  restic-0.19.1.tar.gz
-sha256      = 9ee5edf4e17edea993c81cfe9de96e4bddb3d14709f19af7b49d486ec2c41a1c  restic-vendor-0.19.1.tar.xz
+sha256      = 7def5bbe05e62640f7b030b865b6f304701fd876f7836f5a6a603b56e1f4e30a  restic-0.20.0.tar.gz
+sha256      = 4a93c7fffb94f725a0a880cabaac7371d4172b099e4562d685ad44b51464fd3f  restic-vendor-0.20.0.tar.xz
 description = Deduplicating backup program, a single static binary
 homepage    = https://restic.net/
 license     = BSD-2-Clause

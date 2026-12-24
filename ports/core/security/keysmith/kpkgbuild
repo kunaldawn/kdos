@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = keysmith
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = c04c5362e3d50947a4175422f0cf9856d3218711f43da5b8bf1864dafecae256  keysmith-26.08.2.tar.xz
+sha256      = e6720abb39bf54abf54b0f5e4530c8fc24c79d04c353913ab589be673a39b5f3  keysmith-26.12.0.tar.xz
 description = One-time password generator — TOTP and HOTP codes for two-factor sign-in, kept encrypted
 homepage    = https://apps.kde.org/keysmith/
 license     = GPL-3.0-or-later

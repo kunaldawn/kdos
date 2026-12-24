@@ -5,10 +5,10 @@
 # component's version as the vendored sources state it. A port bump that moves
 # the crate changes its row in the same change.
 # <port> <crate> <component> <version>
-iamb aws-lc-sys aws-lc 5.7.0
+iamb aws-lc-sys aws-lc 5.11.0
 termusic aws-lc-sys aws-lc 1.69.0
-chess-tui aws-lc-sys aws-lc 1.72.0
+chess-tui aws-lc-sys aws-lc 5.12.0
 mqttui aws-lc-sys aws-lc 5.5.0
 surfer aws-lc-sys aws-lc 1.71.0
-sniffnet aws-lc-sys aws-lc 5.2.0
+sniffnet aws-lc-sys aws-lc 5.12.0
 kdeplasma-addons hidapi hidapi 0.15.0

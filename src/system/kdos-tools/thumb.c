@@ -29,8 +29,8 @@
  * handed out. The chunk is read directly — a PNG's chunks are a length, a
  * type and the bytes — so no image library is needed to answer.
  *
- * Exit 0 when every file had a current thumbnail, 1 when any had none, 2
- * usage.
+ * Exit 0 when every file had a current thumbnail, 1 when any had none or was
+ * not there (`--path` included), 2 usage.
  * ---------------------------------
  */
 
@@ -138,8 +138,15 @@ int kdt_thumb(int argc, char **argv)
 		char abs[PATH_MAX];
 		char *p;
 
-		if (argc != 2 || !realpath(argv[1], abs))
+		if (argc != 2)
 			return usage();
+		/* The name is the resolved path's, so a file that is not
+		 * there has none: its error, as a lookup gives it. */
+		if (!realpath(argv[1], abs)) {
+			fprintf(stderr, "kdos thumb: %s: no such file\n",
+				argv[1]);
+			return 1;
+		}
 		p = thumb_path(abs, SIZES[0]);
 		printf("%s\n", p);
 		free(p);

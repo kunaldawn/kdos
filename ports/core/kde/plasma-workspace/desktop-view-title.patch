@@ -7,6 +7,8 @@ time focus returns to the desktop. The title is the shell package's name,
 the one the constructor already sets before a screen is followed; the
 screen a view follows stays readable from screenToFollow().
 
+To offer upstream: plasma/plasma-workspace.
+
 --- a/shell/desktopview.cpp	2026-11-23 11:00:01.433082671 +0530
 +++ b/shell/desktopview.cpp	2026-11-23 11:00:01.443175939 +0530
 @@ -118,9 +118,7 @@

@@ -10,11 +10,11 @@
 
 
 name        = libunibreak
-version     = 8.0
+version     = 8.0.1
 release     = 1
 _tag        = libunibreak_${version//./_}
 source      = https://github.com/adah1972/libunibreak/releases/download/$_tag/$name-$version.tar.gz
-sha256      = 9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4  libunibreak-8.0.tar.gz
+sha256      = ac0dcc96c395bc86ff7f86f6b91d8b45bc8c39db775f3f1e73f947a11520737b  libunibreak-8.0.1.tar.gz
 description = Unicode line, word and grapheme breaking — where libass may wrap a subtitle
 homepage    = https://github.com/adah1972/libunibreak
 license     = Zlib

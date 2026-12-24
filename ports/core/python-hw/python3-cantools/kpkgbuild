@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = python3-cantools
-version     = 44.1.0
+version     = 45.2.0
 release     = 1
 source      = https://files.pythonhosted.org/packages/source/c/cantools/cantools-$version.tar.gz
-sha256      = ddb1538b8ec9353d791da089ba30e1e46ec95f54a55276bbdd3da096876a0a82  python3-cantools-44.1.0.tar.gz
-sha256      = 4d5d10724e0cd717e88b1615625e45e8e2596775c44db0710046fb186c55e016  python3-cantools-vendor-44.1.0.tar.xz
+sha256      = 55d380f608c4cce0b45522b05ee2a32205ffff6cbc4c4cc9a3de85ac20ed55e9  python3-cantools-45.2.0.tar.gz
+sha256      = ecfb849321d49c0bea0fa9d9592544fd1b7cf7ab6f1a31972004dcb81eebc72f  python3-cantools-vendor-45.2.0.tar.xz
 description = Decode a live candump into named signals, and generate the MCU-side C
 homepage    = https://github.com/cantools/cantools
 license     = MIT AND LGPL-3.0-only AND BSD-2-Clause

@@ -23,7 +23,12 @@
 
 char *kb_read_all(const char *path, size_t *len)
 {
-	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	/* O_NONBLOCK, or a FIFO at `path` blocks the open itself until a
+	 * writer comes, before the regular-file check below can refuse it: a
+	 * daemon reading a directory where another program keeps FIFOs (elogind's
+	 * <id>.ref beside each session file) hangs there for good. The flag
+	 * changes nothing for the regular files this reads. */
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0)
 		return NULL;
 
@@ -88,6 +93,59 @@ int kb_write_all(const char *path, const void *data, size_t len)
 		off += (size_t)w;
 	}
 	return close(fd) < 0 ? -1 : 0;
+}
+
+/*
+ * The temporary name is `.<name>.XXXXXX` in the same directory: the rename
+ * must not cross a filesystem, and a dot-name is skipped by every walk of the
+ * package database and by a shell glob over a binhost, so a file a crash
+ * leaves behind is never read as a package or listed as a release asset.
+ *
+ * The file is fsync'ed before the rename: a rename to a name that did not
+ * exist can reach the disk before the bytes it names, and after a power cut
+ * the name would be an empty file. The directory is not fsync'ed, so the
+ * rename itself may still be lost; the caller's settle makes it durable.
+ */
+int kb_replace_all(const char *path, const void *data, size_t len)
+{
+	char tmp[4096];
+	const char *slash = strrchr(path, '/');
+	const char *base = slash ? slash + 1 : path;
+	int dlen = slash ? (int)(slash - path + 1) : 0;
+	if (!*base || snprintf(tmp, sizeof(tmp), "%.*s.%s.XXXXXX", dlen, path,
+			       base) >= (int)sizeof(tmp))
+		return -1;
+	int fd = mkstemp(tmp);
+	if (fd < 0)
+		return -1;
+	const char *p = data;
+	size_t off = 0;
+	if (fchmod(fd, 0644) != 0)
+		goto fail;
+	while (off < len) {
+		ssize_t w = write(fd, p + off, len - off);
+		if (w <= 0) {
+			if (w < 0 && errno == EINTR)
+				continue;
+			goto fail;
+		}
+		off += (size_t)w;
+	}
+	if (fsync(fd) != 0)
+		goto fail;
+	if (close(fd) != 0) {
+		fd = -1;
+		goto fail;
+	}
+	fd = -1;
+	if (rename(tmp, path) != 0)
+		goto fail;
+	return 0;
+fail:
+	if (fd >= 0)
+		close(fd);
+	unlink(tmp);
+	return -1;
 }
 
 int kb_is_dir(const char *p)

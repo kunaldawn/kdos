@@ -23,7 +23,11 @@
  *
  * A CALL HAS A DEADLINE. sd-bus's own default is 25 seconds; a verb that
  * waited that long on a hung KWin would be a command that seemed to hang, so
- * every call gives up after KDT_BUS_TIMEOUT_US.
+ * every call gives up after KDT_BUS_TIMEOUT_US. A call that may wait on a
+ * person — a polkit question the agent's dialog puts to them — is the
+ * exception: kdt_bus_interactive() moves the bus to KDT_BUS_INTERACTIVE_US,
+ * or a person slower at the password than the short deadline would see the
+ * command fail with the dialog still asking.
  * ---------------------------------
  */
 
@@ -40,6 +44,11 @@
  * evaluateScript, which lays out a panel; short enough that a hung peer reads
  * as an error rather than a hang. */
 #define KDT_BUS_TIMEOUT_US 15000000ULL
+
+/* Past kdos-settingsd's KS_AUTH_WAIT_LONG (300 s), the longest it keeps an
+ * interactive polkit question open: the daemon's own refusal then arrives
+ * before this side gives up, and says what happened instead of a timeout. */
+#define KDT_BUS_INTERACTIVE_US 310000000ULL
 
 typedef struct {
 	const char *name;
@@ -156,6 +165,12 @@ KdtBus *kdt_bus_open(int system)
 	}
 	b->set_timeout(b->bus, KDT_BUS_TIMEOUT_US);
 	return b;
+}
+
+void kdt_bus_interactive(KdtBus *b)
+{
+	if (b)
+		b->set_timeout(b->bus, KDT_BUS_INTERACTIVE_US);
 }
 
 void kdt_bus_close(KdtBus *b)

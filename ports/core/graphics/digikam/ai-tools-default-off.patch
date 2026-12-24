@@ -1,12 +1,15 @@
-The AI auto-tools, aesthetics and auto-tagging features default to on, and
-with them on, every start asks to download about a gigabyte of models from
-files.kde.org. They default to off here. The face models ship with the
-package; the other three can be turned on in the settings, which then asks
-for their models.
+Subject: [PATCH] Default the AI auto-tools, aesthetics and auto-tagging to off
+
+Make the AI auto-tools, aesthetic detection and auto-tagging default to off in
+`systemsettings.cpp`. Left on, every start offers to download their models
+from files.kde.org; they can still be switched on in the settings, which then
+asks for the models.
+
+KDOS-only: a first start offers no model download from files.kde.org, a default KDOS chooses.
 
 --- a/core/utilities/setup/misc/systemsettings.cpp
 +++ b/core/utilities/setup/misc/systemsettings.cpp
-@@ -80,9 +80,9 @@
+@@ -64,9 +64,9 @@
          enableFaceEngine = settings.value(QLatin1String("enableFaceEngine"),  true).toBool();
      }
  
@@ -16,6 +19,6 @@ for their models.
 +    enableAIAutoTools    = settings.value(QLatin1String("enableAIAutoTools"), false).toBool();
 +    enableAesthetic      = settings.value(QLatin1String("enableAesthetic"),   false).toBool();
 +    enableAutoTags       = settings.value(QLatin1String("enableAutoTags"),    false).toBool();
+     enableNlSearch       = settings.value(QLatin1String("enableNlSearch"),    false).toBool();
  
  #ifdef Q_OS_WIN
- 

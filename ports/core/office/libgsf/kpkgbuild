@@ -10,11 +10,11 @@
 
 
 name        = libgsf
-version     = 1.14.59
+version     = 1.14.61
 release     = 1
 _series     = ${version%.*}
 source      = https://download.gnome.org/sources/$name/$_series/$name-$version.tar.xz
-sha256      = 0d03cb6fadfe735caa13498a024ccd8fdb6cab77df6d9d283a64410c96f2fa49  libgsf-1.14.59.tar.xz
+sha256      = 59698b8fdf3db2dae03bb492826168dd9073ff762ccc11e980306aabe97087aa  libgsf-1.14.61.tar.xz
 description = GNOME Structured File library — OLE2, ZIP and ODF containers for office formats
 homepage    = https://gitlab.gnome.org/GNOME/libgsf
 license     = LGPL-2.1-only

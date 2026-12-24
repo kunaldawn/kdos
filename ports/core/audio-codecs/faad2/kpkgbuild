@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = faad2
-version     = 2.11.3
+version     = 2.11.4
 release     = 1
 source      = https://github.com/knik0/faad2/archive/refs/tags/$version.tar.gz
-sha256      = 860ab62087e336c1844a70e33196c1790b525fb9a9e7b6ac4fab1a1a4e4d5ce8  faad2-2.11.3.tar.gz
+sha256      = ee479ccbae4a8387ab696e6f21a481bd83fe3881471cafa81b4ae59d7d3aed43  faad2-2.11.4.tar.gz
 description = MPEG-2 and MPEG-4 AAC decoder: libfaad and the faad command
 homepage    = https://github.com/knik0/faad2
 license     = GPL-2.0-or-later

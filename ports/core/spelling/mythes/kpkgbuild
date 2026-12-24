@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = mythes
-version     = 1.2.6
+version     = 1.2.7
 release     = 1
 source      = https://github.com/hunspell/mythes/releases/download/v$version/mythes-$version.tar.xz
-sha256      = 97bd2ba5738aebdba1bc31f30f1be42f1404386c94105ad5990d839a1311c8a5  mythes-1.2.6.tar.xz
+sha256      = 861af73ad57ee240647a79a64e31f214de6d63ea53e406d2d4c1f730706dd921  mythes-1.2.7.tar.xz
 description = Thesaurus library and the index generator for its data files
 homepage    = https://github.com/hunspell/mythes
 license     = BSD-3-Clause

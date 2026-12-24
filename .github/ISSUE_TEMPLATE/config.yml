@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Known gaps
+    url: https://kdos.dev/book/06-reference/known-gaps.html
+    about: What does not work yet, and why. Read it before filing a bug; what it lists is already known.
+  - name: FAQ
+    url: https://kdos.dev/faq/
+    about: Short answers about hardware, programs, updates, dual booting and virtual machines.
+  - name: Questions and discussion
+    url: https://github.com/kunaldawn/kdos/discussions
+    about: Ask how to do something, or talk about KDOS. Bugs and hardware reports go in the forms above.
+  - name: A security vulnerability
+    url: https://github.com/kunaldawn/kdos/security/advisories/new
+    about: Report it privately, never as a public issue. SECURITY.md says how.

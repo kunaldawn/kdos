@@ -92,13 +92,12 @@ cp "$HERE/evdev.lst" "$D/share/X11/xkb/rules/evdev.lst"
 for l in us gb de ch fr dk pt; do : > "$D/share/X11/xkb/symbols/$l"; done
 
 # ── kbd's keymaps ────────────────────────────────────────────────────────
-# The bare 7-bit maps beside their -latin1 forms (de, dk, sg, fr_CH), pt
-# under olpc/ as kbd ships it, and it alone where a layout has no other.
-mkdir -p "$D/share/keymaps/i386/olpc"
+# The bare 7-bit maps beside their -latin1 forms (de, dk, sg, fr_CH), and
+# azerty's bare fr where the table names fr-pc, which is not here.
 for m in qwerty/us qwerty/uk qwertz/de qwertz/de-latin1 \
          qwertz/de-latin1-nodeadkeys qwertz/sg qwertz/sg-latin1 \
          qwertz/fr_CH qwertz/fr_CH-latin1 qwerty/dk qwerty/dk-latin1 \
-         qwerty/pt-latin1 olpc/pt azerty/fr dvorak/dvorak; do
+         qwerty/pt-latin1 azerty/fr dvorak/dvorak; do
     : > "$D/share/keymaps/i386/$m.map.gz"
 done
 

@@ -11,6 +11,8 @@ it records a rate other than UpdateRate as the one to restore on exit and
 sets UpdateRate again, and a rate already at UpdateRate, whichever
 instance wrote it, ends the exchange.
 
+To offer upstream: plasma/ksystemstats.
+
 ---
 --- a/plugins/network/NetworkManagerBackend.cpp
 +++ b/plugins/network/NetworkManagerBackend.cpp

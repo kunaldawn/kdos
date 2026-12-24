@@ -32,6 +32,7 @@ meson setup build \
 	-Dwebp=enabled \
 	-Dvideo=enabled \
 	-Dexif=enabled \
+	-Dkrita=enabled \
 	-Dbash=enabled \
 	-Dzsh=enabled \
 	-Ddesktop=true \

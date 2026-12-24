@@ -1,5 +1,7 @@
 Subject: show distribution pages numbered 00-09 straight after the welcome page, before Plasma's own
 
+To offer upstream: plasma/plasma-welcome.
+
 --- a/README.md
 +++ b/README.md
 @@ -73,6 +73,8 @@

@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = gamemode
+version     = 1.8.2
+release     = 1
+source      = https://github.com/FeralInteractive/gamemode/releases/download/$version/$name-$version.tar.xz
+sha256      = 98cd1bcf6101c92fe87f974c7776af23c7e18f29ce6ecfe572b1c39dcde5c181  gamemode-1.8.2.tar.xz
+description = Feral GameMode — a per-user daemon that sets the CPU governor and I/O priority while a game runs
+homepage    = https://github.com/FeralInteractive/gamemode
+license     = BSD-3-Clause
+depends     = meson ninja pkgconf basu dbus inih polkit

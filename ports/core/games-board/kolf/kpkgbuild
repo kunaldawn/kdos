@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kolf
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 96d34c3e481be32536535fe01da3c4e14536a29a5ab6d3c4552a17c597a51dc8  kolf-26.08.2.tar.xz
+sha256      = 5889ecededa7931beabcc2d0a3e839b8675b0e08c8372c35c1f4d58c039aafc1  kolf-26.12.0.tar.xz
 description = Miniature golf on top-down courses, with a course editor
 homepage    = https://apps.kde.org/kolf/
 license     = GPL-2.0-or-later AND LGPL-2.0-only AND Zlib AND GFDL-1.2-or-later AND BSD-3-Clause AND CC0-1.0

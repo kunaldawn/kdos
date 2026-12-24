@@ -53,10 +53,17 @@ QList<BoxScope> kdosFindBoxScopes(const QString &root, uid_t uid);
 /* The counters of one cgroup, read whole. A cgroup's cpu.stat, memory.current,
  * io.stat and pids.current count every descendant, so podman's libpod-<id>
  * and conmon children below the scope are inside the totals without being
- * walked. A file the kernel does not offer, because its controller is not
- * enabled for the scope, leaves its field at -1. */
+ * walked. A limit is not summed but enforced per cgroup, and podman puts a
+ * box's --memory on its libpod-<id> child with the scope left at `max`, so
+ * memoryMaxBytes is the tightest finite memory.max of the scope and its
+ * libpod-* children. A file the kernel does not offer, because its
+ * controller is not enabled for the scope, leaves its field at -1.
+ * populated is cgroup.events' `populated`, which is 0 only when no process is
+ * left anywhere in the subtree; a cgroup with no such file counts as
+ * populated. */
 struct CgroupCounters {
     bool present = false;
+    bool populated = true;
     qint64 cpuUsec = -1;
     qint64 memoryBytes = -1;
     qint64 memoryMaxBytes = -1; /* 0 when the file says `max` */
@@ -69,6 +76,18 @@ CgroupCounters kdosReadCgroup(const QString &dir);
 
 /* Two scopes of one box as one: each field the sum of those that are known. */
 CgroupCounters kdosAddCounters(const CgroupCounters &a, const CgroupCounters &b);
+
+/* Each box's counters from its scopes, read and merged. A scope that holds no
+ * process is left out while another scope of the box holds one: removing a
+ * box and making it again leaves the old scope behind at `max`, and merged
+ * in, its unlimited memory.max would erase the live scope's limit. A box
+ * whose every scope is empty is a stopped box, populated false, and only its
+ * newest scope is read, the largest `<n>` of `app-kdos-<box>-<n>.scope`: its
+ * cpu and io counters then run on from the running box's instead of jumping
+ * to the sum of every scope the box ever had, one sample of full CPU and a
+ * huge disk rate. A stopped box holds no limit while nothing runs, so its
+ * memoryBytes, memoryMaxBytes and processes are 0 until it runs again. */
+QHash<QString, CgroupCounters> kdosReadBoxScopes(const QList<BoxScope> &scopes);
 
 /* The boxes with no scope of their own, by their processes: every process
  * under PROCROOT (normally /proc) that UID owns, that is in a mount
@@ -145,6 +164,9 @@ struct SlotState {
     QString next;
     bool trial = false;
     int attempts = 0;
+    /* The boot state names no second root (the other slot is `empty`): a
+     * one-root install, which has no A/B slots to speak of. */
+    bool single = false;
 };
 
 SlotState kdosParseSlotState(const QByteArray &json);

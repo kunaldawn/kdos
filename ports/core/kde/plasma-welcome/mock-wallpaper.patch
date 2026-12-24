@@ -9,6 +9,8 @@ its images_dark variant under a dark colour scheme as the image
 wallpaper chooses, the largest landscape size; Next when the theme
 names none that is installed.
 
+To offer upstream: plasma/plasma-welcome.
+
 diff --git a/src/app.cpp b/src/app.cpp
 index bd1d353..b129891 100644
 --- a/src/app.cpp

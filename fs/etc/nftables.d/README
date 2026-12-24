@@ -36,4 +36,5 @@ them reach the network's dnsmasq for DHCP and DNS. It goes when libvirt does.
 The load is checked before it is applied — see /etc/init.d/25_nftables.sh —
 so a file with a syntax error refuses the whole ruleset rather than leaving
 half of it applied. The previous ruleset stays in the kernel until a good one
-replaces it.
+replaces it, and `service restart nftables` puts back the one its stop
+removed.

@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   KdosBackend's categories. KdosBackend::category() reads this from the
-  plugin's resources and puts one "<group> set" menu per catalogue group where
-  the kdos-sets marker stands, so a group added to the catalogue is a page
-  without an edit here.
+  plugin's resources and puts one page under Groups per group where the
+  kdos-sets marker stands: the catalogue's groups and /ports/groups' as one
+  list, a group both name being one page, so a group added to either is a
+  page without an edit here.
 
   A resource matches a <Category> by KdosResource::hasCategory: its
   desktop-entry categories, plus kdos-box (it runs in a box), kdos-set (it is a
-  set), kdos-set:<group> (it is in that catalogue group) and kdos-pending (the
-  installer recorded it in /var/lib/kdos/apps-pending). The "Selected during
-  install" menu takes the place of the kdos-pending marker only while that
-  file names something; Discover's category option opens it by that name.
-  The "Boxes" menu, of every resource carrying kdos-box, takes the place of
-  the kdos-boxes marker only while at least one box exists, so a machine
-  with none has no empty page.
+  set), kdos-set:<group> (a catalogue group holds it, or for a port a native
+  group installs it), kdos-pending (the installer recorded it in
+  /var/lib/kdos/apps-pending) and kdos-method:<method> (an application that
+  installs that way: prebuilt, source, box, proprietary or pack). The
+  "Selected during install" menu takes the place of the kdos-pending marker
+  only while that file names something; Discover's category option opens it
+  by that name. The "Boxes" menu, of every resource carrying kdos-box, takes
+  the place of the kdos-boxes marker only while at least one box exists, so a
+  machine with none has no empty page.
 -->
 <Menu>
 
@@ -44,12 +47,60 @@
   </Menu>
 
   <Menu>
-    <Name>Sets</Name>
+    <Name>Groups</Name>
     <Icon>package-x-generic</Icon>
     <Include>
       <Category>kdos-set</Category>
     </Include>
     <!-- kdos-sets -->
+  </Menu>
+
+  <Menu>
+    <Name>By how it installs</Name>
+    <Icon>run-build</Icon>
+    <Include>
+      <Or>
+        <Category>kdos-method:prebuilt</Category>
+        <Category>kdos-method:source</Category>
+        <Category>kdos-method:box</Category>
+        <Category>kdos-method:pack</Category>
+      </Or>
+    </Include>
+    <Menu>
+      <Name>Prebuilt</Name>
+      <Icon>start-here-kdos</Icon>
+      <Include>
+        <Category>kdos-method:prebuilt</Category>
+      </Include>
+    </Menu>
+    <Menu>
+      <Name>Built from source</Name>
+      <Icon>run-build</Icon>
+      <Include>
+        <Category>kdos-method:source</Category>
+      </Include>
+    </Menu>
+    <Menu>
+      <Name>Box apps</Name>
+      <Icon>application-vnd.debian.binary-package</Icon>
+      <Include>
+        <Category>kdos-method:box</Category>
+      </Include>
+    </Menu>
+    <Menu>
+      <Name>Proprietary box apps</Name>
+      <Icon>emblem-important</Icon>
+      <Include>
+        <Category>kdos-method:proprietary</Category>
+      </Include>
+    </Menu>
+    <Menu>
+      <Name>Packs</Name>
+      <Icon>package-x-generic</Icon>
+      <Include>
+        <Category>kdos-method:pack</Category>
+      </Include>
+    </Menu>
   </Menu>
 
   <!-- kdos-boxes -->

@@ -33,9 +33,10 @@
  * RUN at all, which is what lets a non-Debian base exist; "-" reaching apt is
  * a package name it cannot find.
  *
- * THE RAW TEXT IS KEPT AND RESCANNED for env, cmd, needs, deb and graft. These
- * are asked once per install over a file of a few hundred lines; an index
- * would be a second structure to keep in step with the first.
+ * THE RAW TEXT IS KEPT AND RESCANNED for env, cmd, needs, deb, repo, grant,
+ * args, about, bin, sha256, sig, entry, release and graft. These are asked
+ * once per install over a file of a few hundred lines; an index would be a
+ * second structure to keep in step with the first.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -361,7 +362,7 @@ int cat_chain(const char *id, const CatPack *out[CAT_CHAIN_MAX])
 
 /*
  * Walk every line whose first word is `want` and whose second is `id`, handing
- * the rest to `fn`. One walk shared by five directives, so a row type added to
+ * the rest to `fn`. One walk shared by every directive, so a row type added to
  * the file needs one caller rather than one parser.
  */
 static void each_row(const char *want, const char *id,
@@ -465,30 +466,406 @@ int cat_needs(const char *id, char out[][CAT_ID_MAX], int max)
 	return c.n;
 }
 
-struct debrow {
-	char *url; size_t un;
-	char *pat; size_t pn;
-	int found;
-};
+/*
+ * A ROW'S VENDOR SOURCE IS CHECKED HERE, not where it is used. Every field
+ * lands inside single quotes in a Containerfile RUN, and a fingerprint or a
+ * digest also lands bare in a shell word list, so a value outside its own
+ * alphabet is no source at all: the row reads as CAT_SRC_BAD and the build
+ * refuses it by name rather than emitting a RUN that means something else.
+ */
+static int all_of(const char *s, const char *set)
+{
+	return *s && strspn(s, set) == strlen(s);
+}
+
+/* Append `s` to `out`, after the one-character `sep` when `out` is not
+ * empty. */
+static void append(char *out, size_t n, const char *sep, const char *s)
+{
+	size_t used = strlen(out);
+
+	if (used && used + 1 < n) {
+		out[used++] = sep[0];
+		out[used] = 0;
+	}
+	if (used < n)
+		kb_strlcpy(out + used, s, n - used);
+}
+
+#define CAT_HEX "0123456789abcdefABCDEF"
+#define CAT_URLCH "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" \
+		  "0123456789-._~:/?#[]@!$&()*+,;=%"
+#define CAT_WORDCH "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" \
+		   "0123456789._-"
+
+static int url_ok(const char *u, int http_too)
+{
+	if (!all_of(u, CAT_URLCH))
+		return 0;
+	return !strncmp(u, "https://", 8) ||
+	       (http_too && !strncmp(u, "http://", 7));
+}
+
+/* One or more 40- or 64-digit fingerprints, comma-separated. */
+static int fprs_ok(const char *f)
+{
+	char copy[sizeof(((CatSource *)0)->fpr)], *save = NULL;
+	int n = 0;
+
+	if (strlen(f) >= sizeof(copy) || !all_of(f, CAT_HEX ","))
+		return 0;
+	kb_strlcpy(copy, f, sizeof(copy));
+	for (char *t = strtok_r(copy, ",", &save); t;
+	     t = strtok_r(NULL, ",", &save), n++)
+		if (strlen(t) != 40 && strlen(t) != 64)
+			return 0;
+	return n > 0;
+}
+
+/*
+ * `deb <id> github <owner>/<repo> <asset> [<tag-prefix>]` or `deb <id> url
+ * <https-url> [<sha256>]`. The GitHub asset is a file name of CAT_WORDCH and
+ * `+`, with `{tag}` and `{version}` standing for the release's tag and the
+ * tag less its prefix, ending in `.deb` (the store expands it); the owner,
+ * the repository and the prefix are plain words.
+ */
+static int github_ok(const CatSource *s)
+{
+	const char *slash = strchr(s->repo, '/');
+	char owner[sizeof(s->repo)];
+	size_t l = strlen(s->asset);
+
+	if (!slash || slash == s->repo || strchr(slash + 1, '/') ||
+	    !all_of(slash + 1, CAT_WORDCH))
+		return 0;
+	kb_strlcpy(owner, s->repo, (size_t)(slash - s->repo) + 1);
+	if (!all_of(owner, CAT_WORDCH))
+		return 0;
+	if (l < 5 || strcmp(s->asset + l - 4, ".deb") ||
+	    !all_of(s->asset, CAT_WORDCH "+{}"))
+		return 0;
+	return !s->prefix[0] || all_of(s->prefix, CAT_WORDCH);
+}
 
 static void take_deb(char *rest, void *ctx)
 {
-	struct debrow *d = ctx;
-	char *u = word(&rest), *p = word(&rest);
+	CatSource *s = ctx;
+	char *a = word(&rest), *b = word(&rest), *c = word(&rest);
+	char *d = word(&rest);
 
-	if (!u || !p)
+	if (!a || !b) {
+		s->kind = CAT_SRC_BAD;
 		return;
-	kb_strlcpy(d->url, u, d->un);
-	kb_strlcpy(d->pat, p, d->pn);
-	d->found = 1;
+	}
+	if (!strcmp(a, "url")) {
+		s->kind = CAT_SRC_URL;
+		kb_strlcpy(s->url, b, sizeof(s->url));
+		if (c)
+			kb_strlcpy(s->sha256, c, sizeof(s->sha256));
+		if (strlen(b) >= sizeof(s->url) || !url_ok(b, 0) ||
+		    (c && (strlen(c) != 64 || !all_of(c, CAT_HEX))))
+			s->kind = CAT_SRC_BAD;
+		return;
+	}
+	if (!strcmp(a, "github") && c) {
+		s->kind = CAT_SRC_GITHUB;
+		kb_strlcpy(s->repo, b, sizeof(s->repo));
+		kb_strlcpy(s->asset, c, sizeof(s->asset));
+		kb_strlcpy(s->prefix, d ? d : "", sizeof(s->prefix));
+		if (strlen(b) >= sizeof(s->repo) ||
+		    strlen(c) >= sizeof(s->asset) ||
+		    (d && strlen(d) >= sizeof(s->prefix)) || !github_ok(s))
+			s->kind = CAT_SRC_BAD;
+		return;
+	}
+	s->kind = CAT_SRC_BAD;
 }
 
-int cat_deb(const char *id, char *url, size_t un, char *pat, size_t pn)
+static void take_repo(char *rest, void *ctx)
 {
-	struct debrow d = { url, un, pat, pn, 0 };
+	CatSource *s = ctx;
+	char *w[5];
 
-	each_row("deb", id, take_deb, &d);
-	return d.found ? 0 : -1;
+	for (int i = 0; i < 5; i++)
+		if (!(w[i] = word(&rest))) {
+			s->kind = CAT_SRC_BAD;
+			return;
+		}
+	s->kind = CAT_SRC_REPO;
+	kb_strlcpy(s->url, w[0], sizeof(s->url));
+	kb_strlcpy(s->suite, w[1], sizeof(s->suite));
+	if (strcmp(w[2], "-"))
+		kb_strlcpy(s->component, w[2], sizeof(s->component));
+	kb_strlcpy(s->key, w[3], sizeof(s->key));
+	kb_strlcpy(s->fpr, w[4], sizeof(s->fpr));
+	/* The repository may be plain http, as Debian's snapshot is: apt checks
+	 * its Release file against the pinned key. The key is what the pin is
+	 * compared with, so it comes over TLS. */
+	if (strlen(w[0]) >= sizeof(s->url) || !url_ok(w[0], 1) ||
+	    strlen(w[1]) >= sizeof(s->suite) || !all_of(w[1], CAT_WORDCH "/") ||
+	    strlen(w[2]) >= sizeof(s->component) || !all_of(w[2], CAT_WORDCH) ||
+	    strlen(w[3]) >= sizeof(s->key) || !url_ok(w[3], 0) ||
+	    !fprs_ok(w[4]))
+		s->kind = CAT_SRC_BAD;
+}
+
+int cat_source(const char *id, CatSource *out)
+{
+	memset(out, 0, sizeof(*out));
+	each_row("deb", id, take_deb, out);
+	if (out->kind == CAT_SRC_NONE)
+		each_row("repo", id, take_repo, out);
+	return out->kind;
+}
+
+/* `grant <id> <name>[,<name>…]`: every row's names joined with commas, the
+ * form a profile's `grant` key takes as one argument. A word outside the
+ * grant alphabet is dropped, since it would reach `kdos-box create` as an
+ * argument of its own. */
+struct joined {
+	char *out;
+	size_t n;
+};
+
+static void take_grant(char *rest, void *ctx)
+{
+	struct joined *j = ctx;
+	char *w;
+
+	while ((w = word(&rest)))
+		if (all_of(w, "abcdefghijklmnopqrstuvwxyz0123456789-,"))
+			append(j->out, j->n, ",", w);
+}
+
+int cat_grant(const char *id, char *out, size_t n)
+{
+	struct joined j = { out, n };
+
+	out[0] = 0;
+	each_row("grant", id, take_grant, &j);
+	return out[0] ? 0 : -1;
+}
+
+/* `args <id> <program> <flags…>`: the flags of the rows naming `program`. */
+struct argsrow {
+	const char *program;
+	char *out;
+	size_t n;
+	int found;
+};
+
+static void take_args(char *rest, void *ctx)
+{
+	struct argsrow *a = ctx;
+	char *prog = word(&rest), *w;
+
+	if (!prog || strcmp(prog, a->program))
+		return;
+	a->found = 1;
+	while ((w = word(&rest)))
+		append(a->out, a->n, " ", w);
+}
+
+int cat_args(const char *id, const char *program, char *out, size_t n)
+{
+	struct argsrow a = { program, out, n, 0 };
+
+	out[0] = 0;
+	each_row("args", id, take_args, &a);
+	return a.found ? 0 : -1;
+}
+
+/* `about <id> <licence>|<author>|<homepage>|<description>`: the licence and
+ * the author, which are what an install says before it downloads. */
+struct aboutrow {
+	char *lic; size_t ln;
+	char *who; size_t wn;
+	int found;
+};
+
+static void take_about(char *rest, void *ctx)
+{
+	struct aboutrow *a = ctx;
+	char *f = skip_ws(rest), *bar = strchr(f, '|');
+
+	if (bar) {
+		char *who = bar + 1, *end = strchr(who, '|');
+
+		*bar = 0;
+		if (end)
+			*end = 0;
+		kb_strlcpy(a->who, skip_ws(who), a->wn);
+	}
+	kb_strlcpy(a->lic, f, a->ln);
+	a->found = 1;
+}
+
+int cat_about(const char *id, char *licence, size_t ln, char *author,
+	      size_t an)
+{
+	struct aboutrow a = { licence, ln, author, an, 0 };
+
+	licence[0] = author[0] = 0;
+	each_row("about", id, take_about, &a);
+	return a.found ? 0 : -1;
+}
+
+/*
+ * PROPRIETARY IS WHAT THE ROW'S `about` LICENCE SAYS, in AppStream's own
+ * spelling: an SPDX expression that is `LicenseRef-proprietary`, alone or
+ * with `=<url>` naming the vendor's terms. Every surface labels such an
+ * application "Box app · Proprietary" and says before it downloads anything
+ * that the vendor's licence governs it; a row with no `about`, or any other
+ * licence, is a plain box application.
+ */
+int cat_proprietary(const char *id)
+{
+	char lic[256], who[128];
+	const size_t tl = sizeof(CAT_PROPRIETARY) - 1;
+
+	return cat_about(id, lic, sizeof(lic), who, sizeof(who)) == 0 &&
+	       !strncmp(lic, CAT_PROPRIETARY, tl) && strchr("= \t", lic[tl]);
+}
+
+/* `bin <id> <format> <url> [<tail>]` or `bin <id> <format> github
+ * <owner>/<repo> <asset> [<tag-prefix>]`, then the `sha256 <id> <hex>` and
+ * `sig <id> <fingerprint> <key-url>` rows that check it. The first `bin` row
+ * for an id is its download; a second would be a second answer. The store
+ * checks every word before it reaches a RUN line. */
+static void take_bin(char *rest, void *ctx)
+{
+	CatBin *b = ctx;
+	char *f = word(&rest), *u = word(&rest), *t = word(&rest);
+	char *x = word(&rest);
+
+	if (b->format[0] || !f || !u)
+		return;
+	kb_strlcpy(b->format, f, sizeof(b->format));
+	if (!strcmp(u, "github") && t) {
+		kb_strlcpy(b->repo, t, sizeof(b->repo));
+		kb_strlcpy(b->asset, x ? x : "", sizeof(b->asset));
+		x = word(&rest);
+		kb_strlcpy(b->prefix, x ? x : "", sizeof(b->prefix));
+		return;
+	}
+	kb_strlcpy(b->url, u, sizeof(b->url));
+	if (t)
+		kb_strlcpy(b->tmpl, t, sizeof(b->tmpl));
+}
+
+static void take_sha(char *rest, void *ctx)
+{
+	CatBin *b = ctx;
+	char *h = word(&rest);
+
+	if (h && !b->sha256[0])
+		kb_strlcpy(b->sha256, h, sizeof(b->sha256));
+}
+
+static void take_sig(char *rest, void *ctx)
+{
+	CatBin *b = ctx;
+	char *f = word(&rest), *k = word(&rest);
+
+	if (f && k && !b->sigfpr[0]) {
+		kb_strlcpy(b->sigfpr, f, sizeof(b->sigfpr));
+		kb_strlcpy(b->sigkey, k, sizeof(b->sigkey));
+	}
+}
+
+int cat_bin(const char *id, CatBin *out)
+{
+	memset(out, 0, sizeof(*out));
+	each_row("bin", id, take_bin, out);
+	if (!out->format[0])
+		return -1;
+	each_row("sha256", id, take_sha, out);
+	each_row("sig", id, take_sig, out);
+	return 0;
+}
+
+/* `entry <id> <command>|<name>|<program> [<args>]|<icon>|<categories>[|<mime>]`.
+ * The id is a word; the rest splits on `|`, so the name and the program's
+ * arguments keep their spaces. A row short of its five fields is no entry. */
+struct entryrows {
+	CatEntry *out;
+	int max, n;
+};
+
+static void take_entry(char *rest, void *ctx)
+{
+	struct entryrows *e = ctx;
+	char *f[6] = { NULL, NULL, NULL, NULL, NULL, NULL };
+	int n = 0;
+
+	if (e->n >= e->max)
+		return;
+	f[n++] = skip_ws(rest);
+	for (char *q = f[0]; *q && n < 6; q++)
+		if (*q == '|') {
+			*q = 0;
+			f[n++] = q + 1;
+		}
+	if (n < 5)
+		return;
+	for (int i = 0; i < n; i++) {
+		char *end;
+
+		f[i] = skip_ws(f[i]);
+		end = f[i] + strlen(f[i]);
+		while (end > f[i] && (end[-1] == ' ' || end[-1] == '\t'))
+			*--end = 0;
+	}
+	CatEntry *x = &e->out[e->n++];
+	memset(x, 0, sizeof(*x));
+	kb_strlcpy(x->cmd, f[0], sizeof(x->cmd));
+	kb_strlcpy(x->name, f[1], sizeof(x->name));
+	kb_strlcpy(x->program, f[2], sizeof(x->program));
+	kb_strlcpy(x->icon, f[3], sizeof(x->icon));
+	kb_strlcpy(x->cats, f[4], sizeof(x->cats));
+	if (f[5])
+		kb_strlcpy(x->mime, f[5], sizeof(x->mime));
+}
+
+int cat_entries(const char *id, CatEntry *out, int max)
+{
+	struct entryrows e = { out, max, 0 };
+
+	each_row("entry", id, take_entry, &e);
+	return e.n;
+}
+
+struct relrow {
+	char *out;
+	size_t n;
+};
+
+static void take_release(char *rest, void *ctx)
+{
+	struct relrow *r = ctx;
+	char *w = word(&rest);
+
+	if (w && !r->out[0])
+		kb_strlcpy(r->out, w, r->n);
+}
+
+int cat_release(const char *id, char *out, size_t n)
+{
+	const CatPack *chain[CAT_CHAIN_MAX];
+	struct relrow r = { out, n };
+	int len;
+
+	out[0] = 0;
+	each_row("release", id, take_release, &r);
+	if (out[0])
+		return 0;
+	/* NEAREST FIRST, from the row's parent down to the base. A row named
+	 * by no catalogue line — the Debian lane's — has no chain of its own,
+	 * and its caller asks about its parent instead. */
+	len = cat_chain(id, chain);
+	for (int i = len - 2; i >= 0 && !out[0]; i--)
+		each_row("release", chain[i]->id, take_release, &r);
+	return 0;
 }
 
 struct graftrow {
@@ -559,7 +936,8 @@ int cat_expand(const char *const *ids, int n, char out[][CAT_ID_MAX], int max,
 
 /*
  * TAB-SEPARATED, because a tagline has spaces and every other reader in this
- * tree splits a table on tab.
+ * tree splits a table on tab: id, name, category, bytes, parent, state,
+ * tagline, and how it installs, `box` or `proprietary` (cat_proprietary).
  *
  * THE STATE IS REPORTED HERE AND NOWHERE ELSE. Three surfaces ask what is
  * installed — the store, kinstall and `kdos app` — and three joins against
@@ -671,11 +1049,12 @@ int cmd_catalogue(int argc, char **argv)
 
 		if (strcmp(p->kind, "app") && strcmp(p->kind, "data"))
 			continue;
-		printf("%s\t%s\t%s\t%llu\t%s\t%s\t%s\n", p->id, p->name,
+		printf("%s\t%s\t%s\t%llu\t%s\t%s\t%s\t%s\n", p->id, p->name,
 		       p->category, p->bytes,
 		       p->parent[0] ? p->parent : "-",
 		       in_set(inst, p->id) ? "installed" : "available",
-		       p->tagline);
+		       p->tagline,
+		       cat_proprietary(p->id) ? "proprietary" : "box");
 	}
 	free(inst);
 	cat_free();
@@ -734,7 +1113,8 @@ int cat_selftest(void)
 	char err[256], env[8][256], ids[16][CAT_ID_MAX];
 	char from[4][256], to[4][256], cmds[4][64];
 	char nd[4][CAT_ID_MAX];
-	char url[256], pat[64];
+	char lic[256], who[128], gr[128], av[256];
+	CatSource src;
 	const char *want[] = { "app.one", "beta" };
 	const char *nosuch[] = { "nosuch" };
 	int n;
@@ -744,7 +1124,7 @@ int cat_selftest(void)
 		return 1;
 	}
 
-	cat_chk(cat_count() == 8, "eight packs");
+	cat_chk(cat_count() == 22, "twenty-two packs");
 	cat_chk(cat_ngroups() == 2, "two groups");
 	cat_chk(!strcmp(cat_snapshot(), "20260824T000000Z"), "snapshot literal");
 
@@ -791,10 +1171,84 @@ int cat_selftest(void)
 		"bare's cmd");
 	cat_chk(cat_needs("app.one", nd, 4) == 1 && !strcmp(nd[0], "data.dat"),
 		"one needs dat");
-	cat_chk(cat_deb("app.two", url, sizeof(url), pat, sizeof(pat)) == 0 &&
-		!strcmp(pat, "amd64.deb"), "app.two's deb row");
-	cat_chk(cat_deb("app.one", url, sizeof(url), pat, sizeof(pat)) == -1,
-		"one has no deb row");
+	cat_chk(cat_source("app.two", &src) == CAT_SRC_GITHUB &&
+		!strcmp(src.repo, "example/two") &&
+		!strcmp(src.asset, "Two-{version}-amd64.deb") &&
+		!strcmp(src.prefix, "desktop-v"), "app.two's deb row");
+	cat_chk(cat_source("app.three", &src) == CAT_SRC_GITHUB &&
+		!src.prefix[0], "a deb row with no tag prefix has an empty one");
+	cat_chk(cat_source("app.one", &src) == CAT_SRC_NONE,
+		"one has no vendor source");
+	cat_chk(cat_source("app.url", &src) == CAT_SRC_URL &&
+		!strcmp(src.url, "https://vendor.example/pkg_amd64.deb") &&
+		strlen(src.sha256) == 64, "a .deb URL with its digest");
+	cat_chk(cat_source("app.badurl", &src) == CAT_SRC_BAD,
+		"a quote in a .deb URL is a source the build refuses");
+	cat_chk(cat_source("app.repo", &src) == CAT_SRC_REPO &&
+		!strcmp(src.url, "https://apt.example/debian") &&
+		!strcmp(src.suite, "stable") && !strcmp(src.component, "main") &&
+		!strcmp(src.key, "https://apt.example/key.asc") &&
+		strchr(src.fpr, ',') != NULL, "an apt repository row");
+
+	/* GRANT ROWS JOIN, so two rows are one `grant=` argument. */
+	cat_chk(cat_grant("app.repo", gr, sizeof(gr)) == 0 &&
+		!strcmp(gr, "secrets,screencast"), "grant rows join with commas");
+	cat_chk(cat_grant("app.one", gr, sizeof(gr)) == -1 && !gr[0],
+		"no grant row is no grant");
+	cat_chk(cat_args("app.repo", "repo-bin", av, sizeof(av)) == 0 &&
+		!strcmp(av, "--flag-one --flag-two"), "an args row's flags");
+	cat_chk(cat_args("app.repo", "other", av, sizeof(av)) == -1,
+		"args are the named program's only");
+
+	cat_chk(cat_about("app.repo", lic, sizeof(lic), who, sizeof(who)) == 0 &&
+		!strcmp(who, "Vendor Ltd"), "the about row's author");
+	cat_chk(cat_proprietary("app.repo") && cat_proprietary("app.two"),
+		"a LicenseRef-proprietary row is proprietary");
+	cat_chk(!cat_proprietary("app.one") && !cat_proprietary("app.bare"),
+		"a free licence, or none, is not proprietary");
+
+	/* A PUBLISHER DOWNLOAD: its row, the checks beside it, and the entry
+	 * whose name and arguments keep their spaces. */
+	{
+		CatBin b;
+		CatEntry e[2];
+
+		cat_chk(cat_bin("app.dl", &b) == 0 && !strcmp(b.format, "tar") &&
+			!strcmp(b.repo, "example/dl") &&
+			!strcmp(b.asset, "dl-{version}.tar.zst") &&
+			!strcmp(b.prefix, "v") && !b.url[0] && !b.sha256[0] &&
+			!b.sigfpr[0], "app.dl's GitHub tar row");
+		cat_chk(cat_bin("app.pinned", &b) == 0 && !strcmp(b.format, "zip") &&
+			!b.tmpl[0] && strlen(b.sha256) == 64,
+			"app.pinned's zip row and its sha256");
+		cat_chk(cat_bin("app.vend", &b) == 0 && !strcmp(b.tmpl, ".tar.xz") &&
+			!strcmp(b.sigfpr, "ef6e286dda85ea2a4ba7de684e2c6e8793298290") &&
+			!strcmp(b.sigkey, "https://example.org/key"),
+			"app.vend's tail row and its sig");
+		cat_chk(cat_bin("app.one", &b) == -1, "one has no bin row");
+		cat_chk(cat_entries("app.pinned", e, 2) == 1 &&
+			!strcmp(e[0].cmd, "pinned") && !strcmp(e[0].name, "Pinned App") &&
+			!strcmp(e[0].program, "bin/pinned --flag") &&
+			!strcmp(e[0].icon, "share/pinned.svg") &&
+			!strcmp(e[0].cats, "Utility;") && !strcmp(e[0].mime, "text/plain;"),
+			"app.pinned's entry keeps its spaces and its six fields");
+		cat_chk(cat_entries("app.vend", e, 2) == 1 && !e[0].mime[0],
+			"an entry with five fields has no mime types");
+		cat_chk(cat_entries("app.one", e, 2) == 0, "one has no entry");
+	}
+
+	/* A `release` reaches every row built on the one that names it. */
+	{
+		char rel[32];
+
+		cat_release("rt-rel", rel, sizeof(rel));
+		cat_chk(!strcmp(rel, "trixie-backports"), "rt-rel's release");
+		cat_release("app.relchild", rel, sizeof(rel));
+		cat_chk(!strcmp(rel, "trixie-backports"),
+			"a row on rt-rel inherits its release");
+		cat_release("app.one", rel, sizeof(rel));
+		cat_chk(!rel[0], "a chain with no release row has none");
+	}
 
 	cat_chk(cat_grafts("data.dat", 0, from, to, 4) == 1 &&
 		!strcmp(to[0], "dat"), "graft");

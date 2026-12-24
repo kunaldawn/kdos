@@ -41,7 +41,7 @@
 base              1  The minimal userland and system daemons that every KDOS image boots with
 base-libs         1  Low-level C libraries that the base system links
 auth              1  Authentication, authorisation, accounts and directory services
-boot              1  Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI tooling
+boot              1  Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI tooling; and perf, built from the kernel's source
 toolchain         4  The native compilers, the linker, the C library, and the LLVM family
 buildtools        1  Build systems and build helpers
 lang              3  Language implementations, plus the modules of any language that has no module shelf of its own

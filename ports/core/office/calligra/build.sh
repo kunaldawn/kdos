@@ -47,3 +47,5 @@ cmake -S . -B build -G Ninja \
 	-Wno-dev
 cmake --build build
 DESTDIR=$PKG cmake --install build
+
+rm -f "$PKG/usr/share/applications/calligra.desktop"

@@ -9,6 +9,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 -i "$PORT_SRC/rclgrep-sources.patch"
+
 cd src
 export QMAKE='qmake6 QMAKE_CFLAGS+=$$(CFLAGS) QMAKE_CXXFLAGS+=$$(CXXFLAGS) QMAKE_LFLAGS+=$$(LDFLAGS) QMAKE_LFLAGS_RPATH='
 meson setup build --prefix=/usr --sysconfdir=/etc --libdir=lib \

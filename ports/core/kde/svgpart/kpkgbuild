@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = svgpart
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 9f6a7a4d93e702102cf9c303feddc87e54deeef6642be165ec7fb16819db321a  svgpart-26.08.2.tar.xz
+sha256      = 8ba6b333969364c32e94b6fd7a5ce304b9ae8aece23f72c36b5da10b6a877150  svgpart-26.12.0.tar.xz
 description = KParts viewer for SVG images, embedded by Konqueror, Ark's preview and other part hosts
 homepage    = https://invent.kde.org/graphics/svgpart
 license     = GPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0

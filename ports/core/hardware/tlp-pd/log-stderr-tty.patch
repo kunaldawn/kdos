@@ -1,0 +1,21 @@
+Subject: Copy the log to stderr only when stderr is a terminal
+
+tlp-pd --foreground outside systemd adds a second log handler that
+writes every message to stderr beside syslog. Under a supervisor that
+forwards its daemon's stderr to syslog, every line then appears there
+twice. The copy is for a person running the daemon by hand, so it is
+made only when stderr is a terminal; a traceback still reaches stderr.
+---
+--- a/tlp-pd.in
++++ b/tlp-pd.in
+@@ -903,8 +903,8 @@
+     formatter = logging.Formatter(f"{os.path.basename(__file__)}: %(message)s")
+     handler.setFormatter(formatter)
+ 
+-    # When run in the foreground and not by systemd --> dup the log output to stderr
+-    if not runs_in_background and not is_systemd():
++    # When run in the foreground on a terminal and not by systemd --> dup the log output to stderr
++    if not runs_in_background and not is_systemd() and sys.stderr.isatty():
+         handler2 = logging.StreamHandler(stream=sys.stderr)
+         logger.addHandler(handler2)
+         handler2.setFormatter(formatter)

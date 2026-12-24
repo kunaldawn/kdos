@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = qpdf
-version     = 12.4.1
+version     = 12.4.2
 release     = 1
 source      = https://github.com/qpdf/qpdf/releases/download/v$version/$name-$version.tar.gz
-sha256      = f045aa277be2356ff53a89a8622945958291177d2483afc20ede7c8a8cd3873c  qpdf-12.4.1.tar.gz
+sha256      = 8a58af5b6141319287c1883bec8bd1bd545b7567b7fc5e6ce5d25a1c85f36397  qpdf-12.4.2.tar.gz
 description = Restructure a PDF — split, merge, decrypt, repair
 homepage    = https://qpdf.sourceforge.io/
 license     = Apache-2.0

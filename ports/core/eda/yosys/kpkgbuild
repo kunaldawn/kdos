@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = yosys
-version     = 0.69
+version     = 0.71
 release     = 2
 source      = $name-$version.tar.gz::https://github.com/YosysHQ/yosys/releases/download/v$version/yosys.tar.gz
-sha256      = 6dad6412cae417f5a53e2c943c2aee160162cfc1bdd31669230da1b7e3522571  yosys-0.69.tar.gz
+sha256      = 2ec7c2ee63bb9b4065d6d5fff2786a1455e834f90ede8eb1d47791153ebef2a5  yosys-0.71.tar.gz
 description = Verilog synthesis — the first stage of the open FPGA flow
 homepage    = https://yosyshq.net/yosys/
 license     = ISC AND MIT

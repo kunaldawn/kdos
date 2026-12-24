@@ -23,6 +23,7 @@ meson setup build \
 	-Dao=disabled \
 	-Dopenal=disabled \
 	-Doss=disabled \
+	-Dtinyalsa=disabled \
 	-Dshout=disabled \
 	-Dsolaris_output=disabled \
 	-Dhttpd=false \
@@ -47,6 +48,8 @@ meson setup build \
 	-Dopenmpt=disabled \
 	-Dmpcdec=disabled \
 	-Dsidplay=disabled \
+	-Dpsgplay=disabled \
+	-Dvgmstream=disabled \
 	-Dtremor=disabled \
 	-Dwildmidi=disabled \
 	-Dchromaprint=enabled \
@@ -67,7 +70,6 @@ meson setup build \
 	-Diso9660=enabled \
 	-Dcdio_paranoia=enabled \
 	-Dcurl=enabled \
-	-Dmms=disabled \
 	-Dnfs=disabled \
 	-Dsmbclient=disabled \
 	-Dwebdav=disabled \

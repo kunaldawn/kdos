@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libre
-version     = 4.11.0
+version     = 4.13.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/baresip/re/archive/refs/tags/v$version.tar.gz
-sha256      = 2a8cbf13719618d879464617512a80fe2c13fe63cd5461cf01a195fbe46b3ca4  libre-4.11.0.tar.gz
+sha256      = 3e62b66cb833f22561ec3351647efb3c488766978d72f56de1039a7e5ddf70a9  libre-4.13.0.tar.gz
 description = The SIP, RTP and STUN protocol stack baresip is built on
 homepage    = https://github.com/baresip/re
 license     = BSD-3-Clause

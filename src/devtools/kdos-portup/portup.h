@@ -78,8 +78,14 @@ int pu_rewrite_version(const char *portdir, const char *newv);
 
 /* Re-hash every sha256 line whose filename carried the old version, after the
  * fetch has put the new files on disk. Without it a bump leaves the tree with
- * an archive nothing verifies. Returns 0 when nothing needed changing too. */
+ * an archive nothing verifies. Returns 0 when nothing needed changing too, -2
+ * with the recipe unwritten when a new file is empty, -1 on a write failure. */
 int pu_rewrite_sha256(const char *portdir, const char *oldv, const char *newv);
+
+/* `data` into `path` through a temporary file in the same directory and a
+ * rename, so the file is always the old bytes or the new ones and never a
+ * prefix of either. 0 on success. */
+int pu_write_atomic(const char *path, const char *data, size_t len);
 
 /* True when `line` is the recipe's `version =` key line — the one line
  * pu_rewrite_version is allowed to touch. Exported so a read-only preview
@@ -354,8 +360,55 @@ int pu_check(const char *kpkg_bin, const PuRecipe *r, PuResult *out);
  * `cosmic-*` name rule would have left the seventeenth member behind and
  * shipped exactly the half-bumped epoch grouping exists to prevent. Any
  * family released in lockstep behaves the same way.
- * An explicit `group =` key in the recipe overrides this. Returns 0 when the
- * port has no group (out left empty), 1 when `out` was written. */
+ * A KDE release set (pu_kde_family) comes first, then an explicit `group =`
+ * key in the recipe, and the forge key only when neither applies. Returns 0
+ * when the port has no group (out left empty), 1 when `out` was written. */
 int pu_group_key(const PuRecipe *r, char *out, size_t cap);
+
+/* The KDE release set a port belongs to, by testing/preflight.sh's
+ * kde_families rule: `plasma` for a source under download.kde.org's
+ * stable/plasma/ (or unstable/) or `group = plasma`; `kf<major>` for one under
+ * stable/frameworks/ or a port on the kf6 shelf; `gear` for one under
+ * stable/release-service/ or `group = gear`. pu_group_key returns it ahead
+ * of an explicit `group` key, so a set is offered as one bump exactly when
+ * preflight would refuse it split. 1 when `out` was written, 0 for a port in
+ * no set (plasma-wayland-protocols' own directory is none). */
+int pu_kde_family(const PuRecipe *r, char *out, size_t cap);
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Installed consumers (revdeps.c)
+ * ──────────────────────────────────────────────────────────────────────── */
+
+typedef struct PuRevdeps PuRevdeps;
+
+/* Every run-time needs record of the package database `c` names (its root
+ * and PKGDB_DIR), with each `so` edge resolved to the installed package that
+ * provides it. NULL when there is no database there. */
+PuRevdeps *pu_revdeps_load(const KpConf *c);
+
+/* How many installed packages other than `pkg` link a shared library `pkg`
+ * provides, with those sonames appended to `sonames` (space-separated) when
+ * it is not NULL. -1 when `pkg` is not installed in the database: unknown,
+ * never 0. A package with no needs record is in no count; the caller states
+ * pu_revdeps_unmeasured beside every answer. */
+int pu_revdeps_of(const PuRevdeps *rd, const char *pkg, KbBuf *sonames);
+const char *pu_revdeps_db(const PuRevdeps *rd);
+int pu_revdeps_installed(const PuRevdeps *rd);
+int pu_revdeps_unmeasured(const PuRevdeps *rd);
+void pu_revdeps_free(PuRevdeps *rd);
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Reverting a bump (revert.c)
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/* Puts the port at `portdir` (inside `repo_root`) back to the recipe `ref`
+ * holds, byte for byte through git, and records `<name> <version> <reason>`
+ * in the holds file `holds` (relative to `repo_root`), replacing an earlier
+ * line for the same port. Refused, with nothing changed, when `ref` names no
+ * commit, `ref` has no recipe at that path, or the directory holds a file
+ * git neither tracks nor ignores and `ref` does not hold. The version is written to `version` (PU_MAX_VER). 0 on success. */
+int pu_revert(const char *repo_root, const char *portdir, const char *name,
+	      const char *ref, const char *holds, const char *reason,
+	      char *version);
 
 #endif /* PORTUP_H */

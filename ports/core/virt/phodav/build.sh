@@ -10,9 +10,11 @@
 # ---------------------------------
 
 meson setup build --prefix=/usr --libdir=lib --buildtype=release \
-	-Dgtk_doc=disabled \
+	-Ddocs=disabled \
+	-Dintrospection=disabled \
 	-Davahi=enabled \
 	-Dsystemdsystemunitdir= \
+	-Dsysusersdir= \
 	-Dudevrulesdir=/usr/lib/udev/rules.d
 meson compile -C build
 DESTDIR=$PKG meson install --no-rebuild -C build

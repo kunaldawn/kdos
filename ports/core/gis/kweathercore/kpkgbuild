@@ -10,10 +10,10 @@
 
 
 name        = kweathercore
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = a8a5ad8ab8c10f3e8352aaa6e0bdf746a489b78f3ebed7e53e4d42d520994961  kweathercore-26.08.2.tar.xz
+sha256      = c93183c1df4690381c1aee31b73d8218f236dce2e2819b80269a14f0f55428ad  kweathercore-26.12.0.tar.xz
 description = Library that fetches met.no weather forecasts and alerts by place, with QML bindings
 homepage    = https://invent.kde.org/libraries/kweathercore
 license     = LGPL-2.0-or-later AND BSD-2-Clause AND CC-BY-4.0 AND CC0-1.0

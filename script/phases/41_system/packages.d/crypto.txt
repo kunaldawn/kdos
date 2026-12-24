@@ -58,3 +58,4 @@ mbedtls
 libsodium
 argon2
 botan
+libp11

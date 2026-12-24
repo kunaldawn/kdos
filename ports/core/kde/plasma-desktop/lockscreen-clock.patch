@@ -7,10 +7,12 @@ wallpapers, the top 19% of the screen, rather than half way between
 the top and the user list, where the date would cross the mark; the
 date is left out when the time and the date together do not fit the band.
 
+To offer upstream: plasma/plasma-desktop.
+
 diff -ruN a/desktoppackage/contents/lockscreen/LockScreenUi.qml b/desktoppackage/contents/lockscreen/LockScreenUi.qml
 --- a/desktoppackage/contents/lockscreen/LockScreenUi.qml
 +++ b/desktoppackage/contents/lockscreen/LockScreenUi.qml
-@@ -261,12 +261,16 @@
+@@ -268,12 +268,16 @@
              }
          }
  

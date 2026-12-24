@@ -34,4 +34,7 @@ repository.
 
 `tree/` holds the key that signs a published ports tree, which
 `kdos update fetch` installs as /ports. The build puts its release key's public
-half there; tree/README says how. It is a subdirectory for the same reason.
+half there; tree/README says how. It is a subdirectory for the same reason: a
+key copied into tree/ alone vouches for recipes and for no package. The
+release key is in both rings because it signs both the tree and the release
+index, and here it verifies whatever any key here verifies.

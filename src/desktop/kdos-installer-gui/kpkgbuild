@@ -10,7 +10,7 @@
 
 name        = kdos-installer-gui
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Install KDOS — the graphical installer, a Kirigami front end over kinstall
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

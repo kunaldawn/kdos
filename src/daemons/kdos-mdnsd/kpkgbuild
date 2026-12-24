@@ -10,7 +10,7 @@
 
 name        = kdos-mdnsd
 version     = 0.2.1
-release     = 1
+release     = 2
 description = DNS answers for .local host names, asked of Avahi
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

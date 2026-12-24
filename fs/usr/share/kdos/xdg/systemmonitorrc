@@ -13,11 +13,14 @@
 # virtual machine or an unreadable graphics card lack, and opens under a
 # "missing some sensors" banner there, so hiddenPages takes it off the
 # sidebar. The KDOS page comes second: each box's use, energy and the two
-# slots. The Applications page comes third: libksysguard's
-# login-cgroup-root.patch roots it at the login's cgroup, so it lists each
-# running box's scope in the delegated subtree as one application. startPage
-# names the page System Monitor opens on; pageOrder only sorts, and a page it
-# leaves out is placed after the listed ones.
+# slots. The Applications page comes third. It groups processes by the
+# cgroup scope each launch runs in, and no launch on KDOS has one (every
+# host program and every box shares the login's `session` cgroup), so it
+# lists nothing; libksysguard's login-cgroup-root.patch roots it at the
+# login's cgroup, where a box would be listed once it ran in a scope of its
+# own (known-gaps.md, "System Monitor's Applications page lists nothing").
+# startPage names the page System Monitor opens on; pageOrder only sorts, and
+# a page it leaves out is placed after the listed ones.
 # ---------------------------------
 
 [General]

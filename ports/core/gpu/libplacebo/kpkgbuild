@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = libplacebo
-version     = 7.360.1
+version     = 7.387.0
 release     = 1
 source      = $name-$version.tar.gz::https://code.videolan.org/videolan/libplacebo/-/archive/v$version/$name-v$version.tar.gz
-sha256      = 14c0a99f4b01557ec9826ce6b1d52f6de21be274ba03fd5aab7307f18766dc39  libplacebo-7.360.1.tar.gz
+sha256      = 3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74  libplacebo-7.387.0.tar.gz
 description = The GPU video rendering pipeline mpv is built on — colour, scaling, tone mapping
 homepage    = https://libplacebo.org/
 license     = LGPL-2.1-or-later

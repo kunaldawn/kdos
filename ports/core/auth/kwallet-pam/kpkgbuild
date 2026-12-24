@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kwallet-pam
-version     = 6.8.2
+version     = 6.8.4
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
-sha256      = 858025e222ba1cce66591d3a0cf4d41d60917e7b55418840422712910a853022  kwallet-pam-6.8.2.tar.xz
+sha256      = bcbb0ae9a6c2b28f79d8b33a656d411d042cf8436046bb0e66779f0695ea8210  kwallet-pam-6.8.4.tar.xz
 description = PAM module that unlocks the KDE wallet with the login password
 homepage    = https://invent.kde.org/plasma/kwallet-pam
 license     = LGPL-2.1-or-later

@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = supertux
-version     = 0.7.0
+version     = 0.7.0.1
 release     = 2
 source      = https://github.com/SuperTux/supertux/releases/download/v$version/SuperTux-v$version-Source.tar.gz
-sha256      = 32fc5b99b9994ed58e58341d6f21de925764b381256e108591136de53bc31da5  supertux-0.7.0.tar.gz
+sha256      = c3a3813bc57b8267960e4fcc33afe5f5cb468abe2a288fe58da4f288d0d7442c  supertux-0.7.0.1.tar.gz
 description = Classic 2D side-scrolling platformer with Tux, with a level editor
 homepage    = https://www.supertux.org/
 license     = GPL-3.0-or-later AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND OFL-1.1
-depends     = cmake ninja pkgconf sdl2-compat sdl2-image sdl2-ttf physfs openal-soft libogg libvorbis libpng zlib fmt glm freetype2 glew mesa libglvnd librsvg
+depends     = cmake ninja pkgconf sdl2-compat sdl2-image sdl2-ttf physfs openal-soft libogg libvorbis libpng zlib fmt glm freetype2 glew mesa libglvnd

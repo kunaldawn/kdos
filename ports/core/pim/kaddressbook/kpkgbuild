@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kaddressbook
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 8d593ad344471cc9a7b0d3ef9d7a57d5299745c5adedd0676b9dc70d3e432376  kaddressbook-26.08.2.tar.xz
+sha256      = ff1e89d54e602fb36bb59df2b8f6b77771926385ea0710ccac61b1febedd5e52  kaddressbook-26.12.0.tar.xz
 description = KDE address book — Akonadi contacts and groups, LDAP search and vCard import and export
 homepage    = https://apps.kde.org/kaddressbook/
 license     = GPL-2.0-or-later AND GPL-2.0-or-later WITH LicenseRef-Qt-Commercial-exception-1.0 AND GPL-2.0-only AND LGPL-2.0-or-later AND BSD-3-Clause AND CC0-1.0 AND MIT

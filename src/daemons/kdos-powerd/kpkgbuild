@@ -10,7 +10,7 @@
 
 name        = kdos-powerd
 version     = 0.2.0
-release     = 1
+release     = 2
 description = The firewall's named services and the look of the machine before a login, for a desktop that is not root
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

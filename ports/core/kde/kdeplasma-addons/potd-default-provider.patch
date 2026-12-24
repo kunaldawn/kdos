@@ -5,6 +5,8 @@ which redirects to a page with none of the image links the provider looks
 for, so a wallpaper left at an apod default shows no picture. Bing's
 provider loads.
 
+KDOS-only: the default follows build.sh deleting the APOD provider, which cannot parse NASA's page; it goes upstream with that provider's removal or repair.
+
 --- a/wallpapers/potd/package/contents/config/main.xml
 +++ b/wallpapers/potd/package/contents/config/main.xml
 @@ -8,7 +8,7 @@

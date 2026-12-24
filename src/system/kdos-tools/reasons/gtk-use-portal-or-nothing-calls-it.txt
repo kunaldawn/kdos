@@ -3,11 +3,10 @@ cite: kdos-appbox BOXENV
 port: kdos-appbox
 
 It decides that from /.flatpak-info or from GTK_USE_PORTAL=1 — and a distrobox
-is neither. So FileChooser, Settings and OpenURI all existed, all answered,
-and NOTHING EVER CALLED THEM: every boxed app went on drawing its own
+is neither. Without the variable FileChooser, Settings and OpenURI all exist,
+all answer, and NOTHING EVER CALLS THEM: every boxed app draws its own
 GtkFileChooser instead of the desktop's own KDE dialog.
 
 Firefox's widget.use-xdg-desktop-portal.file-picker default of `auto` reads
-the same variable. Stated cost: GTK's Print dialog goes through the portal as
-well and KDOS has no Print backend — but printing from a boxed app did not
-work before either.
+the same variable. GTK's Print dialog goes through the portal as well, where
+xdg-desktop-portal-kde serves it.

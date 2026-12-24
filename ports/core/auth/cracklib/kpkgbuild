@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = cracklib
-version     = 2.10.3
+version     = 2.10.4
 release     = 1
 source      = https://github.com/cracklib/cracklib/releases/download/v$version/$name-$version.tar.xz
-sha256      = 1d1b83676b5673051b9373e1ca0db81c1fa88faf9a195a3c1af984fd9c250d66  cracklib-2.10.3.tar.xz
+sha256      = 503573391cfea3e1fca0b7ea0011c887f87f49cf2a97db9a54f92094e604b82b  cracklib-2.10.4.tar.xz
 description = Password-strength checking library, with its small English word dictionary packed
 homepage    = https://github.com/cracklib/cracklib
 license     = LGPL-2.1-or-later

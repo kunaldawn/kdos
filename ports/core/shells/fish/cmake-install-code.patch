@@ -1,0 +1,19 @@
+Subject: Pass the directory-creation code to install(CODE)
+
+fish_try_create_dirs() calls install(SCRIPT CODE "..."). SCRIPT takes a
+file name, and CMake 4.5 refuses the call with "SCRIPT: missing required
+value", which stops the configure. install(CODE) runs the same commands.
+
+To offer upstream: fish-shell/fish-shell
+
+--- a/cmake/Install.cmake
++++ b/cmake/Install.cmake
+@@ -71,7 +71,7 @@
+         else()
+             set(abs_dir "\$ENV{DESTDIR}${dir}")
+         endif()
+-        install(SCRIPT CODE "
++        install(CODE "
+             EXECUTE_PROCESS(COMMAND mkdir -p ${abs_dir} OUTPUT_QUIET ERROR_QUIET)
+             execute_process(COMMAND chmod 755 ${abs_dir} OUTPUT_QUIET ERROR_QUIET)
+         ")

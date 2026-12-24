@@ -7,9 +7,12 @@
 # plasma-setup's own boot utility, which writes
 # /etc/sddm.conf.d/99-plasma-setup.conf — SDDM logs the plasma-setup account
 # in, and the wizard starts from that session's autostart — and takes the
-# [Autologin] group out of kde_settings.conf. The wizard makes the first real
-# account, writes /etc/plasma-setup-done and removes its autologin file, so
-# the next boot shows the login screen and this step does nothing.
+# [Autologin] group out of kde_settings.conf. The wizard removes its autologin
+# file AS IT STARTS, so a wizard that is closed or loses power before it
+# finishes leaves the next boot at the login screen unless this step arms it
+# again; it does, at every boot until the marker exists. The wizard makes the
+# first real account and writes /etc/plasma-setup-done, so the boot after it
+# shows the login screen and this step does nothing.
 #
 # BEFORE SDDM: inittab's tty1 line, which starts SDDM, is reached only once rcS
 # has returned. After 40_dbus, so the boot utility's question to the system
@@ -39,13 +42,35 @@ DONE=/etc/plasma-setup-done
 HOME_DIR=/run/plasma-setup
 SHARE=/usr/share/plasma-setup
 AUTOLOGIN=/etc/sddm.conf.d/99-plasma-setup.conf
+PASSWD=/etc/passwd
+PROC=/proc
 
 live() {
     while read -r _dev _mnt _type _rest; do
         if [ "$_mnt" = / ] && [ "$_type" = overlay ]; then
             return 0
         fi
-    done < /proc/mounts
+    done < "$PROC/mounts"
+    return 1
+}
+
+# A process of the plasma-setup account is alive: its session, so the wizard,
+# is running. Read from each process's real uid, never a name match, which
+# would find this script's own command line.
+wizard_running() {
+    _uid=""
+    while IFS=: read -r _n _ _u _; do
+        [ "$_n" = plasma-setup ] && { _uid=$_u; break; }
+    done < "$PASSWD"
+    [ -n "$_uid" ] || return 1
+    for _st in "$PROC"/[0-9]*/status; do
+        { while read -r _k _r _; do
+            if [ "$_k" = Uid: ]; then
+                [ "$_r" = "$_uid" ] && return 0
+                break
+            fi
+        done < "$_st"; } 2>/dev/null
+    done
     return 1
 }
 
@@ -63,9 +88,9 @@ put() {
 
 case "$1" in
     start)
-        # A wizard that finished but did not get to remove its autologin
-        # file would log the plasma-setup account in at every boot; the
-        # marker is what says it finished.
+        # The marker says setup is over: any autologin file still present
+        # goes, or SDDM would log the plasma-setup account in at the next
+        # login screen.
         if [ -e "$DONE" ]; then
             rm -f "$AUTOLOGIN"
             exit 0
@@ -111,16 +136,20 @@ case "$1" in
         # One-shot — nothing to stop
         ;;
     status)
-        # The autologin file is what arms the wizard, so it, not the absent
-        # marker, is what "armed" is read from.
+        # The absent marker is what says setup is pending. The autologin
+        # file says the next login starts the wizard; it is gone while the
+        # wizard runs, which removed it, so a running wizard is read from
+        # the plasma-setup account's processes.
         if [ -e "$DONE" ]; then
             echo "[ OK ] $NAME: set up"
         elif live; then
             echo "[SKIP] $NAME: the live medium sets nobody up"
         elif [ -e "$AUTOLOGIN" ]; then
-            echo "[ OK ] $NAME: armed for the next login"
+            echo "[ OK ] $NAME: pending; armed for the next login"
+        elif wizard_running; then
+            echo "[ OK ] $NAME: pending; the first-boot wizard is running"
         else
-            echo "[DOWN] $NAME: not armed; the login screen is shown"
+            echo "[DOWN] $NAME: pending, not armed and the wizard is not running; the next boot arms it"
             exit 1
         fi
         ;;

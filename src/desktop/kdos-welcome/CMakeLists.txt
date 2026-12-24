@@ -27,4 +27,10 @@ if(BUILD_TESTING)
              COMMAND ${CMAKE_COMMAND} -D ENTRY=${CMAKE_CURRENT_SOURCE_DIR}/io.kdos.releasenotes.desktop
                      -D PAGES=${CMAKE_CURRENT_SOURCE_DIR}/extra-pages
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/launcher.cmake)
+    add_test(NAME motion
+             COMMAND ${CMAKE_COMMAND} -D PAGES=${CMAKE_CURRENT_SOURCE_DIR}/extra-pages
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/motion.cmake)
+    add_test(NAME radiogroups
+             COMMAND ${CMAKE_COMMAND} -D PAGE=${CMAKE_CURRENT_SOURCE_DIR}/extra-pages/10-Look.qml
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/radiogroups.cmake)
 endif()

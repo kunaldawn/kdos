@@ -10,7 +10,7 @@
 
 name        = kdos-boxsock
 version     = 0.2.0
-release     = 1
+release     = 2
 description = Per-launcher tagged Wayland socket in a box's private runtime directory — the security-context-v1 engine
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

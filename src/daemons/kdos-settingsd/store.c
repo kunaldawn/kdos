@@ -1972,111 +1972,25 @@ bool ks_vt_to_xkb(const char *keymap, char *layout, size_t ln, char *variant,
 }
 
 /*
- * THE OTHER WAY, FOR `convert`: the console map nearest an XKB layout. The
- * rows are the inverse of the table above, tried for the layout and its
- * variant, then for the layout alone, so a variant the console has no map
- * for (`de(mac)`) still finds the layout's; after them, the layout's
- * `-latin1` form, and only then a map with the layout's own name. A BARE kbd
- * NAME IS THE 7-BIT MAP for most of Europe: `de`, `dk`, `no`, `fr`, `sg` and
- * `fr_CH` are the ISO-646 national variants, where the keys for ü ö ä ß type
- * @ [ ] \, and `pt` is the OLPC laptop's, so the rows name the 8-bit maps
- * and the bare name is the last guess. Each candidate must be installed, and
- * a layout with no console map at all leaves the console as it was.
+ * THE OTHER WAY, FOR `convert`: the console map of an XKB layout, from
+ * libkbase's table (kb_keymap_for), the one the installer writes from too,
+ * for the first layout and its variant. A pair the table does not hold, or a
+ * map that is not installed, leaves the console as it was.
  */
-static const struct {
-	const char *layout, *variant, *vt;
-} KS_XKB_VT[] = {
-	{ "us",		"dvorak",	"dvorak" },
-	{ "us",		"dvorak-l",	"dvorak-l" },
-	{ "us",		"dvorak-r",	"dvorak-r" },
-	{ "us",		"dvp",		"dvorak-programmer" },
-	{ "us",		"intl",		"us-acentos" },
-	{ "us",		"colemak",	"en-latin9" },
-	{ "us",		"colemak_dh",	"mod-dh-ansi-us" },
-	{ "gb",		"dvorak",	"dvorak-uk" },
-	{ "gb",		"dvorakukp",	"dvorak-ukp" },
-	{ "gb",		"colemak_dh",	"mod-dh-iso-uk" },
-	{ "de",		"nodeadkeys",	"de-latin1-nodeadkeys" },
-	{ "de",		"neo",		"neo" },
-	{ "de",		"dvorak",	"dvorak-de" },
-	{ "ch",		"fr",		"fr_CH-latin1" },
-	{ "ch",		"fr",		"fr_CH" },
-	{ "fr",		"bepo",		"fr-bepo" },
-	{ "fr",		"bepo_latin9",	"fr-bepo-latin9" },
-	{ "fr",		"afnor",	"fr-afnor" },
-	{ "fr",		"latin9",	"fr-latin9" },
-	{ "fr",		"dvorak",	"dvorak-fr" },
-	{ "es",		"dvorak",	"dvorak-es" },
-	{ "latam",	"dvorak",	"dvorak-la" },
-	{ "no",		"dvorak",	"dvorak-no" },
-	{ "se",		"dvorak",	"dvorak-sv-a1" },
-	{ "ca",		"fr-dvorak",	"dvorak-ca-fr" },
-	{ "ee",		"nodeadkeys",	"et-nodeadkeys" },
-	{ "rs",		"latin",	"sr-latin" },
-	{ "ru",		"bak",		"bashkir" },
-	{ "ru",		"tt",		"ttwin_alt-UTF-8" },
-	{ "sk",		"qwerty",	"sk-qwerty" },
-	{ "bg",		"phonetic",	"bg_pho-utf8" },
-	{ "tr",		"f",		"trf" },
-	{ "tr",		"alt",		"tralt" },
-	{ "us",		"",		"us" },
-	{ "gb",		"",		"uk" },
-	{ "de",		"",		"de-latin1" },
-	{ "fr",		"",		"fr-latin1" },
-	{ "dk",		"",		"dk-latin1" },
-	{ "no",		"",		"no-latin1" },
-	{ "pt",		"",		"pt-latin1" },
-	{ "ch",		"",		"sg-latin1" },
-	{ "ch",		"",		"sg" },
-	{ "si",		"",		"slovene" },
-	{ "hr",		"",		"croat" },
-	{ "latam",	"",		"la-latin1" },
-	{ "br",		"",		"br-abnt2" },
-	{ "se",		"",		"sv-latin1" },
-	{ "ee",		"",		"et" },
-	{ "ca",		"",		"cf" },
-	{ "rs",		"",		"sr-cy" },
-	{ "kz",		"",		"kazakh" },
-	{ "kg",		"",		"kyrgyz" },
-	{ "ir",		"",		"fa" },
-	{ "jp",		"",		"jp106" },
-	{ "sk",		"",		"sk-qwertz" },
-	{ "tr",		"",		"trq" },
-	{ "bg",		"",		"bg_bds-utf8" },
-	{ "tj",		"",		"tj_alt-UTF8" },
-};
-#define KS_XKB_VT_N ((int)(sizeof(KS_XKB_VT) / sizeof(KS_XKB_VT[0])))
-
 bool ks_xkb_to_vt(const char *layout, const char *variant, char *keymap,
 		  size_t kn)
 {
-	char l[KS_XKB_MAX], v[KS_XKB_MAX], c[KS_XKB_MAX + 8];
+	char l[KS_XKB_MAX], v[KS_XKB_MAX];
+	const KbKeymap *m;
 
 	keymap[0] = 0;
 	if (!nth(layout, 0, l, sizeof(l)) || !l[0])
 		return false;
 	if (!nth(variant, 0, v, sizeof(v)))
 		v[0] = 0;
-	for (int pass = 0; pass < 2; pass++) {
-		for (int i = 0; i < KS_XKB_VT_N; i++) {
-			if (strcmp(l, KS_XKB_VT[i].layout) ||
-			    strcmp(pass ? "" : v, KS_XKB_VT[i].variant) ||
-			    !ks_keymap_installed(KS_XKB_VT[i].vt))
-				continue;
-			kb_strlcpy(keymap, KS_XKB_VT[i].vt, kn);
-			return true;
-		}
-		if (!v[0])
-			break;
-	}
-	snprintf(c, sizeof(c), "%s-latin1", l);
-	if (ks_keymap_installed(c)) {
-		kb_strlcpy(keymap, c, kn);
-		return true;
-	}
-	if (ks_keymap_installed(l)) {
-		kb_strlcpy(keymap, l, kn);
-		return true;
-	}
-	return false;
+	m = kb_keymap_for(l, v);
+	if (!m || !ks_keymap_installed(m->vt))
+		return false;
+	kb_strlcpy(keymap, m->vt, kn);
+	return true;
 }

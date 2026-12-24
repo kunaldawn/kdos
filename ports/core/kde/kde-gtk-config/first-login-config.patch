@@ -12,6 +12,8 @@ file, so the module takes the theme for unset, removes Breeze's
 window_decorations.css and writes no decoration assets. When settings.ini
 names no theme, take the name from GSettings, which holds the same one.
 
+To offer upstream: plasma/kde-gtk-config.
+
 diff --git a/kded/config_editor/custom_css.cpp b/kded/config_editor/custom_css.cpp
 index aa9c2d7..42c5dd3 100644
 --- a/kded/config_editor/custom_css.cpp

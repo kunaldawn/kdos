@@ -27,9 +27,9 @@ case "$1" in
             exit 0
         fi
         echo "[KDOS] Starting $NAME..."
-        supervise "$NAME" env HOME="$HOME_DIR" KOLIBRI_HOME="$HOME_DIR" \
+        supervise "$NAME" setpriv --reuid=kolibri --regid=kolibri --init-groups \
+            --reset-env env HOME="$HOME_DIR" KOLIBRI_HOME="$HOME_DIR" \
             KOLIBRI_LISTEN_ADDRESS=127.0.0.1 \
-            setpriv --reuid=kolibri --regid=kolibri --init-groups \
             "$DAEMON" start --foreground --port=8081
         ;;
     stop)   stop_service "$NAME" ;;

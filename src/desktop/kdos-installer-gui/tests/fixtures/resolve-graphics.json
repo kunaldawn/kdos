@@ -1,0 +1,10 @@
+{
+  "source": "recipes",
+  "packages": [
+    {"name": "krita", "version": "5.2.11-1", "picked": true, "needed_by": ["graphics"], "download": null, "installed": null},
+    {"name": "inkscape", "version": "1.4.2-1", "picked": true, "needed_by": ["graphics"], "download": null, "installed": null},
+    {"name": "potrace", "version": "1.16-1", "picked": false, "needed_by": ["graphics"], "download": null, "installed": null}
+  ],
+  "download": null, "installed": null, "free_after": null,
+  "refused": [], "boxed": []
+}

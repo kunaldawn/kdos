@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = pt2-clone
-version     = 1.92
+version     = 1.94
 release     = 1
 source      = https://github.com/8bitbubsy/pt2-clone/archive/refs/tags/v$version.tar.gz
-sha256      = 21a27f87f44aef6421f7cfa6fc9925e783dba88c6c2270c1170360639ed8d620  pt2-clone-1.92.tar.gz
+sha256      = 47e44e889d8d688b73fb61d21153643224b1b7f8c1119bf720b1f8288cdf464e  pt2-clone-1.94.tar.gz
 description = ProTracker 2 clone — the Amiga MOD tracker, pixel for pixel, on SDL2
 homepage    = https://16-bits.org/pt2.php
 license     = BSD-3-Clause

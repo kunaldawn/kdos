@@ -1,0 +1,92 @@
+#!/bin/sh
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+#
+# elogind-run — the daemon /etc/init.d/40_elogind.sh supervises: elogind,
+# with the login screen started again when elogind starts under a running
+# SDDM and no one is logged in through it.
+#
+# AN ELOGIND START WITH SDDM ALREADY RUNNING IS A RESTART: inittab starts
+# kdos-dm only once rcS has returned, so the boot's own start finds no sddm.
+# ksvc restarts elogind when the system bus restarts (--restart-with dbus) or
+# when elogind itself exits. Either way SDDM is left holding a bus connection
+# that is gone, or a greeter session whose seat elogind no longer hands it,
+# and the greeter on tty1 takes a password and opens nothing. A new sddm,
+# which init's respawn of kdos-dm starts, is a working greeter.
+#
+# ONLY WITH NO SESSION SDDM OPENED FOR A USER. Ending sddm ends every session
+# it started, so a desktop running across the restart is left as it is; its
+# person logs out of it. A session is SDDM's when elogind's record of it
+# (/run/systemd/sessions/<id>, which a restarted elogind reads back) has
+# CLASS=user and SERVICE=sddm or sddm-autologin, the PAM services the sddm
+# port installs; the greeter's is CLASS=greeter, and a tty2 login is
+# SERVICE=login, which sddm's end leaves running.
+#
+# sddm IS ENDED ONCE THE NEW elogind OWNS org.freedesktop.login1, never before:
+# a new sddm asks login1 for the seat as it starts, and one started into the
+# gap would run without seat tracking. The wait runs in a process of its own,
+# re-parented to init, so the exec below makes this process elogind itself:
+# its comm is then `elogind`, which kdos-oomd protects, and ksvc watches the
+# daemon and not a shell. Every process whose name holds `sddm` is ended, the
+# helpers and the greeter with the daemon, because a daemon on a dead bus
+# connection may not stop its greeter.
+#
+# `elogind-run --sddm-session DIR` answers 0 when DIR records a session SDDM
+# opened for a user, and starts nothing.
+set -u
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+DAEMON=/usr/lib/elogind/elogind
+SESSIONS=/run/systemd/sessions
+
+sddm_session() {
+	for _f in "$1"/*; do
+		[ -f "$_f" ] || continue
+		_class=""
+		_service=""
+		while IFS='=' read -r _k _v; do
+			case "$_k" in
+			CLASS) _class=$_v ;;
+			SERVICE) _service=$_v ;;
+			esac
+		done < "$_f"
+		[ "$_class" = user ] || continue
+		case "$_service" in
+		sddm | sddm-autologin) return 0 ;;
+		esac
+	done
+	return 1
+}
+
+if [ "${1:-}" = --sddm-session ]; then
+	sddm_session "${2:-}"
+	exit
+fi
+
+if pidof sddm >/dev/null 2>&1 && ! sddm_session "$SESSIONS"; then
+	( (
+		_i=0
+		while [ "$_i" -lt 100 ]; do
+			dbus-send --system --print-reply --dest=org.freedesktop.DBus / \
+				org.freedesktop.DBus.NameHasOwner string:org.freedesktop.login1 \
+				2>/dev/null | grep -q 'boolean true' && break
+			sleep 0.1
+			_i=$((_i + 1))
+		done
+		logger -t kdos-elogind -p daemon.notice \
+			"elogind restarted with no session open through SDDM: restarting SDDM" \
+			2>/dev/null
+		pkill sddm
+	) </dev/null >/dev/null 2>&1 & )
+fi
+
+exec "$DAEMON" "$@"

@@ -3,6 +3,8 @@ Subject: set StartupWMClass to the Wayland app_id org.kde.dragonplayer
 Dragon sets its desktop file name, and so its app_id, to
 org.kde.dragonplayer; upstream's class names no window Dragon opens.
 
+To offer upstream: multimedia/dragon.
+
 --- a/misc/org.kde.dragonplayer.desktop
 +++ b/misc/org.kde.dragonplayer.desktop
 @@ -163,6 +163,6 @@

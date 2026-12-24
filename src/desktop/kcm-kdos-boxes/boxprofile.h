@@ -81,8 +81,11 @@ public:
     static QStringList editableKeys();
     /* The keys a running container cannot take. */
     static QStringList createTimeKeys();
-    /* kdos-box's profile_defaults(), typed. */
-    static QVariantMap defaultValues();
+    /* kdos-box's profile_defaults(), typed, for a box made from `base`, or,
+     * in a profile with no base, from `image`: `processes` defaults to its
+     * lane's, private for a pack box and a store box and shared for a
+     * development box. */
+    static QVariantMap defaultValues(const QString &base = QString(), const QString &image = QString());
     /* The grant names KWin's sandbox policy knows, in the order written. */
     static QStringList grantVocabulary();
 
@@ -188,6 +191,10 @@ private:
     void savePending(const QStringList &keys, const QDateTime &since);
 
     QString m_name;
+    /* The profile's `base` and `image`, which the page does not edit and
+     * the lane's defaults follow. */
+    QString m_base;
+    QString m_image;
     bool m_described = false;
     QVariantMap m_saved;
     QStringList m_otherGrants;

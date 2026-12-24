@@ -12,6 +12,8 @@ for KPageStackedWidget alone. Installed factories are asked before Qt's
 plugins at each level of the class chain, so every other stacked widget
 keeps its role, and the stack's children are still its pages.
 
+To offer upstream: frameworks/kcmutils.
+
 --- a/src/kcmshell/main.cpp
 +++ b/src/kcmshell/main.cpp
 @@ -8,6 +8,8 @@

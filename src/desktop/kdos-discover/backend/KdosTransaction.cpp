@@ -48,10 +48,14 @@ static QString joinedErrors(const QStringList &lines)
 }
 
 KdosTransaction::KdosTransaction(KdosResource *resource, Role role, const Plan &plan, KdosBackend *backend)
-    : Transaction(backend, resource, role, {})
+    : Transaction(resource, role, {})
     , m_backend(backend)
     , m_plan(plan)
 {
+    // The backend owns the step, not the resource libdiscover parents it to: a
+    // refresh that drops the resource would otherwise delete the transaction
+    // and end the step running for it.
+    setParent(backend);
     setCancellable(true);
     setStatus(QueuedStatus);
 }
@@ -83,10 +87,13 @@ static bool rootStep(const Step &step)
 // in SetupStatus until: once the helper runs as root, an exit of 126 or 127
 // is its own.
 //   Dismissed      126: the dialog was closed. The person's own no.
-//   NotAuthorized  127, "...: Not authorized": the KDE agent's Cancel answers
-//                  this way, and so does polkit refusing the account. The
-//                  step ends Cancelled, and a passive message names both,
-//                  since the exit cannot tell them apart.
+//   NotAuthorized  127, "...: Not authorized": the KDE agent's Cancel, and
+//                  an agent that gives up after wrong passwords, answer
+//                  this way. Every io.kdos.ports action is auth_admin, so
+//                  polkit never refuses an account without a dialog. The
+//                  step ends Cancelled with nothing said: Discover shows a
+//                  transaction's passive message as an error sheet, which
+//                  a Cancel the person pressed is not.
 //   anything else  a failure with pkexec's own line, "No authentication
 //                  agent found." among them: no dialog was ever shown.
 enum class Refusal { None, Dismissed, NotAuthorized };
@@ -231,12 +238,6 @@ void KdosTransaction::runStep()
         }
         const Refusal refusal = code != 0 && rootStep(m_plan.steps.at(m_step)) ? refusedAtPassword(code, m_stderrTail, status())
                                                                                  : Refusal::None;
-        if (refusal == Refusal::NotAuthorized)
-            Q_EMIT passiveMessage(role() == RemoveRole
-                                      ? i18n("%1 was not removed: the password was not given, or this account may not change the system.",
-                                             resource()->name())
-                                      : i18n("%1 was not installed: the password was not given, or this account may not change the system.",
-                                             resource()->name()));
         if (refusal != Refusal::None) {
             finish(CancelledStatus);
             return;
@@ -350,11 +351,15 @@ void KdosTransaction::ask()
     }
     m_asking = true;
     // The dialog is narrow and elides its title, so the program's name opens
-    // the body, which wraps, and the title names no program.
+    // the body, which wraps, and the title names no program. The method the
+    // page labelled it with comes after the name, so the question repeats
+    // how it installs.
+    const auto *res = static_cast<KdosResource *>(resource());
     Q_EMIT proceedRequest(i18nc("@title:window", "Install?"),
-                          i18nc("@info %1 is a program's name, %2 what installing it does",
-                                "<b>%1</b>: %2",
+                          i18nc("@info %1 is a program's name, %2 how it installs, %3 what installing it does",
+                                "<b>%1</b> (%2): %3",
                                 resource()->name().toHtmlEscaped(),
+                                methodLabel(methodOf(res->entry())).toHtmlEscaped(),
                                 installPreviewText(p)));
 }
 

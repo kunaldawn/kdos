@@ -432,13 +432,15 @@ static int strip_one(const KpConf *c, const char *root, const char *name,
 		return 0;
 	}
 
-	/* The new entry first: an interruption after it leaves files on disk
-	 * that nothing claims, which `kpkg check --all` reports, rather than
-	 * claims on files that are gone. */
+	/* The new entry first, and on disk before a file goes: an
+	 * interruption after it leaves files on disk that nothing claims,
+	 * which `kpkg check --all` reports, rather than claims on files that
+	 * are gone. Its temporary name is a dot-name, which no walk of the
+	 * database reads as a package. */
 	KbBuf entry = {0};
 	kb_buf_printf(&entry, "%s\n", man);
 	kb_buf_add(&entry, s.keep.p, s.keep.n);
-	if (kb_write_file_atomic(dbfile, entry.p) != 0) {
+	if (kb_replace_all(dbfile, entry.p, entry.n) != 0) {
 		kp_err("%s: the database entry could not be rewritten", name);
 		kb_buf_free(&entry);
 		kp_facets_split_free(&s);
@@ -448,6 +450,9 @@ static int strip_one(const KpConf *c, const char *root, const char *name,
 		return 1;
 	}
 	kb_buf_free(&entry);
+	if (kp_db_settle(c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 
 	Vec gone = {0};
 	char *gcopy = kb_strdup(s.gone.p);
@@ -564,7 +569,7 @@ int kp_cmd_facets(KpConf *c, int argc, char **argv)
 			names[n++] = argv[i];
 	}
 	if (strip == list || (list && n != 1)) {
-		printf("Usage: kpkg facets --strip [--root <path>] "
+		fprintf(stderr, "Usage: kpkg facets --strip [--root <path>] "
 		       "[<package>...]\n"
 		       "       kpkg facets --list [--root <path>] <package>\n");
 		free(names);
@@ -645,6 +650,9 @@ int kp_cmd_facets(KpConf *c, int argc, char **argv)
 	vec_free(&kept);
 	kp_dirclaims_free(&claims);
 	kp_triggers_run(&trig, root);
+	if (kp_db_settle(c) != 0)
+		kp_msg("Warning: a filesystem under %s reported a write error",
+		       root);
 	close(lock);
 	kp_msg("facets: %d package%s stripped, %llu bytes (%s) freed",
 	       stripped, stripped == 1 ? "" : "s", bytes, kb_human_size(bytes));

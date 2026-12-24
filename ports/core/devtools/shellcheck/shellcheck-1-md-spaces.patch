@@ -1,6 +1,11 @@
+Subject: Replace the backslash-escaped spaces in the option headings of shellcheck.1.md with plain spaces
+
 lowdown reads a backslash before a space as a literal backslash, where pandoc
 reads a non-breaking space, so each option heading would render with a stray
 `\` in it. A plain space renders the heading pandoc renders.
+
+The patch changes only the manual's source, and `build.sh` applies it after
+the program is built.
 
 --- a/shellcheck.1.md
 +++ b/shellcheck.1.md

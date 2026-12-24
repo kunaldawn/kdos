@@ -197,9 +197,13 @@ static void welcome_draw(KRect b)
 	snprintf(v, sizeof(v), "%s  (%d thread%s)", ki_sys.cpu, ki_sys.cores,
 		 ki_sys.cores == 1 ? "" : "s");
 	y += kv_wrap(b, y, "processor", v, KT_TEXT);
-	y += kv_wrap(b, y, "memory",
-		     kb_human_size((unsigned long long)ki_sys.mem_kb * 1024),
-		     KT_TEXT);
+	/* Under KI_MEM_LOW_KB the row says so in the warning slot, and the
+	 * install goes on: rcS's splash says the same at every boot. */
+	snprintf(v, sizeof(v), "%s%s",
+		 kb_human_size((unsigned long long)ki_sys.mem_kb * 1024),
+		 ki_mem_low() ? ", under the 4 GB KDOS needs: the largest "
+				"application is closed when memory runs out" : "");
+	y += kv_wrap(b, y, "memory", v, ki_mem_low() ? KT_WARN : KT_TEXT);
 	snprintf(v, sizeof(v), "%d disk%s visible", ki_ndisk,
 		 ki_ndisk == 1 ? "" : "s");
 	y += kv_wrap(b, y, "storage", v, ki_ndisk ? KT_TEXT : KT_ERR);
@@ -1280,8 +1284,10 @@ static void layout_draw(KRect b)
 				 kb_human_size(ki_slot_mb() << 20));
 		else
 			snprintf(ab, sizeof(ab),
-				 "this disk holds one slot only — updates will "
-				 "have no second root");
+				 "two slots need %s; this disk holds one only — "
+				 "updates will have no second root",
+				 kb_human_size((ki_ab_need_mb() + KI_ESP_MB +
+						KI_BIOS_BOOT_MB) << 20));
 		y += ktui_para(b.x + 4, y, b.w - 4, ab, KT_MID);
 	}
 	/*
@@ -1476,6 +1482,8 @@ static void layout_draw(KRect b)
 
 static int layout_validate(char *err, size_t n)
 {
+	if (ki_length_check(KI_LONG_DISK, err, n))
+		return 1;
 	if (cfg.luks) {
 		if (!cfg.luks_pass[0]) {
 			snprintf(err, n, "set a passphrase for the encrypted "
@@ -1714,6 +1722,8 @@ static void accounts_draw(KRect b)
  * look answers are another page's to refuse. */
 static int accounts_validate(char *err, size_t n)
 {
+	if (ki_length_check(KI_LONG_ACCOUNT, err, n))
+		return 1;
 	if (!ki_host_ok(cfg.hostname)) {
 		snprintf(err, n, "a host name is letters a–z, digits and dashes, "
 				 "and does not start or end with a dash");
@@ -1744,7 +1754,8 @@ static int accounts_validate(char *err, size_t n)
 		return 1;
 	}
 	if (!ki_fullname_ok(cfg.fullname)) {
-		snprintf(err, n, "the full name cannot hold ':'");
+		snprintf(err, n, "the full name cannot hold ':', a control "
+				 "character or bytes that are not UTF-8");
 		return 1;
 	}
 	if (!cfg.userpass[0]) {
@@ -1855,8 +1866,10 @@ static void system_draw(KRect b)
 	y += ktui_para(b.x + 4, y, b.w - 4,
 		  "The live session's Podman store: the container images "
 		  "this session has pulled or built, often none — the medium "
-		  "ships no prebuilt images. Leaving it out does not stop "
-		  "applications being installed later.", KT_MID);
+		  "ships no ready-made images. Its boxes are made for the "
+		  "account kdos, so it is kept only when the account keeps "
+		  "that name, never on an OEM install. Leaving it out does not stop applications "
+		  "being installed later.", KT_MID);
 	y++;
 
 	ktui_section(b.x, y, b.w, "SERVICES AT BOOT");
@@ -1892,18 +1905,21 @@ static Page page_system = {
 /* ════════════════════════════════════════════════════════════════════════
  * 8 · APPLICATIONS
  *
- * A page listing the application GROUPS this medium knows how to build, with
- * `essential` already ticked. Nothing is baked onto the medium — what ships is
- * a catalogue, and an application is built by podman on the installed machine.
+ * A page listing the application GROUPS this medium knows how to build, none
+ * of them ticked. Nothing is baked onto the medium — what ships is a
+ * catalogue, and an application is built by podman on the installed machine.
  *
  * NOTHING IS WRITTEN HERE. Every tick sets a flag in `ki_group[]`, exactly as
  * every other page fills `cfg` and only `cfg`; the work happens in the install
  * step, after the summary, which is this program's first design decision.
  *
- * THE UNIT IS A GROUP, not an application. Seven named bundles is a thing to
- * read during an install; a row per application is not. An answer file names
- * groups too: ki_apps_enter() matches group ids only, and a line naming none
- * falls back to `essential`.
+ * THE UNIT IS A GROUP, not an application. A handful of named bundles is a
+ * thing to read during an install; a row per application is not, and a tick
+ * here is the whole group. An answer file may also name single applications
+ * (`apps =`) and single native ports (`ports =`): this page draws no row for
+ * them, its `boxed`, `how` and `native` lines and the Summary count them
+ * with the groups, and the install takes them as the answer file named
+ * them.
  *
  * AND THE PAGE SAYS HOW THEY WILL ARRIVE: recorded, and offered by the first
  * login. Nothing is built during the install (kinstall-core.h says why). A
@@ -1972,11 +1988,12 @@ static void app_row(int idx, int x, int y, int w, int selected, int focus,
 static void apps_draw(KRect b)
 {
 	int y = b.y;
-	/* By the number of boxed groups chosen: none, one, more. */
+	/* By the number of boxed applications chosen, in ticked groups or
+	 * alone: none, one, more. */
 	static const char *const ROUTE[] = {
 		"nothing ticked",
-		"recorded; the first login offers to build its applications",
-		"recorded; the first login offers to build their applications",
+		"recorded; the first login offers to build it",
+		"recorded; the first login offers to build them",
 	};
 
 	ktui_section(b.x, y, b.w, "APPLICATIONS");
@@ -1991,26 +2008,33 @@ static void apps_draw(KRect b)
 		return;
 	}
 
-	/* With no binary host named, or no network, nothing is downloaded
-	 * during the install, so the paragraph says the groups are only
-	 * recorded, and why, and names the command that installs them. The
-	 * command stands on a line of its own: the paragraph wraps at a
-	 * space, and a wrap inside it splits the command a reader types. */
-	if (ki_binhost_named && ki_sys.network) {
-		y += ktui_para(b.x, y, b.w,
-			  "A native group is downloaded prebuilt into the new "
-			  "system during the install, when the network "
-			  "answers. A boxed group is built by podman from the "
-			  "catalogue after the first login. Space toggles a "
-			  "group.", KT_MID);
+	/* With no binary host named, or one the network cannot reach,
+	 * nothing is downloaded during the install, so the paragraph says the
+	 * groups are only recorded, and why, and names the command that
+	 * installs them. The command stands on a line of its own: the
+	 * paragraph wraps at a space, and a wrap inside it splits the command
+	 * a reader types. A medium carrying its release's binhost (the full
+	 * offline ISO) needs no network. */
+	if (ki_packs_reachable()) {
+		y += ktui_para(b.x, y, b.w, ki_binhost_medium
+			  ? "A native group is installed ready to run into the "
+			    "new system during the install, from this medium, "
+			    "with no network. A boxed group is built by podman "
+			    "from the catalogue after the first login. Space "
+			    "toggles a group."
+			  : "A native group is downloaded ready to run into the new "
+			    "system during the install, when the network "
+			    "answers. A boxed group is built by podman from the "
+			    "catalogue after the first login. Space toggles a "
+			    "group.", KT_MID);
 	} else {
 		y += ktui_para(b.x, y, b.w, ki_binhost_named
 			  ? "No network was found, so a native group is only "
 			    "recorded; this installs it after the first boot "
 			    "once there is a network:"
-			  : "This system names no binary host, so a native group "
-			    "is only recorded; this installs it once a binary "
-			    "host answers:", KT_MID);
+			  : "This system names no package server, so a native "
+			    "group is only recorded; this installs it once one "
+			    "answers:", KT_MID);
 		ktui_draw_text(b.x + 2, y++, b.w - 2,
 			       cfg.user_wheel || cfg.oem
 			       ? "sudo kdos update install --pending"
@@ -2035,34 +2059,44 @@ static void apps_draw(KRect b)
 	 * a cut route line loses the words that say what happens. The rows are
 	 * counted before the list is sized, so the list gives up what they take.
 	 */
-	int nchosen = 0;
-	for (int i = 0; i < ki_ngroup; i++)
-		if (ki_group[i].chosen)
-			nchosen++;
-	char boxed[128], native[128], lang[256];
+	/* The applications, not the ticked rows: an answer file's single
+	 * applications are chosen with no group ticked, and a count of
+	 * groups would read 0 beside the size they cost. */
+	int nchosen = ki_apps_chosen();
+	char boxed[128], native[160], what[64], lang[256];
 	const char *how = ROUTE[nchosen > 1 ? 2 : nchosen];
 
-	snprintf(boxed, sizeof(boxed), "%s in %d group%s (an estimate)",
+	snprintf(boxed, sizeof(boxed), "%s, %d application%s (an estimate)",
 		 kb_human_size(ki_apps_bytes()),
 		 nchosen, nchosen == 1 ? "" : "s");
-	int nn = ki_groups_chosen();
-	/* With no binary host named, or no network, the install records
-	 * the groups and the Packs step's warning says so; this line says
-	 * it first. The command that installs them is on its own line
-	 * above. */
-	if (nn && ki_binhost_named && ki_sys.network)
-		snprintf(native, sizeof(native),
-			 "%d group%s, downloaded during the install",
-			 nn, nn == 1 ? "" : "s");
-	else if (nn && ki_binhost_named)
-		snprintf(native, sizeof(native),
-			 "%d group%s, recorded; installed after the first "
-			 "boot once there is a network",
-			 nn, nn == 1 ? "" : "s");
+	/* The native groups ticked and the ports an answer file named alone,
+	 * which the Packs step installs the same way. */
+	int nn = ki_groups_chosen(), np = ki_ports_chosen();
+
+	if (nn && np)
+		snprintf(what, sizeof(what), "%d group%s and %d port%s",
+			 nn, nn == 1 ? "" : "s", np, np == 1 ? "" : "s");
 	else if (nn)
+		snprintf(what, sizeof(what), "%d group%s", nn,
+			 nn == 1 ? "" : "s");
+	else
+		snprintf(what, sizeof(what), "%d port%s", np,
+			 np == 1 ? "" : "s");
+	/* With no binary host named, or one it cannot reach, the install
+	 * records the groups and ports and the Packs step's warning says so;
+	 * this line says it first. The command that installs them is on its
+	 * own line above. */
+	if ((nn || np) && ki_packs_reachable())
+		snprintf(native, sizeof(native), "%s, %s during the install",
+			 what, ki_binhost_medium ? "installed from this medium"
+						 : "downloaded");
+	else if ((nn || np) && ki_binhost_named)
 		snprintf(native, sizeof(native),
-			 "%d group%s, recorded for later (no binary host)",
-			 nn, nn == 1 ? "" : "s");
+			 "%s, recorded; installed after the first boot once "
+			 "there is a network", what);
+	else if (nn || np)
+		snprintf(native, sizeof(native),
+			 "%s, recorded for later (no package server)", what);
 	else
 		kb_strlcpy(native, "none", sizeof(native));
 
@@ -2123,6 +2157,7 @@ static void apps_enter(void)
 	ki_probe_network();
 	ki_apps_enter();
 	ki_groups_enter();
+	ki_ports_enter();
 }
 
 static Page page_apps = {
@@ -2267,18 +2302,20 @@ static void summary_draw(KRect b)
 	snprintf(v, sizeof(v), "%s, %s desk", cfg.theme, cfg.desk);
 	y += kv_wrap(b, y, "look", v, KT_TEXT);
 	y += kv_wrap(b, y, "alien apps",
-	      cfg.with_appbox ? "installed" : "left out",
-	      cfg.with_appbox ? KT_TEXT : KT_WARN);
+	      ki_store_kept()     ? "installed"
+	      : !cfg.with_appbox ? "left out"
+	      : cfg.oem          ? "left out: OEM, no account yet"
+				 : "left out: the account is not kdos",
+	      ki_store_kept() ? KT_TEXT : KT_WARN);
 	if (ki_apps_present) {
 		static const char *const HOW[] = { "nothing chosen",
 						   "at first login" };
-		int ngrp = 0, napp = 0;
+		/* The groups ticked whole, and every application chosen,
+		 * in them or alone, once. */
+		int ngrp = 0, napp = ki_apps_chosen();
 
 		for (int i = 0; i < ki_ngroup; i++)
-			if (ki_group[i].chosen) {
-				ngrp++;
-				napp += ki_group[i].napp;
-			}
+			ngrp += !!ki_group[i].chosen;
 		snprintf(v, sizeof(v), "%d group%s, %d app%s, ~%s %s", ngrp,
 			 ngrp == 1 ? "" : "s", napp, napp == 1 ? "" : "s",
 			 kb_human_size(ki_apps_bytes()),
@@ -2303,6 +2340,19 @@ static void summary_draw(KRect b)
 					       g->title[0] ? g->title : g->id);
 		}
 		y += kv_wrap(b, y, "native groups", ng, KT_TEXT);
+	}
+	/* The ports an answer file named alone, by name: the Packs step
+	 * installs each, so the screen confirmed before the erase lists
+	 * them. */
+	if (ki_ports_chosen()) {
+		char np[sizeof(cfg.ports) + MAX_PORT_PICKS] = "";
+		size_t at = 0;
+
+		for (int i = 0; i < ki_ports_chosen() && at < sizeof(np); i++)
+			at += (size_t)snprintf(np + at, sizeof(np) - at,
+					       "%s%s", at ? ", " : "",
+					       ki_port_pick(i));
+		y += kv_wrap(b, y, "native ports", np, KT_TEXT);
 	}
 
 	char svc[160] = "";
@@ -2820,6 +2870,8 @@ static Page page_install = {
 static void done_enter(void)
 {
 	(void)mlockall(MCL_CURRENT);
+	ki_pages[ki_page]->subtitle = cfg.dry_run ? "rehearsal: nothing written"
+						  : "reboot into KDOS";
 }
 
 /* Sync first, while the disks are reachable; then run `reboot`, and when it
@@ -2866,7 +2918,12 @@ static void done_draw(KRect b)
 		y += 7;
 	}
 
-	const char *msg = "INSTALLATION COMPLETE";
+	/* A REHEARSAL CLAIMS NO INSTALL. The disk holds nothing it did not
+	 * hold before, so the page says so and offers no Reboot now: that
+	 * would restart the live machine, RAM and log with it, for a disk
+	 * with nothing to boot. */
+	const char *msg = cfg.dry_run ? "REHEARSAL COMPLETE"
+				      : "INSTALLATION COMPLETE";
 	ktui_draw_text(b.x + (b.w - (int)strlen(msg)) / 2, y, b.w, msg, KT_ACCENT,
 		  KT_BG, 0);
 	y += 2;
@@ -2874,7 +2931,8 @@ static void done_draw(KRect b)
 	char v[128];
 	duration_words(v, sizeof(v), install_seconds());
 	y += kv_wrap(b, y, "took", v, KT_TEXT);
-	y += kv_wrap(b, y, "installed to", cfg.disk, KT_TEXT);
+	y += kv_wrap(b, y, cfg.dry_run ? "rehearsed on" : "installed to",
+		     cfg.disk, KT_TEXT);
 	y += kv_wrap(b, y, "log", "/var/log/kinstall.log", KT_TEXT);
 	y++;
 	if (inst.nwarn) {
@@ -2884,20 +2942,28 @@ static void done_draw(KRect b)
 	}
 	y++;
 
-	y += ktui_para(b.x, y, b.w,
-		  "Choose Reboot now, and take the boot medium out when the "
-		  "screen goes dark, before the firmware starts it again.",
+	y += ktui_para(b.x, y, b.w, cfg.dry_run
+		  ? "Nothing was written to the disk: the log names every "
+		    "command the install would have run."
+		  : "Choose Reboot now, and take the boot medium out when the "
+		    "screen goes dark, before the firmware starts it again.",
 		  KT_MID);
 	y++;
 
 	/* Two rows, so every button and its whole label sit inside the 54
 	 * cells of an 80-column body. */
-	if (ktui_button(krect(b.x, y, 16, 1), "Reboot now", 1, 1))
-		ktui_modal_confirm("Reboot", "Restart this machine now?", "Reboot",
-			      "Wait", reboot_now);
-	if (ktui_button(krect(b.x + 18, y, 28, 1), "Back to the live desktop", 1,
-			0))
-		ki_quit = 1;
+	if (cfg.dry_run) {
+		if (ktui_button(krect(b.x, y, 28, 1),
+				"Back to the live desktop", 1, 1))
+			ki_quit = 1;
+	} else {
+		if (ktui_button(krect(b.x, y, 16, 1), "Reboot now", 1, 1))
+			ktui_modal_confirm("Reboot", "Restart this machine now?",
+					   "Reboot", "Wait", reboot_now);
+		if (ktui_button(krect(b.x + 18, y, 28, 1),
+				"Back to the live desktop", 1, 0))
+			ki_quit = 1;
+	}
 	y += 2;
 	if (ktui_button(krect(b.x, y, 16, 1), "View log", 1, 0))
 		done_view_log();

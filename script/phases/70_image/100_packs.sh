@@ -100,7 +100,7 @@ if [ "${KDOS_PACK_KDOS:-0}" = "1" ] && command -v mkfs.erofs >/dev/null 2>&1 \
     mkdir -p "$OUT"
     cat > "$OUT/meta" <<META
 id = kdos
-version = ${KDOS_VERSION:-0.2}
+version = ${KDOS_VERSION:-0.3}
 kind = base
 summary = KDOS itself — a clean tree to build and test ports in
 META

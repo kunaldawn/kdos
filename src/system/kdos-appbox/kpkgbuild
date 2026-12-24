@@ -10,7 +10,7 @@
 
 name        = kdos-appbox
 version     = 1.3.0
-release     = 1
+release     = 2
 description = KDOS alien app runtime and appbox manager
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

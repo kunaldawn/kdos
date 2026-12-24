@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = virtualbox-guest-additions
+version     = 7.2.22
+release     = 1
+source      = https://download.virtualbox.org/virtualbox/$version/VirtualBox-$version.tar.bz2
+sha256      = 440a2b3eeb46e7e992961b70ef24f43e95b3c99fa2ab30aac20b963ef9e91ad7  virtualbox-guest-additions-7.2.22.tar.bz2
+description = VirtualBox Guest Additions' programs — clock sync, guest information, shared folders, the shared clipboard and the screen following the window in a VirtualBox guest
+homepage    = https://www.virtualbox.org/
+license     = GPL-3.0-only AND (GPL-3.0-only OR CDDL-1.0)
+depends     = kbuild yasm libxslt docbook-xml zlib utmps pam xorgproto libX11 libXext libXt libXmu libXrandr wayland
+runtime     = wayland pam

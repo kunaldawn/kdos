@@ -5,6 +5,8 @@ the order kglobalaccel hands them back, which is not stable between
 sessions; a page that wants to name one particular chord of several cannot
 choose it. globalShortcutTexts() returns all of them, as native text.
 
+To offer upstream: plasma/plasma-welcome.
+
 --- a/src/public/utils.cpp
 +++ b/src/public/utils.cpp
 @@ -115,6 +115,20 @@

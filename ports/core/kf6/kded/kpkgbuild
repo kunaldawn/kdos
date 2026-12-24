@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kded
-version     = 6.31.0
+version     = 6.32.0
 release     = 1
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
-sha256      = 9a65e6dec8a51cb5e4e6e013c012a977904ca9ee74acb8d948e2031025a7233b  kded-6.31.0.tar.xz
+sha256      = eade144d1e197b883529f7e262035134d7ff46b859d0beff34ab778cb5ef683b  kded-6.32.0.tar.xz
 description = KDE Frameworks: kded6, the daemon that hosts session modules
 homepage    = https://invent.kde.org/frameworks/kded
 license     = LGPL-2.0-only AND LGPL-2.0-or-later

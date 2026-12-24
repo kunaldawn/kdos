@@ -663,13 +663,51 @@ int ktui_term_init(int want_mouse)
 	return 0;
 }
 
+/*
+ * THE MARGIN IS REPAINTED BY A REDRAW, NEVER BY A CLEAR. fbcon paints the
+ * strip past the last whole text column and row (6 pixels at 1366 wide in an
+ * 8-pixel font) only when it redraws the whole console, so a clear under the
+ * restored palette leaves that strip in the program's background. A trip
+ * through graphics mode and back is the redraw a compositor's exit makes:
+ * KD_TEXT has fbcon repaint every cell and both margins in the console's own
+ * palette, and since the screen was entered in graphics mode with no blank
+ * state the display is never powered down for it. Only a VT that is in text
+ * mode is touched, and only after the program's palette was on it.
+ */
+static void vt_redraw(void)
+{
+	int mode;
+
+	if (vt_fd < 0 || ioctl(vt_fd, KDGETMODE, &mode) < 0 || mode != KD_TEXT)
+		return;
+	if (ioctl(vt_fd, KDSETMODE, KD_GRAPHICS) == 0)
+		ioctl(vt_fd, KDSETMODE, KD_TEXT);
+}
+
+/*
+ * THE CONSOLE'S PALETTE GOES BACK BEFORE leave_screen CLEARS. fbcon on a
+ * truecolour framebuffer does not repaint the cells already drawn when the
+ * colour map changes, so a clear made under the program's palette leaves the
+ * program's background on every cell, and each cell written after it is the
+ * console's black beside them until the VT is switched away and back. The
+ * margins outside the cells are repainted after the clear, by vt_redraw.
+ */
+static void hand_back(void)
+{
+	int had_palette = cmap_saved;
+
+	palette_restore();
+	leave_screen();
+	if (had_palette)
+		vt_redraw();
+}
+
 void ktui_term_shutdown(void)
 {
 	if (!active)
 		return;
 	active = 0;
-	leave_screen();
-	palette_restore();
+	hand_back();
 	raw_off();
 	vt_close();
 	if (tty_fd > 2)
@@ -682,8 +720,7 @@ void ktui_term_suspend(void)
 	if (!active)
 		return;
 	active = 0;
-	leave_screen();
-	palette_restore();
+	hand_back();
 	raw_off();
 }
 

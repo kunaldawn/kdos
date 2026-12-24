@@ -20,6 +20,7 @@ SCHISM_VERSION=$version autoreconf -fi
 	--without-jack \
 	--with-flac --enable-flac-linking \
 	--with-avformat --enable-avformat-linking \
+	--without-gstreamer \
 	--with-zlib --enable-zlib-linking \
 	--with-bzip2 --enable-bzip2-linking \
 	--with-lzma --enable-lzma-linking \

@@ -16,6 +16,9 @@ cc $CFLAGS -shared -fPIC $LDFLAGS \
 	duktape.c -lm
 cd ..
 
+make -f Makefile.cmdline CC=cc CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" duk
+
+install -Dm755 duk "$PKG/usr/bin/duk"
 install -Dm755 src/libduktape.so.207.0.0 "$PKG/usr/lib/libduktape.so.207.0.0"
 ln -sf libduktape.so.207.0.0 "$PKG/usr/lib/libduktape.so.207"
 ln -sf libduktape.so.207.0.0 "$PKG/usr/lib/libduktape.so"

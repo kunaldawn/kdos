@@ -1,0 +1,21 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+
+name        = vpnc
+version     = 0.5.3.git20261102
+release     = 1
+_commit     = 9ac3c7c910e6f1b57ef1e2a1a71c980164c61711
+source      = $name-$version.tar.gz::https://github.com/streambinder/vpnc/archive/$_commit.tar.gz
+sha256      = ee61a64703f297e88bbd511e04df98e17a6b8a944b5e49772a82b80a656fd496  vpnc-0.5.3.git20261102.tar.gz
+description = Client for Cisco IPsec (EasyVPN) concentrators
+homepage    = https://github.com/streambinder/vpnc
+license     = GPL-2.0-or-later
+depends     = gnutls libgcrypt vpnc-script perl

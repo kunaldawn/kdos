@@ -5,6 +5,7 @@
   "mask": [],
   "allow_unnamed": [
     "button",
+    "list_item",
     "spin_button"
   ]
 }

@@ -8,6 +8,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 --no-backup-if-mismatch -i "$PORT_SRC/no-install-useradd.patch"
+
 mkdir -p build && cd build
 cmake .. -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -20,6 +22,7 @@ cmake .. -G Ninja \
 	-DLWS_WITH_SSL=ON \
 	-DLWS_WITH_MBEDTLS=OFF \
 	-DLWS_WITH_WOLFSSL=OFF \
+	-DLWS_WITH_HTTP3=OFF \
 	-DLWS_WITH_LIBUV=ON \
 	-DLWS_WITH_EVLIB_PLUGINS=OFF \
 	-DLWS_WITH_LIBEV=OFF \

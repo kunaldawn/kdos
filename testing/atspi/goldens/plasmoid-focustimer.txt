@@ -1,0 +1,15 @@
+# kdos-atspi 1
+# surface: plasmoid-focustimer
+# app: plasmawindowed org.kdos.plasma.focustimer
+application "plasmawindowed" desc="/usr/bin/plasmawindowed" [enabled, sensitive]
+  frame "Focus Timer" [enabled, sensitive]
+    label "Focus" [enabled, focusable, read only, sensitive]
+    label "25 minutes left" [enabled, focusable, read only, sensitive]
+    progress_bar "Progress through the Focus period" [enabled, read only, sensitive]
+    button "Start" [enabled, focusable, sensitive]
+      label "Start" [enabled, focusable, read only, sensitive]
+    button "Skip to the next period" [enabled, focusable, sensitive]
+      label "Skip" [enabled, focusable, read only, sensitive]
+    button "Reset the timer" [enabled, focusable, sensitive]
+      label "Reset" [enabled, focusable, read only, sensitive]
+    label "0 focus periods done" [enabled, focusable, read only, sensitive]

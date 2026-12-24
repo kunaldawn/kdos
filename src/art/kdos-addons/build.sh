@@ -28,6 +28,18 @@ for _d in "$PORT_SRC"/plasmoids/*/; do
 	_d=${_d%/}
 	install_tree "$_d" "$PKG/usr/share/plasma/plasmoids/${_d##*/}"
 done
+for _d in "$PORT_SRC"/wallpapers/*/; do
+	_d=${_d%/}
+	install_tree "$_d" "$PKG/usr/share/plasma/wallpapers/${_d##*/}"
+done
+
+mapfile -t accents < <(kdos-theme accents)
+for _a in "${accents[@]}"; do
+	rsvg-convert -w 3840 -h 2160 -o "winter-$_a.png" \
+		"$PKG/usr/share/wallpapers/org.kdos.winter.$_a/contents/images_dark/3840x2160.svg"
+	install -d "$PKG/usr/share/kdos/greeter/$_a"
+	kdos-theme greeter-picture "winter-$_a.png" "$PKG/usr/share/kdos/greeter/$_a/winter.png" "$_a"
+done
 
 install -Dm644 "$PORT_SRC/kdos-addons.notifyrc" \
 	"$PKG/usr/share/knotifications6/kdos-addons.notifyrc"

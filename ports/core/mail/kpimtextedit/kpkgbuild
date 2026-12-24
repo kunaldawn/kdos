@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = kpimtextedit
-version     = 26.08.2
+version     = 26.12.0
 release     = 1
 source      = https://download.kde.org/stable/release-service/$version/src/$name-$version.tar.xz
-sha256      = 807837b312ab46abc8f94ac18e7f69b1da42b8b3e437ee5a628592c3023188d4  kpimtextedit-26.08.2.tar.xz
+sha256      = 9d8f87845b54c5006d4542e7f8fdac22f20a8c258e1d558a90160f4400dea2e1  kpimtextedit-26.12.0.tar.xz
 description = KDE PIM library of rich-text editor widgets for the mail composer
 homepage    = https://invent.kde.org/pim/kpimtextedit
 license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.0-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL) AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND BSD-3-Clause AND CC0-1.0 AND MIT

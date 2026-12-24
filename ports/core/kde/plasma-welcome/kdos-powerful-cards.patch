@@ -6,6 +6,8 @@ whose action has no chord, so it names only chords this machine binds and
 follows a rebound action to its new chord. The Activities card is removed:
 KDOS ships no activities interface and binds no activity-switcher chord.
 
+KDOS-only: it drops the Activities card because KDOS ships no activities interface; the chord list it builds is to be offered with shortcut-texts.patch.
+
 --- a/src/qml/pages/PowerfulWhenNeeded.qml
 +++ b/src/qml/pages/PowerfulWhenNeeded.qml
 @@ -63,12 +63,6 @@ Click the cards below to see just a smattering of what it can do for you:")

@@ -10,7 +10,7 @@
 
 name        = gnuradio
 version     = 3.10.12.0
-release     = 5
+release     = 6
 source      = $name-$version.tar.gz::https://github.com/gnuradio/gnuradio/archive/refs/tags/v$version.tar.gz
 sha256      = fe78ad9f74c8ebf93d5c8ad6fa2c13236af330f3c67149d91a0647b3dc6f3958  gnuradio-3.10.12.0.tar.gz
 description = Signal-processing blocks for software radio, and GNU Radio Companion to wire them into flow graphs

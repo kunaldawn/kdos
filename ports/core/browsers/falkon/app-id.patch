@@ -7,6 +7,8 @@ application/xhtml+xml, http, https and application/x-mimearchive: the web
 types are Firefox ESR's, its default in the shipped MIME associations, and
 a desktop entry claims a type only where nothing else does.
 
+KDOS-only: the web MIME types it drops are Firefox ESR's, KDOS's default browser; the StartupWMClass half is to be offered to network/falkon on its own.
+
 --- a/linux/applications/org.kde.falkon.desktop
 +++ b/linux/applications/org.kde.falkon.desktop
 @@ -141,8 +141,7 @@

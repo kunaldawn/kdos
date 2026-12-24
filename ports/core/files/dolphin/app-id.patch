@@ -3,6 +3,8 @@ Subject: Set StartupWMClass in dolphin's desktop entry to its desktop id, org.kd
 Dolphin's Wayland app_id is its desktop file name, org.kde.dolphin, and
 upstream's shorter class matches no window Dolphin opens.
 
+To offer upstream: system/dolphin.
+
 --- a/src/org.kde.dolphin.desktop
 +++ b/src/org.kde.dolphin.desktop
 @@ -227,4 +227,4 @@

@@ -1,0 +1,8 @@
+# kdos-atspi 1
+# surface: plasmoid-phosphorclock
+# app: plasmawindowed org.kdos.plasma.phosphorclock
+application "plasmawindowed" desc="/usr/bin/plasmawindowed" [enabled, sensitive]
+  frame "Phosphor Clock" [enabled, sensitive]
+    label "<masked>" [enabled, focusable, read only, sensitive]
+    label "<masked>" [enabled, focusable, read only, sensitive]
+    label "<masked>" [enabled, focusable, read only, sensitive]

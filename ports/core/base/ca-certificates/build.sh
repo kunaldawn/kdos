@@ -11,7 +11,7 @@
 
 mv certdata-$version.txt certdata.txt
 perl mk-ca-bundle-$_curl.pl -n -f -q \
-	-d https://raw.githubusercontent.com/nss-dev/nss/$_tag/lib/ckfw/builtins/certdata.txt \
+	-d https://raw.githubusercontent.com/mozilla/nss/$_tag/lib/ckfw/builtins/certdata.txt \
 	cert.pem.raw
 grep -v '^## Certificate data from Mozilla ' cert.pem.raw > cert.pem
 grep -q 'BEGIN CERTIFICATE' cert.pem

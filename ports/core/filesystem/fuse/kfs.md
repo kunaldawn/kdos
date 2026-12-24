@@ -1,9 +1,14 @@
 ## About
-FUSE lets an ordinary program serve a filesystem: the kernel passes each file operation on a FUSE
-mount to the process behind it, through `/dev/fuse`. This port is libfuse 3, the library such a
-program is written against, and `fusermount3`, the setuid helper that performs the mount and
-unmount for a user who may not call `mount(2)` themselves. sshfs, gocryptfs, fuse-overlayfs, gvfs,
-the document portal, `rclone mount` and `restic mount` all go through it; see
+FUSE, Filesystem in Userspace, lets an ordinary program serve a filesystem. The kernel passes each
+file operation on a FUSE mount to the process behind it, through `/dev/fuse`.
+
+This port is libfuse 3 and `fusermount3`. libfuse 3 is the library such a program is written
+against. `fusermount3` is the helper that performs the mount and unmount for a user who may not
+call `mount(2)` themselves. It is setuid: it runs with the rights of its owner, root, whoever
+starts it.
+
+sshfs, gocryptfs, fuse-overlayfs, gvfs, the document portal, `rclone mount` and `restic mount`
+all go through it; see
 [setuid binaries](../../../../docs/kdos/03-architecture/security-model.md#setuid-binaries).
 
 ## Flags
@@ -22,17 +27,18 @@ the document portal, `rclone mount` and `restic mount` all go through it; see
 - `-Dtests=false` — Compile no test programs.
 
 ## Notes
-The io_uring transport is built only when meson finds both [liburing](#port-liburing) and libnuma
-(from [numactl](#port-numactl)) and a test program using `IORING_SETUP_SQE128` links. When any of
-those fails, configure turns the transport off without an error, whatever `-Denable-io-uring`
-says. `numactl` is in `depends` for that libnuma, and the `readelf -d … | grep -q
+Asking for the io_uring transport is not enough to get it. It is built only when meson finds both
+[liburing](#port-liburing) and libnuma (from [numactl](#port-numactl)) and a test program using
+`IORING_SETUP_SQE128` links. When any of those fails, configure turns the transport off without
+an error, whatever `-Denable-io-uring` says. The recipe guards against that in two ways.
+`numactl` is in `depends` for that libnuma. The `readelf -d … | grep -q
 'NEEDED.*\[liburing\.so'` line after the install stops the build when `libfuse3.so` does not link
 liburing, instead of shipping a library without the transport.
 
 The install script, with upstream's default `useroot`, makes `fusermount3` owned by root and setuid,
-and creates a `/dev/fuse` device node under `$PKG`. `build.sh` removes `$PKG/dev`: the running
-system's `/dev` is a devtmpfs the kernel fills, and the udev rule gives the node its mode. The
-setuid bit stays.
+and creates a `/dev/fuse` device node under `$PKG`. `build.sh` removes `$PKG/dev`. The package
+does not need the node: the running system's `/dev` is a devtmpfs the kernel fills, and the udev
+rule gives the node its mode. The setuid bit stays.
 
 `fusermount` is a symbolic link to `fusermount3`, because some FUSE clients (restic's among them)
 run the unversioned name.

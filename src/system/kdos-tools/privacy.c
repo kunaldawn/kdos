@@ -16,7 +16,7 @@
  * THE ANSWER IS PIPEWIRE'S, plus the kernel's for a camera opened without it:
  *
  *   microphone  every running Stream/Input/Audio node, named by the process
- *               that owns it (application.process.id);
+ *               that owns it;
  *   camera      every camera Video/Source (device.api v4l2 or libcamera)
  *               with an active link, named by the stream at the other end;
  *               and every process holding a /dev/video* open itself, which
@@ -35,7 +35,17 @@
  * Each is named with the box it runs in, from its cgroup scope or the
  * KDOS_BOX its box's container sets (kdt_box_of_pid), because "Firefox
  * has the microphone" is a different sentence when Firefox is the box a
- * person keeps for one website.
+ * person keeps for one website. That needs the process's host pid, which is
+ * not the node's application.process.id for a client in a box with a PID
+ * namespace of its own: kdt_client_pid (clientpid.c) takes its client's
+ * pipewire.sec.pid where that is the client's own, and otherwise translates
+ * the in-box pid: for a client that came through pipewire-pulse (its
+ * sec.pid is the PipeWire server's), one the portal opened (pipewire.access
+ * "portal", its sec.pid the portal's) and one whose sec.pid cannot be
+ * inspected. A translation that matches no process, or two, names no pid.
+ *
+ * KDOS_PRIVACY_PROC names another /proc and KDOS_PRIVACY_PIPEWIRE another
+ * server executable, for the selftest's fake process tree.
  *
  * --watch FOLLOWS `pw-dump --monitor` RATHER THAN POLLING IT: a poll that
  * noticed a stop within the second the tray promises would run pw-dump twice
@@ -56,6 +66,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -70,6 +81,7 @@
 
 #include "kbuild.h"
 #include "kdos-tools.h"
+#include "kproc.h"
 
 /* ── the model ─────────────────────────────────────────────────────────── */
 
@@ -215,19 +227,6 @@ static const char *node_state(const KjNode *o)
 	return kj_str(kj_get(o, "info"), "state", "");
 }
 
-/* The node's own process, or its client's. */
-static long node_pid(const PwMap *m, const KjNode *o)
-{
-	long pid = prop_num(o, "application.process.id"), cid;
-	const KjNode *c;
-
-	if (pid > 0)
-		return pid;
-	cid = prop_num(o, "client.id");
-	c = cid >= 0 ? find(m, cid) : NULL;
-	return c ? prop_num(c, "application.process.id") : -1;
-}
-
 /* Props[0].mute, as the stream's own controls report it. */
 static int node_muted(const KjNode *o)
 {
@@ -245,9 +244,9 @@ static int node_muted(const KjNode *o)
 
 static void comm_of(long pid, char *out, size_t n)
 {
-	char path[64];
+	char path[PATH_MAX];
 
-	snprintf(path, sizeof(path), "/proc/%ld/comm", pid);
+	snprintf(path, sizeof(path), "%s/%ld/comm", kpr_proc(), pid);
 	if (kb_read_line_file(path, out, n) <= 0)
 		snprintf(out, n, "pid %ld", pid);
 }
@@ -266,6 +265,36 @@ static const char *app_prop(const PwMap *m, const KjNode *o, const char *key)
 	cid = o ? prop_num(o, "client.id") : -1;
 	c = m && cid >= 0 ? find(m, cid) : NULL;
 	return c ? prop(c, key) : NULL;
+}
+
+/* The host pid of the node's process: its client's pipewire.sec.pid, which
+ * the server set, or the pid the node or its client claims, translated out
+ * of the client's PID namespace (kdt_client_pid). -1 when neither names one
+ * process.
+ *
+ * A client marked pipewire.access "portal" has the portal's sec.pid, not its
+ * own: xdg-desktop-portal opens the connection for a screen cast or the
+ * camera and hands its fd to the application, so the sec.pid names the portal
+ * for every application it serves, and only the claimed pid names the one
+ * that holds the stream. */
+static long node_pid(const PwMap *m, const KjNode *o)
+{
+	long claimed = prop_num(o, "application.process.id"), cid, sec = -1;
+	const KjNode *c;
+	const char *access;
+
+	cid = prop_num(o, "client.id");
+	c = cid >= 0 ? find(m, cid) : NULL;
+	if (c && strcmp(type_of(c), "PipeWire:Interface:Client"))
+		c = NULL;
+	if (claimed <= 0 && c)
+		claimed = prop_num(c, "application.process.id");
+	access = c ? prop(c, "pipewire.access") : NULL;
+	if (c && !(access && !strcmp(access, "portal")))
+		sec = prop_num(c, "pipewire.sec.pid");
+	return kdt_client_pid(sec, claimed,
+			      app_prop(m, o, "application.process.binary"),
+			      getenv("KDOS_PRIVACY_PIPEWIRE"));
 }
 
 static void name_entry(Entry *e, const PwMap *m, const KjNode *o, long pid)
@@ -322,7 +351,7 @@ static int is_shell(const PwMap *m, const KjNode *node)
 	const char *bin = getenv("KDOS_PRIVACY_SHELL");
 	long cid = prop_num(node, "client.id"), pid;
 	const KjNode *c = cid >= 0 ? find(m, cid) : NULL;
-	char exe[64], box[64];
+	char exe[PATH_MAX], box[64];
 	struct stat a, b;
 
 	if (!c || strcmp(type_of(c), "PipeWire:Interface:Client"))
@@ -330,7 +359,7 @@ static int is_shell(const PwMap *m, const KjNode *node)
 	pid = prop_num(c, "pipewire.sec.pid");
 	if (pid <= 0)
 		return 0;
-	snprintf(exe, sizeof(exe), "/proc/%ld/exe", pid);
+	snprintf(exe, sizeof(exe), "%s/%ld/exe", kpr_proc(), pid);
 	if (stat(exe, &a) != 0 ||
 	    stat(bin && *bin ? bin : "/usr/bin/plasmashell", &b) != 0 ||
 	    a.st_dev != b.st_dev || a.st_ino != b.st_ino)
@@ -442,10 +471,10 @@ static void scan_fds(List *cam)
 	DIR *d;
 	struct dirent *pe;
 
-	if (!video_present() || !(d = opendir("/proc")))
+	if (!video_present() || !(d = opendir(kpr_proc())))
 		return;
 	while ((pe = readdir(d))) {
-		char fdp[64];
+		char fdp[PATH_MAX];
 		DIR *fd;
 		struct dirent *fe;
 		long pid;
@@ -453,11 +482,11 @@ static void scan_fds(List *cam)
 		if (!isdigit((unsigned char)pe->d_name[0]))
 			continue;
 		pid = atol(pe->d_name);
-		snprintf(fdp, sizeof(fdp), "/proc/%ld/fd", pid);
+		snprintf(fdp, sizeof(fdp), "%s/%ld/fd", kpr_proc(), pid);
 		if (!(fd = opendir(fdp)))
 			continue;
 		while ((fe = readdir(fd))) {
-			char lp[384], dev[64];
+			char lp[PATH_MAX + 256], dev[64];
 			struct stat st;
 			int seen = 0;
 
@@ -893,6 +922,8 @@ static int usage(void)
 int kdt_privacy_main(int argc, char **argv)
 {
 	int json = 0, follow = 0;
+
+	kpr_root_set(getenv("KDOS_PRIVACY_PROC"), NULL);
 
 	if (argc == 2 && (!strcmp(argv[0], "mute") ||
 			  !strcmp(argv[0], "unmute") ||

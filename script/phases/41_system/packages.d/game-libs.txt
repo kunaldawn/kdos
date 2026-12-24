@@ -25,3 +25,4 @@
 physfs
 glm
 enet
+gamemode

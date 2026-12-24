@@ -1,5 +1,7 @@
 Subject: set the desktop entry's StartupWMClass to the Wayland app_id, org.kde.kapptemplate
 
+To offer upstream: sdk/kapptemplate.
+
 --- a/src/application/org.kde.kapptemplate.desktop
 +++ b/src/application/org.kde.kapptemplate.desktop
 @@ -2,7 +2,7 @@

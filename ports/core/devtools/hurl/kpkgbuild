@@ -9,11 +9,11 @@
 # ---------------------------------
 
 name        = hurl
-version     = 8.0.1
+version     = 8.1.0
 release     = 1
 source      = $name-$version.tar.gz::https://github.com/Orange-OpenSource/hurl/archive/refs/tags/$version.tar.gz
-sha256      = d5ea72ed489b9de319d0306d7b23728c4d284ac505adeb06c297ff5da1cf0de8  hurl-8.0.1.tar.gz
-sha256      = bf3e6fdbdc150202a92373e0dbca4986450c7e61f3b7e7ecde271c0336ad72ad  hurl-vendor-8.0.1.tar.xz
+sha256      = 2e45678806a8a1c7307d4b4298b11aab6d947799bdce986c67fd9c693dac98a5  hurl-8.1.0.tar.gz
+sha256      = 30450f02e88f9ee435ef4590f3f41e61a1978d06b9d0bf617678d40b05c95b26  hurl-vendor-8.1.0.tar.xz
 description = Runs HTTP requests and their assertions from a plain-text file
 homepage    = https://hurl.dev/
 license     = Apache-2.0
