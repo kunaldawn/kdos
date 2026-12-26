@@ -3452,6 +3452,17 @@ each recipe's upstream URL. That works only while upstream still serves the exac
 `KDOS_SOURCES_BASE` can point `make fetch` at another copy laid out the same way, and nothing
 publishes such a copy. See [Developing](../05-developer/developing.md#where-sources-come-from).
 
+### KDOS 0.3 has no full offline ISO
+
+The release notes 0.3 ships with, which Release Notes and `kdos update notes` show, list a
+[full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) among its changes. The
+0.3 release carries none: its files are the live ISO, the checksums and their signature, and the
+release key. `ports/publish --full-iso` and `KDOS_IMAGE=full` can make and publish one, and no 0.3
+image was made that way.
+
+A 0.3 machine installs software over the network, from the release's binhost, through Discover,
+the installer's groups or `sudo kdos update install`.
+
 ### Some packages may not go on sold media
 
 Seven packages in the [binhost](glossary.md#binhost) are under terms that forbid commercial

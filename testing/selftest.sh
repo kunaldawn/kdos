@@ -193,7 +193,9 @@ echo "  kinstall answer file"
 # Ctrl+Q and Ctrl+C leave from the screen-too-small notice, with no install
 # running: a VT cannot be resized from inside it, so a key that waited for a
 # bigger screen would keep the installer on it for good. A pty of 60x17 is
-# under the wizard's 62x18.
+# under the wizard's 62x18. The notice comes only after kinstall's payload
+# probe has walked the whole root, which on a CI runner's root of tool
+# caches takes minutes, so the wait for it is 300 s.
 for k in q c; do
     KDOS_CATALOGUE=src/system/kdos-appbox/catalogue python3 - "$OUT/kinstall" "$k" <<'PYEOF' \
         || { echo "kinstall's screen-too-small notice ignores Ctrl+${k^^}" >&2; exit 1; }
@@ -216,9 +218,9 @@ def pump(until):
         if p:
             status = st
 start = time.time()
-pump(lambda: start + 30 if b"need at least" not in out else 0)
+pump(lambda: start + 300 if b"need at least" not in out else 0)
 if b"need at least" not in out:
-    sys.exit("no screen-too-small notice in 30 s (status %r)" % status)
+    sys.exit("no screen-too-small notice in 300 s (status %r)" % status)
 os.write(fd, b"\x11" if key == "q" else b"\x03")
 sent = time.time()
 pump(lambda: sent + 5)

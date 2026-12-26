@@ -289,47 +289,6 @@ kdos app install app.scribus           # a boxed application
 
 [Applications](book:02-user-guide/applications.md) covers every way in full.
 
-## The full offline ISO
-
-The release also has a *full offline ISO*, `kdos-full-{{TAG}}.iso`, for a computer with no
-network, or a slow one. It is the same live system, with every native prebuilt package of the
-release and the source of every port on the medium.
-
-Started from it, the live session, Discover, the installer's groups and
-`sudo kdos update install` take native software from the stick with no network. An installed
-system does too once the stick is mounted at `/mnt/iso`
-([The full offline ISO](book:03-architecture/packaging.md#the-full-offline-iso)). Boxed
-applications still come from Debian over the network.
-
-It is many times the size of the live ISO, so it is stored in parts of under 2 GB each,
-`kdos-full-{{TAG}}.iso.part01` onwards. The [release page]({{RELEASE_URL}}) gives the exact size
-and the number of parts, and the full ISO needs a USB stick at least that large. `SHA256SUMS`
-lists every part and the whole image.
-
-The script [`kdos-get-full.sh`]({{DOWNLOAD}}/kdos-get-full.sh) does it all on Linux. It:
-
-- checks `SHA256SUMS` against the release key `{{KEYID}}` as [Check it](#check-it) does by hand
-- downloads each part from GitHub, and once more when one arrives corrupt
-- picks up where a stopped download left off
-- checks every part, joins them and checks the image
-
-It needs curl or wget, OpenSSL 3 and `xxd`:
-
-```sh
-sh kdos-get-full.sh {{TAG}}
-```
-
-To do the same by hand, download every part, `SHA256SUMS`, `SHA256SUMS.sig` and
-`kdos-release.pub` into one folder, and check the signature as in [Check it](#check-it). Then
-join the parts into one file and check it against the list:
-
-```sh
-cat kdos-full-{{TAG}}.iso.part* > kdos-full-{{TAG}}.iso
-grep ' kdos-full-{{TAG}}.iso$' SHA256SUMS | sha256sum -c
-```
-
-It must print `kdos-full-{{TAG}}.iso: OK`.
-
 ## Staying up to date
 
 A KDOS update is the next release as a whole, not a stream of single packages. Nothing downloads
