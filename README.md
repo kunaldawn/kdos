@@ -84,7 +84,7 @@ KDOS 0.3 is an early release made by one person and tested in virtual machines. 
 
 ## Latest release
 
-**[KDOS 0.3, the Winter edition](https://kdos.dev/news/v0.3/)**, 31 December 2026. Every port at its newest release, applications on the live ISO, one-click groups, a labelled set of proprietary box apps, the full offline ISO, and opt-in winter extras.
+**[KDOS 0.3, the Winter edition](https://kdos.dev/news/v0.3/)**, 26 December 2026. Every port at its newest release, applications on the live ISO, one-click groups, a labelled set of proprietary box apps, and opt-in winter extras.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 
@@ -283,36 +283,6 @@ kdos app install app.scribus           # a boxed application
 ```
 
 [Applications](docs/kdos/02-user-guide/applications.md) covers every way in full.
-
-### The full offline ISO
-
-The release also has a *full offline ISO*, `kdos-full-v0.3.iso`, for a computer with no network, or a slow one. It is the same live system, with every native prebuilt package of the release and the source of every port on the medium.
-
-Started from it, the live session, Discover, the installer's groups and `sudo kdos update install` take native software from the stick with no network. An installed system does too once the stick is mounted at `/mnt/iso` ([The full offline ISO](docs/kdos/03-architecture/packaging.md#the-full-offline-iso)). Boxed applications still come from Debian over the network.
-
-It is many times the size of the live ISO, so it is stored in parts of under 2 GB each, `kdos-full-v0.3.iso.part01` onwards. The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.3) gives the exact size and the number of parts, and the full ISO needs a USB stick at least that large. `SHA256SUMS` lists every part and the whole image.
-
-The script [`kdos-get-full.sh`](https://github.com/kunaldawn/kdos/releases/download/v0.3/kdos-get-full.sh) does it all on Linux. It:
-
-- checks `SHA256SUMS` against the release key `ccb53bac7fdba3cd` as [Check it](#check-it) does by hand
-- downloads each part from GitHub, and once more when one arrives corrupt
-- picks up where a stopped download left off
-- checks every part, joins them and checks the image
-
-It needs curl or wget, OpenSSL 3 and `xxd`:
-
-```sh
-sh kdos-get-full.sh v0.3
-```
-
-To do the same by hand, download every part, `SHA256SUMS`, `SHA256SUMS.sig` and `kdos-release.pub` into one folder, and check the signature as in [Check it](#check-it). Then join the parts into one file and check it against the list:
-
-```sh
-cat kdos-full-v0.3.iso.part* > kdos-full-v0.3.iso
-grep ' kdos-full-v0.3.iso$' SHA256SUMS | sha256sum -c
-```
-
-It must print `kdos-full-v0.3.iso: OK`.
 
 ### Staying up to date
 
