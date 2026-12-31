@@ -216,7 +216,9 @@ See [Packaging](../03-architecture/packaging.md#where-sources-come-from).
   asserted to be "no match" rather than a refusal.
 - The release's binhost gate is asserted to pass the binhost of the build that installed it. It is
   asserted to refuse a file of other bytes, an install with no recorded hash, a port of another
-  recipe, a port missing and an install the binhost lacks.
+  recipe, a port missing and an install the binhost lacks. A port that links to a tree outside its
+  directory, as `kdos-base-files` does to `fs/`, is asserted to hash the same in a commit as in the
+  checkout.
 - A delta is asserted to be smaller than its package, to reconstruct it byte for byte, and to
   leave nothing behind when tampered with.
 

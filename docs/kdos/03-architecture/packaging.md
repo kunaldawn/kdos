@@ -3010,8 +3010,9 @@ booted together.
 anything is uploaded. The gate is given two things:
 
 - The recipe hash of every port at the tag. It comes from `kpkg recipe-hash` over a `git archive`
-  of the tag's `ports/core` and `src`, so an edit in the checkout cannot pass. The ports
-  `ports/unbuilt` names are left out.
+  of the tag's `ports/core` and `src`, so an edit in the checkout cannot pass. The archive also
+  holds `docs`, `script/book` and `fs`, which `kdos-doc`, `kdos-kfs` and `kdos-base-files` hash
+  through links. The ports `ports/unbuilt` names are left out.
 - The package database of the build that made the binhost, `build/fs/var/lib/kpkg/db` unless
   `KDOS_RELEASE_PKGDB` names another.
 

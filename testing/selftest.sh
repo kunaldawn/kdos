@@ -7084,6 +7084,33 @@ printf '# unbuilt\nheld\n' > "$_bg/tree/ports/unbuilt"
 ln -sf "$OUT/kdos-kpkg" "$_bg/kpkg"
 rel_tree_hashes "$_bg/tree" "$_bg/kpkg" "$_bg/hashes" && test "$(cat "$_bg/hashes")" = "$_bhe tiny" \
     || { echo "  rel_tree_hashes over a tree of tiny and an unbuilt port wrote:"; cat "$_bg/hashes"; exit 1; }
+# rel_commit_hashes hashes an archive of the commit: a port that links to a
+# tree outside its own directory hashes as in the checkout only when the
+# archive holds that tree. One port links to each tree a real port links to.
+if command -v git >/dev/null 2>&1; then
+    _bgc="$_bg/commit"; mkdir -p "$_bgc"; cp -r "$_bg/tree/." "$_bgc/"
+    for l in fs docs/kdos docs/screenshots docs/kfs script/book; do
+        n=link-${l//\//-}
+        mkdir -p "$_bgc/$l" "$_bgc/src/system/$n"
+        echo "$l" > "$_bgc/$l/file"
+        printf 'name = %s\nversion = 1\nrelease = 1\n' "$n" > "$_bgc/src/system/$n/kpkgbuild"
+        ln -s "../../../$l" "$_bgc/src/system/$n/tree"
+    done
+    git -C "$_bgc" init -q && git -C "$_bgc" add -A &&
+        git -C "$_bgc" -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false \
+            -c core.hooksPath=/dev/null commit -qm t \
+        || { echo "  the linked-tree repository could not be made"; exit 1; }
+    rel_tree_hashes "$_bgc" "$_bg/kpkg" "$_bg/want" &&
+        rel_commit_hashes "$_bgc" HEAD "$_bg/kpkg" "$_bg/got" && cmp -s "$_bg/want" "$_bg/got" \
+        || { echo "  a port that links to another tree hashes otherwise at the commit:"
+             diff "$_bg/want" "$_bg/got"; exit 1; }
+    # Every link out of a real port's directory must land in such a tree.
+    while read -r l; do
+        t=$(realpath -m --relative-to=. "$(dirname "$l")/$(readlink "$l")")
+        case "$t" in ports/core/*|src/*|fs|fs/*|docs/*|script/book|script/book/*) ;;
+        *) echo "  $l links to $t, which rel_commit_hashes does not archive"; exit 1 ;; esac
+    done < <(find ports/core src -type l)
+fi
 _bgate() { rel_binhost_gate "$BH/repo" "$_bg/db" "$_bg/hashes" > "$_bg/out"; }
 _bgate || { echo "  the gate refused the binhost of the build that installed it:"; cat "$_bg/out"; exit 1; }
 test ! -s "$_bg/out" || { echo "  a passing gate printed:"; cat "$_bg/out"; exit 1; }
