@@ -1710,6 +1710,7 @@
 5f5364eb9f7788127864f553c4e4ddf55bba5f1295a78378918b2043f31d0307 sources-2 editors--helix-vendor-25.07.1.tar.xz helix/helix-vendor-25.07.1.tar.xz
 5f5b592e54a3a2029307a3080ea98c9dad43f9ee45a356daf64965970eab91f1 sources-2 game-libs--libkmahjongg-26.08.2.tar.xz libkmahjongg/libkmahjongg-26.08.2.tar.xz
 5f6fbb409158167aeefb5781d6f0b228e24b493cb6e6f1320fb5bc8897acc223 sources-2 editors--jupyterlab-4.6.6.tar.gz jupyterlab/jupyterlab-4.6.6.tar.gz
+5f79774d5beec8f7636b59c0fb07a03108eef1e3fd3245638b20858c714144be sources-5 boot--hybrid-v35_64-nodebug-pcoem-6_30_223_271.tar.gz linux/hybrid-v35_64-nodebug-pcoem-6_30_223_271.tar.gz
 5f7bc30b2b5c1e6b0da55a33fc44e2b7f56ae9b06952edcde614f51ef6b943e1 sources-1 boot--sof-firmware-2026.09.2.tar.gz sof-firmware/sof-firmware-2026.09.2.tar.gz
 5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c sources-1 3d--assimp-6.0.6.tar.gz assimp/assimp-6.0.6.tar.gz
 5f9729b5f160fdf17c676b8dd1c5edad861576d4793c1a20cd0cb23ff9d2052b sources-1 kf6--krunner-6.32.0.tar.xz krunner/krunner-6.32.0.tar.xz
