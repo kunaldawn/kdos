@@ -12,6 +12,7 @@
 
 set -e
 source script/phases/70_image/phase.env
+source script/lib/offline.sh
 
 echo "Building KDOS ISO..."
 
@@ -206,10 +207,11 @@ fi
 # sources, script/ and fs/. Opt-in because of its size: ports/ is tens of
 # gigabytes of upstream tarballs that are already compressed, and squashing them again
 # buys nothing.
-# `make build KDOS_ISO_SOURCES=1` is a developer stick and, built from a
-# release tag, the full offline ISO a release publishes in parts beside the
-# live one. It is written as kdos-full.iso, never over kdos.iso, so the live
-# ISO of the same tree survives the second build of the image.
+# `make build KDOS_ISO_SOURCES=1` is a developer stick and never a release:
+# the offline ISO a release publishes carries the binhost alone and is made
+# from the finished live ISO by 112_offline.sh. This one is written as
+# kdos-sources.iso, never over kdos.iso, so the live ISO of the same tree
+# survives the second build of the image.
 #
 # The copy reads the tree where the chroot mounts it: ports/ at /ports, and
 # src/, script/, fs/, the Makefile and the Dockerfile bound back over /kdos,
@@ -503,7 +505,7 @@ LIVE_VOLID="${LIVE_VOLID:0:32}"
 echo "Generating ISO..."
 ISO_BUILD=/kdos/build/iso-build
 ISO_NAME=kdos.iso
-[ "${KDOS_ISO_SOURCES:-0}" != "1" ] || ISO_NAME=kdos-full.iso
+[ "${KDOS_ISO_SOURCES:-0}" != "1" ] || ISO_NAME=kdos-sources.iso
 ISO_OUT=$ISO_BUILD/$ISO_NAME
 mkdir -p $ISO_BUILD
 rm -f $ISO_BUILD/efiboot.img
@@ -529,59 +531,15 @@ xorriso -as mkisofs \
 # device, which looks exactly like a machine that was never offered the stick.
 limine bios-install $ISO_OUT
 
-# EVERY BOOT PATH IS VERIFIED, NOT ASSUMED, because all four fail silently.
-# xorriso accepts a boot flag it has nothing to act on without a word, and the
-# image it then writes can have a first 512 bytes of zero, which nothing shows
-# until somebody writes it to a stick. A build that
-# cannot boot has to fail here rather than on somebody's machine.
-# THE TYPE HAS TWO NAMES AND THE IMAGE ENDS UP WITH THE SECOND ONE.
-# `limine bios-install` converts the GPT xorriso wrote into an MBR — it says so
-# — because more firmware boots that. fdisk then calls the partition
-# `EFI (FAT-12/16/32)` and not `EFI System`, which is the GPT spelling. Matching
-# only the GPT name fails a perfectly bootable image, and matching only the MBR
-# one would fail if that conversion ever stopped happening.
+# Every boot path is checked, and the installer's copies of the medium id
+# (script/lib/offline.sh, shared with 112_offline.sh).
 iso_fail=0
-if ! fdisk -l $ISO_OUT 2>/dev/null \
-     | grep -Eq "EFI System|EFI \(FAT"; then
-    echo "FATAL: no EFI System partition — UEFI would not boot from a stick" >&2
-    iso_fail=1
-fi
-if [ "$(dd if=$ISO_OUT bs=1 skip=510 count=2 2>/dev/null | od -An -tx1 | tr -d ' \n')" != "55aa" ]; then
-    echo "FATAL: no MBR boot signature — BIOS would not boot from a stick" >&2
-    iso_fail=1
-fi
-# The MBR's first 440 bytes are the boot code area. xorriso leaves them ZERO —
-# a protective label is a partition table and nothing else — and
-# `limine bios-install` is what fills them. All-zero here is a BIOS machine
-# reading the stick, finding no code, and moving on to the next boot device,
-# which on most firmware is indistinguishable from the stick not being plugged
-# in. The 55aa signature above is written by xorriso either way and so cannot
-# answer this.
-# `od -v` IS LOAD-BEARING: without it od collapses runs of identical lines to a
-# single `*`, so the dump of an empty boot area is not all zeros but zeros and
-# an asterisk — and every test for "all zero" answers no. That reads as boot
-# code being present on an image that has none.
-if [ -z "$(dd if=$ISO_OUT bs=440 count=1 2>/dev/null \
-           | od -An -tx1 -v | tr -d ' \n0')" ]; then
-    echo "FATAL: the MBR boot code area is empty — limine bios-install did" >&2
-    echo "       not run, so BIOS would not boot from a stick" >&2
-    iso_fail=1
-fi
+iso_boot_check "$ISO_OUT" "$MEDIUM_ID" || iso_fail=1
 # And the medium id reaches every live entry: an entry without it, or with
 # another build's, boots a kernel that refuses this medium's system.sfs.
 if [ "$(grep -c "^    cmdline: root=/dev/ram0 rw .* kdos.medium=$(cat $ISO_ROOT/kdos-medium.id)\$" \
           $ISO_ROOT/boot/limine/limine.conf)" != 4 ]; then
     echo "FATAL: the four live entries do not all name kdos.medium=$(cat $ISO_ROOT/kdos-medium.id)" >&2
-    iso_fail=1
-fi
-# And the installer's copies of it: the Volume Set and Publisher Identifiers,
-# without which every copy of this medium is offered as an erase target.
-if [ "$(dd if=$ISO_OUT bs=1 skip=$((0x8000 + 190)) count=16 2>/dev/null)" != "$MEDIUM_ID" ]; then
-    echo "FATAL: the image's Volume Set Identifier is not the medium id $MEDIUM_ID" >&2
-    iso_fail=1
-fi
-if [ "$(dd if=$ISO_OUT bs=1 skip=$((0x8000 + 318)) count=16 2>/dev/null)" != "${MEDIUM_ID^^}" ]; then
-    echo "FATAL: the image's Publisher Identifier is not the medium id $MEDIUM_ID" >&2
     iso_fail=1
 fi
 [ "$iso_fail" = 0 ] || exit 1
@@ -597,7 +555,7 @@ fi
 # limit, so an image that passes goes up as one asset. KDOS_ISO_GATE=0 is a developer image
 # and passes; a KDOS_IMAGE=full image carries every package and is never a
 # release, so KDOS_ISO_MAX never stops it. A KDOS_ISO_SOURCES=1 image is
-# published in parts, so KDOS_ISO_MAX means nothing to it:
+# a developer stick, so KDOS_ISO_MAX means nothing to it:
 # KDOS_ISO_SOURCES_MAX is its limit, for a base and a full image alike, and
 # 0 sets none. The ISO stays on disk either way, for the rig.
 ISO_GATE="${KDOS_ISO_GATE:-1}"

@@ -21,7 +21,7 @@ System Settings → **About this System** shows the build beside the version, be
 The values describe your clone of the repository. The `Makefile` works them out from your clone
 when it starts the build container:
 
-<!-- kfs:include Makefile lines=305-308 pin=8fb27fb790d2 -->
+<!-- kfs:include Makefile lines=321-324 pin=8fb27fb790d2 -->
 
 | Variable | Value |
 |---|---|
@@ -163,4 +163,4 @@ installed from.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 370.* Previous: [369. Sweeping orphaned packages](040-orphans.md) · [Contents](../README.md) · Next: [371. Seeding the theme](050-theme.md)
+*Part XV. The image, chapter 371.* Previous: [370. Sweeping orphaned packages](040-orphans.md) · [Contents](../README.md) · Next: [372. Seeding the theme](050-theme.md)

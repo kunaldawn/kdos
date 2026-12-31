@@ -1,7 +1,7 @@
 # The image
 
 <!-- kfs:phase 70_image -->
-<!-- kfs:order 010-binhost 015-pkgstore 017-stage 018-accounts 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 108-etc-pristine 110-iso 115-sdk -->
+<!-- kfs:order 010-binhost 015-pkgstore 017-stage 018-accounts 020-cleanup 030-launchers 040-orphans 045-identity 050-theme 060-udev-hwdb 070-user 080-whatis 085-fontcache 086-swcatalog 087-gates 088-ledger 090-initramfs 091-initramfs-init 100-packs 105-ports 108-etc-pristine 110-iso 112-offline 115-sdk -->
 
 This part follows the last phase of the build, `70_image`. A [phase](../17-appendices/glossary.md#phase)
 is one stage of the build, and this one turns the installed tree of packages into the ISO you write
@@ -11,7 +11,7 @@ Read this part when you are building KDOS yourself and want to know what happens
 package and `build/iso-build/kdos.iso`. Read it too when an image step has stopped your build.
 
 The phase makes no packages. It starts from the root that the package phases built in `build/fs`,
-and does six things in order:
+and does seven things in order:
 
 1. With `KDOS_MAKE_BINHOST=1`, it makes the [binary host]{.idx}, the signed set of prebuilt
    packages that machines can install from. It also trims the package store to its size limit.
@@ -23,7 +23,9 @@ and does six things in order:
 4. It checks the result and writes a ledger of what the image spends its bytes on.
 5. It builds the initramfs, the optional base pack, the recipe tree, the list of the `/etc` files
    the image ships, and the ISO.
-6. With `KDOS_SDK_IMAGE=1`, it writes the [SDK image]{.idx} from `build/fs`. The SDK image is the
+6. With `KDOS_ISO_OFFLINE=1`, it writes the [offline media]{.idx}, the same packages for a machine
+   with no network, from the finished ISO and the binhost.
+7. With `KDOS_SDK_IMAGE=1`, it writes the [SDK image]{.idx} from `build/fs`. The SDK image is the
    container image the build itself runs in.
 
 Several words in that list have glossary entries: the
@@ -166,7 +168,8 @@ These are the ones this phase reads:
 | `KDOS_GIT_TAG`, `KDOS_GIT_RELEASE` | `010_binhost.sh`, `045_identity.sh`, `105_ports.sh`, `110_iso.sh`, `115_sdk.sh` | Name the release the image is: `KDOS_GIT_RELEASE` is the tag on `HEAD` only when the checkout is clean, and all five read it, `110_iso.sh` to find that release's [slot image](../../kdos/06-reference/glossary.md#slot-image) and record its signed manifest in the root; `105_ports.sh` alone reads `KDOS_GIT_TAG`, the tag whatever the checkout's state, and stops the build when it is not a valid release name |
 | `KDOS_PACK_KDOS=1` | `100_packs.sh`, `110_iso.sh` | Packs the root as the base pack `kdos` and puts it on the medium |
 | `KDOS_SDK_IMAGE=1` | `115_sdk.sh` | Writes the SDK container image to `build/sdk/` |
-| `KDOS_ISO_SOURCES=1`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK` | `110_iso.sh` | Copy the tree onto the medium, written as `kdos-full.iso`; choose the codec and block size of `system.sfs` |
+| `KDOS_ISO_OFFLINE` | `112_offline.sh` | `1` writes the full offline ISO, `kdos-full.iso`, and the application volumes; `iso` or `volumes` one of them; `0`, the default, neither |
+| `KDOS_ISO_SOURCES=1`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK` | `110_iso.sh` | Copy the tree onto the medium, written as `kdos-sources.iso`; choose the codec and block size of `system.sfs` |
 | `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX` | `110_iso.sh` | The release size gate: a base ISO larger than `KDOS_ISO_MAX` bytes (2,040 MiB) fails the step unless `KDOS_ISO_GATE=0`; a sources image is held to `KDOS_ISO_SOURCES_MAX` instead, `0` for no limit |
 
 The `Makefile` works out the `KDOS_GIT_*` values from your clone. A build started any other way
@@ -207,6 +210,9 @@ sequencing, and these orderings matter:
   stored in one file.
 - `108_etc_pristine.sh` runs after `105_ports.sh`, the last step that writes `/etc`, and before
   `110_iso.sh`, so its list holds the bytes `system.sfs` carries.
+- `112_offline.sh` runs after `110_iso.sh`, whose finished ISO it copies, and after
+  `010_binhost.sh`, whose packages it adds. It squashes nothing again, so the live ISO and the
+  offline one hold the same system.
 - `115_sdk.sh` runs last and reads `build/fs`, never the stage. It therefore adds no time before
   the ISO, and its image carries the compilers the trim took off the stage.
 
@@ -238,11 +244,12 @@ their step:
 | `080_whatis.sh` | No manual root exists, or no `mandoc.db` was written |
 | `085_fontcache.sh` | `/usr/share/fonts` is missing, no cache file was written, or fontconfig rejects it |
 | `086_swcatalog.sh` | The catalogue it wrote lists no application |
-| `087_gates.sh` | `testing/linkcheck.py`, `testing/entrycheck.py` or `testing/accountcheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info`, or, with `KDOS_MAKE_BINHOST=1`, a binhost package carries no record of its run-time needs (`N:` line) |
+| `087_gates.sh` | `testing/linkcheck.py`, `testing/entrycheck.py`, `testing/accountcheck.py` or `testing/firmwarecheck.py` reports a finding, `script/lib/imageset.py --verify` finds a kept package's run-time need only a dropped package provides, `testing/unowned.py` finds a file no package owns under `/usr/share/locale`, `man`, `doc` or `info`, or, with `KDOS_MAKE_BINHOST=1`, a binhost package carries no record of its run-time needs (`N:` line) |
 | `090_initramfs.sh` | No `readelf` reads a program's libraries; a program the initramfs carries, or a library one of them links, is installed nowhere or missing from the archive; a program that must be util-linux's or GNU's is another userland's; lvm2 is installed without `lvm`, `dmsetup`, `thin_check` or `cache_check`, or its udev rules run them from outside `/usr/sbin`; a udev rule a root needs is left out or runs a program the initramfs lacks; installed microcode left an empty or missing bundle; or `/lib/modules` is empty |
 | `100_packs.sh` | With `KDOS_PACK_KDOS=1`: `mkfs.erofs` does not honour the excludes |
 | `105_ports.sh` | `ports/shelves`, `sources.idx`, `groups`, `RELEASE`, `buildonly` or `buildheaders`, every recipe under `/ports/core`, or one of the book directories is missing; `ports/RELEASE` is over 16 KiB; the tag on `HEAD` is not a valid release name; a file over 16 MB is in the recipe tree; or no installed package's source is in `sources.idx` |
 | `110_iso.sh` | `KDOS_ISO_COMP` names no known codec or `KDOS_ISO_BLOCK` no block size, `KDOS_ISO_MAX`, `KDOS_ISO_SOURCES_MAX` or `KDOS_ISO_GATE` is malformed, the kernel, the initramfs, the staged recipe tree or Limine is missing, on a release build the release's slot image does not verify or names another version or tree, `/ports` is not at its path in `system.sfs` after the append, or the finished image has no EFI partition, no MBR signature or no BIOS boot code, or a base ISO is larger than `KDOS_ISO_MAX` (a sources image than a non-zero `KDOS_ISO_SOURCES_MAX`) with `KDOS_ISO_GATE=1` |
+| `112_offline.sh` | With `KDOS_ISO_OFFLINE` other than `0`: there is no live ISO, the binhost's index is unsigned, signed by another key or a published one, a file it names has other bytes, a package the live ISO was installed from is not in it, the two name different releases, or the written ISO would not boot, carries another `system.sfs` or lacks a file of the binhost |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`: the build names no commit, `ports/sdk` names something that is not a port, a package of its closure or a toolchain is not installed in `build/fs`, a path a manifest lists is missing, or `xz` fails |
 
 A step whose tool is not installed at all prints a line saying so and exits 0, so a tree built
@@ -280,4 +287,4 @@ step's output lands. Outside the root, under `build/`:
 <!-- book-nav -->
 ---
 
-*Part XV. The image.* Previous: [360. Installing the kernel](../14-kernel/installing.md) · [Contents](../README.md) · Next: [363. The binary host](010-binhost.md)
+*Part XV. The image.* Previous: [361. Installing the kernel](../14-kernel/installing.md) · [Contents](../README.md) · Next: [364. The binary host](010-binhost.md)

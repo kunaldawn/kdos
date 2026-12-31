@@ -106,13 +106,13 @@ A port repository is a directory that holds ports. There are five, all in the sa
 
 | Repository (inside the build chroot) | In the tree | Recipes | What it holds |
 |---|---|---|---|
-| `/ports/core` | `ports/core/` | 2,442 | Upstream software, filed on 102 shelves |
-| `/kdos/src/system` | `src/system/` | 8 | KDOS's own `kdos` command and tools, the packer, the box runtime, its init and its Wayland socket holder, the installer, and the two books: `kdos-doc`, the KDOS book on the image, and `kdos-kfs`, *KDOS from Scratch*, which is not on the image and installs with `sudo kdos update install kdos-kfs` |
+| `/ports/core` | `ports/core/` | 2,471 | Upstream software, filed on 102 shelves |
+| `/kdos/src/system` | `src/system/` | 10 | The package manager, the files of `fs/`, KDOS's own `kdos` command and tools, the packer, the box runtime, its init and its Wayland socket holder, the installer, and the two books: `kdos-doc`, the KDOS book on the image, and `kdos-kfs`, *KDOS from Scratch*, which is not on the image and installs with `sudo kdos update install kdos-kfs` |
 | `/kdos/src/art` | `src/art/` | 8 | KDOS's own theme generator, icon themes, wallpapers, sounds, login screen, boot splash, offline add-ons and demo |
-| `/kdos/src/desktop` | `src/desktop/` | 21 | KDOS's own Plasma code and data: the global themes and Plasma style, the settings pages, widgets, KWin effects and scripts, the KRunner runner, the Discover backend, the welcome pages, the kded module and the graphical installer |
+| `/kdos/src/desktop` | `src/desktop/` | 23 | KDOS's own Plasma code and data: the global themes and Plasma style, the settings pages, widgets, KWin effects and scripts, the KRunner runner, the Discover backend, the welcome pages, the kded module and the graphical installer |
 | `/kdos/src/daemons` | `src/daemons/` | 7 | KDOS's own root daemons, and `kdos-mdnsd` |
 
-That is 2,486 recipes in all (counted as directories holding a `kpkgbuild`).
+That is 2,519 recipes in all (counted as directories holding a `kpkgbuild`).
 
 A repository holds a port in one of two places: directly, as `<repo>/<name>/`, or one level down,
 as `<repo>/<shelf>/<name>/`. The `src/` areas hold theirs directly. `ports/core` holds none
@@ -219,17 +219,19 @@ compiles a file of its sibling `kdos-appbox`. The areas divide the programs by w
 | `src/libs` | The shared `libk*` C libraries; no recipes |
 | `src/devtools` | The build orchestrator `kdosbuild` and the version checker `kdos-portup` behind `ports/update`; no recipes. They run on the build machine and are compiled on demand |
 
-Three directories under `src/system` are special:
+Four directories under `src/system` are special:
 
-- `kdos-kpkg` is the package manager's own source and has no recipe. The bootstrap step
-  `script/phases/10_bootstrap/120_kpkg.sh` cross-compiles it, because nothing can read a recipe
-  before `kpkg` exists. It is therefore not an installed package and is not in the package
-  database.
+- `kdos-kpkg` is the package manager, and is compiled twice from the same sources. The bootstrap
+  step `script/phases/10_bootstrap/120_kpkg.sh` cross-compiles it, because nothing can read a
+  recipe before `kpkg` exists. `41_system` then builds it as a package, which adopts the
+  `/usr/bin/kpkg` the step left unowned, so an update can replace it.
 - `kdos-installer` is compiled twice from the same sources. The bootstrap step `130_kinstall.sh`
   compiles it first, for the trees before any package phase. `41_system` then builds it as a
   package; that phase's `src-system.txt` names it last. The package adopts the
   `/usr/bin/kinstall` the step left unowned (see [Who owns a file](#who-owns-a-file)), so the
   image and the binhost carry the package.
+- `kdos-base-files` has no source of its own: its `fs` is a link to the repository's `fs/`, which
+  it packages (see [Files KDOS ships from `fs/`](#files-kdos-ships-from-fs)).
 - `kinstall-core` is the installer's one backend, and has no recipe of its own. `kdos-installer`
   compiles it into the terminal installer. The graphical installer in `src/desktop` runs that
   same binary headless, with no interface of its own, and reads its event stream. The two
@@ -256,17 +258,17 @@ byte order as one list. A phase has one or the other, never both.
 | `20_selfhost` | `packages.txt` | 9 | 15 |
 | `30_foundation` | `packages.txt` | 138 | 127 |
 | `31_compilers` | `packages.txt` | 22 | 22 |
-| `40_lang` | `packages.d/`, 13 files | 190 | 190 |
-| `41_system` | `packages.d/`, 98 files | 1,065 | 1,065 |
-| `42_graphics` | `packages.d/`, 53 files | 196 | 196 |
-| `43_toolkits` | `packages.d/`, 55 files | 345 | 345 |
-| `44_apps` | `packages.d/`, 61 files | 425 | 425 |
-| `50_desktop` | `packages.txt` | 99 | 99 |
+| `40_lang` | `packages.d/`, 13 files | 191 | 191 |
+| `41_system` | `packages.d/`, 98 files | 1,080 | 1,080 |
+| `42_graphics` | `packages.d/`, 53 files | 197 | 197 |
+| `43_toolkits` | `packages.d/`, 55 files | 350 | 350 |
+| `44_apps` | `packages.d/`, 62 files | 434 | 434 |
+| `50_desktop` | `packages.txt` | 101 | 101 |
 | `60_kernel` | `packages.txt` | 2 | 2 |
 
 "Names" counts the port names a list writes. "Installs" counts the packages the phase installs
-that no earlier phase did. Between them the lists name 2,482 distinct ports and install 2,486:
-2,442 of the 2,442 in `ports/core`, and every recipe under `src/`.
+that no earlier phase did. Between them the lists name 2,515 distinct ports and install 2,519:
+2,471 of the 2,471 in `ports/core`, and every recipe under `src/`.
 
 Two things account for every recipe, so that none is left unbuilt by oversight:
 
@@ -647,8 +649,10 @@ C++ program loads are about 10 MB and the compiler, its drivers and its static l
 rest.
 
 The base takes six of `linux-firmware`'s eight ports: `firmware-intel`, `firmware-amd`,
-`firmware-mediatek`, `firmware-realtek`, and `firmware-qualcomm` and `firmware-broadcom` for the
-Wi-Fi and Bluetooth of most other laptops. They are about 0.38 GB between them. It leaves the
+`firmware-mediatek`, which holds the Marvell and Texas Instruments Wi-Fi firmware too,
+`firmware-realtek`, and `firmware-qualcomm` and `firmware-broadcom` for the
+Wi-Fi and Bluetooth of most other laptops. They are about 0.36 GB between them. Beside them it takes
+`firmware-nvidia-live`, 42 MB of `firmware-nvidia`'s files. It leaves the
 rest to `kdos firmware sync` (the bytes of each are in
 [linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)).
 
@@ -735,7 +739,7 @@ Whatever verifies is entered into the cache, so switching branches downloads not
 ### Vendor bundles
 
 A **vendor bundle** is a port's language dependencies (Go modules, Rust crates, Python or Haskell
-packages) packed as `<name>-vendor-<version>.tar.xz`; 174 ports carry one. It has a `sha256 =`
+packages) packed as `<name>-vendor-<version>.tar.xz`; 179 ports carry one. It has a `sha256 =`
 line but no `source =` URL. When no copy exists anywhere, it is therefore generated, not
 downloaded. The generation runs inside a container whose toolchains are the tree's: the KDOS SDK
 when its labels say so, else the `kdos-fetch` container that `ports/Containerfile.fetch`
@@ -899,8 +903,8 @@ the reference for its names, commands, options and settings.
 - it signs and verifies binary packages (packages that are already built);
 - it makes deltas, files that hold only the difference between two versions of a package.
 
-It is one binary that answers to five names. The bootstrap phase installs it as `/usr/bin/kpkg`,
-with the other four names as symbolic links: small files that point at another file. What the
+It is one binary that answers to five names. The `kdos-kpkg` package installs it as
+`/usr/bin/kpkg`, with the other four names as symbolic links: small files that point at another file. What the
 program does depends on the name it was run as:
 
 | Name | Does |
@@ -1294,12 +1298,12 @@ firmware files from a root's `linux-firmware` package where it still owns them, 
 **A path moves only to a package every root holding its owner keeps.** A root with no second slot
 is updated in place, package by package. `kdos update apply` installs there the newer version of
 each package the root holds, each world package it lacks, and each dependency of either that the
-root lacks. The v0.2 client is the one every v0.2 machine runs for its update to v0.3, and it
-installs no dependency a package gained. On a root it updates, a path moved from a package the
-root holds into one it lacks is deleted by the first package's upgrade, and nothing installs it
-again. `testing/updatecompat.sh` fails a release candidate with such a move (see
+root lacks. So a path moved from a package the root holds into one it lacks is deleted by the
+first package's upgrade, and nothing installs it again unless the first package's new version
+depends on the second. `testing/updatecompat.sh` fails a release candidate with such a move (see
 [Testing](../05-developer/testing.md#updatecompatsh)). This is why `linux-firmware`'s Qualcomm and
-Broadcom ports stay whole (see
+Broadcom ports stay whole, and why the small makers' network firmware is in `firmware-mediatek`
+(see
 [linux-firmware's note](../../../ports/core/boot/linux-firmware/kfs.md)).
 
 Any other claim refuses the install before a file is placed:
@@ -1570,8 +1574,8 @@ A `config` line and an unowned file do not change the status. Each has its reaso
 
 - A package's file under `/etc` is a default the machine is meant to edit, so a check that failed
   on it would fail every configured machine.
-- The skeleton the build copies from `fs/` and anything installed by hand under `/usr/local`
-  belong to no package by design.
+- What the image steps write under `/usr` and anything installed by hand under `/usr/local` belong
+  to no package by design.
 
 A file under `/etc` that is gone is still `missing`, and still fails.
 
@@ -2041,7 +2045,7 @@ same two places in the same order, so the file it unpacks is the file that was c
 
 The check covers more than the `source =` list on purpose, because of vendor bundles (see [Where
 sources come from](#where-sources-come-from)). A vendor bundle is declared with a hash but named by
-no `source =` line. 174 ports carry a vendor bundle, most of them Go, Rust, Python or Haskell
+no `source =` line. 179 ports carry a vendor bundle, most of them Go, Rust, Python or Haskell
 programs, with pdfium among the rest, and each unpacks it in `build.sh` itself. A check that walked
 `source =` alone would compile those ports from bytes nothing had looked at.
 
@@ -2962,7 +2966,7 @@ release's updates go beside them, published the way the source archive is:
 
 | Release | Holds |
 |---|---|
-| `<tag>` | The ISO, `sources.sha256`, `kdos-ports.tar.xz` and its signature, `SHA256SUMS` and its signature, `kdos-release.pub`, `kdos-update.idx` with `kdos-update.idx.sig`, with `--sdk` the SDK image `kdos-sdk-<tag>.tar.xz`, and with `--full-iso` the [full offline ISO](#the-full-offline-iso)'s parts and `kdos-get-full.sh` |
+| `<tag>` | The ISO, `sources.sha256`, `kdos-ports.tar.xz` and its signature, `SHA256SUMS` and its signature, `kdos-release.pub`, `kdos-update.idx` with `kdos-update.idx.sig`, with `--sdk` the SDK image `kdos-sdk-<tag>.tar.xz`, with `--volumes` the [application volumes](#the-offline-media), and with `--full-iso` the [full offline ISO](#the-offline-media)'s parts and `kdos-get-full.sh` |
 | `binhost-<tag>-01`, `-02`, … | The binhost (`--binhost`, default `build/binhost`): every file its release index names, sorted by path and split into releases of at most 1,000 assets, GitHub's limit |
 | `image-<tag>` | The slot image (`--image`, default `build/release/<tag>/image`), which `script/release-image.sh` makes for version `<tag>` |
 
@@ -3091,60 +3095,91 @@ or give twice, leaves the disk sentence out with a `FAILED` line rather than a g
 
 `--dry-run` writes the notes to `build/release/<tag>/notes.md`.
 
-## The full offline ISO
+## The offline media
 
-The full offline ISO is for a machine with no network. The live ISO carries the
-[base](#the-base-image) and every other package installs from the release's binhost, so a machine
-with no network gets the base and nothing else.
+This section is about installing on a machine with no network. The live ISO carries the
+[base](#the-base-image) and every other package installs from the release's binhost, so such a
+machine gets the base and nothing else. A release can carry the rest in two more forms, each made
+from the finished live ISO and `build/binhost` by `70_image/112_offline.sh`
+(`KDOS_ISO_OFFLINE=1`). The build and publishing steps are in
+[Developing](../05-developer/developing.md#the-offline-media).
 
-A release can therefore carry a second image, `kdos-full-<tag>.iso`. It is the same live system,
-with the tree, every fetched source and the release's binhost on the medium under `/sources`,
-beside `system.sfs` rather than inside it. The
-[medium](../06-reference/glossary.md#medium) is the USB stick or disc image KDOS boots from. A
-build with `KDOS_ISO_SOURCES=1` and `KDOS_MAKE_BINHOST=1` writes the image as
-`build/iso-build/kdos-full.iso`; the build steps are in
-[Developing](../05-developer/developing.md#the-full-offline-iso).
+| Form | Is | For |
+|---|---|---|
+| Application volumes, `kdos-apps-<tag>-NN-of-MM.tar` | The binhost in tar archives of at most 2,040 MiB | A second stick or disk of any format, FAT32 among them, beside the live ISO's |
+| The full offline ISO, `kdos-full-<tag>.iso` | The live ISO with the binhost at `/sources/binhost` | One stick that starts KDOS and holds every package |
 
-**The medium is the binhost.** The [initramfs](../06-reference/glossary.md#initramfs), the small
-archive the kernel unpacks and runs first, mounts the medium at `/mnt/iso`. `kdos update` takes
-`/mnt/iso/sources/binhost` as the binary host when all of these hold:
+Neither carries sources. `LICENCES.txt`, on both, says where the sources of the packages are and
+names the packages of `ports/noncommercial`, whose terms forbid selling them.
 
-- nothing names another (no `binhost =` in `update.conf`, no `$KDOS_UPDATE_BINHOST`);
-- the tree in place names its release;
-- the medium's `kdos-update.idx` names the same one.
+**How a machine finds them.** `kdos update` and the installer look for the release that
+`/ports/TREE` names, when nothing names another binary host (no `binhost =` in `update.conf`, no
+`$KDOS_UPDATE_BINHOST`). They take the first of these whose `kdos-update.idx` names that release:
 
-The medium's index is signed with the binhost key like the published one and verified the same
-way, and its packages are the published ones byte for byte. So the live session's Discover and
-`kdos update install`, and the installer's groups, install from the medium with no network.
+1. `/mnt/iso/sources/binhost`, the [medium](../06-reference/glossary.md#medium) the session
+   started from. The [initramfs](../06-reference/glossary.md#initramfs), the small archive the
+   kernel unpacks and runs first, mounts it at `/mnt/iso`.
+2. On each mounted stick or disk: `sources/binhost`, or a volume set at the top or in a folder
+   named `kdos-apps`.
 
-A medium of another release is passed over for the release's own binhost, since its index would
-be refused for naming another version.
+A medium of another release is passed over for the release's own binhost, since its index would be
+refused for naming another version. A volume set with volumes left out counts only on a machine
+with no default route: with one, the release's binhost has every package.
 
-An installed system reads the medium the same way once it is mounted at `/mnt/iso` again
-(`sudo mkdir -p /mnt/iso && sudo mount -o ro /dev/<the medium> /mnt/iso`). That command makes the
-directory and mounts the medium there read-only, each step as root through `sudo`.
+`src/system/kdos-tools/medium.c` is the one reader, which the installer compiles through a link, so
+the two never disagree about what a machine can install from. Nothing mounts a stick for it: the
+stick is opened in the file manager, or mounted by hand, first.
 
-A system installed from the medium keeps the medium's index in its cache, and `kdos update check`
-names where that index came from until the next fetch of the release's own.
+**Nothing on a medium is trusted before its signature verifies.** Finding a medium reads one line of
+its index, the version. The index is then copied to the machine, checked against the keys in
+`/etc/kdos/keys`, and every package is checked against the SHA-256 the verified index gives it. A
+volume whose index was edited, was signed by another key, or whose package was changed or cut short
+is refused, and nothing from it is installed. A symbolic link in place of a volume is not followed.
 
-**It goes up in parts.** GitHub holds no file of 2 GiB or more, and the image is many times that.
-So `ports/publish --release <tag> --full-iso <path>` uploads it as `kdos-full-<tag>.iso.part01`
-onwards, 1,900 MiB each, with `kdos-get-full.sh`, the script that fetches and joins them.
+**The index is the build's own.** It names every file as lying beside it and has no `releases` line.
+The published index names GitHub releases, so a copy of that one on a stick would send the machine
+to the network for each package the stick holds. The packages are the published ones byte for byte.
+
+**The volumes.** `script/app-volumes.sh` writes them, and a person copies them as they are, with
+nothing joined, unpacked or mounted.
+
+- Each volume opens with the signed index, `PACKAGES`, the catalogue, `LICENCES.txt` and
+  `kdos-apps.list`, which says which volume holds which file. Whole packages follow, each with its
+  signature.
+- A missing volume costs only its own packages, and an install that needs one names the volume.
+- The ports on a `games-*` shelf come last, in volumes of their own, so a stick can leave them out.
+- 2,040 MiB is under GitHub's 2 GiB for one asset and FAT32's 4 GiB for one file, and over the
+  largest package a build accepts. `KDOS_VOLUME_MAX` sets another size.
+- The same binhost gives the same bytes.
+
+**The full offline ISO.** `xorriso` adds the binhost to a copy of the live ISO, so its `system.sfs`,
+its medium id and its boot entries are the live ISO's. The step reads the packages where they lie
+and keeps no second copy of them. It refuses a binhost that lacks a package the live ISO was
+installed from, or that names another release.
+
+**After the install.** A machine keeps the medium's index in its cache, and `kdos update check`
+names where that index came from. When that place is gone, or when a medium of the release turns up
+on a machine whose index came from elsewhere, the next `kdos update install` fetches the index again
+from the place found now.
+
+**The ISO goes up in parts.** GitHub holds no file of 2 GiB or more, and the image is many times
+that. So `ports/publish --release <tag> --full-iso <path>` uploads it as
+`kdos-full-<tag>.iso.part01` onwards, 1,900 MiB each, with `kdos-get-full.sh`, the script that
+fetches and joins them. `--volumes <dir>` uploads the volumes as they are.
 
 The live ISO is cut only from that limit, `KDOS_ASSET_MAX` (2 GiB): under its 2,040 MiB size gate
 it is one asset, though larger than one 1,900 MiB part.
 
-`SHA256SUMS` names the whole image, each part and the script, so the release key vouches for all
-of them.
+`SHA256SUMS` names each volume, the whole image, each part and the script, so the release key
+vouches for all of them.
 
 There are two ways to join the parts:
 
-- `cat kdos-full-<tag>.iso.part* > kdos-full-<tag>.iso` followed by
-  `grep ' kdos-full-<tag>.iso$' SHA256SUMS | sha256sum -c`. The first command writes the parts
-  one after another into one file, and the second checks that file against its line in
-  `SHA256SUMS`.
-- `sh kdos-get-full.sh <tag>`, which also checks the signature, fetches a part that arrives
-  corrupt once more, and resumes a stopped download.
+- `sh kdos-get-full.sh <tag>` on Linux, which checks the signature and each part, resumes a stopped
+  download, fetches a part that arrives corrupt once more, and checks the joined image.
+- By hand, into one file that must match its line in `SHA256SUMS`: `cat` and `sha256sum` on Linux,
+  `cat` and `shasum` on macOS, `copy /b` and `certutil` on Windows. The release notes give the
+  commands with the parts' names.
 
 ## Updating a machine
 
@@ -3254,14 +3289,57 @@ keeps its build of every package that is not behind. So a port whose package ins
 something the previous release's did not raises its `release` at an unchanged version, and every
 port under `src/` changed since that release does. `testing/updatecompat.sh` fails a port at the
 previous release's version and release with another recipe hash, unless the port is outside
-`src/` and `ports/kept-v0.3` gives the reason the kept build serves (see
-[Testing](../05-developer/testing.md#updatecompatsh)). Such a machine also keeps the files KDOS
-ships from `fs/`, `rcS` and the service scripts among them, at the release it was installed from
-(see [Known gaps](../06-reference/known-gaps.md#an-update-in-place-leaves-the-files-kdos-ships-from-fs-at-the-installed-releases)).
-So a step a package needs at boot ships in that package, as a numbered script in `/etc/init.d`,
-which every `rcS` runs, and a program the previous release's `fs/` runs keeps its name in the
-package that ships it, as a link if upstream renamed it; `updatecompat.sh` fails a candidate that
-drops one.
+`src/` and `ports/kept-v0.4` gives the reason the kept build serves (see
+[Testing](../05-developer/testing.md#updatecompatsh)). The files KDOS ships from `fs/` reach such
+a machine in a package of their own.
+
+**What goes in first.** An update of packages, in place or into a slot, installs `musl`, then
+`kdos-kpkg`, then `kdos-base-files` before the rest, each only when it is part of the update. Every
+later package is then installed by the `kpkg` of its own release. `musl` leads because a `kpkg`
+linked against a newer C library does not start on an older one.
+
+### Files KDOS ships from `fs/`
+
+`fs/` holds what no other port installs: `inittab`, `rcS` and the service scripts, `os-release`,
+the polkit rules, SDDM's configuration, the shell profile, and KDOS's defaults for the desktop.
+The build copies it into the root first of all (see
+[Syncing fs/](../05-developer/build-system.md#syncing-fs)). The `kdos-base-files` package then
+carries the same files, so an update that installs packages brings them too. `kdos-tools` depends
+on it, which brings it to a machine that lacks it.
+
+`kpkg` replaces every file a package ships, whoever edited it. So the package ships only `fs/usr`
+at its own paths. The files of `fs/etc` are under `/usr/share/kdos/etc-default/kdos-base-files/`,
+and its install hook runs `/usr/lib/kdos/etc-defaults`, which decides each one. A file is *known*
+when a [release list](#what-the-arm-carries-into-the-slot) under `/usr/share/kdos/etc-pristine/`
+gives its bytes for its path, meaning nobody edited it:
+
+| On the machine | What happens |
+|---|---|
+| The file is known | The new default replaces it |
+| The file was edited, and the default changed | The file stays. The new default is beside it as `<file>.kdos-new`, or as the hidden `.<file>.kdos-new` in a directory whose name ends in `.d` |
+| The file was edited, and the default did not change | Nothing is written |
+| There is no file, and a list names the path | It stays removed, since the machine removed it. A deleted `/etc/service.disabled/sshd` is an SSH server switched on |
+| There is no file, and no list names the path | The default is new, and is put in place |
+| A link or a directory is at the path | It stays as it is |
+
+The hook then:
+
+- writes the defaults it installed to a list of their own, `etc-pristine/kdos-base-files`, so the
+  next update knows them;
+- adds each file it kept to `/var/lib/kdos/etc-kept`, which `kdos update notes` prints;
+- deletes each file missing from the new `fs/`, when no package owns it and, under `/etc`, it is
+  known;
+- adds the commit and date of `/ports/TREE` to `os-release`, as an image build does.
+
+**What it leaves alone.** The account files, `fstab`, `hostname` and `resolv.conf` belong to the
+machine, and four files of `/etc/skel` hold the accent `kdos theme` wrote. The package does not
+ship them. An account added to `fs/etc/passwd` or `fs/etc/group` therefore does not reach a machine
+updated in place, so a program that needs a new account makes it in its own port's
+`postinstall.sh`.
+
+`kdos-kpkg` ships `/etc/kpkg.conf` the same way. Any package may: put the files under
+`usr/share/kdos/etc-default/<package>/etc/`, depend on `kdos-kpkg`, and run `etc-defaults` from the
+recipe's `postinstall.sh`. In a build tree the helper does nothing.
 
 ### The three lanes
 
@@ -3499,15 +3577,17 @@ arm carries them into the slot, by one rule per file:
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
 
 **The `/etc` files no package owns are in release lists, not in the package database.** No
-package owns `os-release`, `inittab`, `rcS`, the service scripts or the polkit and SDDM files,
-which KDOS ships from `fs/`, nor the files the image build writes under `/etc`, such as the CA
+package's manifest names `os-release`, `inittab`, `rcS`, the service scripts or the polkit and SDDM
+files, which KDOS ships from `fs/` (see [above](#files-kdos-ships-from-fs)), nor the files the image build writes under `/etc`, such as the CA
 bundle `cert.pem`, the signing keys and the theme files of `/etc/skel`. Each release's list,
 `/usr/share/kdos/etc-pristine/<release>`, gives their hashes as that release shipped them, one
 `<sha256>  etc/<path>` line each. The image phase writes the image's own as `image`
 (`70_image/108_etc_pristine.sh`). A release whose image has no list of its own (0.2) has one
 committed under `fs/`, which `script/etc-pristine.sh` writes from two parts: the files of `fs/etc`
 at its tag, and the files its image build wrote, measured once from its published image into
-`script/etc-measured/<tag>`. The arm reads the lists of the running root and of the slot. A slot
+`script/etc-measured/<tag>`. A package
+whose install hook places `/etc` defaults keeps a list under its own name. The arm reads the lists
+of the running root and of the slot. A slot
 that an older client armed without them is corrected on its first boot; see [Settling a slot's `/etc`](boot-and-init.md#settling-a-slots-etc).
 
 #### Account lists
@@ -3558,9 +3638,15 @@ and the new slot starts with none of them (see
 Nothing else is carried. The rest of `/var`, and `/opt`, `/srv` and `/usr/local`, stay in the
 running slot, and an image fill removes from its slot every path on the slot's filesystem that the
 manifest does not name, so the next image update into that slot erases them. The carry walks the
-files the running root has, so a file the machine deleted is not deleted in the slot: a shipped
-`/etc/service.disabled/sshd` the machine removed to turn SSH on is back in the slot, and SSH is off
-there until it is enabled again.
+files the running root has, so a file the machine deleted is not deleted in the slot.
+
+**A service switched on stays on.** `/etc/service.disabled/` is the one place where a deletion is
+carried. A marker the slot's image ships (`sshd`) and the running root lacks is deleted from the
+slot when a release list of the running root, or an earlier release's list in the slot, names it.
+So an SSH server you turned on is on in the new version. A marker only the new release names
+belongs to a service that release added switched off, and stays. This is done once per slot,
+recorded in the slot as `/var/lib/kdos/services-carried`. For a slot armed by a client that does
+not do it, see [Services switched on](boot-and-init.md#services-switched-on).
 
 The configuration is carried at the arm and not the acquire. What a person changes between the
 download and the restart, a password or a network, is therefore in the slot that boots.
@@ -3905,15 +3991,16 @@ them, a `group <id> <title>` line and then its member ports. The image stages th
 | `kde-artwork` | `plasma-workspace-wallpapers`, `oxygen` |
 | `kde-extras` | `krusader`, `kid3`, `kphotoalbum` |
 | `everyday` | `libreoffice`, `thunderbird` |
-| `office` | `libreoffice`, `calibre`, `texstudio` |
+| `office` | `libreoffice`, `calibre`, `texstudio`, `xournalpp` |
 | `graphics` | `gimp`, `gimp-help`, `krita`, `inkscape`, `darktable`, `blender` |
-| `internet` | `thunderbird`, `chromium`, `librewolf`, `nextcloud-desktop` |
-| `multimedia` | `vlc`, `mpv`, `obs-studio`, `audacity`, `shotcut`, `handbrake`, `kodi`, `easyeffects`, `qpwgraph` |
+| `internet` | `thunderbird`, `chromium`, `librewolf`, `nextcloud-desktop`, `fractal` |
+| `multimedia` | `vlc`, `mpv`, `obs-studio`, `audacity`, `shotcut`, `handbrake`, `kodi`, `easyeffects`, `qpwgraph`, `mixxx`, `subtitlecomposer` |
 | `games` | `supertux`, `supertuxkart`, `neverball`, `wesnoth`, `xonotic`, `openttd`, `openttd-opensfx`, `openttd-openmsx`, `freeciv`, `crawl-tiles`, `brogue-ce`, `nethack`, `powder-toy`, `chocolate-doom`, `luanti`, `scummvm`, `retroarch`, `retroarch-assets`, `libretro-database` |
-| `science` | `octave`, `qgis`, `stellarium`, `freecad`, `kicad`, `openscad` |
-| `development` | `rust`, `go`, `nodejs`, `zig`, `gdb`, `valgrind`, `strace`, `lldb`, `podman-compose` |
+| `science` | `octave`, `qgis`, `stellarium`, `kstars`, `freecad`, `kicad`, `openscad`, `wxmaxima` |
+| `development` | `rust`, `go`, `nodejs`, `zig`, `gdb`, `valgrind`, `strace`, `lldb`, `podman-compose`, `cutter`, `rz-ghidra`, `godot` |
 | `windows` | `wine` |
-| `gaming` | `gamemode`, `mangohud`, `winetricks`, `wine` |
+| `gaming` | `gamemode`, `mangohud`, `winetricks`, `wine`, `moonlight-qt` |
+| `hardware` | `solaar` |
 | `build-tools` | `gcc`, `binutils`, `make`, `cmake`, `meson`, `ninja`, `pkgconf`, `autoconf`, `automake`, `libtool`, `bison`, `flex`, `fortify-headers` (the overlay headers `chroot.env`'s `-D_FORTIFY_SOURCE=2` needs on musl) |
 | `lang-zh`, `lang-ja`, `lang-ko` | `fcitx5-chinese-addons`, `fcitx5-anthy` or `fcitx5-hangul`, with `fcitx5-gtk`, `noto-cjk` and `noto-cjk-prefer-zh`, `-ja` or `-ko` |
 | `lang-in` | `fcitx5-table-other`, `fcitx5-sayura` and `fcitx5-gtk`; the m17n engine is on the base |
@@ -4047,6 +4134,7 @@ Their copies are therefore listed in an inventory instead:
 | `mqttui` | `aws-lc-sys` 0.44.0 | AWS-LC | 5.5.0 |
 | `surfer` | `aws-lc-sys` 0.39.0 | AWS-LC | 1.71.0 |
 | `sniffnet` | `aws-lc-sys` 0.47.0 | AWS-LC | 5.12.0 |
+| `fractal` | `aws-lc-sys` 0.46.0 | AWS-LC | 5.11.0 |
 | `kdeplasma-addons` | `hidapi` 2.6.7 | hidapi | 0.15.0 |
 
 What `kdos cve` does with the inventory:

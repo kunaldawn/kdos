@@ -1,0 +1,17 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kdos-kpkg
+version     = 1.0.0
+release     = 1
+description = kpkg, the KDOS package manager, and what puts a package's /etc defaults in place
+homepage    = https://github.com/kunaldawn/kdos
+license     = MIT AND (BSD-2-Clause OR CC0-1.0)
+depends     = musl bash coreutils gawk tar xz zstd curl

@@ -259,7 +259,7 @@ application backend has none.
 
 - Five native ports lead it: Krita, darktable, Inkscape, OBS Studio and Endless Sky. Each is a
   `kdos-backend://port/<name>` link to the binary host's prebuilt package.
-- Three boxed catalogue applications follow: VSCodium, Xournal++ and KStars.
+- Three boxed catalogue applications follow: VSCodium, Meld and Siril.
 
 A port's card appears once the binary host's catalogue has been read, which needs the network once.
 Offline, the Home page shows the boxed three. Two kinds of application are not featured:
@@ -275,7 +275,7 @@ Offline, the Home page shows the boxed three. Two kinds of application are not f
   2. the stock icon the component names, when the host's icon theme has it;
   3. its category's icon (Graphics' is `kcolorchooser`).
 - **Author, licence and description** come from its package's Debian component. The author is the
-  component's developer, else its project group, so KStars and Okteta read "KDE". A package with
+  component's developer, else its project group, so Okteta reads "KDE". A package with
   several components, as paraview has, takes the one with a licence, then a developer or project
   group, then a description, and of equals the first.
 
@@ -445,17 +445,24 @@ becomes a box over that pack, offline. Only a row with no pack anywhere is built
 which downloads from the Debian archive, and the resource says so before it starts.
 
 A step that downloads is refused before it starts whenever Qt's network information reports
-anything but online. That is the same test as Discover's own "Discover is Offline" sheet: a network
-with no route out, or NetworkManager with networking switched off, counts as offline. The reason
-given is "it needs a network connection, and this computer is offline".
+anything but online. A network with no route out, or NetworkManager with networking switched off,
+counts as offline. The reason given is "it needs a network connection, and this computer is
+offline". Discover opens with no warning of its own about the network, because an offline medium
+needs none: the `discover` port's `no-offline-sheet.patch` takes out upstream's.
 
 A prebuilt port's install downloads unless every package of the cached binary-host index is on this
 computer. The backend reads the index's `ORIGIN` and `INDEX` in `/var/lib/kdos/binhost` with its
 catalogue: when each `binhost/` file there resolves to a `file://` URL, the install reaches no
-network and runs offline. That is the [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)'s
-medium, and any directory or stick `binhost =` names. A published release's index names its GitHub
-releases, so a copy of it on a stick still downloads. A port built from source always downloads its
-sources.
+network and runs offline. That is the [offline media](../03-architecture/packaging.md#the-offline-media),
+the full offline ISO and a mounted stick with the application volumes, and any directory or stick
+`binhost =` names. A published release's index names its GitHub releases, so a copy of it on a stick
+still downloads. A port built from source always downloads its sources.
+
+When a prebuilt install is refused for want of a network, the reason goes on to name the offline
+way: a stick with this release's application volumes, or its offline ISO, opened in the file
+manager, then **Refresh** on the Updates page. Refresh fetches the index again, which is what finds
+the stick. A stick opened since the last fetch is looked at whenever that was
+([kdos-sysupdated](daemons.md#kdos-sysupdated)).
 
 **Updates.** An installed catalogue application whose box the store built is listed with the
 updates when `kdos-appbox catalogue --updates` names it. That happens when its image was built from
@@ -1215,7 +1222,8 @@ This page calls it the update document.
   binary-host index and image manifest, at most once an hour. Then it answers from the document.
 
 A fetch that found no network does not count toward the hour, so the first Refresh once the machine
-is online asks again at once.
+is online asks again at once. A stick mounted or taken out since the last fetch has the binary-host
+index fetched again whatever the hour.
 
 A document belongs to the root that wrote it, because `/var/lib/kdos` is in each slot. One whose
 `installed` version is not the running one offers nothing, and the daemon rewrites it at start
@@ -1230,7 +1238,8 @@ system up to date.
 - The index is what the ports and the native groups are installed from. Refresh is therefore also
   how a live session or a one-root machine gets them without a terminal.
 - The hour is counted from the `binhost` line of `/var/lib/kdos/update.state`. A fetch that ended
-  `no-network` or `fetch-failed` does not count, so Refresh after connecting asks again at once.
+  `no-network` or `fetch-failed` does not count, so Refresh after connecting asks again at once, and
+  a stick mounted or taken out has the index fetched again too.
 - The KDOS backend reads the fetched catalogue at its next refresh. A refresh that started before
   the fetch ended reads the catalogue from before it, so new ports are listed after a second
   Refresh.
@@ -1356,7 +1365,7 @@ Each code `kdos update check` reports has its sentence:
   `fetch-failed`, `no-key`, `unverified`), each naming the package index or the system image, and
   `binhost-absent`, "No package index is published at …", for a named binary host that publishes
   none;
-- the last apply's `unverified`, `build-failed` and `needs-source`, said as an update that installed
+- the last apply's `unverified`, `build-failed`, `no-space` and `needs-source`, said as an update that installed
   nothing;
 - the last apply's `slot-check-failed`, said as "The last update was not installed: the new system
   it wrote did not pass its file check, and the next update writes it again.", with `kdos update`'s

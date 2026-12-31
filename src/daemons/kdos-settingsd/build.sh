@@ -23,3 +23,6 @@ for _i in hostname1 timedate1 locale1; do
 	install -Dm644 "$PORT_SRC/org.freedesktop.$_i.policy" \
 		"$PKG/usr/share/polkit-1/actions/org.freedesktop.$_i.policy"
 done
+install -Dm644 "$PORT_SRC/io.kdos.dns.policy" \
+	"$PKG/usr/share/polkit-1/actions/io.kdos.dns.policy"
+install -Dm644 "$PORT_SRC/dns-providers" "$PKG/usr/share/kdos/dns-providers"

@@ -117,6 +117,8 @@ WizardPage {
             ? (page.diskErased
                ? i18n("Everything on %1 is erased when the install starts: %2.", page.diskName, page.diskErased)
                : i18n("Everything on %1 is erased when the install starts.", page.diskName))
+            : page.plan.plan === "beside"
+              ? i18n("KDOS is added in the unallocated space of %1 when the install starts; the partitions already on it are kept.", page.diskName)
             : page.plan.format_esp
               ? i18n("%1 and the EFI system partition %2 are formatted when the install starts; the other partitions are kept.",
                      page.rootName, page.espName)
@@ -127,7 +129,9 @@ WizardPage {
         Layout.fillWidth: true
         type: Kirigami.MessageType.Warning
         visible: page.fresh && page.refused.length === 0 && !page.plan.ab && !!page.plan.lvm
-        text: i18n("This disk has no room for a second system slot, so an update cannot be undone.")
+        text: page.plan.plan === "beside"
+            ? i18n("The unallocated space has no room for a second system slot, so an update cannot be undone.")
+            : i18n("This disk has no room for a second system slot, so an update cannot be undone.")
     }
 
     /* kinstall's figure for what the one root keeps free after the copy
@@ -227,14 +231,14 @@ WizardPage {
                 key: i18nc("@label", "KDOS applications"),
                 value: page.nativePicks.length === 0 ? i18n("None")
                     : page.nativePicks.join(", ") + " — "
-                      /* From a medium that carries its binary host they
+                      /* From a medium that carries this release's packages they
                        * install with no network. With no binary host named,
                        * or no network to one elsewhere, the install only
                        * records them; the Done page's warning says the
                        * same. The command stands on a line of its own, so a
                        * long list of picks never wraps it at a space. */
                       + (page.plan.binhost && page.plan.medium === true
-                         ? i18n("installed from this medium during the install")
+                         ? i18n("installed during the install from a medium attached to this computer")
                          : page.plan.binhost && page.plan.network === false
                          ? i18n("recorded; installed after the first boot once there is a network")
                          : page.plan.binhost ? i18n("downloaded during the install")

@@ -39,11 +39,14 @@ WizardPage {
 
     readonly property var events: Backend.events
     readonly property bool ok: events.status === 0
-    heading: ok ? i18nc("@title", "KDOS is installed") : i18nc("@title", "The install did not finish")
+    readonly property bool repair: Backend.answers.plan === "repair"
+    heading: repair ? (ok ? i18nc("@title", "KDOS is repaired") : i18nc("@title", "The repair did not finish"))
+        : ok ? i18nc("@title", "KDOS is installed") : i18nc("@title", "The install did not finish")
     complete: false
 
     readonly property string message: page.ok ? i18n("Restart into KDOS, and take the install medium out when the screen goes dark.") : page.events.failure
-    readonly property string explanation: page.ok
+    readonly property string explanation: page.ok && repair ? ""
+        : page.ok
         ? (Backend.answers.oem
            ? i18n("The first start runs the setup wizard, which makes the account.")
            : Backend.answers.autologin && Backend.answers.luks
@@ -100,7 +103,7 @@ WizardPage {
     WarningList {
         Layout.fillWidth: true
         source: page.events.warnings
-        lead: i18n("Installed, with these exceptions:")
+        lead: page.repair ? i18n("Repaired, with these exceptions:") : i18n("Installed, with these exceptions:")
     }
 
     RowLayout {
@@ -115,7 +118,7 @@ WizardPage {
         }
         QQC2.Button {
             visible: !page.ok
-            text: i18nc("@action:button", "Back to the Summary")
+            text: page.repair ? i18nc("@action:button", "Back to the Repair") : i18nc("@action:button", "Back to the Summary")
             icon.name: "go-previous"
             onClicked: page.retry()
         }

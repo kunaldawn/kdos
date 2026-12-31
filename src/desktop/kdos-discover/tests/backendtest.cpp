@@ -79,6 +79,7 @@ private Q_SLOTS:
     void pendingAndCategories();
     void archiveFile();
     void packFile();
+    void streamsAndBackendsPart();
     void installMetered();
     void installFails();
     void storeUpdate();
@@ -91,6 +92,7 @@ private Q_SLOTS:
     void boxesCategoryNeedsABox();
     void failedCheckIsSaid();
     void slotCheckFailureIsSaid();
+    void noRoomForTheImageIsSaid();
     void portRemovedOnRequest();
     void cancelClosesHelperStdin_data();
     void cancelClosesHelperStdin();
@@ -1294,6 +1296,40 @@ void BackendTest::packFile()
     QCOMPARE(said.count(), 1);
 }
 
+void BackendTest::streamsAndBackendsPart()
+{
+    // Each half may go before the answer is given. A stream has no parent:
+    // one still waiting when its backend is deleted is told nothing.
+    Filters f;
+    f.state = AbstractResource::Installed;
+    auto *going = new KdosBackend(this);
+    going->setName(u"kdos-backend"_s);
+    QTRY_VERIFY_WITH_TIMEOUT(going->fetchingUpdatesProgress() == 100, 30000);
+    QPointer<ResultsStream> search(going->search(f));
+    f.resourceUrl = QUrl(u"kdos-backend://port/none"_s);
+    QPointer<ResultsStream> link(going->search(f));
+    QSignalSpy found(search, &ResultsStream::resourcesFound);
+    delete going;
+    QTest::qWait(50);
+    QVERIFY(search);
+    QVERIFY(link);
+    QCOMPARE(found.count(), 0);
+    delete search;
+    delete link;
+
+    // Discover deletes the stream of a page that was left: kdos-pack's
+    // answer for a file is then dropped.
+    for (const QString &name : {u"left.kpack"_s, u"left-broken.kpack"_s}) {
+        QFile file(m_dir.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("read by kdos-pack alone");
+        file.close();
+        f.resourceUrl = QUrl::fromLocalFile(file.fileName());
+        delete m_backend->search(f);
+        QTRY_VERIFY_WITH_TIMEOUT(m_backend->findChildren<QProcess *>(Qt::FindDirectChildrenOnly).isEmpty(), 10000);
+    }
+}
+
 void BackendTest::installMetered()
 {
     // app.ocr has no pack: `kdos-appbox install`, metered by its chain
@@ -1580,6 +1616,11 @@ void BackendTest::offlineRefuses()
     for (const R r : {R::Disconnected, R::Local, R::Site, R::Unknown})
         QVERIFY2(KdosTransaction::offline(r), qPrintable(QString::number(int(r))));
     QVERIFY(!KdosTransaction::offline(R::Online));
+
+    // Only a prebuilt port can come from a stick, so only its refusal says so.
+    QVERIFY(KdosTransaction::offlineReason(Lane::Port).contains(u"application volumes"_s));
+    for (const Lane l : {Lane::PortSource, Lane::Catalogue, Lane::Debian})
+        QCOMPARE(KdosTransaction::offlineReason(l), u"it needs a network connection, and this computer is offline"_s);
 }
 
 void BackendTest::debianNameMatch()
@@ -1950,6 +1991,34 @@ void BackendTest::slotCheckFailureIsSaid()
     QCOMPARE(message->type, InlineMessage::Warning);
     QCOMPARE(message->message,
              u"The last update was not installed: the new system it wrote did not pass its file check, and the next update writes it again. (slot b failed `kpkg check` on kdos-installer)"_s);
+    QVERIFY(!message->message.contains(u"building"_s));
+    delete std::exchange(m_backend, shared);
+    if (had.isNull())
+        qunsetenv("KDOS_UPDATE_DOC");
+    else
+        qputenv("KDOS_UPDATE_DOC", had);
+}
+
+void BackendTest::noRoomForTheImageIsSaid()
+{
+    // An image the slot has no room for is said as too little space, with
+    // the sizes update.c names, never as a build that failed.
+    const QString doc = m_dir.filePath(u"update-nospace.json"_s);
+    QSaveFile f(doc);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(R"({"problem":"no-space","detail":"the image takes 5.3G","channel":"https://kdos.example/rel","offer":null})");
+    QVERIFY(f.commit());
+    const QByteArray had = qgetenv("KDOS_UPDATE_DOC");
+    qputenv("KDOS_UPDATE_DOC", doc.toUtf8());
+    KdosBackend *shared = std::exchange(m_backend, new KdosBackend(this));
+    m_backend->setName(u"kdos-backend"_s);
+    QSignalSpy said(m_backend, &AbstractResourcesBackend::inlineMessageChanged);
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    const auto message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Warning);
+    QCOMPARE(message->message,
+             u"The last update installed nothing: the disk space set aside for the new version is too small for it. (the image takes 5.3G)"_s);
     QVERIFY(!message->message.contains(u"building"_s));
     delete std::exchange(m_backend, shared);
     if (had.isNull())
@@ -2570,22 +2639,6 @@ Version: '1.0'
 Origin: debian-trixie-featured
 ---
 Type: desktop-application
-ID: org.kde.kstars.desktop
-Package: kstars
-ProjectLicense: GPL-2.0+
-Name:
-  C: KStars
-Description:
-  C: <p>KStars is free, open source, cross-platform Astronomy Software.</p>
-ProjectGroup: KDE
-Icon:
-  stock: kstars
-  cached:
-    - name: kstars_kstars.png
-      width: 64
-      height: 64
----
-Type: desktop-application
 ID: org.kde.okteta.desktop
 Package: okteta
 ProjectLicense: GPL-2.0 OR GPL-3.0
@@ -2602,18 +2655,23 @@ Icon:
       height: 64
 ---
 Type: desktop-application
-ID: com.github.xournalpp.xournalpp
-Package: xournalpp
-ProjectLicense: GPL-2.0
+ID: org.siril.Siril
+Package: siril
+ProjectLicense: GPL-3.0+
 Name:
-  C: Xournal++
+  C: Siril
+Summary:
+  C: Astronomical image processor
 Description:
-  C: <p>Xournal++ is a hand note taking software.</p>
+  C: <p>Siril aligns, stacks and enhances pictures of the sky.</p>
 Developer:
   name:
-    C: Xournalpp Developers
+    C: Free-astro Team
 Icon:
-  stock: com.github.xournalpp.xournalpp
+  cached:
+    - name: siril_org.siril.Siril.png
+      width: 64
+      height: 64
 ---
 Type: desktop-application
 ID: io.github.Hexchat
@@ -2792,7 +2850,7 @@ static const QByteArray OnePixelPng =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 
 // Discover's Home page, as the image ships it: the featured list's links,
-// and ParaView's, Meld's and VSCodium's, resolved against the shipped
+// and Okteta's, ParaView's, Chrome's and Signal's, resolved against the shipped
 // catalogue, the binary host's components of the featured ports and the
 // Debian components above, with an icon theme holding only the stock names
 // breeze-icons ships of those components. check runs on the featured list
@@ -2835,7 +2893,7 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
         if (link.host() == "catalogue"_L1)
             ids << link.path().mid(1);
     }
-    for (const QString &extra : {u"app.paraview"_s, u"app.vscodium"_s, u"app.meld"_s, u"app.google-chrome"_s, u"app.signal"_s}) {
+    for (const QString &extra : {u"app.okteta"_s, u"app.paraview"_s, u"app.google-chrome"_s, u"app.signal"_s}) {
         if (!ids.contains(extra))
             ids << extra;
     }
@@ -2867,17 +2925,16 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
     QVERIFY(index.open(QIODevice::WriteOnly));
     index.write("[Icon Theme]\nName=kdos-featured\nDirectories=apps/48\n\n[apps/48]\nSize=48\nContext=Applications\nType=Fixed\n");
     index.close();
-    for (const char *name : {"kstars", "okteta"}) {
-        QFile svg(root + u"/icons/kdos-featured/apps/48/"_s + QLatin1StringView(name) + u".svg"_s);
-        QVERIFY(svg.open(QIODevice::WriteOnly));
-        svg.write(R"(<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48"/></svg>)");
-    }
+    QFile svg(root + u"/icons/kdos-featured/apps/48/okteta.svg"_s);
+    QVERIFY(svg.open(QIODevice::WriteOnly));
+    svg.write(R"(<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48"/></svg>)");
+    svg.close();
 
     const QStringList searchPaths = QIcon::themeSearchPaths();
     const QString themeName = QIcon::themeName();
     QIcon::setThemeSearchPaths({root + u"/icons"_s});
     QIcon::setThemeName(u"kdos-featured"_s);
-    QVERIFY(QIcon::hasThemeIcon(u"kstars"_s));
+    QVERIFY(QIcon::hasThemeIcon(u"okteta"_s));
     const QByteArray swcatalog = qgetenv("KDOS_SWCATALOG");
     const QByteArray catalogueEnv = qgetenv("KDOS_CATALOGUE");
     const QByteArray binhost = qgetenv("KDOS_BINHOST_CACHE");
@@ -2896,12 +2953,12 @@ void BackendTest::withFeatured(const std::function<void(const QJsonArray &)> &ch
         QIcon::setThemeName(themeName);
     });
     m_backend->setName(u"kdos-backend"_s);
-    // The second refresh is the one after the AppStream pool: KStars takes
+    // The second refresh is the one after the AppStream pool: Okteta takes
     // its stock icon only from the pool.
     QTRY_VERIFY_WITH_TIMEOUT(resource(u"debian"_s, u"gimp"_s), 30000);
     QTRY_VERIFY_WITH_TIMEOUT(m_backend->fetchingUpdatesProgress() == 100, 10000);
-    QTRY_COMPARE_WITH_TIMEOUT(resource(u"catalogue"_s, u"app.kstars"_s) ? resource(u"catalogue"_s, u"app.kstars"_s)->entry().icon : QString(),
-                              u"kstars"_s, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(resource(u"catalogue"_s, u"app.okteta"_s) ? resource(u"catalogue"_s, u"app.okteta"_s)->entry().icon : QString(),
+                              u"okteta"_s, 10000);
     QTRY_VERIFY_WITH_TIMEOUT(resource(u"port"_s, u"krita"_s), 10000);
     check(featured);
 }
@@ -2963,7 +3020,7 @@ void BackendTest::featuredComplete()
 {
     // Every featured page names an author, a licence and a description:
     // an empty author reads "Unknown author" and an empty licence
-    // "Licenses: Unknown". KStars names only its project group.
+    // "Licenses: Unknown". Okteta names only its project group.
     // The summary is the card's second line and the page's heading, under
     // the name: one holding the name, or opening with its first word, says
     // it twice and is cut off on the card. Whole words only, so a name that
@@ -2985,7 +3042,7 @@ void BackendTest::featuredComplete()
             QVERIFY2(!e.summary.contains(name), qPrintable(e.summary));
             QVERIFY2(!e.summary.contains(first), qPrintable(e.summary));
         }
-        QCOMPARE(resource(u"catalogue"_s, u"app.kstars"_s)->entry().author, u"KDE"_s);
+        QCOMPARE(resource(u"catalogue"_s, u"app.okteta"_s)->entry().author, u"KDE"_s);
         QCOMPARE(resource(u"catalogue"_s, u"app.meld"_s)->entry().author, u"The GNOME Project"_s);
         // ParaView's package keeps the component with the licence.
         KdosResource *paraview = resource(u"catalogue"_s, u"app.paraview"_s);

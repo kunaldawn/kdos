@@ -110,7 +110,7 @@ Every other line kind decorates a row. The table counts every line kind in the s
 |---|---|---|
 | `base` | A whole root filesystem | 2 |
 | `runtime` | A layer over the base or another runtime, shared by many applications | 8 |
-| `app` | One application, as a difference over a runtime or the base | 98 |
+| `app` | One application, as a difference over a runtime or the base | 95 |
 | `data` | A dataset, mounted but never composed into a container | 2 |
 | `image` | A base that names its own container image, `image <base> <ref>` | 2 |
 | `snapshot` | Which Debian archive date the packages come from | 1 |
@@ -181,7 +181,7 @@ depends on the row:
 - On a base or runtime row the size is what Discover adds to an application's estimate while that
   layer is not yet built on the machine.
 
-`kdos app list --all` lists only application and data rows, so it prints 100 entries: the 98
+`kdos app list --all` lists only application and data rows, so it prints 97 entries: the 95
 applications and the 2 data rows. A row without a `meta` line presents as its own id, category
 `Other`, no tagline and size 0, so adding software is a one-line change. The size is an estimate
 and every surface labels it as one, because what apt resolves on the day depends on the snapshot.

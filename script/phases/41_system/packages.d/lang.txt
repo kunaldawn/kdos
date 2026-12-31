@@ -25,3 +25,6 @@
 vala
 tcl
 guile
+
+# The Common Lisp maxima is compiled by and runs on.
+ecl

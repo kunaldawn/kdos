@@ -1,0 +1,62 @@
+Subject: ask the kernel for the carrier when the wait for it ends without one
+
+A wired device leaves UNAVAILABLE on a carrier event only. When that event is
+lost, or an older link message overwrites it in the platform cache before the
+device has read it, the device stays unavailable until its next link change,
+with the cable connected. The second case is a race the kernel allows: a
+reply to RTM_GETLINK is filled under the RTNL lock and queued after it is
+released, so a notification sent in between arrives first.
+
+carrier_wait_timeout() already runs once, six seconds after a device is
+brought up. There, a device that is still UNAVAILABLE without a carrier has
+its link read from the kernel, and a carrier found that way is applied and
+logged as a warning. Unmanaged devices and devices with no carrier detection
+are left alone.
+
+To offer upstream: NetworkManager/NetworkManager.
+
+--- a/src/core/devices/nm-device.c
++++ b/src/core/devices/nm-device.c
+@@ -15983,12 +15983,42 @@
+ 
+ /*****************************************************************************/
+ 
++/* A wired device leaves UNAVAILABLE on a carrier event and on nothing else, so
++ * one event that is lost, or overwritten in the platform cache by an older
++ * link message, would keep the device down until its next link change. Once
++ * the wait for the carrier ends without one, ask the kernel, not the cache. */
++static void
++carrier_wait_resync(NMDevice *self)
++{
++    NMDevicePrivate *priv = NM_DEVICE_GET_PRIVATE(self);
++    int              ifindex;
++
++    if (priv->carrier || priv->state != NM_DEVICE_STATE_UNAVAILABLE)
++        return;
++    if (!nm_device_has_capability(self, NM_DEVICE_CAP_CARRIER_DETECT)
++        || nm_device_has_capability(self, NM_DEVICE_CAP_NONSTANDARD_CARRIER))
++        return;
++
++    ifindex = nm_device_get_ip_ifindex(self);
++    if (ifindex <= 0 || !nm_platform_link_refresh(nm_device_get_platform(self), ifindex))
++        return;
++    if (!nm_platform_link_is_connected(nm_device_get_platform(self), ifindex))
++        return;
++
++    _LOGW(LOGD_DEVICE, "carrier: the kernel has a link that no event reported");
++    nm_device_set_carrier(self, TRUE);
++}
++
+ static gboolean
+ carrier_wait_timeout(gpointer user_data)
+ {
+     NMDevice        *self = NM_DEVICE(user_data);
+     NMDevicePrivate *priv = NM_DEVICE_GET_PRIVATE(self);
+ 
++    /* Before the pending action is removed: the carrier queues a state change,
++     * which holds startup-complete back until the device has activated. */
++    carrier_wait_resync(self);
++
+     nm_clear_g_source_inst(&priv->carrier_wait_source);
+     nm_device_remove_pending_action(self, NM_PENDING_ACTION_CARRIER_WAIT, FALSE);
+     if (!priv->carrier)

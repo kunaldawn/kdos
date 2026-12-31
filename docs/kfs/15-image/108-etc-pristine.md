@@ -90,10 +90,9 @@ Three checks hold the lists to what each release shipped:
 
 - `script/etc-pristine.sh --check`, which preflight runs, writes every committed list again from
   its tag and its measured part and fails on any difference, or on a measured part with no list.
-- `testing/updatecompat.sh` compares the `v0.2` list with the `/etc` of the published 0.2 ISO, then
-  runs 0.2's carry and the candidate's settle on a copy of the candidate slot's `/etc`. A file of
-  0.2's left in place of the candidate's, with the candidate's copy beside it, fails it, so a
-  missing line fails it as soon as a release changes that file.
+- `testing/updatecompat.sh` compares the `image` list of the published 0.3 ISO with that ISO's
+  `/etc`, then runs 0.3's carry and the candidate's settle on a copy of the candidate slot's `/etc`.
+  A file of 0.3's left in place of the candidate's, with the candidate's copy beside it, fails it.
 - `make release-check`'s `etc` item fails while an earlier release whose tree has the slot carry
   and whose image writes no list of its own has no list or no measured part.
 
@@ -110,4 +109,4 @@ Three checks hold the lists to what each release shipped:
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 383.* Previous: [382. The recipe tree and the source offer](105-ports.md) · [Contents](../README.md) · Next: [384. The ISO](110-iso.md)
+*Part XV. The image, chapter 384.* Previous: [383. The recipe tree and the source offer](105-ports.md) · [Contents](../README.md) · Next: [385. The ISO](110-iso.md)

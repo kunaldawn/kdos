@@ -27,6 +27,7 @@ octave
 rkward
 labplot
 veusz
+wxmaxima
 
 kig
 kmplot

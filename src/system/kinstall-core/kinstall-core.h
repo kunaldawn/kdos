@@ -41,6 +41,8 @@
 
 #define MAX_DISKS 32
 #define MAX_PARTS 32
+/* The most partitions the beside plan adds: the ESP, a swap, the root. */
+#define KI_GAP_PARTS 3
 
 typedef struct {
 	char name[32];		/* sda1                                    */
@@ -105,7 +107,89 @@ typedef struct {
 	 * written stick, whose stale descriptor names nothing an erase
 	 * destroys. */
 	int iso_image;
+	/*
+	 * THE FREE SPACE AN INSTALL BESIDE ANOTHER SYSTEM TAKES: the largest
+	 * run of a GPT disk that no partition covers, both ends on a 1 MiB
+	 * boundary, in 512-byte units, and the numbers of the lowest free
+	 * entries of the table, which the new partitions take in order.
+	 * `gap_why` says why a disk has none ("" when it has), to follow the
+	 * disk's name. ki_disk_gap() fills them.
+	 */
+	unsigned long long gap_start, gap_sectors;
+	int gap_num[KI_GAP_PARTS];
+	char gap_why[96];
 } Disk;
+
+/* ── gpt.c: the table, and the partitions the beside plan adds ─────────── */
+
+/* A disk's GPT as its primary header gives it: the entry array whole, the
+ * range entries may use (`last` is past its end) in 512-byte units, the
+ * table's GUID, whether the MBR in front of it is a hybrid, and whether the
+ * copy at the end of the disk is damaged or not the same (`torn`). */
+typedef struct {
+	unsigned char *ent;
+	unsigned nent, esz;
+	unsigned long long unit;	/* 512-byte units in a sector      */
+	unsigned long long first, last;
+	unsigned char guid[16];
+	int hybrid, torn;
+} KiGpt;
+
+enum { KI_GPT_OK = 0, KI_GPT_NONE, KI_GPT_DAMAGED, KI_GPT_UNREAD };
+
+/* The GPT of `path`, whose logical sector is `ss` bytes: KI_GPT_OK, _NONE
+ * without a header, _DAMAGED when a checksum does not match, _UNREAD when
+ * the device cannot be opened. Freed with ki_gpt_free() whatever it said. */
+int ki_gpt_read(const char *path, int ss, KiGpt *g);
+void ki_gpt_free(KiGpt *g);
+/* Entry `i`, from 0, with its extent; NULL for one that is not used. */
+const unsigned char *ki_gpt_entry(const KiGpt *g, unsigned i,
+				  unsigned long long *start,
+				  unsigned long long *sectors);
+/* d->gap_*, from the table and the partitions the kernel lists. Called for
+ * every probed disk after its table and signature are known. */
+void ki_disk_gap(Disk *d);
+/* 0, 1 for a disk holding an NTFS filesystem, 2 for one with a BitLocker
+ * volume: what a front end's advice on making room depends on. */
+int ki_disk_windows(const Disk *d);
+
+typedef struct {
+	int num;			/* its entry in the table, from 1  */
+	unsigned long long start, sectors;	/* 512-byte units          */
+	const char *type;		/* the type GUID, as text          */
+	const char *name;
+} KiNewPart;
+
+/* The partitions the answers add to `d`, in order: the ESP, a swap partition
+ * when one was asked for, the root. 0 when the free space holds none. */
+int ki_beside_parts(const Disk *d, KiNewPart p[KI_GAP_PARTS]);
+/* The same as sfdisk's script, sectors in the disk's own size; "" when it
+ * does not fit `cap`. It names no label, so `sfdisk --append` keeps the
+ * table it finds. */
+void ki_beside_script(const KiNewPart *p, int n, int ss, char *out,
+		      size_t cap);
+/* 1 when the table holds exactly those partitions at those numbers. */
+int ki_beside_present(const KiGpt *g, const KiNewPart *p, int n);
+/* 1 when every entry but those is byte for byte what it was. */
+int ki_beside_kept(const KiGpt *was, const KiGpt *now, const KiNewPart *p,
+		   int n);
+/*
+ * THE BESIDE PLAN'S WRITE, on cfg.disk as the probe saw it: the table is
+ * read again and must still have the free space planned, its text dump is
+ * kept in KI_TABLE_BACKUP, the partitions are appended, and the table is
+ * read back and compared. Already holding them, which is a retry, it writes
+ * nothing. 0, or -1 with the reason in `err`. It needs no block device, so
+ * the selftest runs it over a disk image.
+ */
+#define KI_TABLE_BACKUP "/run/kinstall/partition-table.sfdisk"
+/* That copy on the installed system. */
+#define KI_TABLE_KEPT "/var/lib/kdos/partition-table-before.sfdisk"
+int ki_beside_write(char *err, size_t n);
+/* The partitions ki_beside_write() added, removed again after an install
+ * that failed, so the free space is there for the next one. Only entries
+ * that are exactly the planned ones are removed. 0 when nothing of the plan
+ * is left in the table. */
+int ki_beside_undo(char *err, size_t n);
 
 /*
  * WHERE IN THE COPY ITS COST LIES. rsync's `to-chk` counts every entry of
@@ -244,6 +328,9 @@ int ki_dm_split(const char *name, char *vg, size_t vcap, char *lv, size_t lcap);
 /* Whether a block device (a kernel name: sda2, dm-3) sits, through any stack
  * of containers and volume groups, on the disk named `disk` (sda). */
 int ki_dev_on_disk(const char *dev, const char *disk);
+/* Every volume group activated again, for one inside a container opened
+ * after the first probe activated the rest. */
+void ki_lvm_reactivate(void);
 /* Whether volume group `vg` has a physical volume anywhere but on `disk`,
  * whether or not any of its volumes is active. Runs `lvm pvs`. Active
  * volumes are also read from /sys/block/dm-*, which needs no privilege, so
@@ -407,15 +494,16 @@ extern int ki_nnative;
  * `binhost =`, $KDOS_UPDATE_BINHOST, or a release named in the TREE stamp
  * beside the groups file. Read by probe_groups() and ki_binhost_probe(). */
 extern int ki_binhost_named;
-/* 1 when that binhost is the boot medium's, which `kdos update` takes with
- * no network: nothing else names one, and /mnt/iso/sources/binhost's
- * kdos-update.idx names the release the TREE stamp names (the full offline
- * ISO). Read by probe_groups() and ki_binhost_probe(). */
+/* Not 0 when that binhost is on this machine's own media, which `kdos
+ * update` takes with no network: nothing else names one, and the boot medium
+ * (the offline ISO) or a mounted stick or disk carries the binhost, or the
+ * application volumes, of the release the TREE stamp names (medium.h's
+ * km_find). Read by probe_groups() and ki_binhost_probe(). */
 extern int ki_binhost_medium;
 /* The two above alone, without reading the groups and their recipes. */
 void ki_binhost_probe(void);
 /* 1 when the Packs step can fetch the groups' packages: a binhost is named
- * and the network answers, or the binhost is the boot medium's. */
+ * and the network answers, or the binhost is on this machine's own media. */
 int ki_packs_reachable(void);
 
 void probe_groups(void);
@@ -620,7 +708,36 @@ unsigned long long ki_disk_bytes(const Disk *d);
  * the install runs.
  * ──────────────────────────────────────────────────────────────────────── */
 
-enum { PLAN_WIPE = 0, PLAN_REUSE, PLAN_MANUAL };
+/*
+ * PLAN_BESIDE IS THE ERASE PLAN'S LAYOUT IN A DISK'S FREE SPACE: a KDOS ESP of
+ * its own and the root or volume group after it, appended to the GPT that is
+ * there. The other system's ESP is never used, so nothing of that system is
+ * written to: its loader, its fallback EFI/BOOT/BOOTX64.EFI and its free
+ * space, 100 MiB on a Windows disk, stay what they were. No BIOS boot
+ * partition is made and no boot code is written, since both live outside the
+ * free space or are read from the disk's first sector; the plan is for UEFI.
+ *
+ * PLAN_REPAIR INSTALLS NOTHING: it puts right a KDOS already on a disk, by
+ * the answers' KI_REPAIR_ bits (repair.c finds it, install.c's repair steps
+ * write). No layout, copy or account answer is read.
+ *
+ * PLAN_NONE is an answer file's plan that is none of these. It is refused
+ * before anything is written: read as the erase plan, a misspelt `beside`
+ * would destroy the system it was to keep.
+ */
+enum {
+	PLAN_NONE = -1,
+	PLAN_WIPE = 0,
+	PLAN_REUSE,
+	PLAN_MANUAL,
+	PLAN_BESIDE,
+	PLAN_REPAIR
+};
+
+/* What a repair does, `repair =` in the answers: the loader, its menu, the
+ * boot state and each slot's kernel; a check of the filesystems; a new
+ * password for one account. */
+enum { KI_REPAIR_BOOT = 1, KI_REPAIR_CHECK = 2, KI_REPAIR_PASSWORD = 4 };
 enum { SWAP_NONE = 0, SWAP_FILE, SWAP_PART };
 
 /*
@@ -677,6 +794,7 @@ typedef struct {
 
 	char disk[64];
 	int plan;
+	int repair;		/* KI_REPAIR_ bits, read on PLAN_REPAIR    */
 	char part_esp[64];
 	/* A partition, or on the reuse plan a logical volume by its
 	 * /dev/<vg>/<lv> path — which is why this is wider than the ESP's. */
@@ -853,16 +971,26 @@ int ki_desk_ok(const char *name);
  * for the partitioner and every page that previews it, so the two cannot
  * disagree. */
 void ki_part_name(const char *disk, int n, char *out, size_t cap);
-/* 3, or 0 when swap is not a partition. On the A/B layout the swap is a
- * volume in the group, never a partition. */
+/* 1 on the plans whose partitions the install makes itself, the erase plan
+ * and the beside plan: both take the layout above, LVM, two slots and a swap
+ * partition among it, and differ in where it goes. */
+int ki_own_layout(void);
+/* The number of the layout's ESP: KI_PART_ESP, or on the beside plan the
+ * disk's lowest free entry. */
+int ki_wipe_part_esp(void);
+/* The swap partition's, 3 on the erase plan, or 0 when swap is not a
+ * partition. On the A/B layout the swap is a volume in the group, never a
+ * partition. */
 int ki_wipe_part_swap(void);
-int ki_wipe_part_root(void);	/* the last partition: 4 or 3          */
+/* The root's, the last of the layout: 4 or 3 on the erase plan. */
+int ki_wipe_part_root(void);
 
 /*
  * WHERE LIMINE'S BIOS STAGE GOES on the plan's disk: the number of its BIOS
  * boot partition (the erase plan's own, or one a reused disk already has),
  * 0 for the gap after a dos partition table's boot sector, or -1 for a GPT
- * disk with no BIOS boot partition — a disk that starts on UEFI only.
+ * disk with no BIOS boot partition — a disk that starts on UEFI only — and
+ * for the beside plan, whose disk keeps the boot code of the system on it.
  */
 int ki_bios_boot_part(void);
 
@@ -928,10 +1056,11 @@ long long ki_root_free_bytes(void);
 #define KI_MEM_LOW_KB 2883584ULL
 /* 1 when the probe read a MemTotal and it is under KI_MEM_LOW_KB. */
 int ki_mem_low(void);
-/* The erase plan's root partition, in bytes, for the disk and swap chosen. */
+/* The root partition of the install's own layout, in bytes, for the disk and
+ * swap chosen: on the whole disk, or in its free space on the beside plan. */
 unsigned long long ki_wipe_root_bytes(void);
-/* 1 when these answers lay the disk out for A/B updates: the erase plan, on
- * LVM, on a disk that holds two slots, the swap and a home of its own. */
+/* 1 when these answers lay the disk out for A/B updates: the install's own
+ * layout, on LVM, with room for two slots, the swap and a home of its own. */
 int ki_ab(void);
 /* One root slot on the A/B layout, in MiB: the install, half as much again
  * for an update to grow into, never under KI_SLOT_SHARE percent of the room
@@ -943,10 +1072,14 @@ int ki_ab(void);
 /* The least a shared home is made at. Below it two slots do not fit. */
 #define KI_HOME_MIN_MB 4096
 unsigned long long ki_slot_mb(void);
-/* What the erase plan's partition must hold for two slots, the swap volume
+/* What the layout's last partition must hold for two slots, the swap volume
  * and the least home, in MiB, for these answers: what ki_ab() compares the
- * disk against. */
+ * room against. */
 unsigned long long ki_ab_need_mb(void);
+/* The refusal of a disk the beside plan cannot take, or 0 when it can: UEFI,
+ * a GPT with free entries, and free space for the install. ki_target_check()
+ * asks it after ki_disk_check(); a front end shows it beside the choice. */
+int ki_beside_check(const Disk *d, char *err, size_t n);
 /* The swap volume on the A/B layout, in MiB; 0 when no swap was asked. */
 unsigned long long ki_swap_lv_mb(void);
 
@@ -1004,7 +1137,7 @@ int ki_fullname_ok(const char *s);
  * name and password; root's password unless root is locked) or the
  * passphrase (KI_LONG_DISK, when the root is encrypted), as the refusal a
  * front end shows: 1 with `err` filled, or 0. */
-enum { KI_LONG_ACCOUNT = 1, KI_LONG_DISK = 2 };
+enum { KI_LONG_ACCOUNT = 1, KI_LONG_DISK = 2, KI_LONG_PASSWORD = 4 };
 int ki_length_check(int which, char *err, size_t n);
 /* The account the live medium logs in as, which the install renames to the
  * person's and an OEM install removes. */
@@ -1386,12 +1519,86 @@ int ki_zone_country(const char *zoneinfo, const char *zone, char cc[3]);
  * file removed for a zone with no country. */
 int ki_write_formats(const char *root, char *err, size_t n);
 
+/* ── repair.c: the KDOS systems already on the disks ───────────────────── */
+
+/* The mapper name an installed system's initramfs opens its container under. */
+#define KI_LUKS_NAME "kdosroot"
+
+#define KI_MAX_FOUND 8
+#define KI_FOUND_USERS 16
+
+/* One installed KDOS: slot A and B, or index 0 alone for a system with one
+ * root. `ready` is a slot that holds a system, `confirmed` when it was first
+ * confirmed to boot (0 for never). */
+typedef struct {
+	char root[2][160], uuid[2][40], name[2][96];
+	int ready[2];
+	long long confirmed[2];
+	char home[160];		/* the shared home volume, or ""           */
+	char luks[64];		/* the encrypted partition, or ""          */
+	char disk[64];
+	char esp_uuid[40];	/* what its fstab mounts at /boot/efi      */
+	char host[64], keymap[64], accent[32];
+	char user[KI_FOUND_USERS][KI_USERNAME_MAX + 1];
+	int nuser;
+	/* It was added beside another system (KI_TABLE_KEPT is there), so the
+	 * disk's boot code and BIOS boot partition are not its own. */
+	int beside;
+} KiFound;
+
+extern KiFound ki_found[KI_MAX_FOUND];
+extern int ki_nfound;
+/* The encrypted partitions no passphrase has opened. */
+extern char ki_locked[KI_MAX_FOUND][64];
+extern int ki_nlocked;
+
+/* As root, after probe_disks(): every container cfg.luks_pass opens is
+ * opened, every root filesystem read, and the systems listed. The root this
+ * program runs from is left out. */
+int ki_repair_scan(void);
+/* What a KDOS root mounted at `root` says of itself, as slot 0 or 1 of `f`:
+ * 1, or 0 for a root that is not KDOS's. */
+int ki_found_read(const char *root, KiFound *f, int slot);
+/* The system the answers name by either root, or the only one; NULL with the
+ * reason. */
+const KiFound *ki_repair_pick(char *err, size_t n);
+/* Why a repair with these answers is refused, or 0. */
+int ki_repair_check(char *err, size_t n);
+/* The slot a lost boot state is written to start: the one confirmed last. */
+int ki_repair_slot(const KiFound *f);
+/* 1 when the boot state on the ESP mounted at `esp` names this system's
+ * slots, with the active one. */
+int ki_repair_state(const char *esp, const KiFound *f, int *active);
+/* 1 when its limine.conf has a KDOS entry that starts this system. */
+int ki_repair_menu_ok(const char *esp, const KiFound *f);
+/* The partition that is this system's ESP: the one its fstab names, else the
+ * one ESP on its disk that holds FAT or nothing; `format` when it holds
+ * nothing. -1 with the reason. */
+int ki_repair_esp(const KiFound *f, char *path, size_t n, int *format,
+		  char *err, size_t en);
+/* Deletes the note of a hibernated session on the ESP mounted at `esp`, which
+ * is the only way back into that session: 1 deleted, 0 there was none, -1
+ * still there. */
+int ki_repair_unsave(const char *esp);
+/* 1 when the first MiB of `dev` is all zeros, which no filesystem's is: the
+ * one state in which a repair may format an ESP. A FAT whose boot sector is
+ * damaged also reads as no filesystem, and still holds every file. */
+int ki_repair_blank(const char *dev);
+/* `user`'s hash in <root>/etc/shadow, every other line and field as it was
+ * and the password's date today: 1, 0 with nothing written when the root has
+ * no such account, -1 with errno. */
+int ki_repair_shadow(const char *root, const char *user, const char *hash);
+/* The /boot/efi line of <root>/etc/fstab given the ESP's present UUID: 1, 0
+ * when there is no such line, -1 with errno. */
+int ki_repair_fstab(const char *root, const char *uuid);
+void ki_repair_dump(int json);
+
 /* ────────────────────────────────────────────────────────────────────────
  * Headless dumps — the machine as probed, the install as planned
  *
- * `what` is "probe", "plan", "apps", "resolve" or "look"; `json` picks the
- * rendering, not a second pass. Every one runs before any front end takes
- * the screen and writes nothing to a disk. Only `resolve` and root's `probe`
+ * `what` is "probe", "plan", "apps", "resolve", "look", "keymap" or
+ * "repair"; `json` picks the rendering, not a second pass. Every one runs
+ * before any front end takes the screen and writes nothing to a disk. Only `resolve` and root's `probe`
  * write at all, and only to the resolution's cache (KI_RESOLVE_CACHE, in
  * RAM, or $KDOS_UPDATE_CACHE): the release's index and `kdos update`'s state
  * beside it (ki_resolve(), ki_resolve_prefetch()).

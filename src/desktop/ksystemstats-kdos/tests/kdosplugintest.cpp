@@ -26,6 +26,10 @@
 
 using namespace Kdos;
 
+/* A case that makes a plugin of its own leaves it to this object, which goes
+ * after the last case: libksysguard's AggregateSensor tells of a change from
+ * a delayed timer that does not stop with the sensor, so a plugin deleted
+ * while the event loop still runs is written to after it is gone. */
 class KdosPluginTest : public QObject
 {
     Q_OBJECT
@@ -155,7 +159,6 @@ private Q_SLOTS:
         QCOMPARE(value(slot, "running"), QStringLiteral("One root"));
         QVERIFY(value(slot, "other").isEmpty());
         QVERIFY(value(slot, "otherVersion").isEmpty());
-        delete single;
     }
 
     /* The live medium has no boot state either, and says so as itself. */
@@ -169,7 +172,6 @@ private Q_SLOTS:
         QCOMPARE(value(slot, "status"), QStringLiteral("This is the live medium; it has no A/B slots"));
         QCOMPARE(value(slot, "running"), QStringLiteral("Live medium"));
         QCOMPARE(value(slot, "runningVersion"), QStringLiteral("0.2"));
-        delete live;
         qputenv("KDOS_MOUNTS", m_dir.filePath(QStringLiteral("mounts")).toUtf8());
     }
 
@@ -205,7 +207,6 @@ private Q_SLOTS:
         QVERIFY(c->object(QStringLiteral("box/www")));
         QVERIFY(c->object(QStringLiteral("box/office")));
         QCOMPARE(c->object(QStringLiteral("box/all"))->sensor(QStringLiteral("boxes"))->value().toInt(), 1);
-        delete two;
     }
 
     /* Counts keep a numeric unit, which the formatter shows as a number. */

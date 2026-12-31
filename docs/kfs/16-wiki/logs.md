@@ -341,4 +341,4 @@ See [Desktop troubleshooting](desktop-troubleshooting.md).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 390.* Previous: [389. Timers](timers.md) · [Contents](../README.md) · Next: [391. Modules and sysctl](modules-and-sysctl.md)
+*Part XVI. System administration, chapter 392.* Previous: [391. Timers](timers.md) · [Contents](../README.md) · Next: [393. Modules and sysctl](modules-and-sysctl.md)

@@ -24,3 +24,4 @@
 gst-plugins-bad
 gst-plugins-good
 mlt
+gst-plugin-gtk4

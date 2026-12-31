@@ -36,7 +36,7 @@ into memory and runs first, whose job is to get the real system (the root) mount
 | The rescue shell | The initramfs `init` (`script/phases/70_image/090_initramfs.sh`) | By itself, when the initramfs cannot find, unlock or mount the root |
 | Single-user mode | [sysvinit](#port-sysvinit) and [`sulogin`]{.idx} from util-linux | The `KDOS <version> (single user)` menu entry |
 | Emergency mode | The same | `emergency` added to an entry in Limine's editor |
-| The live medium | The KDOS stick the machine was installed from, or any later one | The firmware's boot menu |
+| The live medium, whose installer has a [repair](../../kdos/02-user-guide/installation.md#repairing-an-installed-kdos) | The KDOS stick the machine was installed from, or any later one | The firmware's boot menu |
 | A memory test | [memtest86plus](#port-memtest86plus) | The `Memory Test (memtest86+)` menu entry, UEFI only |
 
 The live medium carries every tool the procedures below use: `cryptsetup`, `lvm` and `vgchange`,
@@ -75,7 +75,7 @@ script that brings the system up at boot. The service scripts are run by this lo
 writes each script's output to a log and skips any script with a marker under
 `/etc/service.disabled/`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=192-232 pin=5e326058e8e1 -->
+<!-- kfs:include fs/etc/init.d/rcS lines=199-239 pin=5e326058e8e1 -->
 
 ## Usage
 
@@ -90,7 +90,7 @@ it.
 | Nothing on screen, or the firmware reports no boot device | [Putting the boot loader back](#putting-the-boot-loader-back) |
 | The menu appears; the chosen entry stops at once | [Putting a kernel back on the ESP](#putting-a-kernel-back-on-the-esp) |
 | An initramfs stage, then a shell on `tty1` | [The rescue shell](#the-rescue-shell) |
-| `ROOT FILESYSTEM HAS ERRORS - RUN e2fsck` | [Repairing from the live medium](#repairing-from-the-live-medium), step 5 |
+| `ROOT FILESYSTEM HAS ERRORS - RUN e2fsck` | [Repairing from the live medium](#repairing-from-the-live-medium), step 6 |
 | A service stage marked failed, or a stage that never ends | [A service that fails or hangs](#a-service-that-fails-or-hangs) |
 | The splash finishes; then a black screen | [The desktop does not start](#the-desktop-does-not-start) |
 | The first boot after an update | [After an update](#after-an-update) |
@@ -219,20 +219,30 @@ opening, checking and mounting a disk are done as root.
 
 4. Activate any volume groups: `sudo vgchange -aay`. On a machine installed with two slots on
    LVM it reports `2 logical volume(s) in volume group "kdos" now active`.
-5. Check the filesystems while they are not mounted: `sudo e2fsck -f <root device>` for an ext
-   root, `sudo fsck.fat -a <esp device>` for the ESP. btrfs, xfs and f2fs check themselves at mount
-   time.
-6. Mount the root and its ESP, which makes their files appear under `/mnt/target`:
+5. If the machine was hibernated, drop its saved session first, because waking it over filesystems
+   you have changed damages them. Anything it had not saved to a file is lost. The session is
+   noted in one file on the ESP; on a machine that was shut down the file is not there:
 
    ```bash
    sudo mkdir -p /mnt/target
+   sudo mount <esp device> /mnt/target
+   sudo rm -f /mnt/target/EFI/kdos/hibernate
+   sudo umount /mnt/target
+   ```
+
+6. Check the filesystems while they are not mounted: `sudo e2fsck -f <root device>` for an ext
+   root, `sudo fsck.fat -a <esp device>` for the ESP. btrfs, xfs and f2fs check themselves at mount
+   time.
+7. Mount the root and its ESP, which makes their files appear under `/mnt/target`:
+
+   ```bash
    sudo mount <root device> /mnt/target
    sudo mount <esp device> /mnt/target/boot/efi
    ```
 
-7. Repair what the logs point at: read `/mnt/target/var/log/messages`, disable a service with
+8. Repair what the logs point at: read `/mnt/target/var/log/messages`, disable a service with
    `sudo touch /mnt/target/etc/service.disabled/<name>`, or follow the two procedures below.
-8. Flush and unmount: `sync`, then `sudo umount /mnt/target/boot/efi /mnt/target`, and
+9. Flush and unmount: `sync`, then `sudo umount /mnt/target/boot/efi /mnt/target`, and
    `sudo cryptsetup close kdosroot` if you opened one. Reboot without the stick.
 
 ### Putting a kernel back on the ESP
@@ -272,8 +282,12 @@ give the LUKS container's UUID as a third word (`sudo blkid /dev/sdX2`);
 
 ### Putting the boot loader back
 
-Use this when nothing appears on screen, or the firmware reports no boot device. The steps install
-Limine again from the copy on the live medium. Start with the ESP mounted at
+Use this when nothing appears on screen, or the firmware reports no boot device. The installer on the
+live medium does it all, the menu, the boot state and the kernels included: **Repair…** on its first
+page, with **Make it start again** ticked (see [Repairing an installed
+KDOS](../../kdos/02-user-guide/installation.md#repairing-an-installed-kdos)).
+
+By hand, the steps below install Limine again from the copy on the live medium. Start with the ESP mounted at
 `/mnt/target/boot/efi`, and the whole disk as `/dev/sdX`:
 
 1. The UEFI loaders, at the path the firmware falls back to:
@@ -309,7 +323,7 @@ Limine again from the copy on the live medium. Start with the ESP mounted at
 
    The firmware's removable-media fallback starts `EFI/BOOT/BOOTX64.EFI` without an entry.
 4. `limine.conf`, the file that holds the boot menu, must still be at the root of the ESP. If it
-   is gone, no tool writes it from nothing; its shape is on
+   is gone, only the installer's repair writes it from nothing; its shape is on
    [Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md#the-installed-machines-menu).
    Writing the three `/KDOS` entries by hand, with the right `kdos_slot=`, `bootstate=UUID=` and
    `root=UUID=` words, is enough. The tools then fill in the rest:
@@ -420,4 +434,4 @@ To shut down from a prompt on purpose, use `sudo poweroff`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 449.* Previous: [448. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)
+*Part XVI. System administration, chapter 451.* Previous: [450. Desktop troubleshooting](desktop-troubleshooting.md) · [Contents](../README.md) · Next: [Part XVII. Appendices](../17-appendices/intro.md)

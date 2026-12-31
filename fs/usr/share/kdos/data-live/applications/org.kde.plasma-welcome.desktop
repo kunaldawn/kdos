@@ -6,9 +6,9 @@
 # for Exec. session-common.sh puts /usr/share/kdos/data-live in front of
 # XDG_DATA_DIRS on the live medium alone, so this desktop id replaces the
 # image's there and nowhere else. --live-environment is what the tour's live
-# pages (Welcome Center's Install page, 35-Persist.qml, the live wording of
-# 70-Privacy.qml and 95-MakeItYours.qml) read; without it a reopened tour is
-# an installed machine's.
+# pages (Welcome Center's Install page, 02-Hardware.qml, 35-Persist.qml, the
+# live wording of 70-Privacy.qml and 95-MakeItYours.qml) read; without it a
+# reopened tour is an installed machine's.
 [Desktop Entry]
 Categories=Qt;KDE;Documentation;
 Comment=Learn more about KDE Plasma

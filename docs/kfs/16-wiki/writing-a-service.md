@@ -195,11 +195,11 @@ Follow these steps to make a service part of KDOS itself, so that every image bu
 carries it. Step 1 or step 2 applies, depending on where the script belongs.
 
 1. **Base system.** Put the script at `fs/etc/init.d/NN_<name>.sh` and make it executable in git
-   (mode `100755`, which is how git records an executable file). Copy it into the build root and
-   repack the image, on your machine:
+   (mode `100755`, which is how git records an executable file). Copy it into the build root,
+   rebuild the package that carries `fs/`, and repack the image, on your machine:
 
    ```bash
-   make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"
+   make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"
    ```
 
    See [The file system](../03-bootstrap/000-file-system.md#running-it-on-its-own).
@@ -376,4 +376,4 @@ to the tree:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 388.* Previous: [387. Services](services.md) · [Contents](../README.md) · Next: [389. Timers](timers.md)
+*Part XVI. System administration, chapter 390.* Previous: [389. Services](services.md) · [Contents](../README.md) · Next: [391. Timers](timers.md)

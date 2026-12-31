@@ -4,7 +4,8 @@
 zone, locale and keyboard layouts when the desktop asks. It runs as root and serves three
 interfaces on the system bus, the D-Bus message bus that programs use to call system services:
 `org.freedesktop.hostname1`, `org.freedesktop.timedate1` and `org.freedesktop.locale1`. systemd
-defined these three for those settings, and KDE calls them instead of writing files.
+defined these three for those settings, and KDE calls them instead of writing files. A fourth,
+`io.kdos.Dns1`, is KDOS's own and turns encrypted DNS on and off for the *Encrypted DNS* page.
 
 Several parts of the desktop depend on them:
 
@@ -30,10 +31,11 @@ Each setting is kept in the file the rest of the machine already reads:
 | locale | `/etc/locale.conf`, which SDDM puts into every session |
 | console keymap | `/etc/keymap`, loaded by `kdos-getty`, with a copy in `/boot/efi/EFI/kdos/keymap` for the initramfs's passphrase prompt |
 | graphical keyboard layout | `/etc/kdos/xkb.conf`, never under `/etc/X11`, with the same layout in `/etc/xdg/kxkbrc` |
+| encrypted DNS | `/etc/kdos/encrypted-dns.toml`, the proxy's configuration, and `/etc/NetworkManager/conf.d/50-kdos-encrypted-dns.conf`, which sends lookups to it |
 
 Every method works in the same order. It checks its arguments, then asks polkit (the service that
-decides whether a caller may do a privileged action) under systemd's own action ids, and only then
-writes. The root daemons share this pattern, which is described in
+decides whether a caller may do a privileged action) under systemd's own action ids, or
+`io.kdos.dns.set` for encrypted DNS, and only then writes. The root daemons share this pattern, which is described in
 [The shape they share](../../../docs/kdos/04-programs/daemons.md#the-shape-they-share).
 
 The port is KDOS's own C with no upstream source. `build.sh` compiles the daemon together with the
@@ -44,9 +46,9 @@ because everything a root daemon links is code running as root.
 
 - **Three kinds of file beside the binary, and no activation file.**
   - The D-Bus policy `/usr/share/dbus-1/system.d/kdos-settingsd.conf` lets root alone own the
-    three names and lets anyone call them. [dbus](#port-dbus) reads it, which is why dbus is in
+    four names and lets anyone call them. [dbus](#port-dbus) reads it, which is why dbus is in
     `depends`.
-  - The polkit actions are three `.policy` files under `/usr/share/polkit-1/actions/`. They carry
+  - The polkit actions are four `.policy` files under `/usr/share/polkit-1/actions/`. Three carry
     systemd's ids, because plasma-setup's rule and the Date & Time page name them. Without
     [polkit](#port-polkit) every call from anyone but root is refused.
 
@@ -64,13 +66,14 @@ because everything a root daemon links is code running as root.
 
   An activation file is what lets the bus start a service on its first call. A supervised daemon
   ships none, or an early caller would make the bus start a second, unsupervised copy.
-- **What it runs, and what it reads.** The daemon runs three other programs to apply a change to
+- **What it runs, and what it reads.** The daemon runs other programs to apply a change to
   the running system:
   - `service start|stop chrony` from [kdos-tools](#port-kdos-tools) turns network time on and
     off now.
   - `loadkeys` from [kbd](#port-kbd) loads a new console keymap.
   - `iw` from [iw](#port-iw) applies a new Wi-Fi country, or the world domain `00` for a zone
     with none, so the running radio never keeps the previous zone's country.
+  - `service restart|stop encrypted-dns` starts and stops [dnscrypt-proxy](#port-dnscrypt-proxy).
 
   Each is run as an argument vector (a program and its list of arguments, with no shell), found
   through `PATH` and skipped when it is missing, so none is a dependency. `CanNTP` is true when
@@ -137,6 +140,18 @@ because everything a root daemon links is code running as root.
   every session. It does not demand a musl-locales file for the whole name. plasma-setup's
   language page sends `LANG=<ll_CC>.UTF-8` for every language Plasma has translations for, and a
   refusal there leaves the system language English with only a warning in its log.
+- **Encrypted DNS moves in one order.** Turning it on starts the proxy, then writes
+  NetworkManager's file and asks NetworkManager over D-Bus to read its configuration again.
+  Turning it off does the same in reverse. In any other order every lookup between the two steps
+  would go to an address nobody answers. A step that fails puts back the service that was on, or
+  off. It reads as on only while NetworkManager's file exists, because that file is what moves the
+  lookups. Turning it on also removes the marker `service disable encrypted-dns` leaves, which would
+  keep the proxy down at the next boot with the lookups still pointed at it.
+- **The DNS services are a file.** `/usr/share/kdos/dns-providers`, from `dns-providers` beside the
+  sources, holds an id, a name, an IPv4 and an IPv6 stamp and a sentence for each. A stamp encodes
+  a server's address, host name and path, so reaching one needs no lookup of its name in the
+  clear. A line that is not well formed is left out, because its stamps are written into the
+  proxy's configuration.
 - **The test tree.** Four environment variables point the daemon at a test directory in place of
   the real system. `KDOS_SETTINGSD_ETC`, `KDOS_SETTINGSD_SHARE` and `KDOS_SETTINGSD_SYS` replace
   `/etc`, `/usr/share` and `/sys`, and `KDOS_SETTINGSD_ESP` replaces `/boot/efi`. The first also

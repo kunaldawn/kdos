@@ -1,0 +1,47 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   The sites `kdos webapp known` and Web Apps suggest
+# ---------------------------------
+#
+#   <name> TAB <address> TAB <category> TAB <summary>
+#
+# The category is one kdos webapp accepts. windows-programs.tsv names a row
+# here by its name, for a Windows program whose place a site takes.
+#
+# No site that plays protected video or music is listed: the image's Firefox
+# is built without the decryption module such a site asks for, so its player
+# would open and play nothing.
+WhatsApp	https://web.whatsapp.com/	Network	Messages and calls
+Telegram Web	https://web.telegram.org/	Network	Messages
+Slack	https://app.slack.com/client	Network	Team chat
+Discord	https://discord.com/app	Network	Voice, video and text chat
+Microsoft Teams	https://teams.microsoft.com/	Network	Meetings and team chat
+Zoom	https://app.zoom.us/wc	Network	Video meetings
+Google Meet	https://meet.google.com/	Network	Video meetings
+Gmail	https://mail.google.com/	Network	Google's mail
+Outlook	https://outlook.office.com/mail/	Office	Microsoft's mail and calendar
+Proton Mail	https://mail.proton.me/	Network	Encrypted mail
+Microsoft 365	https://www.office.com/	Office	Word, Excel and PowerPoint in the browser
+OneDrive	https://onedrive.live.com/	Office	Microsoft's file storage
+Google Docs	https://docs.google.com/	Office	Documents, sheets and slides
+Google Drive	https://drive.google.com/	Office	Google's file storage
+Google Calendar	https://calendar.google.com/	Office	Google's calendar
+Google Keep	https://keep.google.com/	Office	Notes and lists
+Notion	https://www.notion.so/login	Office	Notes, documents and projects
+Trello	https://trello.com/	Office	Boards and lists
+Overleaf	https://www.overleaf.com/project	Office	LaTeX documents, shared
+Google Photos	https://photos.google.com/	Graphics	Google's photo library
+Photopea	https://www.photopea.com/	Graphics	An image editor that opens Photoshop files
+Canva	https://www.canva.com/	Graphics	Designs from templates
+Figma	https://www.figma.com/files	Graphics	Interface design, shared
+Excalidraw	https://excalidraw.com/	Graphics	A whiteboard for sketches
+draw.io	https://app.diagrams.net/	Graphics	Diagrams and flowcharts
+YouTube	https://www.youtube.com/	AudioVideo	Video
+YouTube Music	https://music.youtube.com/	AudioVideo	Music
+Google Maps	https://www.google.com/maps	Education	Maps and directions
+Duolingo	https://www.duolingo.com/learn	Education	Language lessons

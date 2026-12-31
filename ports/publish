@@ -145,8 +145,9 @@
 #               $KDOS_RELEASE_KEY or build/keys/kdos-release.key; and that
 #               key's kdos-release.pub. --unsigned leaves the signature files
 #               out, and no machine then takes the tree or the updates. The
-#               files are written to build/release/<tag>/ (the parts are
-#               removed when the run ends).
+#               files are written to build/release/<tag>/ (a part is cut
+#               from its image just before its upload and removed after it, so
+#               the disk needs room for one).
 #               THE UPDATES go up beside it, published like the sources: the
 #               binhost (--binhost, default build/binhost, as 010_binhost.sh
 #               writes it) into public pre-releases binhost-<tag>-01,
@@ -182,18 +183,25 @@
 #               least seven hex digits, either the other's prefix): an SDK
 #               of another commit builds a tree other than the one the
 #               release names.
-#               THE FULL OFFLINE ISO (--full-iso, the image a
-#               KDOS_ISO_SOURCES=1 build writes as
-#               build/iso-build/kdos-full.iso) goes up as
+#               THE OFFLINE MEDIA are the binhost for a machine with no
+#               network, in the two forms 70_image/112_offline.sh writes. The
+#               APPLICATION VOLUMES (--volumes <dir>, as
+#               build/iso-build/volumes) go up as they are,
+#               kdos-apps-<tag>-NN-of-MM.tar, each one asset: the set must be
+#               whole, every volume must open with a signed index naming
+#               version <tag>, and together they must hold each package that
+#               index names once, with its SHA-256. The FULL OFFLINE ISO
+#               (--full-iso, as build/iso-build/kdos-full.iso) goes up as
 #               kdos-full-<tag>.iso.part01 … partNN, always in parts of
 #               $SRC_PART_SIZE bytes, with the tag's script/kdos-get-full.sh
 #               as kdos-get-full.sh, which fetches and joins them. It is
 #               checked as the ISO is, and its /sources/binhost/kdos-update.idx
-#               must name version <tag> and, when the binhost lane goes up,
-#               be that lane's index byte for byte; the script's KEYID must
-#               be the signing key's id. SHA256SUMS names the whole image,
-#               each part and the script, and the notes give the join
-#               command and the script.
+#               must name version <tag>; the script's KEYID must be the
+#               signing key's id. When the binhost lane goes up, the index on
+#               either must be that lane's byte for byte. SHA256SUMS names
+#               every volume, the whole image, each part and the script, and
+#               the notes say how to use the one and to join the other on
+#               Linux, macOS and Windows.
 #               Then the release's own
 #               kdos-update.idx is written into the system release: one line
 #               per file, `<sha256> <size> <release> <asset> <path>`, with the
@@ -216,26 +224,37 @@
 #               the tag's getting-started and installation guides, and how to
 #               check SHA256SUMS.sig with OpenSSL before KDOS runs.
 #               The release is a DRAFT until --publish makes it public and
-#               Latest. Two checks follow, and either failing exits 1:
+#               Latest. Three checks follow, and any failing exits 1:
 #               Latest is read as a visitor's browser reads it, from the
 #               Location that an anonymous HEAD of
 #               github.com/<repo>/releases/latest answers, which spends no
-#               API quota; and every release of the repository is listed,
-#               with the token and page by page, refusing a draft still
-#               named `untagged-<hex>` and titled for the tag, and a second
-#               release titled `KDOS <tag>`; such a draft titled for anything
-#               else is printed as a WARNING and does not change the exit
-#               status. Assets are append-only here too: a same-name
+#               API quota; SHA256SUMS and kdos-update.idx are downloaded
+#               from the release's own addresses with no token, and must be
+#               the bytes this run stored; and every release of the
+#               repository is listed, with the token and page by page,
+#               refusing any still named `untagged-<hex>` and titled for the
+#               tag, and a second release titled `KDOS <tag>`; an untagged
+#               one titled for anything else is printed as a WARNING and
+#               does not change the exit status. Assets are append-only here too: a same-name
 #               asset with other bytes stops the run with exit 2, except
 #               SHA256SUMS and SHA256SUMS.sig while the release is a draft,
 #               which this run replaces, since a run that adds the full
 #               ISO lists more files than the run before it. A public
 #               release whose SHA256SUMS differs is refused before any
-#               upload, and so is a run without --full-iso on a release
-#               that holds the full ISO's parts. --dry-run
+#               upload, and so is a run without --full-iso or --volumes on a
+#               release that holds that form. --dry-run
 #               prints the plan and writes notes.md, with no network and no
 #               token; a refusal the real run would make is printed as
 #               FAILED and exits 1.
+#   --audit     check the published release <tag> as a visitor reaches it and
+#               change nothing: Latest leads to it, no release titled for it
+#               sits on an `untagged-<hex>` tag, and SHA256SUMS and
+#               kdos-update.idx answer at its own addresses, the index
+#               naming version <tag>. It is for a release made public on
+#               GitHub's own pages, where publishing a detached draft gives
+#               the release a tag of GitHub's making and leaves every
+#               /releases/download/<tag>/ address answering 404. It needs no
+#               token; with one it sees drafts too
 #   --withdraw  delete the release <tag> (a `v<digit>…` tag) from $KDOS_REPO
 #               with everything published under it: the system release, a
 #               draft still named `untagged-<hex>` whose title is `KDOS <tag>`
@@ -322,14 +341,15 @@ usage: ports/publish [--dry-run | --check] [--history] [--all | port…]
        ports/publish --freeze <kdos-tag> [--dry-run | --check]
        ports/publish --release <kdos-tag> [--iso <path>] [--key <path> | --unsigned]
                      [--binhost <dir> | --no-binhost] [--image <dir> | --no-image]
-                     [--sdk <path>] [--full-iso <path>] [--publish] [--dry-run]
+                     [--sdk <path>] [--full-iso <path>] [--volumes <dir>] [--publish] [--dry-run]
+       ports/publish --audit <kdos-tag>
        ports/publish --withdraw <kdos-tag> [--dry-run]
 EOF
 }
 
 DRY=0 CHECK=0 HISTORY=0 ALL=0 DESCRIBE=0 FREEZE="" REHOME=0 ORPHANS=0 PRUNE="" PLAN=0 RETIRE=0
 RELEASE="" ISO="" KEY="" UNSIGNED=0 PUBLISH=0 BINHOST_DIR="" IMAGE_DIR=""
-NO_BINHOST=0 NO_IMAGE=0 SDK="" FULL_ISO="" WITHDRAW=""
+NO_BINHOST=0 NO_IMAGE=0 SDK="" FULL_ISO="" VOLUMES="" WITHDRAW="" AUDIT=""
 PORTS=()
 while [ $# -gt 0 ]; do
     case $1 in
@@ -363,6 +383,10 @@ while [ $# -gt 0 ]; do
                     SDK=$2; shift ;;
         --full-iso) [ -n "${2:-}" ] || die "--full-iso needs a path"
                     FULL_ISO=$2; shift ;;
+        --volumes)  [ -n "${2:-}" ] || die "--volumes needs a directory"
+                    VOLUMES=$2; shift ;;
+        --audit)    [ -n "${2:-}" ] || die "--audit needs a tag"
+                    AUDIT=$2; shift ;;
         --withdraw) [ -n "${2:-}" ] || die "--withdraw needs a tag"
                     WITHDRAW=$2; shift ;;
         --publish)  PUBLISH=1 ;;
@@ -373,16 +397,16 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-MODES=$(( DESCRIBE + REHOME + ORPHANS + PLAN + RETIRE + (${#FREEZE} > 0) + (${#RELEASE} > 0) + (${#WITHDRAW} > 0) ))
-[ "$MODES" -le 1 ] || die "--plan, --describe, --rehome, --retire, --orphans, --freeze, --release and --withdraw are one per run"
+MODES=$(( DESCRIBE + REHOME + ORPHANS + PLAN + RETIRE + (${#FREEZE} > 0) + (${#RELEASE} > 0) + (${#WITHDRAW} > 0) + (${#AUDIT} > 0) ))
+[ "$MODES" -le 1 ] || die "--plan, --describe, --rehome, --retire, --orphans, --freeze, --release, --audit and --withdraw are one per run"
 [ "$DRY" = 0 ] || [ "$CHECK" = 0 ] || die "--dry-run and --check are one per run"
 if [ -n "$PRUNE" ]; then
     [ "$ORPHANS" = 1 ] || die "--prune works only with --orphans"
     [ "$PRUNE" = yes-delete ] || die "--prune=$PRUNE: deleting orphans takes exactly --prune=yes-delete"
 fi
-if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR$SDK$FULL_ISO" ] || [ "$UNSIGNED" = 1 ] ||
+if [ -z "$RELEASE" ] && { [ -n "$ISO$KEY$BINHOST_DIR$IMAGE_DIR$SDK$FULL_ISO$VOLUMES" ] || [ "$UNSIGNED" = 1 ] ||
                           [ "$PUBLISH" = 1 ] || [ "$NO_BINHOST" = 1 ] || [ "$NO_IMAGE" = 1 ]; }; then
-    die "--iso, --key, --unsigned, --binhost, --no-binhost, --image, --no-image, --sdk, --full-iso and --publish go with --release"
+    die "--iso, --key, --unsigned, --binhost, --no-binhost, --image, --no-image, --sdk, --full-iso, --volumes and --publish go with --release"
 fi
 [ -z "$BINHOST_DIR" ] || [ "$NO_BINHOST" = 0 ] || die "--binhost and --no-binhost contradict each other"
 [ -z "$IMAGE_DIR" ] || [ "$NO_IMAGE" = 0 ] || die "--image and --no-image contradict each other"
@@ -933,29 +957,60 @@ latest_tag() {
     esac
 }
 
-# release_audit <tag> — every release of $KDOS_REPO, listed with the token
-# and page by page. Through fail(): a draft still named `untagged-<hex>` and
-# titled for <tag> (`KDOS <tag>`, with or without its edition, or
-# `KDOS <tag>: …`), which is this release made a second time and detached
-# from its tag, and a second release titled `KDOS <tag>`. A detached draft
-# titled for anything else is printed as a WARNING and leaves the exit
-# status alone: it is not this release, and failing on it would report a
-# release that is already public and Latest as not published.
+# release_audit <tag> — every release of $KDOS_REPO, listed page by page and,
+# with a token, drafts included. Through fail(): one still named
+# `untagged-<hex>` and titled for <tag> (`KDOS <tag>`, with or without its
+# edition, or `KDOS <tag>: …`), which is this release detached from its tag —
+# as a draft it is the release made a second time, and once public its files
+# are at the untagged name and every address with <tag> in it answers 404 —
+# and a second release titled `KDOS <tag>`. A detached one titled for
+# anything else is printed as a WARNING and leaves the exit status alone: it
+# is not this release, and failing on it would report a release that is
+# already public and Latest as not published.
 release_audit() {
-    local tag=$1 id t d n count=0
+    local tag=$1 id t d n count=0 what why
     releases_list "$KDOS_REPO" full > "$TMP/audit" || { fail "cannot list the releases of $KDOS_REPO"; return; }
     while IFS=$'\037' read -r id t d n; do
-        if [ "$d" = 1 ] && [[ $t == untagged-* ]]; then
+        if [[ $t == untagged-* ]]; then
+            what="a draft named" why="delete it on the releases page"
+            [ "$d" = 1 ] || what="PUBLIC and named" why="edit it on the releases page and choose its own tag"
             if rel_titled "$n" "$tag" || [[ $n == "KDOS $tag: "* ]]; then
-                fail "release $id is a draft named $t (\"$n\"): GitHub has detached it from its tag; delete it on the releases page"
+                [ "$d" = 1 ] || why="every download address with $tag in it is dead; edit it on the releases page and choose the tag $tag"
+                fail "release $id is $what $t (\"$n\"): GitHub has detached it from its tag; $why"
             else
-                echo "  WARNING  release $id is a draft named $t (\"$n\"), detached from its tag and not $tag's; delete it on the releases page" >&2
+                echo "  WARNING  release $id is $what $t (\"$n\"), detached from its tag and not $tag's; $why" >&2
             fi
         fi
         ! rel_titled "$n" "$tag" || count=$((count + 1))
     done < "$TMP/audit"
     [ "$count" -le 1 ] || fail "$count releases are titled \"KDOS $tag\"; keep the one tagged $tag and delete the rest"
     echo "==> $(wc -l < "$TMP/audit") releases on $KDOS_REPO listed"
+}
+
+# release_links <tag> <name>… — each file downloaded with no token from the
+# address the README, the site and every installed machine build from the tag,
+# into $TMP/links. Through fail(): one that does not answer. A release can be
+# public and Latest and still have none, when it sits on another tag. The
+# address can trail the change by a moment, so it is asked three times.
+release_links() {
+    local tag=$1 n try code
+    shift
+    mkdir -p "$TMP/links"
+    for n in "$@"; do
+        code=""
+        for try in 1 2 3; do
+            code=$(curl -sSL --connect-timeout 20 --max-time 120 -o "$TMP/links/$n" -w '%{http_code}' \
+                       "$GH_WEB/$KDOS_REPO/releases/download/$tag/$n") || code=${code:-000}
+            [ "$code" != 200 ] || break
+            [ "$try" = 3 ] || sleep "${KDOS_LINK_WAIT:-5}"
+        done
+        if [ "$code" = 200 ]; then
+            echo "==> $GH_WEB/$KDOS_REPO/releases/download/$tag/$n answers"
+        else
+            rm -f "$TMP/links/$n"
+            fail "$GH_WEB/$KDOS_REPO/releases/download/$tag/$n answers $code: the release is not at its tag, or lacks the file"
+        fi
+    done
 }
 
 # release_intro <tag> — the paragraphs that open an archive release's notes.
@@ -1847,7 +1902,7 @@ fi
 # release_tree <commit> <out> <tag> — the recipe-only ports tree at <commit>,
 # laid out as an image's /ports: ports/core, ports/shelves, ports/sources.idx
 # and ports/groups at the top (a fetched tree without groups would leave
-# `kdos update groups` and the installer naming none), src/, docs/ and script/book beside them, and a
+# `kdos update groups` and the installer naming none), src/, docs/, fs/ and script/book beside them, and a
 # TREE stamp naming the commit and its time, which `kdos update fetch` orders
 # two trees by, and the release <tag>, under which a machine holding the tree
 # finds the release index of its binhost; and RELEASE, the commit's
@@ -1860,7 +1915,8 @@ fi
 # script/book is there because kdos-kfs's `book` link (../../../script/book)
 # points into it: the recipe hash follows that link, and with the link
 # dangling the fetched tree hashes kdos-kfs differently from the tree its
-# package was built from, so the machine takes the package for stale.
+# package was built from, so the machine takes the package for stale. fs/ is
+# there for the same reason, through kdos-base-files' `fs` link (../../../fs).
 # git archive makes it, so it is exactly what the commit records and never a
 # file a checkout happens to hold. The tar is reproducible: sorted names, the
 # commit's time, uid 0.
@@ -1868,11 +1924,12 @@ release_tree() {
     local c=$1 out=$2 tag=$3 d=$TMP/tree t
     rm -rf "$d"; mkdir -p "$d/raw" "$d/ports/script"
     git -C "$REPO_ROOT" archive --format=tar "$c" ports/core ports/shelves ports/sources.idx ports/groups ports/RELEASE ports/buildonly \
-        ports/buildheaders src docs script/book | tar -x -C "$d/raw" || return 1
+        ports/buildheaders src docs fs script/book | tar -x -C "$d/raw" || return 1
     mv "$d/raw/ports/core" "$d/raw/ports/shelves" "$d/raw/ports/sources.idx" "$d/raw/ports/groups" \
         "$d/raw/ports/RELEASE" "$d/raw/ports/buildonly" "$d/raw/ports/buildheaders" "$d/ports/" || return 1
     mv "$d/raw/src" "$d/ports/src" || return 1
     mv "$d/raw/docs" "$d/ports/docs" || return 1
+    mv "$d/raw/fs" "$d/ports/fs" || return 1
     mv "$d/raw/script/book" "$d/ports/script/book" || return 1
     t=$(git -C "$REPO_ROOT" log -1 --format=%ct "$c") || return 1
     printf 'kdos-tree 1\ncommit %s\ntime %s\nversion %s\n' "$c" "$t" "$tag" > "$d/ports/TREE"
@@ -2162,14 +2219,11 @@ GETFULL=script/kdos-get-full.sh
 
 # full_check <iso> <tag> <commit> — every reason <iso> is not the full
 # offline ISO of <tag>, each through fail(); sets full_size and
-# full_nparts. It is the tag's image as the live ISO must be (iso_check);
-# it carries the sources a KDOS_ISO_SOURCES=1 build puts under /sources; its
-# binhost names <tag>, which is the version `kdos update` matches against
-# the medium's tree before it installs from the medium, and is the binhost
-# this run publishes, byte for byte, when that lane goes up; and the tag
+# full_nparts. It is the tag's image as the live ISO must be (iso_check); its
+# binhost is one a machine installs from (medium_index_check); and the tag
 # carries the script that joins it.
 full_check() {
-    local f=$1 t=$2 c=$3 off v
+    local f=$1 t=$2 c=$3 off
     if [ ! -f "$f" ]; then
         fail "no full ISO at $f"
         return
@@ -2185,20 +2239,111 @@ full_check() {
         iso_check "$f" "$off" "$t" "$c"
     fi
     rm -rf "$TMP/full"; mkdir -p "$TMP/full"
-    xorriso -osirrox on -indev "$f" -extract /sources/SOURCES "$TMP/full/SOURCES" >/dev/null 2>&1 ||
-        fail "$f carries no /sources/SOURCES: build it with KDOS_ISO_SOURCES=1"
     if ! xorriso -osirrox on -indev "$f" -extract /sources/binhost/kdos-update.idx "$TMP/full/idx" >/dev/null 2>&1; then
-        fail "$f carries no /sources/binhost/kdos-update.idx: build it with KDOS_MAKE_BINHOST=1 as well"
+        fail "$f carries no /sources/binhost/kdos-update.idx: build it with KDOS_ISO_OFFLINE=1 and KDOS_MAKE_BINHOST=1"
     else
-        v=$(awk '$1 == "version" { print $2; exit }' "$TMP/full/idx")
-        [ "$v" = "$t" ] ||
-            fail "$f's /sources/binhost names version ${v:-(none)}, not $t: kdos update would not install from it"
-        if [[ " ${LANES[*]} " == *" binhost "* ]] && ! cmp -s "$TMP/full/idx" "$bhdir/$REL_INDEX_FILE"; then
-            fail "$f's /sources/binhost is not ${bhdir#"$REPO_ROOT"/}, the binhost this release publishes"
-        fi
+        medium_index_check "$TMP/full/idx" "$f's /sources/binhost" "$t"
     fi
     git -C "$REPO_ROOT" cat-file -e "$c:$GETFULL" 2>/dev/null ||
         fail "$t has no $GETFULL to publish beside the full ISO's parts"
+}
+
+# medium_index_check <index> <what it is of> <tag> — every reason a medium
+# with this index is not one a machine of <tag> installs from, each through
+# fail(): it names <tag>, the version `kdos update` matches against the
+# medium's tree; it is a medium's index and not the published one, whose
+# entries lie on GitHub (offline_index_check); and it is that of the binhost
+# this run publishes, byte for byte, when that lane goes up.
+medium_index_check() {
+    local why v
+    if ! why=$(offline_index_check "$1"); then
+        fail "$2 cannot be installed from: $(head -n 1 <<< "$why")"
+        return
+    fi
+    v=$(offline_version "$1")
+    [ "$v" = "$3" ] ||
+        fail "$2 names version ${v:-(none)}, not $3: kdos update would not install from it"
+    if [[ " ${LANES[*]} " == *" binhost "* ]] && ! cmp -s "$1" "$bhdir/$REL_INDEX_FILE"; then
+        fail "$2 is not ${bhdir#"$REPO_ROOT"/}, the binhost this release publishes"
+    fi
+}
+
+# volumes_check <dir> <tag> <commit> — every reason <dir> does not hold the
+# whole set of application volumes of <tag>, each through fail(); sets VOLS,
+# their names in order, vols_size, and vols_games, the first one that holds
+# games (empty when none does). The volumes are published as they are, so
+# each must be one asset; every one opens with the same index, and the
+# packages in all of them are the index's, each once and byte for byte.
+VOLS=() vols_size=0 vols_games=""
+volumes_check() {
+    local d=$1 t=$2 c=$3 f n sz i mm
+    VOLS=() vols_size=0 vols_games=""
+    rm -rf "$TMP/vol"; mkdir -p "$TMP/vol"
+    for f in "$d/kdos-apps-$t"-[0-9][0-9]-of-[0-9][0-9].tar; do
+        [ -f "$f" ] || continue
+        VOLS+=("${f##*/}")
+    done
+    if [ "${#VOLS[@]}" = 0 ]; then
+        fail "no kdos-apps-$t-NN-of-MM.tar in $d: build with KDOS_ISO_OFFLINE=1 and KDOS_MAKE_BINHOST=1"
+        return
+    fi
+    mm=${VOLS[0]##*-of-}; mm=${mm%.tar}
+    if [ "$(( 10#$mm ))" != "${#VOLS[@]}" ]; then
+        fail "$d holds ${#VOLS[@]} volumes of $t, and ${VOLS[0]} is one of $(( 10#$mm ))"
+        return
+    fi
+    i=0
+    for n in "${VOLS[@]}"; do
+        i=$((i + 1))
+        if [ "$n" != "$(printf 'kdos-apps-%s-%02d-of-%s.tar' "$t" "$i" "$mm")" ]; then
+            fail "$d holds $n where volume $i of $(( 10#$mm )) belongs"
+            return
+        fi
+        sz=$(stat -L -c %s "$d/$n")
+        vols_size=$((vols_size + sz))
+        [ "$sz" -lt "$ISO_ASSET_MAX" ] || fail "$n is $(human "$sz"); one release asset holds less than $(human "$ISO_ASSET_MAX")"
+        if ! tar -xOf "$d/$n" --occurrence=1 kdos-update.idx > "$TMP/vol/idx" 2>/dev/null ||
+           ! tar -xOf "$d/$n" --occurrence=1 kdos-update.idx.sig > "$TMP/vol/sig" 2>/dev/null; then
+            fail "$n carries no signed kdos-update.idx"
+            return
+        fi
+        if [ "$i" = 1 ]; then
+            cp "$TMP/vol/idx" "$TMP/vol/idx1"; cp "$TMP/vol/sig" "$TMP/vol/sig1"
+            medium_index_check "$TMP/vol/idx" "the set of volumes in $d" "$t"
+        elif ! cmp -s "$TMP/vol/idx" "$TMP/vol/idx1" || ! cmp -s "$TMP/vol/sig" "$TMP/vol/sig1"; then
+            fail "$n carries another index than ${VOLS[0]}"
+        fi
+        echo "==> hashing the packages in $n"
+        # tar runs the command by /bin/sh, once per member, the member's bytes
+        # on its standard input and its name and size in the environment.
+        tar -xf "$d/$n" --to-command='h=$(sha256sum) && echo "$TAR_FILENAME $TAR_SIZE ${h%% *}"' 2>/dev/null |
+            awk -v v="$n" '$1 ~ /\.(tar\.xz|kdelta)(\.sig)?$/ { print $1, $2, $3, v }' >> "$TMP/vol/have"
+    done
+    if [[ " ${LANES[*]} " == *" binhost "* ]] && ! cmp -s "$TMP/vol/sig1" "$bhdir/$REL_INDEX_FILE.sig"; then
+        fail "the volumes in $d carry another signature than ${bhdir#"$REPO_ROOT"/}'s index"
+    fi
+    awk 'NF == 5 && !/^#/ && $4 ~ /\.(tar\.xz|kdelta)(\.sig)?$/ { print $4, $2, $1 }' "$TMP/vol/idx1" |
+        LC_ALL=C sort > "$TMP/vol/want"
+    cut -d' ' -f1-3 "$TMP/vol/have" | LC_ALL=C sort | cmp -s - "$TMP/vol/want" ||
+        fail "the volumes in $d do not hold each package their index names once, with its SHA-256"
+    # Where the games begin: script/app-volumes.sh puts the ports on a
+    # games-* shelf last, in volumes of their own.
+    git -C "$REPO_ROOT" ls-tree -r --name-only "$c" -- ports/core |
+        awk -F/ '$3 ~ /^games-/ && $5 == "kpkgbuild" { print $4 }' > "$TMP/vol/games"
+    tar -xOf "$d/${VOLS[0]}" --occurrence=1 PACKAGES 2>/dev/null |
+        awk -v g="$TMP/vol/games" -v h="$TMP/vol/have" '
+            BEGIN { while ((getline l < g) > 0) game[l] = 1 }
+            /^P:/ { p = substr($0, 3) }
+            /^F:/ && (p in game) { file[substr($0, 3)] = 1 }
+            END { while ((getline l < h) > 0) { split(l, w, " "); if (w[1] in file) { print w[4]; exit } } }' \
+        > "$TMP/vol/first"
+    vols_games=$(cat "$TMP/vol/first")
+}
+
+# part_cat <file> <n> — part <n> of it, read in place.
+part_cat() {
+    dd if="$1" bs=1M iflag=skip_bytes,count_bytes skip=$(( ($2 - 1) * SRC_PART_SIZE )) \
+        count="$SRC_PART_SIZE" status=none
 }
 
 # getfull_keyid_check <key id> — 0 when the tag's kdos-get-full.sh trusts
@@ -2308,23 +2453,60 @@ release_notes() {
         echo "A key downloaded beside the file it vouches for proves only that the two agree; compare the key id with one you obtained another way."
         echo
     fi
+    if [ "${#VOLS[@]}" -gt 0 ] || [ -n "$full_name" ]; then
+        echo "## With no network"
+        echo
+        echo "The live ISO alone starts, runs and installs KDOS on a machine that has no connection. What follows adds every prebuilt package of this release to it."
+        echo
+    fi
+    if [ "${#VOLS[@]}" -gt 0 ]; then
+        echo "### Application volumes, for any USB stick"
+        echo
+        echo "\`${VOLS[0]}\`$([ "${#VOLS[@]}" = 1 ] || echo " to \`${VOLS[-1]}\`") ($(human "$vols_size") together) go on a stick or disk as they are: nothing is joined or unpacked, and each fits a FAT32 stick, the format most are sold in.$([ -z "$vols_games" ] || echo " The games start at \`$vols_games\`; leave that one and the ones after it out for a stick without them.")"
+        echo
+        echo "1. Download the volumes and \`SHA256SUMS\` into one folder and check them: \`grep kdos-apps- SHA256SUMS | sha256sum -c\` on Linux, the same with \`shasum -a 256 -c\` on macOS. On Windows \`certutil -hashfile <file> SHA256\` prints the hash to compare with the file's line."
+        echo "2. Copy them into a folder named \`kdos-apps\` on a stick, or onto its top level. This is a second stick: the one the live ISO was written to takes no files."
+        echo "3. On KDOS $tag, live or installed, plug the stick in and open it in the file manager. Discover installs from it after a Refresh, and so does \`sudo kdos update install <name>\`; the installer offers the applications when the stick was opened before it started."
+        echo
+        echo "KDOS checks the signature of the index in a volume before it reads a package from it, and each package against that index."
+        echo
+    fi
     if [ -n "$full_name" ]; then
-        echo "## The full offline ISO"
+        echo "### The full offline ISO, for one stick"
         echo
-        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with every prebuilt package of this release and the source of every port on the medium, under \`/sources\`. The live session, the installer and a system installed from it install applications from the medium with no network. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`."
+        echo "\`$full_name\` ($(human "$full_size")) is the live ISO with the same packages on it. The live session, the installer and a system installed from it install applications from the medium. GitHub holds no file of 2 GiB or more, so it is stored in $full_nparts parts, \`$full_name.part01\` to \`$(src_part_name "$full_name" "$full_nparts")\`. The joined file is too large for a FAT32 disk: join it on NTFS, exFAT, APFS or a Linux file system with $(human "$full_size") free beside the parts, then write it to a stick like the live ISO."
         echo
-        echo "\`kdos-get-full.sh\` downloads every part, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
+        echo "On Linux, \`kdos-get-full.sh\` downloads every part, resumes an interrupted download, checks \`SHA256SUMS\` against the release key${keyid:+ \`$keyid\`} as above and each part against it, joins them and checks the image. It needs a POSIX shell, curl or wget, OpenSSL 3 and \`xxd\`:"
         echo
         echo '```'
         echo "sh kdos-get-full.sh $tag"
         echo '```'
         echo
-        echo "By hand, with every part and \`SHA256SUMS\` in one folder:"
+        echo "By hand, with every part and \`SHA256SUMS\` in one folder. On Linux:"
         echo
         echo '```'
         echo "cat $full_name.part* > $full_name"
         echo "grep ' $full_name\$' SHA256SUMS | sha256sum -c"
         echo '```'
+        echo
+        echo "On macOS, in Terminal:"
+        echo
+        echo '```'
+        echo "cat $full_name.part* > $full_name"
+        echo "grep ' $full_name\$' SHA256SUMS | shasum -a 256 -c"
+        echo '```'
+        echo
+        echo "On Windows, in Command Prompt and not PowerShell. \`certutil\` prints the image's hash; the first line \`findstr\` prints must begin with it:"
+        echo
+        echo '```'
+        echo "copy /b $(for i in $(seq 1 "$full_nparts"); do [ "$i" = 1 ] || printf '+'; printf %s "$(src_part_name "$full_name" "$i")"; done) $full_name"
+        echo "certutil -hashfile $full_name SHA256"
+        echo "findstr \"$full_name\" SHA256SUMS"
+        echo '```'
+        echo
+    fi
+    if [ "${#VOLS[@]}" -gt 0 ] || [ -n "$full_name" ]; then
+        echo "\`LICENCES.txt\` in each volume and on the full offline ISO says where the sources of the packages are, and names the packages whose terms forbid selling them: leave those out of a copy you sell."
         echo
     fi
     echo "## Updating an installed system"
@@ -2374,6 +2556,8 @@ if [ -n "$RELEASE" ]; then
         die "$tag cannot name a release: letters, digits and . _ + ~ - only, at most 40"
     # shellcheck source=ports/releaselib.sh
     . "$SCRIPT_DIR/releaselib.sh"
+    # shellcheck source=script/lib/offline.sh
+    . "$REPO_ROOT/script/lib/offline.sh"
     commit=$(git -C "$REPO_ROOT" rev-parse -q --verify "refs/tags/$tag^{commit}") ||
         die "no such tag: $tag (tag the commit, push the tag, then release it)"
     # The release names a commit people can check out; a tag that exists
@@ -2469,6 +2653,7 @@ if [ -n "$RELEASE" ]; then
         full_name="kdos-full-$safe.iso"
         full_check "$FULL_ISO" "$tag" "$commit"
     fi
+    [ -z "$VOLUMES" ] || volumes_check "$VOLUMES" "$tag" "$commit"
     [ "$RC" = 0 ] || [ "$DRY" = 1 ] || die "the release of $tag is refused; nothing was uploaded"
 
     if [ "$DRY" = 1 ]; then
@@ -2494,6 +2679,9 @@ if [ -n "$RELEASE" ]; then
             done
             printf '  asset    %-28s %s at %s\n' kdos-get-full.sh "$GETFULL" "$tag"
         fi
+        for n in "${VOLS[@]}"; do
+            printf '  asset    %-28s %s, application volume\n' "$n" "$(human "$(stat -L -c %s "$VOLUMES/$n")")"
+        done
         [ -z "$sdk_name" ] || [ "$sdk_size" = 0 ] ||
             printf '  asset    %-28s %s, the SDK%s\n' "$sdk_name" "$(human "$sdk_size")" "${sdk_ref:+ ($sdk_ref)}"
         printf '  asset    %-28s %s\n' sources.sha256 "$(human "$(stat -c %s "$FREEZE_FILE")")"
@@ -2537,8 +2725,9 @@ if [ -n "$RELEASE" ]; then
             die "the release of $tag is refused; nothing was uploaded"
     fi
 
-    # The parts are 2 GiB copies of the ISO; they are cut again on every run
-    # and never outlive it. Only the files are cleared: the slot image under
+    # A part is a copy of a piece of its image: it is hashed here where it
+    # lies, cut just before its upload and removed after it, so the disk holds
+    # one at a time. Only the files are cleared: the slot image under
     # $out/image is an input, and the next release's --prev.
     mkdir -p "$out"
     [ -z "$SDK" ] || [ "$(dirname "$(readlink -f "$SDK")")" != "$(readlink -f "$out")" ] ||
@@ -2547,34 +2736,38 @@ if [ -n "$RELEASE" ]; then
     trap 'rm -f "$out"/*.part[0-9][0-9]; cleanup' EXIT
     echo "==> hashing $iso ($(human "$iso_size"))"
     iso_hash=$(sha256sum "$iso" | cut -d' ' -f1)
-    ASSETS=()   # "<name>|<path>|<sha256>|<content-type>", in upload order
+    # "<name>|<path>|<sha256>|<content-type>|<part>", in upload order; with a
+    # part number the path is the image that part is cut from.
+    ASSETS=()
     if [ "$nparts" = 1 ]; then
         ASSETS+=("$iso_name|$iso|$iso_hash|application/x-iso9660-image")
     else
-        split -b "$SRC_PART_SIZE" -d -a 2 --numeric-suffixes=1 "$iso" "$out/$iso_name.part"
         for i in $(seq 1 "$nparts"); do
             p=$(src_part_name "$iso_name" "$i")
-            [ -f "$out/$p" ] || die "splitting $iso did not give $p"
-            ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
+            ASSETS+=("$p|$iso|$(part_cat "$iso" "$i" | sha256sum | cut -d' ' -f1)|application/octet-stream|$i")
         done
     fi
     full_hash=""
     if [ -n "$full_name" ]; then
-        avail=$(df -B1 --output=avail "$out" | tail -n 1 | tr -dc 0-9)
-        [ -z "$avail" ] || [ "$avail" -gt "$full_size" ] ||
-            die "${out#"$REPO_ROOT"/} has $(human "$avail") free; the parts of $full_name need $(human "$full_size")"
-        echo "==> hashing $FULL_ISO ($(human "$full_size")) and cutting it into $full_nparts parts"
+        echo "==> hashing $FULL_ISO ($(human "$full_size")) and its $full_nparts parts"
         full_hash=$(sha256sum "$FULL_ISO" | cut -d' ' -f1)
-        split -b "$SRC_PART_SIZE" -d -a 2 --numeric-suffixes=1 "$FULL_ISO" "$out/$full_name.part"
         for i in $(seq 1 "$full_nparts"); do
             p=$(src_part_name "$full_name" "$i")
-            [ -f "$out/$p" ] || die "splitting $FULL_ISO did not give $p"
-            ASSETS+=("$p|$out/$p|$(sha256sum "$out/$p" | cut -d' ' -f1)|application/octet-stream")
+            ASSETS+=("$p|$FULL_ISO|$(part_cat "$FULL_ISO" "$i" | sha256sum | cut -d' ' -f1)|application/octet-stream|$i")
         done
         git -C "$REPO_ROOT" show "$commit:$GETFULL" > "$out/kdos-get-full.sh" ||
             die "cannot read $GETFULL at $tag"
         ASSETS+=("kdos-get-full.sh|$out/kdos-get-full.sh|$(sha256sum "$out/kdos-get-full.sh" | cut -d' ' -f1)|text/plain")
     fi
+    if [ -n "$full_name" ] || [ "$nparts" -gt 1 ]; then
+        avail=$(df -B1 --output=avail "$out" | tail -n 1 | tr -dc 0-9)
+        [ -z "$avail" ] || [ "$avail" -gt "$SRC_PART_SIZE" ] ||
+            die "${out#"$REPO_ROOT"/} has $(human "$avail") free; a part needs $(human "$SRC_PART_SIZE")"
+    fi
+    for n in "${VOLS[@]}"; do
+        echo "==> hashing $VOLUMES/$n"
+        ASSETS+=("$n|$VOLUMES/$n|$(sha256sum "$VOLUMES/$n" | cut -d' ' -f1)|application/x-tar")
+    done
     if [ -n "$SDK" ]; then
         echo "==> hashing $SDK ($(human "$sdk_size"))"
         ASSETS+=("$sdk_name|$SDK|$(sha256sum "$SDK" | cut -d' ' -f1)|application/x-xz")
@@ -2694,13 +2887,19 @@ if [ -n "$RELEASE" ]; then
             }
         fi
     fi
-    # A release that holds the full offline ISO's parts keeps them listed: a
-    # run without --full-iso would write a SHA256SUMS and notes that leave
+    # A release that holds the full offline ISO's parts or the application
+    # volumes keeps them listed: a run without --full-iso or --volumes would write a SHA256SUMS and notes that leave
     # them out, and replace the draft's with them.
     if [ -z "$full_name" ]; then
         while IFS= read -r k; do
             [[ $k == "kdos-full-${safe,,}.iso.part"[0-9][0-9] ]] &&
                 die "release $tag holds the parts of kdos-full-$safe.iso; pass --full-iso <path> again, or SHA256SUMS and the notes would leave them out"
+        done <<< "${RA_KEYS[$REL_ID]:-}"
+    fi
+    if [ "${#VOLS[@]}" = 0 ]; then
+        while IFS= read -r k; do
+            [[ $k == "kdos-apps-${safe,,}-"[0-9][0-9]"-of-"[0-9][0-9].tar ]] &&
+                die "release $tag holds application volumes ($k); pass --volumes <dir> again, or SHA256SUMS and the notes would leave them out"
         done <<< "${RA_KEYS[$REL_ID]:-}"
     fi
     # The notes follow the assets while the release is a draft; once it is
@@ -2714,7 +2913,11 @@ if [ -n "$RELEASE" ]; then
     fi
 
     for a in "${ASSETS[@]}"; do
-        IFS='|' read -r n f h ct <<< "$a"
+        IFS='|' read -r n f h ct part <<< "$a"
+        if [ -n "$part" ]; then
+            part_cat "$f" "$part" > "$out/$n" || die "cannot cut $n from $f"
+            f=$out/$n
+        fi
         src_hash_ok "$f" "$h" || die "$n changed on disk before its upload"
         # SHA256SUMS and its signature list this run's files: while the
         # release is a draft, a run that adds the full ISO replaces the
@@ -2731,6 +2934,7 @@ if [ -n "$RELEASE" ]; then
                exit 2 ;;
             *) die "uploading $n to release $tag failed" ;;
         esac
+        [ -z "$part" ] || rm -f "${out:?}/${n:?}"
     done
 
     if [ "$PUBLISH" = 0 ]; then
@@ -2757,9 +2961,44 @@ if [ -n "$RELEASE" ]; then
     done
     [ "$latest" = "$tag" ] ||
         fail "$tag is published, but $GH_WEB/$KDOS_REPO/releases/latest leads to '${latest:-nothing}'"
+    links=(SHA256SUMS)
+    [ "${#LANES[@]}" = 0 ] || links+=("$REL_INDEX_FILE")
+    release_links "$tag" "${links[@]}"
+    for n in "${links[@]}"; do
+        [ ! -f "$TMP/links/$n" ] || cmp -s "$TMP/links/$n" "$out/$n" ||
+            fail "$n at $tag's address is not the one this run stored"
+    done
     release_audit "$tag"
     [ "$RC" = 0 ] || exit 1
     echo "==> $tag is published on $KDOS_REPO and is the latest release"
+    exit 0
+fi
+
+# ── --audit ───────────────────────────────────────────────────────────────
+if [ -n "$AUDIT" ]; then
+    tag=$AUDIT
+    [[ $tag =~ ^v[0-9][A-Za-z0-9._+~-]{0,38}$ ]] || die "--audit takes a release tag, v<digit>…, not $tag"
+    # shellcheck source=ports/releaselib.sh
+    . "$SCRIPT_DIR/releaselib.sh"
+    # The public answers need no token. An empty header file is a request
+    # with none, and the listing then holds public releases only.
+    if [ -n "$SRC_TOK" ] || [ -f "$HOME/.config/kdos/sources-token" ]; then
+        load_token
+    else
+        : > "$TMP/auth"
+        echo "==> no token: drafts are not listed"
+    fi
+    latest=$(latest_tag) || latest=""
+    [ "$latest" = "$tag" ] ||
+        fail "$GH_WEB/$KDOS_REPO/releases/latest leads to '${latest:-nothing}', not $tag"
+    release_links "$tag" SHA256SUMS "$REL_INDEX_FILE"
+    if [ -f "$TMP/links/$REL_INDEX_FILE" ]; then
+        v=$(awk '$1 == "version" { print $2; exit }' "$TMP/links/$REL_INDEX_FILE")
+        [ "$v" = "$tag" ] || fail "$REL_INDEX_FILE at $tag's address names version ${v:-(none)}"
+    fi
+    release_audit "$tag"
+    [ "$RC" = 0 ] || exit 1
+    echo "==> $tag is Latest on $KDOS_REPO and its files are at its own addresses"
     exit 0
 fi
 

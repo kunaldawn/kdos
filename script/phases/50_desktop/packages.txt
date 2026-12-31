@@ -325,6 +325,12 @@ kio-library
 # Transcribe in Dolphin's menu for audio and video, offline.
 kdos-transcribe
 
+# Move from Windows, and what a double-clicked Windows program answers.
+kdos-migrate
+
+# Web Apps, the window over `kdos webapp`.
+kdos-webapps
+
 # The graphical installer, a Kirigami front end over kinstall.
 kdos-installer-gui
 

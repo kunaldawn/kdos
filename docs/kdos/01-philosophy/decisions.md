@@ -474,7 +474,7 @@ to one. Each application is its own artefact:
 Installing an application disturbs nothing else. In the store, a shared runtime's image is stored
 once however many applications sit on it.
 
-The question was how the catalogue's 98 applications (the `app` rows in
+The question was how the catalogue's 95 applications (the `app` rows in
 `src/system/kdos-appbox/catalogue`) reach a machine: as one container image, or as separate
 artefacts.
 

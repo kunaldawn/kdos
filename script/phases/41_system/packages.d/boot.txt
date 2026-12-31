@@ -33,10 +33,12 @@ limine
 # Upstream's whole tree, installed by its own copy-firmware.sh and split by
 # vendor: each firmware-* port builds the same tarball and keeps its share,
 # firmware-map records which port ships each file for `kdos firmware sync`,
-# and the linux-firmware meta is all of them.
+# and the linux-firmware meta is all of them. firmware-nvidia-live is a second
+# copy of the part of firmware-nvidia the installation medium has room for.
 firmware-intel
 firmware-amd
 firmware-nvidia
+firmware-nvidia-live
 firmware-realtek
 firmware-mediatek
 firmware-broadcom

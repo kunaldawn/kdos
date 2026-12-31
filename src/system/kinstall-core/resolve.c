@@ -612,7 +612,7 @@ static long long root_base(void)
 	if (!disk_by_path(cfg.disk))
 		return -1;
 	f = ki_root_free_bytes();
-	if (f >= 0 || cfg.plan != PLAN_WIPE || !cfg.lvm || !ki_ab())
+	if (f >= 0 || !ki_ab())
 		return f;
 	slot = ki_slot_mb() << 20;
 	sys = (ki_sys.payload_kb - ki_sys.appbox_kb) * 1024;

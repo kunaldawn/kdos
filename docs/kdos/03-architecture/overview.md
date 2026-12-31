@@ -106,7 +106,7 @@ first field is `app`):
 | `ports/core` | about 2,400 recipes, on 102 shelves |
 | `src/system`, `src/art`, `src/desktop`, `src/daemons` | about forty recipes |
 | All port repositories | about 2,400 recipes; the exact counts are in [Status](../06-reference/status.md#scale) |
-| Catalogue `app` rows (outer ring) | 98 |
+| Catalogue `app` rows (outer ring) | 95 |
 
 ### Shelves
 
@@ -152,9 +152,10 @@ Not every directory under `src/` is a port:
   its own binaries.
 - `src/devtools/` holds none either: `kdosbuild` and `kdos-portup` run on the build machine and are
   never installed.
-- Two directories in a port area have no recipe. `src/system/kdos-kpkg` is the package manager
-  itself: the bootstrap step `script/phases/10_bootstrap/120_kpkg.sh` compiles it, because it has
-  to exist before any recipe can be read. `src/system/kinstall-core` is the installer's engine,
+- `src/system/kdos-kpkg`, the package manager, is built twice. The bootstrap step
+  `script/phases/10_bootstrap/120_kpkg.sh` compiles it first, because it has to exist before any
+  recipe can be read. `41_system` then builds it as a package.
+- One directory in a port area has no recipe. `src/system/kinstall-core` is the installer's engine,
   which the `kdos-installer` port and the bootstrap step `130_kinstall.sh` both compile in from
   beside it.
 
@@ -657,7 +658,7 @@ setting, or to learn which program writes a path.
 | `/var/lib/kdos/packs/staging` | The one place an unprivileged write may land, mode 01777 | Whoever imports a pack |
 | `/var/lib/kdos/packs/mnt` | Mount points for packs | `kdos-packd` |
 | `/var/lib/kdos/packs/pack-manifest` | Every graft made (a pack's files placed where a consumer looks for them), so removal is exact; in the store, so both slots read one record | `kdos-packd` |
-| `/var/lib/kdos/fs-manifest` | Every path the build's `fs/` tree provided | The build |
+| `/var/lib/kdos/fs-manifest` | Every path the `fs/` tree provided | The build, and `kdos-base-files` on a machine updated by packages |
 | `/var/lib/kdos/apps-pending` | Software (applications or groups) chosen at install time and not yet built | `kinstall`; read by `kdos app install --pending` |
 | `/var/lib/kdos/update.json` | The result of the last update check: what is offered, by which lane | The `update-check` timer and `kdos-sysupdated`, through `kdos update check` |
 | `/var/lib/kdos/update.state` | The outcome of the last update fetch and apply | `kdos update` |

@@ -1,0 +1,17 @@
+Subject: find Qt6WidgetsPrivate, a package of its own since Qt 6.10
+
+Offered upstream: https://invent.kde.org/multimedia/subtitlecomposer/-/commit/1e11d53565ab6df3ba8329072e7b4b12f9f88d72
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 69615111..397cadce 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16 FATAL_ERROR)
+ project(subtitlecomposer VERSION "0.8.2")
+ 
+ if(QT_MAJOR_VERSION EQUAL 6)
+-	set(QT_EXTRA_COMPONENTS OpenGLWidgets Core5Compat)
++	set(QT_EXTRA_COMPONENTS OpenGLWidgets Core5Compat WidgetsPrivate)
+ 	set(QT_MIN_VERSION "6.0.0")
+ 	set(KF_MAJOR_VERSION "6")
+ 	set(KF_MIN_VERSION "5.240.0")

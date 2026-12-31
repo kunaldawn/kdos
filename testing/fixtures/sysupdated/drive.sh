@@ -565,6 +565,34 @@ rm -f "$F/next.json"
 [ "$fail" = 0 ] || exit 1
 echo "  a fetch that found no network or lies ahead of the clock does not hold the next CheckNew for the hour; a refused one does"
 
+# A stick mounted or taken out inside the hour has the binhost index fetched
+# again, once per change and with no tree; a mount elsewhere has not.
+{ grep -v '^fetch ' "$R/var/lib/kdos/update.state"
+  printf 'fetch ok %s tree current\n' "$(date +%s)"; } > "$F/state.new"
+mv "$F/state.new" "$R/var/lib/kdos/update.state"
+mkdir -p "$F/proc/self"
+printf '/dev/vda2 / ext4 rw 0 0\n/dev/vdb1 /home ext4 rw 0 0\n' > "$F/proc/self/mounts"
+: > "$F/calls"
+start_daemon --refresh-after 3600
+sticks() {   # <binhost fetches so far> <what>: two CheckNew calls
+    for _n in 1 2; do
+        bc call org.freedesktop.sysupdate1 /org/freedesktop/sysupdate1/target/host \
+            org.freedesktop.sysupdate1.Target CheckNew > "$F/fetch.txt"
+        want "$F/fetch.txt" 's "0.2.17"'
+    done
+    [ "$(grep -c -- '--binhost-only' "$F/calls")" = "$1" ] && ! grep -q 'check --fetch' "$F/calls" ||
+        { echo "  FAIL  $2: not $1 binhost fetches"; cat "$F/calls"; fail=1; }
+}
+sticks 0 "no stick"
+printf '/dev/sdb1 /run/media/kdos/MY\\040STICK vfat rw 0 0\n' >> "$F/proc/self/mounts"
+sticks 1 "a stick mounted"
+sed -i '/MY.040STICK/d' "$F/proc/self/mounts"
+sticks 2 "the stick taken out"
+stop_daemon
+rm -rf "${F:?}/proc/self"
+[ "$fail" = 0 ] || exit 1
+echo "  a stick mounted or taken out inside the hour has the binhost index fetched once"
+
 # ── a trial boot: the slot an update would fill is the way back ────────────
 # Slot b is armed; booting it makes this boot its trial. Nothing is offered
 # and Acquire is refused before `kdos update` runs, until the trial ends.

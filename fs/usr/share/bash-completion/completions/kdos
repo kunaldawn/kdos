@@ -35,7 +35,7 @@ _kdos() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "help theme phosphor season desk tiling status doctor version app share remind notify toggle settings menu panel places trash thumb verify hey appid privacy checklist backup speech timezone hostname locale keymap in-vm update image firmware cve why explain persist restarts sandbox march rebuild clone oracle report search" -- "$cur"))
+        COMPREPLY=($(compgen -W "help theme phosphor season desk tiling status doctor version app share remind notify toggle settings menu panel places trash thumb verify webapp hey appid privacy checklist backup speech timezone hostname locale keymap in-vm update image firmware hardware cve why explain persist restarts sandbox march rebuild clone oracle report search" -- "$cur"))
         return
     fi
 
@@ -182,7 +182,15 @@ _kdos() {
                 --root) COMPREPLY=($(compgen -d -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "--dry-run --json --all --root" -- "$cur")) ;;
             esac ;;
+        hardware) COMPREPLY=($(compgen -W "--json --all" -- "$cur")) ;;
         verify)   COMPREPLY=($(compgen -W "--notify" -- "$cur") $(compgen -f -- "$cur")) ;;
+        webapp)
+            case "${COMP_WORDS[2]}" in
+                add) COMPREPLY=($(compgen -W "--name --icon --category --no-fetch" -- "$cur") $(compgen -f -- "$cur")) ;;
+                remove) COMPREPLY=($(compgen -W "$(kdos webapp list 2>/dev/null | cut -d' ' -f1)" -- "$cur")) ;;
+                list|known) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
+                *) COMPREPLY=($(compgen -W "list known add remove" -- "$cur")) ;;
+            esac ;;
         report)
             case "$prev" in
                 --out) COMPREPLY=($(compgen -f -- "$cur")) ;;

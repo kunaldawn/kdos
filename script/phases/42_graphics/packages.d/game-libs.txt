@@ -46,3 +46,6 @@ sdl3-ttf
 sdl12-compat
 love
 mangohud
+
+# The engine draws its own interface, so no toolkit is in its closure.
+godot

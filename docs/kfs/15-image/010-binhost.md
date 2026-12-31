@@ -307,7 +307,8 @@ Nothing on the image. On your machine:
 | `build/binhost-superseded/` | The superseded packages the step moved out, with their signatures |
 | `build/binhost-key/` | The key pair |
 
-With `KDOS_ISO_SOURCES=1`, `110_iso.sh` also puts a copy of `build/binhost/` on the medium, under
+With `KDOS_ISO_OFFLINE=1`, [112_offline.sh](112-offline.md) makes the offline media from
+`build/binhost/`. With `KDOS_ISO_SOURCES=1`, `110_iso.sh` also puts a copy of `build/binhost/` on the medium, under
 `/sources/binhost`. It does so only when the same build sets `KDOS_MAKE_BINHOST=1` and the
 directory holds an index. A binhost left behind by an earlier opt-in build stays off the medium.
 
@@ -321,4 +322,4 @@ directory holds an index. A binhost left behind by an earlier opt-in build stays
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 363.* Previous: [Part XV. The image](intro.md) · [Contents](../README.md) · Next: [364. The package store](015-pkgstore.md)
+*Part XV. The image, chapter 364.* Previous: [Part XV. The image](intro.md) · [Contents](../README.md) · Next: [365. The package store](015-pkgstore.md)

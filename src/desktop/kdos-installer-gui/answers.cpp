@@ -65,12 +65,26 @@ QString Answers::probeKey() const
 QString Answers::toText() const
 {
     QString t;
+    /* A repair is these keys alone: it names a system that is there, and
+     * nothing an install would put on a disk. */
+    if (m_plan == QLatin1String("repair")) {
+        t += line("plan", m_plan);
+        t += line("repair", m_repair.join(QLatin1Char(' ')));
+        t += line("root", m_root);
+        t += line("luks_passphrase", m_luksPassphrase);
+        if (m_repair.contains(QLatin1String("password"))) {
+            t += line("username", m_username);
+            t += line("password", m_password);
+        }
+        t += line("reboot", flag(false));
+        return t;
+    }
     t += line("timezone", QStringLiteral(":/etc/localtime"));
     t += line("timezone_label", m_timezone);
     t += line("xkb_layout", m_xkbLayout);
     t += line("xkb_variant", m_xkbVariant);
     t += line("disk", m_disk);
-    t += line("plan", m_plan == QLatin1String("reuse") ? QStringLiteral("reuse") : QStringLiteral("wipe"));
+    t += line("plan", m_plan == QLatin1String("reuse") || m_plan == QLatin1String("beside") ? m_plan : QStringLiteral("wipe"));
     if (m_plan == QLatin1String("reuse")) {
         t += line("esp", m_esp);
         t += line("root", m_root);

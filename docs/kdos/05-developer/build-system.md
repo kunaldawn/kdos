@@ -124,8 +124,8 @@ The `Makefile` passes twenty-one variables in:
   `make build` stops on any other value of the last four.
 - The caches: the compiler-cache switch `KDOS_CCACHE`, and the package-store switch
   `KDOS_PKG_STORE` with its cap `KDOS_PKG_STORE_MAX`.
-- The four opt-in packaging flags `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST` and
-  `KDOS_SDK_IMAGE`.
+- The five opt-in packaging flags `KDOS_ISO_SOURCES`, `KDOS_ISO_OFFLINE`, `KDOS_PACK_KDOS`,
+  `KDOS_MAKE_BINHOST` and `KDOS_SDK_IMAGE`.
 
 Each one's values and the step that reads it are in the table under
 [`env -i` means every variable must be named](#env--i-means-every-variable-must-be-named).
@@ -168,6 +168,8 @@ Nothing else under `script/` is a phase:
 | `bin/` | The `ninja` and `meson` wrappers the chroot phases put first on the search path (see [The phase environment](#the-phase-environment)) |
 | `book/` | The renderer of *KDOS from Scratch* |
 | `site/` | The generator of the kdos.dev homepage and `README.md` |
+| `lib/offline.sh` | What the [offline media](../03-architecture/packaging.md#the-offline-media) share: the checks of a binhost and a finished image, the licence notice, and the writer of the full offline ISO |
+| `app-volumes.sh` | The writer of a binhost as volumes a FAT stick holds |
 | `release-image.sh` | The writer of a release's signed whole-slot image and its deltas |
 | `release-check.sh` | The check, run by `make release-check`, that a checkout and its build are a release `make release` may upload |
 | `etc-pristine.sh` | The writer of an earlier release's `/etc` list, `fs/usr/share/kdos/etc-pristine/<tag>`, from its tag and from `etc-measured/<tag>`; `--measure <tag> <root>` writes that measured part from the release's published image; `--check`, which preflight runs, compares every committed list with what it writes (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
@@ -219,9 +221,8 @@ package manager, and `kinstall`, the installer. Both are compiled directly from
 `src/system/kdos-kpkg` and `src/system/kdos-installer` rather than installed as ports, because
 nothing can be installed as a port until `kpkg` exists:
 
-- `kdos-kpkg` has no recipe at all.
-- `kdos-installer`'s recipe is named in `41_system`'s list, and the package it builds there adopts
-  the `/usr/bin/kinstall` the bootstrap left unowned.
+- `kdos-kpkg` and `kdos-installer` have recipes, named in `41_system`'s list. The packages it builds
+  there adopt the `/usr/bin/kpkg` and `/usr/bin/kinstall` the bootstrap left unowned.
 
 The other ports of `src/system` and `src/art` are built in `41_system`, `42_graphics`,
 `43_toolkits` and `50_desktop`, each where its dependencies first exist.
@@ -914,6 +915,7 @@ on by name. Only these variables reach a step inside it:
 | `KDOS_REPLAY` | `0` or `1` | A step whose "already done" guard must stand down because a plan named it (see [Build plans](#build-plans)) |
 | `KDOS_JOBS` | A number, or empty | `script/env/common.env`, which computes the job count inside the chroot when it is empty |
 | `KDOS_ISO_SOURCES` | `0` or `1` | `70_image/110_iso.sh`, to copy the sources onto the ISO (see [The packaging steps](#the-packaging-steps)) |
+| `KDOS_ISO_OFFLINE` | `0`, `1`, `iso` or `volumes` | `70_image/112_offline.sh`, to write the [offline media](../03-architecture/packaging.md#the-offline-media) from the finished live ISO and the binhost |
 | `KDOS_PACK_KDOS` | `0` or `1` | `70_image/100_packs.sh`, to pack this root filesystem as the base pack `kdos`, and `110_iso.sh`, to put that pack on the ISO |
 | `KDOS_MAKE_BINHOST` | `0` or `1` | `70_image/010_binhost.sh`, to write the packages this build made into a signed binhost |
 | `KDOS_SDK_IMAGE` | `0` or `1` | `70_image/115_sdk.sh`, to write the [SDK image](#the-sdk-image) into `build/sdk/` |
@@ -1081,6 +1083,12 @@ keeps it. The step reports that, and then tolerates any failure of the whole cop
 path's. A sync into such a tree can therefore leave other files of `fs/` uncopied without stopping
 the build. The link reaches the tree when it is built from empty.
 
+**The package of the same files.** `kdos-base-files`, in `41_system`, carries `fs/` to machines that
+are updated by packages, and owns what `fs/usr` puts in the root (see
+[Files KDOS ships from `fs/`](../03-architecture/packaging.md#files-kdos-ships-from-fs)). Its recipe
+hash follows `fs/`, so a run of `41_system` after this step rebuilds it. Without that run, the
+root holds a file the package database records with other bytes, and `kpkg check` reports it.
+
 **Deleted files.** A plain recursive copy overwrites but never deletes, so a file removed from
 `fs/` would linger in an incremental build tree. The step therefore records every path `fs/`
 provided in `/var/lib/kdos/fs-manifest`. On the next sync it deletes any path in the old manifest
@@ -1202,7 +1210,7 @@ each name fixes when it runs. The order has these reasons:
 | `080_whatis.sh` | Builds the manual-page index for `apropos` and `whatis` |
 | `085_fontcache.sh` | Clamps the font directories' times to `SOURCE_DATE_EPOCH` and writes the fontconfig cache, failing unless fontconfig accepts it (see below) |
 | `086_swcatalog.sh` | Writes the AppStream catalogue of the installed ports, `/usr/share/swcatalog/xml/kdos-ports.xml`, with `kdos-discover-catalog`, and fails when it lists no application; Discover lists host software from it. Writes `kdos-debian-exclude.xml` beside it, which takes the Debian applications `/usr/share/kdos/discover/debian-exclude` names out of the AppStream pool. Skips itself when `kdos-discover-catalog` is not installed (see [Discover](../04-programs/discover.md)) |
-| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py`, `testing/entrycheck.py` and `testing/accountcheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, an account or group is in no `fs/` account file and no `useradd` or `groupadd` of a package hook or boot script, a system account has a login shell or an unlocked hash, a package hook's `useradd` passes no `-s /sbin/nologin`, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`, or, under `KDOS_MAKE_BINHOST=1`, a current package in `build/binhost/PACKAGES` has no `N:` line naming its build-only run-time needs; any other unowned file, a package with no needs record, an edge nothing provides, a package with no licence text under `/usr/share/licenses` and the DWARF `testing/debuginfo.py` measures are reports. Every check runs before the step decides, so one build prints every finding. See [Testing](testing.md#files-nothing-owns), [Testing](testing.md#run-time-references) and [Testing](testing.md#accountcheckpy) |
+| `087_gates.sh` | Runs `testing/unowned.py`, then `testing/linkcheck.py`, `testing/entrycheck.py`, `testing/accountcheck.py` and `testing/firmwarecheck.py` over the finished tree, then, under `KDOS_IMAGE=base`, `script/lib/imageset.py --verify --full /kdos/build/fs`, and fails the phase when linkcheck or entrycheck reports, an account or group is in no `fs/` account file and no `useradd` or `groupadd` of a package hook or boot script, a system account has a login shell or an unlocked hash, a package hook's `useradd` passes no `-s /sbin/nologin`, a network driver on the image requests a firmware file a port ships and the image lacks, a kept package's recorded [run-time needs](../03-architecture/packaging.md#run-time-needs) are met only by a package the stage dropped (a QML module, a Python package, a library, an interpreter or a `runtime =` port), a file no package owns is left under `/usr/share/locale`, `/usr/share/man`, `/usr/share/doc` or `/usr/share/info`, or, under `KDOS_MAKE_BINHOST=1`, a current package in `build/binhost/PACKAGES` has no `N:` line naming its build-only run-time needs; any other unowned file, a package with no needs record, an edge nothing provides, a package with no licence text under `/usr/share/licenses` and the DWARF `testing/debuginfo.py` measures are reports. Every check runs before the step decides, so one build prints every finding. See [Testing](testing.md#files-nothing-owns), [Testing](testing.md#run-time-references), [Testing](testing.md#accountcheckpy) and [Testing](testing.md#firmwarecheckpy) |
 | `088_ledger.sh` | Writes `build/image-ledger` with `script/lib/imageset.py --ledger`: every package the finished tree holds, largest first, with its bytes and its dependency path from a `ports/base` seed, and a total; prints its top twenty and the total (see [The image ledger and the size gate](#the-image-ledger-and-the-size-gate)) |
 | `090_initramfs.sh` | Builds the initramfs (the small RAM filesystem the kernel boots into first) in `build/initramfs` and `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store directories, and with `KDOS_PACK_KDOS=1` the base pack `kdos` in `build/kdos-base` |
@@ -1274,7 +1282,7 @@ an account added since takes the next free number from 70 up, below the 101 to 9
 `useradd -r` hands out, and a line stays after its port is removed. `testing/preflight.sh` fails
 on a table that names a name or a number twice or disagrees with `fs/etc/passwd` and
 `fs/etc/group`; [`testing/updatecompat.sh`](testing.md#updatecompatsh) fails on a release candidate
-whose numbers differ from the published 0.2 image's.
+whose numbers differ from the published 0.3 image's.
 
 The slot image leaves the live account `kdos` and its group out of its account files (see
 [Account lists](../03-architecture/packaging.md#account-lists)), so a file of the image they own
@@ -1321,9 +1329,11 @@ The other kinds of image are treated differently:
 
 - `KDOS_ISO_GATE=0` builds a developer base image that may pass the limit.
 - A `KDOS_IMAGE=full` image is never a release and never held to `KDOS_ISO_MAX`.
-- A `KDOS_ISO_SOURCES=1` image, written as `build/iso-build/kdos-full.iso` and published in parts,
+- A `KDOS_ISO_SOURCES=1` image, written as `build/iso-build/kdos-sources.iso` and never published,
   is held to `KDOS_ISO_SOURCES_MAX` instead, which is `0`, no limit, by default. A limit other
   than `0` applies to a base image and a full image alike, while `KDOS_ISO_GATE` is `1`.
+- The full offline ISO that `112_offline.sh` writes, `build/iso-build/kdos-full.iso`, has no limit:
+  it is published in parts.
 
 The `Makefile` and the step both refuse a `KDOS_ISO_MAX` that is not a positive number, a
 `KDOS_ISO_SOURCES_MAX` that is neither `0` nor a positive number, and a `KDOS_ISO_GATE` that is not
@@ -2009,12 +2019,13 @@ nothing, and narrows what the next run executes on the tree already in place. Yo
 after changing a single file or port, to run only the phases, scripts or ports that the change
 touches.
 
-The first command below re-runs one script of `10_bootstrap` and then the image phase. The second
+The first command below re-runs one script of `10_bootstrap`, then `41_system`, which rebuilds the
+package of `fs/`, and then the image phase. The second
 runs `41_system` and the image phase, and rebuilds two ports even though they are installed. The
 third opens the plan editor:
 
 ```sh
-make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"
+make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"
 make build BUILD_ARGS="--phases 41_system,70_image --rebuild openssh,networkmanager"
 make build BUILD_ARGS=--plan     # interactive
 ```

@@ -13,7 +13,8 @@
 # ksmserver to log out with the call the Log Out button makes
 # (org.kde.Shutdown logout), and asserts that plasmashell exits, the
 # account's session is no longer active and the greeter is the active
-# session on seat0.
+# session on seat0, and that it then draws: the probe passes once the greeter
+# runs, which is seconds before its first frame.
 # ---------------------------------
 # shellcheck source=testing/flows/lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -27,4 +28,5 @@ flow_run --disk "/kdos/$OVERLAY" --no-cdrom --until greeter \
 	--dismiss-picker \
 	--shot "$SHOT/01-plasma.ppm" \
 	--root-script "$PROBE logout" \
+	--wait-lit \
 	--shot "$SHOT/02-greeter.ppm"

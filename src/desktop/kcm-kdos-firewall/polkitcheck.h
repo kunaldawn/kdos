@@ -7,10 +7,11 @@
  * ---------------------------------
  *   polkitcheck — would polkit let this process do it, asked without a prompt
  *
- * The page goes read-only when polkit's answer to io.kdos.firewall.set is
- * no. POLKIT IS ASKED, NOT THE GROUP FILE: the daemon decides by the same
- * question, so a second rule here ("is the user in wheel") would be a second
- * answer that drifts from the first the day 50-kdos.rules changes.
+ * A page goes read-only when polkit's answer to its action
+ * (io.kdos.firewall.set, io.kdos.dns.set) is no. POLKIT IS ASKED, NOT THE
+ * GROUP FILE: the daemon decides by the same question, so a second rule here
+ * ("is the user in wheel") would be a second answer that drifts from the
+ * first the day 50-kdos.rules changes.
  *
  * The question is asked with no interaction, so it never raises a dialog:
  * yes, "yes after a password" (challenge) and no are the three answers, and

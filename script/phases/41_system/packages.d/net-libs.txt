@@ -62,3 +62,6 @@ librist
 libmaxminddb
 libsmi
 libproxy
+
+# The event loop indiserver is written over.
+libev

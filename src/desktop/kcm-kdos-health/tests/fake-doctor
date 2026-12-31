@@ -6,10 +6,13 @@
 # ██║  ██╗██████╔╝╚██████╔╝███████║
 # ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
 # ---------------------------------
-#   fake-doctor — `kdos doctor --json` and `kdos report`, as healthtest needs them
+#   fake-doctor — `kdos doctor --json`, `kdos hardware --json` and `kdos
+#   report`, as healthtest needs them
 #
 # doctor --json prints $FAKE_DOCTOR_FILE, writes $FAKE_DOCTOR_ERR to stderr,
 # waits $FAKE_DOCTOR_SLEEP seconds and exits $FAKE_DOCTOR_EXIT (default 0).
+# hardware --json prints $FAKE_HARDWARE_FILE, or a report of no devices, writes
+# $FAKE_HARDWARE_ERR to stderr and exits $FAKE_HARDWARE_EXIT (default 0).
 # report prints $FAKE_REPORT_OUT, writes $FAKE_REPORT_ERR to stderr and exits
 # $FAKE_REPORT_EXIT (default 0). Every run's arguments are appended to
 # $FAKE_DOCTOR_LOG.
@@ -19,6 +22,12 @@ if [ "$*" = "report" ]; then
     [ -n "${FAKE_REPORT_OUT:-}" ] && printf '%s\n' "$FAKE_REPORT_OUT"
     [ -n "${FAKE_REPORT_ERR:-}" ] && printf '%s\n' "$FAKE_REPORT_ERR" >&2
     exit "${FAKE_REPORT_EXIT:-0}"
+fi
+if [ "$*" = "hardware --json" ]; then
+    if [ -n "${FAKE_HARDWARE_FILE:-}" ]; then cat "$FAKE_HARDWARE_FILE"
+    else echo '{"devices":[],"kernel_log":false,"network":true,"advice":null}'; fi
+    [ -n "${FAKE_HARDWARE_ERR:-}" ] && printf '%s\n' "$FAKE_HARDWARE_ERR" >&2
+    exit "${FAKE_HARDWARE_EXIT:-0}"
 fi
 [ "$*" = "doctor --json" ] || { echo "fake-doctor: not doctor --json: $*" >&2; exit 2; }
 [ -n "${FAKE_DOCTOR_SLEEP:-}" ] && sleep "$FAKE_DOCTOR_SLEEP"

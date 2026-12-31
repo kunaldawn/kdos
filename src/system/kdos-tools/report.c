@@ -10,8 +10,8 @@
  *     kdos report [--out FILE] [--root DIR]
  *
  * WHAT IT HOLDS, each under a `==== <title> ====` line: os-release, `kdos
- * version`, `kdos doctor --json`, `kinstall --dump probe`, `kdos-bootctl
- * status --json` and /run/kdos/slot.json, the kernel command line, `lspci
+ * version`, `kdos doctor --json`, `kdos hardware --json`, `kinstall --dump
+ * probe`, `kdos-bootctl status --json` and /run/kdos/slot.json, the kernel command line, `lspci
  * -nnk` and `lsusb`, the tails of `dmesg`, /var/log/messages, /var/log/
  * sddm.log and the session's wayland-session.log; then what a failed install,
  * update or app install is diagnosed from: the tail of /var/log/kinstall.log,
@@ -883,6 +883,9 @@ int report_main(int argc, char **argv)
 	char *v_doctor[] = { "kdos", "doctor", "--json", NULL };
 	part_cmd(&r, "kdos doctor --json", "/proc/self/exe", v_doctor, drop,
 		 0);
+	char *v_hw[] = { "kdos", "hardware", "--json", NULL };
+	part_cmd(&r, "kdos hardware --json", "/proc/self/exe", v_hw,
+		 (uid_t)-1, 0);
 	char *v_probe[] = { "kinstall", "--dump", "probe", NULL };
 	part_cmd(&r, "kinstall --dump probe", "kinstall", v_probe,
 		 (uid_t)-1, 0);

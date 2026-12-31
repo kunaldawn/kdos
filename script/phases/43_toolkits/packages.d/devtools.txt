@@ -23,3 +23,6 @@
 # them, or when a shelf file names a port an earlier phase installs.
 
 kdevelop-pg-qt
+
+# Here and not in 44_apps because rz-ghidra builds a plug-in against it.
+cutter

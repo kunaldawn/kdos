@@ -119,10 +119,12 @@ Backend::~Backend()
     if (m_partitionManager) {
         m_partitionManager->disconnect(this);
     }
-    if (m_resolver) {
-        m_resolver->disconnect(this);
-        m_resolver->kill();
-        m_resolver->waitForFinished(1000);
+    for (QProcess *p : {m_resolver, m_hardwareProcess}) {
+        if (p) {
+            p->disconnect(this);
+            p->kill();
+            p->waitForFinished(1000);
+        }
     }
 }
 
@@ -307,6 +309,79 @@ void Backend::refreshProbe()
 void Backend::lookAgain()
 {
     runProbe(m_probe.value(QStringLiteral("live")).toBool());
+}
+
+void Backend::refreshRepair()
+{
+    runDump(
+        QStringLiteral("repair"),
+        true,
+        [this](const QVariantMap &m) {
+            m_repair = m;
+            Q_EMIT repairChanged();
+        },
+        true);
+}
+
+void Backend::refreshHardware()
+{
+    if (m_hardwareProcess) {
+        return;
+    }
+    const QString kdos = QStandardPaths::findExecutable(QStringLiteral("kdos"));
+    auto *p = new QProcess(this);
+    m_hardwareProcess = p;
+    p->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(p, &QProcess::finished, this, [this, p](int code, QProcess::ExitStatus status) {
+        const QVariantMap report = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
+        p->deleteLater();
+        m_hardwareProcess = nullptr;
+        const bool ok = status == QProcess::NormalExit && code == 0;
+        m_hardware = ok ? hardwareRows(report) : QVariantList();
+        m_hardwareAdvice = ok ? report.value(QStringLiteral("advice")).toString() : QString();
+        Q_EMIT hardwareChanged();
+    });
+    connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+            p->deleteLater();
+            m_hardwareProcess = nullptr;
+        }
+    });
+    /* kdos-tools links it in /usr/local/bin, which a session started without
+     * a login shell may not have on PATH. */
+    p->start(kdos.isEmpty() ? QStringLiteral("/usr/local/bin/kdos") : kdos, {QStringLiteral("hardware"), QStringLiteral("--json")});
+    p->closeWriteChannel();
+}
+
+QVariantList Backend::hardwareRows(const QVariantMap &report)
+{
+    static const QStringList quiet{QStringLiteral("input"), QStringLiteral("storage"), QStringLiteral("card-reader"),
+                                   QStringLiteral("battery"), QStringLiteral("other")};
+    QVariantList rows;
+    QStringList working;
+    const QVariantList devices = report.value(QStringLiteral("devices")).toList();
+    for (const QVariant &v : devices) {
+        const QVariantMap d = v.toMap();
+        const QString level = d.value(QStringLiteral("level")).toString();
+        const QString label = d.value(QStringLiteral("label")).toString();
+        const bool wrong = level == QLatin1String("warn");
+        if (label.isEmpty() || (!wrong && quiet.contains(d.value(QStringLiteral("kind")).toString()))) {
+            continue;
+        }
+        QString value;
+        if (level == QLatin1String("ok")) {
+            if (working.contains(label)) {
+                continue;
+            }
+            working << label;
+            value = i18nc("@info a kind of device", "Works");
+        } else {
+            value = i18nc("@info %1 a device, %2 a sentence about its state", "%1: %2",
+                          d.value(QStringLiteral("name")).toString(), d.value(QStringLiteral("detail")).toString());
+        }
+        rows << QVariantMap{{QStringLiteral("key"), label}, {QStringLiteral("value"), value}};
+    }
+    return rows;
 }
 
 void Backend::refreshLook()

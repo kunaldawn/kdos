@@ -18,9 +18,11 @@ other:
   interfaces, and the [base](../17-appendices/glossary.md#base) is the subset of packages the ISO
   carries;
 - an account in `/etc/passwd` that an upstream install wrote into the build chroot, which no
-  package records and no removal takes away, or a system account that can log in.
+  package records and no removal takes away, or a system account that can log in;
+- a network driver whose firmware file is packaged and not on the image, so the machine it drives
+  has no network to fetch the file with.
 
-`script/phases/70_image/087_gates.sh` looks for these faults. It runs five checks over the tree
+`script/phases/70_image/087_gates.sh` looks for these faults. It runs six checks over the tree
 that is about to become the image, and stops the phase on their findings. It does this before the
 initramfs and the ISO are written. The
 [initramfs](../../kdos/06-reference/glossary.md#initramfs) is the small file system the kernel
@@ -30,19 +32,19 @@ Three details qualify that summary:
 
 - The first check stops the phase only for what it finds under the four directories that hold
   manuals, documentation and translations. Everything else it finds is a report.
-- A build with `KDOS_MAKE_BINHOST=1` adds a sixth check, over the
+- A build with `KDOS_MAKE_BINHOST=1` adds a seventh check, over the
   [binhost](../17-appendices/glossary.md#binhost) that [010_binhost.sh](010-binhost.md) wrote.
 - Two last reports, which never stop the phase, list the packages that install no licence text
   and the packages that ship DWARF debugging information.
 
 ## The step
 
-<!-- kfs:include script/phases/70_image/087_gates.sh lines=83-160 pin=a922a7980864 -->
+<!-- kfs:include script/phases/70_image/087_gates.sh lines=90-170 pin=242e1263c552 -->
 
 The step runs inside the [chroot](../17-appendices/glossary.md#chroot), the root being built
-entered as `/`. The first four checks are Python programs in `testing/`. `script/chroot/exec.sh`
+entered as `/`. The first five checks are Python programs in `testing/`. `script/chroot/exec.sh`
 binds that directory read-only at `/kdos/testing` in the chroot, so the checks can read it and
-cannot change it. The fifth check is `script/lib/imageset.py`, the script that chose the base.
+cannot change it. The sixth check is `script/lib/imageset.py`, the script that chose the base.
 
 The checks read the phase lists and recipes of the repository, so the step changes into `/kdos`
 first. Each check is given `--root /`, which is the root being built.
@@ -50,10 +52,10 @@ first. Each check is given `--root /`, which is the root being built.
 Every check runs before the step decides whether to stop. A finding in the first check does not
 hide the others, so one failed build prints every problem the tree has, not only the first.
 
-## The five checks
+## The six checks
 
 Each check looks for one family of faults. The entries below say what each one reads, what it
-reports and which findings stop the phase. After the five checks come the binhost check, the
+reports and which findings stop the phase. After the six checks come the binhost check, the
 licence report and the debugging information report.
 
 `testing/unowned.py`
@@ -108,6 +110,16 @@ licence report and the debugging information report.
   the shell. It also fails on an account below uid 1000, other than `root` and `plasma-setup`,
   whose shell is not `nologin` or `false` or whose password hash is not locked with `!` or `*`
   (see [System accounts](../../kdos/03-architecture/security-model.md#system-accounts)).
+
+`testing/firmwarecheck.py`
+: Reads the `firmware:` list of every network, Bluetooth and WWAN module under `/lib/modules` with
+  `modinfo`, and looks each file up in `/usr/share/kdos/firmware-map`, which says which
+  [firmware port](#port-linux-firmware) ships it. It fails when a port ships the file and
+  `/lib/firmware` does not hold it: the port is not in `ports/base`, or the rule that shares the
+  files out has moved this one. `testing/firmware.allow` lists the files the medium does without
+  on purpose, the server cards' among them, each with its reason. A file that no port ships is
+  reported and stops nothing, because a driver names every firmware version it accepts (see
+  [firmwarecheck.py](../../kdos/05-developer/testing.md#firmwarecheckpy)).
 
 `script/lib/imageset.py --verify`
 : Runs under `KDOS_IMAGE=base` only. It looks for a package kept in the image that needs something
@@ -253,4 +265,4 @@ Nothing. The step only reads the tree.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 377.* Previous: [376. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [378. The image ledger](088-ledger.md)
+*Part XV. The image, chapter 378.* Previous: [377. The software catalogue](086-swcatalog.md) · [Contents](../README.md) · Next: [379. The image ledger](088-ledger.md)

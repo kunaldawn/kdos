@@ -110,7 +110,7 @@ Refresh, `kdos update`, installing a program or a box. There are two exceptions:
 Three other cases are separate:
 
 - NetworkManager's captive-portal check, the request that detects a network's sign-in page, is off
-  until you turn it on in the welcome tour.
+  until you turn it on in the welcome tour. In the live session it is on.
 - Firefox, once started, still fetches its security lists (Safe Browsing, certificate revocations)
   and checks its add-ons for updates, as the tour's Privacy page says.
 - A box app from its vendor, such as Chrome, Visual Studio Code or Steam, collects what its
@@ -182,7 +182,11 @@ Many devices need firmware, a file the system loads into the device before it wo
 carries:
 
 - Intel's, AMD's, MediaTek's and Realtek's firmware;
-- the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops.
+- the Qualcomm Atheros, Broadcom, Marvell and TI Wi-Fi and Bluetooth of most laptops;
+- NVIDIA's, for the GeForce GTX 950 to the RTX 40.
+
+The Broadcom BCM4360, BCM4352 and BCM43142, the Wi-Fi of many MacBooks from 2013 on, run on
+Broadcom's own closed driver, which the ISO carries. It has not been tried on such a laptop yet.
 
 For other devices, the Cirrus and TI speaker amplifiers of some laptops among them, `sudo kdos
 firmware sync` installs what they ask for over a network. That command has not yet been run on real
@@ -196,11 +200,12 @@ Broad hardware support is not a goal, and nothing is tested against a wide range
 Through the open drivers only: Mesa's nouveau for OpenGL and NVK for Vulkan. There is no port of
 NVIDIA's own driver.
 
-A GeForce GTX 950 or newer draws in software, on the processor instead of the graphics card, until
-`sudo kdos firmware sync` has installed NVIDIA's firmware. That command needs a network first, over
+The ISO carries NVIDIA's firmware for the GeForce GTX 950 to the RTX 40. No such card has been
+tried with it yet. An RTX 50 draws in software, on the processor instead of the graphics card,
+until `sudo kdos firmware sync` has installed the rest of NVIDIA's firmware. That command needs a network first, over
 Ethernet, a USB-tethered phone or a supported Wi-Fi card. The installer adds the firmware to the
 new system when it has a network; see
-[Known gaps](book:06-reference/known-gaps.md#the-installation-medium-leaves-nvidias-and-the-less-common-firmware-out).
+[Known gaps](book:06-reference/known-gaps.md#the-installation-medium-leaves-rtx-50-and-the-less-common-firmware-out).
 
 ### Does it work with Secure Boot?
 
@@ -214,15 +219,17 @@ messages to expect.
 
 ### Can I dual boot it with Windows or another Linux?
 
-Yes, with some work. The installer does not shrink another system's partition. You shrink it first
-in Partition Manager, then install KDOS into the space. That install gets one system slot, so
-updates cannot be undone.
+Yes, on a computer that starts in UEFI mode. Shrink the other system's partition first, in Windows'
+own Disk Management, and choose **Install beside what is there** in the installer: KDOS goes into the
+free space, and no other partition is written to. When the space holds two system slots, updates can
+be undone there too.
 
 What happens to the other system depends on the firmware:
 
 - **On UEFI,** KDOS's boot menu has an entry for Windows or the other Linux, found on the disk's
   EFI partitions.
-- **On legacy BIOS,** the other system does not start from that disk after the install.
+- **On legacy BIOS,** KDOS can go only into partitions you make yourself, and the other system does
+  not start from that disk after the install.
 
 [Beside another system](book:02-user-guide/installation.md#beside-another-system)
 has the steps.

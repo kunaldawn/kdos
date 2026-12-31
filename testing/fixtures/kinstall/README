@@ -32,6 +32,13 @@ a SATA SSD whose ID_MODEL_ENC is longer than libata's 16-byte sysfs model,
 an ATA name with \x20 escapes, and a QEMU disk. `harness udevmodel` reads one
 with a sysfs model given on its command line.
 
+beside.py runs `harness beside` over GPT disk images shaped as Windows shapes
+a disk: it plans, writes, undoes and retries an install in free space, and
+compares every sector of the image before and after. repair.sh runs `harness
+repair` and `harness repairesp` over directories standing for two slots and an
+EFI system partition, one lost or wrong thing at a time. Both write only under
+the empty directory they are given.
+
 `harness reserved` prints the user names the answers check refuses, read from
 $KDOS_LIVE_ROOT, which the selftest points at a root of fs/etc/passwd,
 fs/etc/group and ports/accounts. `harness clash` prints which of a root's

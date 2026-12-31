@@ -1,0 +1,18 @@
+Subject: compile the Cygwin configuration path on Windows only
+
+The path, C:/cygwin64/usr/etc/astrometry.cfg, is offered for a Windows
+installation. Left in a Linux library it reads as a configuration directory
+under /usr/etc, which the package lint refuses.
+
+--- a/stellarsolver/externalextractorsolver.cpp
++++ b/stellarsolver/externalextractorsolver.cpp
+@@ -110,7 +110,9 @@
+             paths.wcsPath = QDir::homePath() + "/AppData/Local/cygwin_ansvr/lib/astrometry/bin/wcsinfo.exe";
+             break;
+         case WIN_CYGWIN:
++#ifdef _WIN32
+             paths.confPath = "C:/cygwin64/usr/etc/astrometry.cfg";
++#endif
+             paths.sextractorBinaryPath = ""; //Not on windows?
+             paths.solverPath = "C:/cygwin64/bin/solve-field";
+             paths.astapBinaryPath = "C:/Program Files/astap/astap.exe";

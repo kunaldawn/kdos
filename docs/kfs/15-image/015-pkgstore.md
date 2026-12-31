@@ -98,4 +98,4 @@ into the root of the system it is building.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 364.* Previous: [363. The binary host](010-binhost.md) · [Contents](../README.md) · Next: [365. The image stage](017-stage.md)
+*Part XV. The image, chapter 365.* Previous: [364. The binary host](010-binhost.md) · [Contents](../README.md) · Next: [366. The image stage](017-stage.md)

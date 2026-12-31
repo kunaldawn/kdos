@@ -94,7 +94,7 @@ long long ki_copy_bytes(int store)
  */
 static const char *unchecked_note(void)
 {
-	if (geteuid() == 0 || cfg.plan != PLAN_WIPE || !cfg.lvm)
+	if (geteuid() == 0 || !ki_own_layout() || !cfg.lvm)
 		return NULL;
 	return "as this user: volume groups on other disks that are not "
 	       "active; the install checks them as root";
@@ -111,17 +111,18 @@ static unsigned long long disk_mb(const Disk *d)
 
 /*
  * WHETHER TWO SLOTS FIT ON A DISK, asked of ki_ab() itself with that disk
- * erased on LVM, so the Disk page can say it beside the disk rather than the
- * Summary saying it last. The swap and the box store are the answers'.
+ * erased on LVM, or its free space taken (`how`, a plan), so the Disk page can
+ * say it beside the disk rather than the Summary saying it last. The swap and
+ * the box store are the answers'.
  */
-static int disk_ab_fits(const Disk *d)
+static int disk_ab_fits(const Disk *d, int how)
 {
 	char disk[sizeof(cfg.disk)];
 	int plan = cfg.plan, lvm = cfg.lvm, fits;
 
 	kb_strlcpy(disk, cfg.disk, sizeof(disk));
 	kb_strlcpy(cfg.disk, d->path, sizeof(cfg.disk));
-	cfg.plan = PLAN_WIPE;
+	cfg.plan = how;
 	cfg.lvm = 1;
 	fits = ki_ab();
 	kb_strlcpy(cfg.disk, disk, sizeof(cfg.disk));
@@ -176,8 +177,19 @@ void ki_dump_probe_text(void)
 			       d->vg[0] ? ", volume group " : "", d->vg);
 		if (ki_disk_check(d, why, sizeof(why)))
 			printf("    refused: %s\n", why);
-		else if (!disk_ab_fits(d))
+		else if (!disk_ab_fits(d, PLAN_WIPE))
 			printf("    one slot: too small for two\n");
+		/* The free space an install beside takes, on a disk that holds
+		 * something to be beside. */
+		if (d->nparts && !d->is_boot_media && !d->is_boot_copy) {
+			if (ki_beside_check(d, why, sizeof(why)))
+				printf("    beside: %s\n", why);
+			else
+				printf("    beside: %llu MB free%s\n",
+				       d->gap_sectors / 2048,
+				       disk_ab_fits(d, PLAN_BESIDE)
+					       ? "" : ", one slot");
+		}
 		for (int k = 0; k < d->nparts; k++) {
 			const Part *p = &d->part[k];
 			printf("    %-12s %8llu MB  %-8s %-16s%s%s%s%s%s%s%s\n",
@@ -271,11 +283,30 @@ void ki_dump_probe_json(void)
 		kb_buf_printf(&b, "     \"bytes\": %llu, \"fits\": %s, "
 			      "\"ab_fits\": %s, \"problem\": ",
 			      ki_disk_bytes(d), bad ? "false" : "true",
-			      disk_ab_fits(d) ? "true" : "false");
+			      disk_ab_fits(d, PLAN_WIPE) ? "true" : "false");
 		if (bad)
 			kb_json_str(&b, why);
 		else
 			kb_buf_str(&b, "null");
+		/* `free`: the space an install beside what is there takes,
+		 * whether the install and two slots fit in it, and why not;
+		 * `windows` and `bitlocker`: what the advice on making room
+		 * depends on. */
+		int none = ki_disk_check(d, why, sizeof(why)) ||
+			   ki_beside_check(d, why, sizeof(why));
+
+		kb_buf_printf(&b, ",\n     \"free\": {\"bytes\": %llu, \"fits\": "
+			      "%s, \"ab_fits\": %s, \"problem\": ",
+			      d->gap_sectors * 512ULL, none ? "false" : "true",
+			      !none && disk_ab_fits(d, PLAN_BESIDE) ? "true"
+								    : "false");
+		if (none)
+			kb_json_str(&b, why);
+		else
+			kb_buf_str(&b, "null");
+		kb_buf_printf(&b, "}, \"windows\": %s, \"bitlocker\": %s",
+			      ki_disk_windows(d) ? "true" : "false",
+			      ki_disk_windows(d) == 2 ? "true" : "false");
 		/* `fstype`, `label`, `vg` and `fs_bytes`: the whole-device
 		 * signature of a disk, with or without partitions ("" and 0
 		 * for none); `fs_bytes` is an ISO 9660 image's size, 0 when
@@ -360,16 +391,19 @@ static const char *plan_name(void)
 	case PLAN_WIPE:  return "wipe";
 	case PLAN_REUSE: return "reuse";
 	case PLAN_MANUAL: return "manual";
+	case PLAN_BESIDE: return "beside";
+	case PLAN_REPAIR: return "repair";
+	case PLAN_NONE: return "none";
 	}
 	return "?";
 }
 
-/* The swap these answers make. A swap partition is carved only by the erase
- * plan, so on the reuse plan that answer makes none, and the plan says so
- * rather than promise one. */
+/* The swap these answers make. A swap partition is carved only by the plans
+ * that make the layout, so on the reuse plan that answer makes none, and the
+ * plan says so rather than promise one. */
 static int swap_kind(void)
 {
-	return cfg.swap == SWAP_PART && cfg.plan != PLAN_WIPE ? SWAP_NONE
+	return cfg.swap == SWAP_PART && !ki_own_layout() ? SWAP_NONE
 							      : cfg.swap;
 }
 
@@ -403,6 +437,100 @@ static void plan_services(KbBuf *b, int json)
 		}
 		first = 0;
 	}
+}
+
+static void steps_text(void)
+{
+	printf("\nsteps\n");
+	for (int i = 0; i < inst.nsteps; i++)
+		printf("  %-2d %-24s %-8s %s\n", i + 1, inst.step[i].title,
+		       ki_state_name(inst.step[i].state), inst.step[i].detail);
+}
+
+static void steps_json(KbBuf *b)
+{
+	kb_buf_str(b, ",\n  \"steps\": [");
+	for (int i = 0; i < inst.nsteps; i++) {
+		kb_buf_printf(b, "%s\n    {\"index\": %d, \"title\": ",
+			      i ? "," : "", i + 1);
+		kb_json_str(b, inst.step[i].title);
+		kb_buf_str(b, ", \"detail\": ");
+		kb_json_str(b, inst.step[i].detail);
+		kb_buf_printf(b, ", \"state\": \"%s\"}",
+			      ki_state_name(inst.step[i].state));
+	}
+	kb_buf_printf(b, "%s]\n}\n", inst.nsteps ? "\n  " : "");
+}
+
+/* A repair's plan names the system it found and the steps, and none of the
+ * answers an install would read: a filesystem or a host name printed here
+ * would read as something the repair changes. */
+static void repair_plan_dump(int json)
+{
+	const char *unchecked = "as this user: the systems on the disks were "
+				"not looked for, which needs root";
+	char problem[256] = "";
+	const KiFound *f = NULL;
+	KbBuf b = {0};
+
+	probe_system();
+	probe_disks();
+	if (geteuid() == 0) {
+		unchecked = NULL;
+		ki_repair_scan();
+		if (!ki_repair_check(problem, sizeof(problem)))
+			f = ki_repair_pick(problem, sizeof(problem));
+	}
+	install_plan();
+	if (!json) {
+		printf("plan          repair\n");
+		if (f) {
+			printf("system        %s%s%s\n",
+			       f->name[ki_repair_slot(f)],
+			       f->host[0] ? ", " : "", f->host);
+			printf("root          %s%s on %s\n",
+			       f->root[f->ready[0] ? 0 : 1],
+			       f->luks[0] ? ", inside LUKS2," : "", f->disk);
+			if (cfg.repair & KI_REPAIR_PASSWORD)
+				printf("password      a new one for %s\n",
+				       cfg.username);
+		}
+		printf("dry run       %s\n", cfg.dry_run ? "yes" : "no");
+		if (problem[0])
+			printf("refused       %s\n", problem);
+		if (unchecked)
+			printf("not checked   %s\n", unchecked);
+		steps_text();
+		return;
+	}
+	kb_buf_str(&b, "{\n  \"plan\": \"repair\", \"system\": ");
+	if (f)
+		kb_json_str(&b, f->name[ki_repair_slot(f)]);
+	else
+		kb_buf_str(&b, "null");
+	kb_buf_str(&b, ", \"root\": ");
+	if (f)
+		kb_json_str(&b, f->root[f->ready[0] ? 0 : 1]);
+	else
+		kb_buf_str(&b, "null");
+	kb_buf_str(&b, ", \"disk\": ");
+	if (f)
+		kb_json_str(&b, f->disk);
+	else
+		kb_buf_str(&b, "null");
+	kb_buf_str(&b, ",\n  \"refused\": ");
+	if (problem[0])
+		kb_json_str(&b, problem);
+	else
+		kb_buf_str(&b, "null");
+	kb_buf_str(&b, ", \"not_checked\": ");
+	if (unchecked)
+		kb_json_str(&b, unchecked);
+	else
+		kb_buf_str(&b, "null");
+	steps_json(&b);
+	fwrite(b.p, 1, b.n, stdout);
+	kb_buf_free(&b);
 }
 
 static void plan_dump(int json)
@@ -441,13 +569,15 @@ static void plan_dump(int json)
 	KbBuf svc = {0};
 	plan_services(&svc, json);
 
-	/* The partitions by the names the install will use: the erase plan's
+	/* The partitions by the names the install will use: the ones it makes
 	 * come from its layout, a reuse plan's from the answers. */
 	char esp[96], root[192], bbn[96] = "";
 	int bb = ki_bios_boot_part();
 
-	if (cfg.plan == PLAN_WIPE) {
-		ki_part_name(cfg.disk, KI_PART_ESP, esp, sizeof(esp));
+	int fmt_esp = cfg.format_esp || cfg.plan == PLAN_BESIDE;
+
+	if (ki_own_layout()) {
+		ki_part_name(cfg.disk, ki_wipe_part_esp(), esp, sizeof(esp));
 		ki_part_name(cfg.disk, ki_wipe_part_root(), root, sizeof(root));
 	} else {
 		kb_strlcpy(esp, cfg.part_esp, sizeof(esp));
@@ -469,7 +599,7 @@ static void plan_dump(int json)
 		printf("fstab root    %s %s 0 %d\n", cfg.fstype,
 		       ki_fs(cfg.fstype)->opts, ki_fs(cfg.fstype)->passno);
 		printf("esp           %s%s\n", esp,
-		       cfg.format_esp ? " (format)" : "");
+		       fmt_esp ? " (format)" : "");
 		if (bb > 0)
 			printf("bios boot     %s%s\n", bbn,
 			       cfg.plan == PLAN_WIPE ? ", 1 MiB, made by the "
@@ -477,10 +607,13 @@ static void plan_dump(int json)
 						     : "");
 		else if (bb == 0)
 			printf("bios boot     the gap after the MBR\n");
+		else if (cfg.plan == PLAN_BESIDE)
+			printf("bios boot     none written: the disk's own is "
+			       "kept, and KDOS starts on UEFI\n");
 		else
 			printf("bios boot     none: the disk starts on UEFI "
 			       "only\n");
-		if (cfg.plan == PLAN_WIPE && cfg.lvm && ki_ab()) {
+		if (ki_own_layout() && cfg.lvm && ki_ab()) {
 			printf("root          lvm %s/%s on %s, %llu MiB%s\n",
 			       KI_VG, KI_LV_A, root, ki_slot_mb(),
 			       cfg.luks ? ", inside LUKS2" : "");
@@ -493,7 +626,7 @@ static void plan_dump(int json)
 			       "both slots\n", KI_VG, KI_LV_HOME);
 			printf("pack store    %s on the home volume, bound at "
 			       "/var/lib/kdos/packs\n", KI_SHARED_PACKS);
-		} else if (cfg.plan == PLAN_WIPE && cfg.lvm)
+		} else if (ki_own_layout() && cfg.lvm)
 			printf("root          lvm %s/%s on %s, all of the group "
 			       "(-l 100%%FREE)%s; no room for a second slot\n",
 			       KI_VG, KI_LV_A, root,
@@ -503,7 +636,7 @@ static void plan_dump(int json)
 			       cfg.luks ? ", inside LUKS2" : "");
 		/* The A/B layout makes its swap a volume whatever kind was
 		 * asked for, and the line above already names it. */
-		if (!(cfg.plan == PLAN_WIPE && cfg.lvm && ki_ab() &&
+		if (!(ki_own_layout() && cfg.lvm && ki_ab() &&
 		      ki_swap_lv_mb())) {
 			printf("swap          %s", swap_name());
 			if (swap_kind() != SWAP_NONE)
@@ -571,11 +704,7 @@ static void plan_dump(int json)
 			printf("refused       %s\n", problem);
 		if (unchecked)
 			printf("not checked   %s\n", unchecked);
-		printf("\nsteps\n");
-		for (int i = 0; i < inst.nsteps; i++)
-			printf("  %-2d %-24s %-8s %s\n", i + 1,
-			       inst.step[i].title, ki_state_name(inst.step[i].state),
-			       inst.step[i].detail);
+		steps_text();
 		kb_buf_free(&svc);
 		return;
 	}
@@ -600,7 +729,7 @@ static void plan_dump(int json)
 	kb_buf_str(&b, ",\n  \"esp\": ");
 	kb_json_str(&b, esp);
 	kb_buf_printf(&b, ", \"format_esp\": %s",
-		      cfg.format_esp ? "true" : "false");
+		      fmt_esp ? "true" : "false");
 	/* The partition's node, "mbr" for the gap after a dos table's boot
 	 * sector, or null: no BIOS boot code, a disk that starts on UEFI
 	 * only. */
@@ -615,7 +744,7 @@ static void plan_dump(int json)
 	/* The A/B layout's volumes in MiB, or the one root's when the disk
 	 * holds only that; null off LVM. `ab` is the answer to "will updates
 	 * have a second slot", which a front end must say before the install. */
-	if (cfg.plan == PLAN_WIPE && cfg.lvm)
+	if (ki_own_layout() && cfg.lvm)
 		kb_buf_printf(&b, ", \"lvm\": {\"vg\": \"%s\", \"lv\": \"%s\", "
 			      "\"ab\": %s, \"slot_mb\": %llu, \"swap_mb\": %llu, "
 			      "\"home\": %s}", KI_VG, KI_LV_A,
@@ -723,10 +852,10 @@ static void plan_dump(int json)
 		kb_json_str(&b, ki_port_pick(i));
 	}
 	/* Whether `kdos update` has a binhost to fetch them from, whether
-	 * there is a network to fetch over, and whether that binhost is the
-	 * boot medium's, which needs none (probe.c): with no binhost, or with
-	 * neither a network nor the medium, they are recorded, and a front
-	 * end says which. */
+	 * there is a network to fetch over, and whether that binhost is on the
+	 * boot medium or a mounted stick, which needs none (probe.c): with no
+	 * binhost, or with neither a network nor such a medium, they are
+	 * recorded, and a front end says which. */
 	kb_buf_printf(&b, "], \"binhost\": %s, \"network\": %s, \"medium\": %s",
 		      ki_binhost_named ? "true" : "false",
 		      ki_sys.network ? "true" : "false",
@@ -753,17 +882,7 @@ static void plan_dump(int json)
 		kb_json_str(&b, unchecked);
 	else
 		kb_buf_str(&b, "null");
-	kb_buf_str(&b, ",\n  \"steps\": [");
-	for (int i = 0; i < inst.nsteps; i++) {
-		kb_buf_printf(&b, "%s\n    {\"index\": %d, \"title\": ",
-			      i ? "," : "", i + 1);
-		kb_json_str(&b, inst.step[i].title);
-		kb_buf_str(&b, ", \"detail\": ");
-		kb_json_str(&b, inst.step[i].detail);
-		kb_buf_printf(&b, ", \"state\": \"%s\"}",
-			      ki_state_name(inst.step[i].state));
-	}
-	kb_buf_printf(&b, "%s]\n}\n", inst.nsteps ? "\n  " : "");
+	steps_json(&b);
 	fwrite(b.p, 1, b.n, stdout);
 	kb_buf_free(&b);
 	kb_buf_free(&svc);
@@ -1199,7 +1318,10 @@ int ki_dump(const char *what, int json)
 		return 0;
 	}
 	if (!strcmp(what, "plan")) {
-		plan_dump(json);
+		if (cfg.plan == PLAN_REPAIR)
+			repair_plan_dump(json);
+		else
+			plan_dump(json);
 		return 0;
 	}
 	if (!strcmp(what, "apps")) {
@@ -1218,7 +1340,19 @@ int ki_dump(const char *what, int json)
 		keymap_dump(json);
 		return 0;
 	}
+	if (!strcmp(what, "repair")) {
+		if (geteuid() != 0) {
+			fprintf(stderr, "kinstall: --dump repair reads the "
+					"disks, and needs root\n");
+			return 1;
+		}
+		probe_system();
+		probe_disks();
+		ki_repair_scan();
+		ki_repair_dump(json);
+		return 0;
+	}
 	fprintf(stderr, "kinstall: --dump takes 'probe', 'plan', 'apps', "
-			"'resolve', 'look' or 'keymap'\n");
+			"'resolve', 'look', 'keymap' or 'repair'\n");
 	return 2;
 }

@@ -1,11 +1,11 @@
 ## About
 
-`kcm-kdos-firewall` is the Firewall page of System Settings, under Networking, and the
-notification that offers to let a blocked program in. A firewall decides which network
+`kcm-kdos-firewall` is two pages of System Settings under Networking, Firewall and Encrypted DNS,
+and the notification that offers to let a blocked program in. A firewall decides which network
 connections from outside may reach the machine, and this page is where you open or close a
-service by name.
+service by name. Encrypted DNS chooses who answers the machine's name lookups.
 
-Both parts speak to [kdos-powerd](../../../docs/kdos/04-programs/daemons.md#firewall), the
+The Firewall page and the notification speak to [kdos-powerd](../../../docs/kdos/04-programs/daemons.md#firewall), the
 daemon (background service) that sets the firewall, over its system-bus face, `io.kdos.Power1`.
 The system bus is D-Bus, the message channel programs use to call system services. Neither part
 knows a network port number:
@@ -19,11 +19,17 @@ The interface it relies on is `io.kdos.Power1.xml` beside the sources. Upstream'
 `plasma-firewall` is not ported: its backends are firewalld and ufw, and it edits rules by port
 and protocol, which the KDOS firewall refuses by design.
 
-The port is KDOS's own code with no upstream source. It builds three things with one CMake
+The Encrypted DNS page, under `dns/`, holds one choice until Apply and sends it to
+[kdos-settingsd](#port-kdos-settingsd) as `io.kdos.Dns1.SetProvider`. It reads the state back after
+a refusal as after a success, because the daemon returns to the previous service when a new one
+does not start.
+
+The port is KDOS's own code with no upstream source. It builds four things with one CMake
 project against KF6 KCMUtils, the KDE library for settings pages:
 
-- the KCM plugin `kcm_kdos_firewall`, whose page is QML, Qt's interface language, in `ui/` (a
-  [KCM](../../../docs/kdos/06-reference/glossary.md#kcm) is a System Settings page);
+- the KCM plugins `kcm_kdos_firewall` and `kcm_kdos_dns`, whose pages are QML, Qt's interface
+  language, in `ui/` and `dns/ui/` (a [KCM](../../../docs/kdos/06-reference/glossary.md#kcm) is a
+  System Settings page);
 - the C program `/usr/libexec/kdos/kdos-fwask`, compiled with `libkbase` from `src/libs` and
   linked to basu, the D-Bus library, only;
 - that program's autostart entry, the file that makes the session start it at login.
@@ -56,8 +62,8 @@ answer.
   directories it searches for configuration, which lists `/usr/share/kdos/xdg` after `/etc/xdg`.
   An administrator disables it by shadowing the file in `/etc/xdg/autostart` with `Hidden=true`.
 - `-D BUILD_TESTING=OFF` — Build no tests into the package. `testing/plasmatest.sh` configures
-  the same sources with tests on and runs them under a private session bus: the page's logic
-  and `kdos-fwask` end to end against fakes of `io.kdos.Power1`, polkit, NetworkManager and the
+  the same sources with tests on and runs them under a private session bus: each page's logic
+  and `kdos-fwask` end to end against fakes of `io.kdos.Power1`, `io.kdos.Dns1`, polkit, NetworkManager and the
   notification server, and `fwcoretest`, which `testing/selftest.sh` also builds on a bare host.
 
 ## Notes

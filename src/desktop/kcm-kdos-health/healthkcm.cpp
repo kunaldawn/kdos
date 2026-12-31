@@ -7,9 +7,10 @@
  * ---------------------------------
  *   kcm_kdos_health — Info Center and System Settings → Health
  *
- * `kdos doctor`, a row per check, beside About this System: what passed,
- * what could not be checked on this machine, and what needs attention, the
- * last in the negative colour. It changes nothing, so it has no Apply.
+ * `kdos doctor`, a row per check, and `kdos hardware`, a row per device,
+ * beside About this System: what passed, what could not be checked on this
+ * machine, and what needs attention, the last in the negative colour. It
+ * changes nothing, so it has no Apply.
  */
 
 #include <KPluginFactory>

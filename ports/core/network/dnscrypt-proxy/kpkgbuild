@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = dnscrypt-proxy
+version     = 2.1.22
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/DNSCrypt/dnscrypt-proxy/archive/refs/tags/$version.tar.gz
+sha256      = 3ac00a25fa45aeebd67bc9f748c33d650f66e2e1d4ab1b568c0e1e18dac7a75c  dnscrypt-proxy-2.1.22.tar.gz
+description = Local DNS proxy that asks its servers over HTTPS or DNSCrypt
+homepage    = https://dnscrypt.info/
+license     = ISC
+depends     = go ca-certificates

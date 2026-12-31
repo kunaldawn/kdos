@@ -39,6 +39,10 @@ libnftnl
 nftables
 dnsmasq
 
+# The encrypted upstream dnsmasq is given when an administrator turns encrypted
+# DNS on in System Settings.
+dnscrypt-proxy
+
 # resolvconf, which wg-quick runs for a config's DNS= line and NetworkManager
 # writes /etc/resolv.conf through.
 openresolv
@@ -52,6 +56,11 @@ libqmi
 ppp
 mobile-broadband-provider-info
 modemmanager
+
+# A mobile-broadband stick that first shows its own driver disk: usb_modeswitch
+# sends it the message usb-modeswitch-data names, and it comes back as a modem.
+usb-modeswitch-data
+usb_modeswitch
 
 networkmanager
 ethtool

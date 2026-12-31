@@ -12,7 +12,7 @@ Three programs share the work:
   SIM and reads its text messages.
 
 Read this before you rely on the page. Mobile broadband is built but
-[has not been connected on hardware](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem),
+[has not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware),
 so no step on this page has been seen to unlock a SIM, register with a network or connect. Three
 things have been checked, on a machine with no modem:
 
@@ -31,6 +31,7 @@ You do not need to install anything: every image ships the ports below. They are
 | [modemmanager](#port-modemmanager) | `ModemManager`, `mmcli` and `libmm-glib` |
 | [libmbim](#port-libmbim), [libqmi](#port-libqmi), [libqrtr-glib](#port-libqrtr-glib) | The MBIM, QMI and QRTR protocols ModemManager speaks to a modem; a modem that speaks none of them is driven with AT commands |
 | [mobile-broadband-provider-info](#port-mobile-broadband-provider-info) | The carriers' APN database, `/usr/share/mobile-broadband-provider-info/serviceproviders.xml` |
+| [usb_modeswitch](#port-usb_modeswitch), [usb-modeswitch-data](#port-usb-modeswitch-data) | The switch from disk to modem for a USB stick that first shows its own driver disk, and the list of the sticks that need it |
 | [ppp](#port-ppp) | `pppd`, for a modem that connects over a serial line |
 | [networkmanager](#port-networkmanager) | The `gsm` connection type, built with `-Dmodem_manager=true` and, for a phone, `-Dbluez5_dun=true` |
 
@@ -233,8 +234,12 @@ There are three things to check:
 - Check that the kernel sees a modem. `dmesg | grep -iE 'mbim|qmi|wwan'` prints the kernel's
   messages about these devices and shows the driver binding to the modem, and `ls /sys/class/net`
   then lists its network interface.
-- A USB stick that shows up as a small read-only disk is in its storage mode, and nothing on KDOS
-  switches it; see [Known gaps](#known-gaps).
+- A USB stick that shows up as a small read-only disk is in its storage mode.
+  [usb_modeswitch](#port-usb_modeswitch) switches the models its data lists when you plug the
+  stick in, which takes about ten seconds. If the disk stays, set `EnableLogging=1` in
+  [`/etc/usb_modeswitch.conf`]{.idx}, plug the stick in again and read
+  `/var/log/usb_modeswitch_<port>`. No log file means that the list does not name the stick:
+  `lsusb` prints its ID, and `/usr/share/usb_modeswitch/` holds one file for each ID it knows.
 - If the kernel has the device and ModemManager does not, check that ModemManager is running and
   holds the bus name. Run `service status modemmanager`, then `mmcli -L`, which answers *error:
   couldn't find the ModemManager process in the bus* when nothing owns it; see
@@ -259,7 +264,7 @@ default.
 
 ## Known gaps
 
-- [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem)
+- [Mobile broadband, PPPoE and tethering have not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
 
 ## See also
 
@@ -273,4 +278,4 @@ default.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 418.* Previous: [417. VPN](vpn.md) · [Contents](../README.md) · Next: [419. Access point](access-point.md)
+*Part XVI. System administration, chapter 420.* Previous: [419. VPN](vpn.md) · [Contents](../README.md) · Next: [421. Access point](access-point.md)

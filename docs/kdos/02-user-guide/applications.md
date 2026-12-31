@@ -193,15 +193,16 @@ installer offers the same ones (see [Installation](installation.md#8-application
 | `kde-artwork` | The KDE wallpaper collection and the Oxygen theme |
 | `kde-extras` | Krusader, Kid3, KPhotoAlbum |
 | `everyday` | LibreOffice and Thunderbird: the office suite and the mail program the ISO leaves out |
-| `office` | LibreOffice, Calibre, TeXstudio |
+| `office` | LibreOffice, Calibre, TeXstudio, Xournal++ |
 | `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client, Fractal |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph, Mixxx, Subtitle Composer |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Dungeon Crawl Stone Soup, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch with its menu artwork and game database |
-| `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |
+| `science` | Octave, QGIS, Stellarium, KStars, FreeCAD, KiCad, OpenSCAD, wxMaxima |
+| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose, Cutter with Ghidra's decompiler, Godot |
 | `windows` | Wine |
-| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks, Wine and Moonlight |
+| `hardware` | Solaar, for Logitech keyboards and mice |
 | `build-tools` | GCC with binutils' assembler and linker, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, and fortify-headers, which a build's `_FORTIFY_SOURCE` hardening needs on musl; it also restores the development files of `gcc`, `musl` and `linux`, so `cc` and the C library's and kernel's headers are there |
 | `lang-in` | Indic table input methods (Tamil Remington, Malayalam phonetic and the rest) and Sinhala Sayura for fcitx5, and its GTK modules. Hindi, Tamil and the other Indic scripts are typed from the base through the m17n engine, and the base's fonts draw them |
 | `lang-zh`, `lang-ja`, `lang-ko` | Chinese, Japanese or Korean input for fcitx5 (the Chinese addons, Anthy, Hangul), its GTK modules and Noto CJK fonts. The base's fonts draw Latin, Greek, Cyrillic, Arabic, Hebrew, Armenian, Georgian, the Indic scripts, Sinhala, Thai, Lao, Khmer, Myanmar and Ethiopic but no CJK face, so Chinese, Japanese and Korean text, a web page's included, shows as boxes until one of these groups is installed |
@@ -396,22 +397,23 @@ applications have a native counterpart, so each is offered on its own and is in 
 
 - Zathura and Sioyek read what Okular reads.
 - HexChat and Claws Mail chat and mail where Konversation and Thunderbird do.
-- GRASS and KStars map the land and the sky where QGIS and Stellarium do.
+- GRASS maps the land where QGIS does.
 - The GNOME duplicates (Disk Usage, Document Scanner, PCMan, Xarchiver, Chess, Quadrapassel) have
   a KDE program.
 
 | Group | Title | Native ports: *Prebuilt*, or *Built from source* by choice | Box apps: *Box app* |
 |---|---|---|---|
 | `everyday` | Everyday apps: the LibreOffice suite and Thunderbird mail | LibreOffice, Thunderbird | — |
-| `office` | Office and documents | LibreOffice, Calibre, TeXstudio | Xournal++, PDF Arranger |
+| `office` | Office and documents | LibreOffice, Calibre, TeXstudio, Xournal++ | PDF Arranger |
 | `graphics` | Graphics, photos and 3D | GIMP, the GIMP manual, Krita, Inkscape, darktable, Blender | Scribus, Hugin, Luminance HDR, G'MIC, MeshLab, F3D, COLMAP |
-| `multimedia` | Audio and video: players, recording and editing | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph | Aegisub, the audio plug-ins (LSP, x42, Calf, ZynAddSubFX, DrumGizmo), Sonic Pi |
-| `development` | Programming, debugging and electronics | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose | VSCodium, Meld, Okteta, Heaptrack, Arduino IDE, PulseView, NanoVNASaver |
-| `science` | Science, maps and engineering | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD | wxMaxima, Scilab, PSPP, Jupyter Notebook, ParaView, Siril, Jmol, PyMOL |
-| `internet` | Mail, more browsers and Nextcloud sync | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client | — |
+| `multimedia` | Audio and video: players, recording and editing | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph, Mixxx, Subtitle Composer | Aegisub, the audio plug-ins (LSP, x42, Calf, ZynAddSubFX, DrumGizmo), Sonic Pi |
+| `development` | Programming, debugging and electronics | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose, Cutter with Ghidra's decompiler, Godot | VSCodium, Meld, Okteta, Heaptrack, Arduino IDE, PulseView, NanoVNASaver |
+| `science` | Science, maps and engineering | Octave, QGIS, Stellarium, KStars, FreeCAD, KiCad, OpenSCAD, wxMaxima | Scilab, PSPP, Jupyter Notebook, ParaView, Siril, Jmol, PyMOL |
+| `internet` | Mail, chat, more browsers and Nextcloud sync | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client, Fractal | — |
 | `games` | Games | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch's artwork and database | — |
 | `windows` | Windows programs | Wine | — |
-| `gaming` | Game tools, stores and launchers | GameMode, MangoHud, Winetricks, Wine | Heroic, Lutris, the Prism Launcher |
+| `gaming` | Game tools, stores and launchers | GameMode, MangoHud, Winetricks, Wine, Moonlight | Heroic, Lutris, the Prism Launcher |
+| `hardware` | Logitech keyboards and mice | Solaar | — |
 | `build-tools` | Compilers and build tools | GCC, binutils, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, fortify-headers | — |
 | `kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`, `kde-devtools` | KDE games; KDE education; KDE mail, calendar and contacts; KDE audio and video; KDE graphics; KDE utilities; KDE development tools | The KDE Gear meta port of each name, such as `kde-gear-pim` | — |
 | `kde-network`, `kde-system`, `kde-artwork` | Each names what it installs, as in [Native groups](#native-groups) | KTorrent, KRDC and the rest; Filelight, Sweeper and the rest; the wallpapers and Oxygen | — |
@@ -488,8 +490,15 @@ install `lang-zh` or `lang-ja` instead, which brings the faces and that language
 | Mumble | Low-latency group voice chat, with the Mumble server for a LAN |
 | KDE Connect | Files, clipboard, notifications and media control between this machine and a phone, and the handler for `tel:` links |
 
-Matrix chat is Element, a [box app](#what-the-catalogue-carries) from its publisher's
-repository: Discover installs it, or `kdos app install app.element`.
+Matrix chat has two graphical clients, and neither is on the installation medium:
+
+- **Fractal** is the native one, a GTK 4 program in the `internet` group: Discover installs it, or
+  `sudo kdos update install fractal`. It keeps its session in the desktop's password store. It
+  does encrypted and plain rooms, and it has no voice or video calls. After an automatic login the
+  password store may not be running, and Fractal then shows "Secret Portal Error" in place of its
+  login page: open KWalletManager, unlock the wallet, and start Fractal again.
+- **Element** is a [box app](#what-the-catalogue-carries) from its publisher's repository:
+  Discover installs it, or `kdos app install app.element`.
 
 Terminal programs do these jobs too:
 
@@ -570,6 +579,7 @@ See
 | Lite XL | A small editor with no toolkit, drawn through SDL |
 | Zim | A desktop wiki of linked notebook pages, with a journal and tasks |
 | QOwnNotes | Plain-text Markdown notes with a live preview |
+| Xournal++ | Handwritten notes with a pen, a touchscreen or a mouse, and writing over a PDF, which it exports as a new one. Its formulas need TeX Live |
 | TeX Live | TeX, LaTeX, pdfTeX, XeTeX, LuaTeX, MetaPost and BibTeX |
 | TeXstudio | A LaTeX editor with a live PDF preview |
 | LyX | A structure-first document processor that writes LaTeX |
@@ -639,6 +649,7 @@ ImageMagick, `vips` and `exiftool` work from a prompt.
 | Ardour | A digital audio workstation: multitrack recording, editing and mixing |
 | LMMS | Pattern-based music production with synthesizers and samples |
 | Hydrogen | A drum machine and sequencer |
+| Mixxx | DJ mixing: two or four decks with beat matching, key detection, effects, controller support, recording and internet broadcasting |
 | MuseScore Studio | Music notation: write, play back, print and export scores |
 | MusicBrainz Picard | Tag and rename music files from the MusicBrainz database |
 | Kid3 | Edit the tags of many files at once, names from tags and tags from names, with `kid3-cli` for scripts |
@@ -661,6 +672,7 @@ In a terminal, `mpd` with `rmpc`, `termusic` and `cmus` play music; `sox` conver
 | Kdenlive, Shotcut | Multitrack video editing; Kdenlive is on the installation medium. MLT, the engine under both, is built without OpenCV, so neither has motion tracking |
 | OBS Studio | Screen recording and live streaming, and a virtual camera other programs read as a webcam (see [Media, colour and time](administration.md#media-colour-and-time)) |
 | HandBrake | Video transcoding, with `HandBrakeCLI` |
+| Subtitle Composer | Writes, times and translates subtitles against the video and its waveform. It opens SubRip, SubStation Alpha, WebVTT and other subtitle files |
 | Avidemux | Simple cuts, filters and re-encodes |
 | MKVToolNix | Create, split and edit Matroska files |
 | Kamoso, Camera | Pictures and video from a webcam |
@@ -698,6 +710,10 @@ disc-at-once, and `growisofs` (from `dvd+rw-tools`) writes DVDs and Blu-ray.
 | System Monitor, Resources | System monitors for processors, memory, GPUs, disks and network; System Monitor has the KDOS page of boxes, energy and slots |
 | KSystemLog | The system, kernel, authentication and cron logs in tabs, with filters. It runs as you: an administrator (a member of `wheel`) reads the system and authentication logs, and anyone else only the cron log; the kernel tab stays empty (see [Known gaps](../06-reference/known-gaps.md#ksystemlogs-kernel-tab-is-empty)) |
 
+**Solaar** pairs Logitech receivers with keyboards and mice, shows their batteries, and changes the
+settings kept in the device, such as pointer speed, wheel mode and swapped function keys. The
+user at the desk needs no password for it.
+
 In a terminal, `mc` and `btop` do the same jobs; see [The desktop](desktop.md#files).
 
 ### Virtual machines and remote consoles
@@ -731,6 +747,7 @@ well. The libvirt services these need, `62_virtlogd` and `63_libvirtd`, are list
 | Zeal | Offline API documentation sets |
 | Kolibri | An offline learning platform of courses and quizzes |
 | Stellarium | A planetarium |
+| KStars | KDE's planetarium, with planning tools, and Ekos, which runs a telescope, its camera and its focuser through INDI drivers. The drivers are INDI's main set; those for ZWO, QHY and most other makers' cameras are not ports |
 | Celestia | A 3D space simulator |
 | Kalzium | The periodic table of the elements |
 | KAlgebra, KmPlot, Kig, KBruch | Graphing, function plots, interactive geometry and fractions |
@@ -818,8 +835,9 @@ The Meshtastic and RNode firmware images are ported as well, to flash a LoRa rad
 |---|---|
 | GNU Octave | MATLAB-compatible numerical computing |
 | R, RKWard | Statistics, and a KDE front end to R |
+| wxMaxima | Computer algebra in a worksheet over Maxima: solve, integrate, differentiate and simplify symbolically, and plot through gnuplot. `maxima` is the same program at a prompt |
 | LabPlot, Veusz | Plots and data analysis |
-| Cantor | Worksheets over Python, R, Octave, Lua, Qalculate and KAlgebra |
+| Cantor | Worksheets over Python, R, Octave, Maxima, Lua, Qalculate and KAlgebra |
 | QGIS | Desktop GIS |
 | JupyterLab | Notebooks served on this machine |
 | Spyder | A scientific Python IDE |
@@ -827,6 +845,8 @@ The Meshtastic and RNode firmware images are ported as well, to flash a LoRa rad
 | KDiff3, Kompare, Git Cola | Compare and merge files; view a patch; a Git GUI |
 | Umbrello | UML diagrams, with code import and generation |
 | KCachegrind, Massif-Visualizer | Valgrind's profiles and heap snapshots |
+| Cutter | Reverse engineering over Rizin: disassembly, graphs and a debugger. Ghidra's decompiler for it is the separate `rz-ghidra`, which the group installs with it; without it the Decompiler tab says `No Decompiler available`. `rizin` is the same engine at a prompt |
+| Godot | A 2D and 3D game engine and its editor, with the templates that export a game for KDOS (see [Known gaps](../06-reference/known-gaps.md#a-game-exported-from-godot-runs-on-musl-only)) |
 | Accessibility Inspector, Kirigami Gallery | The accessibility tree a program publishes; every Kirigami component, for developers |
 | DB Browser for SQLite | Create, browse and query SQLite databases |
 
@@ -856,6 +876,18 @@ What each does on this desktop is in [Accessibility](accessibility.md).
 Wine runs Windows programs, 64-bit and 32-bit. Wine Mono and Wine Gecko are ported with it, so a
 program that asks for .NET or for Wine's HTML engine does not wait for a download.
 
+Before you install Wine, double-click the Windows program anyway. A window names what does the same
+job on KDOS and offers to find it in Discover, or to add its site as a [web app](#web-apps). Once
+Wine is installed, a double click runs the program instead.
+
+### Web apps
+
+A web app is a site in a window of its own, with its own icon in the menu and the task bar. Open
+**Web Apps**, then type the site's address or choose one of the suggestions, such as WhatsApp,
+Microsoft Teams or Google Drive. Each web app signs in separately, so two of the same site can hold
+two accounts. Removing one deletes its logins and its data. Web apps open in Firefox, which has to
+be installed. [Web Apps](../04-programs/plasma-shell.md#web-apps) says how they are kept.
+
 ### Games and emulators
 
 The games are native ports, each with its free data set:
@@ -880,6 +912,10 @@ GLUI menus, and `libretro-database` the database its scanner names games by.
 The standalone emulators are mGBA, Mednafen, DOSBox Staging, DOSBox-X, Fuse (ZX Spectrum), VICE
 (Commodore), Hatari (Atari ST), Stella (Atari 2600), Mupen64Plus, Amiberry (Amiga), PPSSPP and
 openMSX.
+
+**Moonlight** plays a game that runs on another computer, over the network. That computer runs
+Sunshine or another GameStream host. Moonlight shows its picture through the graphics card's
+video decoder and sends it your keyboard, mouse and controllers.
 
 **Game stores and launchers** are boxed:
 
@@ -1063,7 +1099,7 @@ in a notification when it is plugged in. A pack is explained under
 
 **When Discover uses the network.** Opening Discover, and **Refresh** on its Updates page, fetch
 the newest signed release information at most once an hour. A Refresh after a check that found no
-network asks again at once. On the live medium, and on a computer installed with one system slot,
+network, or after a USB stick was opened or taken out, asks again at once. On the live medium, and on a computer installed with one system slot,
 they fetch the release's signed package index instead, since there is no second slot to update.
 Nothing else in Discover touches the network until an install says so.
 
@@ -1132,7 +1168,7 @@ shipped file:
 
 | Row kind | Count |
 |---|---|
-| Applications (`app`) | 98 |
+| Applications (`app`) | 95 |
 | Shared runtimes (`runtime`) | 8 |
 | Bases (`base`) | 2 |
 | Data sets (`data`) | 2 |
@@ -1196,7 +1232,7 @@ How the Debian packages are pinned is described under
 ### What the rows cover
 
 The rows are applications KDOS does not build natively, and a few alternatives to ones it does. A
-KDE application has a row only when it has no port, as Okteta, KStars and Heaptrack do. A boxed
+KDE application has a row only when it has no port, as Okteta and Heaptrack do. A boxed
 copy of a ported one would be a second Start-menu entry of the same name.
 
 The rows cover:

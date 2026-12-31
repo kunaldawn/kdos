@@ -72,15 +72,14 @@ system that stays out of your way.
 
 Know these before you try it:
 
-- **Dual boot:** the installer does not shrink partitions. Installing beside Windows or another
-  Linux therefore takes [manual steps](book:02-user-guide/installation.md#beside-another-system)
-  in Partition Manager and gives one system slot, with no undo for updates. On UEFI, KDOS's boot
-  menu gets an entry for the other system's loader. On BIOS, KDOS's boot loader takes the disk's
-  boot code, so the other system cannot start from that disk.
+- **Dual boot:** the installer adds KDOS in free space and does not shrink partitions, so you [make
+  the room first](book:02-user-guide/installation.md#beside-another-system), in Windows itself. It
+  needs UEFI. On legacy BIOS you make the partitions by hand, and KDOS's boot loader takes the
+  disk's boot code, so the other system cannot start from that disk.
 - **Firmware:** many devices work only after the system loads a small program, called firmware,
   into them. The ISO carries firmware for Intel, AMD, MediaTek and Realtek hardware and for the
-  Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops. NVIDIA graphics from the
-  GeForce GTX 950 (second-generation Maxwell) on, the Cirrus and TI speaker amplifiers of some
+  Qualcomm Atheros, Broadcom, Marvell and TI Wi-Fi and Bluetooth of most laptops, and NVIDIA's
+  for the GeForce GTX 950 to the RTX 40. An NVIDIA RTX 50, the Cirrus and TI speaker amplifiers of some
   laptops and less common devices need firmware from the network. The installer adds it when it
   has a connection, and `sudo kdos firmware sync` adds it later, over Ethernet, a USB-tethered
   phone or a Wi-Fi card that works. (`sudo` runs a command as the administrator.)
@@ -95,7 +94,8 @@ Know these before you try it:
 - **Power:** KDOS offers Sleep (suspend to memory), but waking from it has not been tested on any
   machine. A virtual machine with QEMU's virtio-gpu offers no Sleep, since no resume
   [has been measured on that driver](book:06-reference/known-gaps.md#a-virtio-gpu-machine-is-offered-no-suspend).
-  There is no hibernation, which is suspend to disk.
+  Hibernation, which is suspend to disk, is offered where the disk swap is as large as memory, and
+  has been tested in QEMU only.
 - **Crash reports:** a crashed program shows no crash dialog.
 - **Add-on downloads:** Plasma's *Get New* downloads of themes and widgets are switched off; KDOS's
   own wallpapers, colour schemes and widgets come on the ISO.

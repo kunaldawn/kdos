@@ -82,8 +82,8 @@ struct PlanContext {
     // start discards, and no system update ever reaches it.
     bool live = false;
     // Every package the cached binhost index names is read from a file://
-    // place (binhostIsLocal): the full offline ISO's medium, a stick, a
-    // directory `binhost =` names. A prebuilt port install then reaches no
+    // place (binhostIsLocal): the offline ISO, a stick with this release's
+    // application volumes, a directory `binhost =` names. A prebuilt port install then reaches no
     // network, and the offline check lets it run.
     bool localBinhost = false;
 };

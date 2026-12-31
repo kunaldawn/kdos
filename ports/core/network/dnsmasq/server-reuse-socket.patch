@@ -1,0 +1,28 @@
+Subject: drop the old socket when a server entry is reused
+
+add_update_server() reuses the entry of a server for the same domain when the
+list is replaced over D-Bus, and keeps the socket that was bound to the old
+server's interface. check_servers() allocates one only where there is none,
+so a server given with no interface, such as one on the loopback, is asked
+through the interface of the server it replaced and never answers.
+
+To offer upstream: dnsmasq-discuss.
+
+--- a/src/domain-match.c
++++ b/src/domain-match.c
+@@ -739,6 +739,15 @@
+ 	{
+ 	  free(alloc_domain);
+ 	  alloc_domain = serv->domain;
++
++	  /* The entry's socket is bound to the interface and source address
++	     of the server it held before. check_servers() allocates one only
++	     where there is none, so a socket kept here would send the new
++	     server's queries out of the old one's interface. */
++	  serv->sfd = NULL;
++	  serv->interface[0] = 0;
++	  serv->ifindex = 0;
++	  memset(&serv->source_addr, 0, sizeof(serv->source_addr));
+ 	}
+       else
+ 	{

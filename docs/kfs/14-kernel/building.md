@@ -17,8 +17,9 @@ covers the rest of the script:
 - the tools that Rust and BTF need;
 - the commands that compile and stage everything.
 
-**Source:** the archive of the [linux](#port-linux) port, and the v4l2loopback tarball beside it\
-**Installs into:** `/boot`, `/lib/modules/<version>` and `/usr/include`\
+**Source:** the archive of the [linux](#port-linux) port, and the v4l2loopback and Broadcom `wl`
+tarballs beside it\
+**Installs into:** `/boot`, `/lib/modules/<version>`, `/usr/include` and `/usr/lib/udev/rules.d`\
 **Depends on:** [dwarves](#port-dwarves), built just before it in the same phase, and ports that
 earlier phases installed
 
@@ -220,7 +221,7 @@ The other dependencies have these jobs:
 The rest of `build.sh` does the main work. It compiles the kernel, installs the results into the
 staging directory, and removes what must not be packaged:
 
-<!-- kfs:include ports/core/boot/linux/build.sh lines=45-60 pin=b27184f50814 -->
+<!-- kfs:include ports/core/boot/linux/build.sh lines=45-74 pin=752f5d53674e -->
 
 ### The meaning of the options
 
@@ -250,7 +251,7 @@ staging directory, and removes what must not be packaged:
   the root the package is installed into.
 
 `M="$v4l2lb"`
-: Build, and then install, the one module the kernel tree does not carry:
+: Build, and then install, the first of the two modules the kernel tree does not carry:
   [v4l2loopback]{.idx}, from the recipe's second source, which `kpkg` unpacked beside the kernel
   tree as `$SRC_ROOT/v4l2loopback-<version>`. kbuild compiles an external module against the tree
   it is run in, reading its `.config` and `Module.symvers` and touching nothing in it, so the
@@ -263,6 +264,21 @@ staging directory, and removes what must not be packaged:
 `install -Dm644 "$v4l2lb/COPYING" …`
 : v4l2loopback's licence, GPL version 2 or later, beside the kernel's own under
   `/usr/share/licenses/linux/`.
+
+`M="$wl"`
+: The same for `wl`, [Broadcom's Wi-Fi driver]{.idx} for the BCM4360, BCM4352 and BCM43142, from
+  the recipe's third source. The tarball has no directory of its own, so `build.sh` first moves
+  its files into `$SRC_ROOT/broadcom-wl` and applies `wl-linux-7.patch`, which brings the 2015
+  sources to this kernel. The part of the driver that runs the radio is a binary object Broadcom
+  publishes without its source.
+
+`alias=$(modinfo -F alias "$wl/wl.ko")`
+: Stops the build when `wl` carries a module alias. Broadcom's own would have udev load it on
+  every machine with a wireless card, beside the driver that runs the card.
+
+`install -Dm644 "$wl/lib/LICENSE.txt" …` and `…/70-kdos-broadcom-wl.rules`
+: Broadcom's licence, and the udev rule that loads `wl` for those three chips. The module carries
+  no alias, so nothing else loads it.
 
 `rm -f "$PKG/lib/modules/$version/build"` and `…/source`
 : Both are links into the directory the kernel was built in, which is gone once the package is
@@ -288,9 +304,10 @@ staging directory, and removes what must not be packaged:
 - `/boot/vmlinuz-kdos`, the kernel;
 - `/boot/System.map-<version>`, its symbol map;
 - the module tree `/lib/modules/<version>/` (`kernel/`, `updates/v4l2loopback.ko.zst`,
-  `modules.order`, `modules.builtin` and `modules.builtin.modinfo`; the indexes depmod writes
+  `updates/wl.ko.zst`, `modules.order`, `modules.builtin` and `modules.builtin.modinfo`; the indexes depmod writes
   appear after `postinstall.sh`);
-- the API headers under `/usr/include`.
+- the API headers under `/usr/include`;
+- the udev rule `/usr/lib/udev/rules.d/70-kdos-broadcom-wl.rules`.
 
 The [linux](#port-linux) port's page lists every file the package owns.
 
@@ -304,4 +321,4 @@ The [linux](#port-linux) port's page lists every file the package owns.
 <!-- book-nav -->
 ---
 
-*Part XIV. The kernel, chapter 359.* Previous: [358. Configuring the kernel](configuring.md) · [Contents](../README.md) · Next: [360. Installing the kernel](installing.md)
+*Part XIV. The kernel, chapter 360.* Previous: [359. Configuring the kernel](configuring.md) · [Contents](../README.md) · Next: [361. Installing the kernel](installing.md)

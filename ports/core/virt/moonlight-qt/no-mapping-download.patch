@@ -1,0 +1,22 @@
+Subject: use the packaged controller mappings and download none
+
+Moonlight asks moonlight-stream.org for a newer list of game controller
+mappings on every start. The list it falls back to is compiled in, and a
+KDOS program reaches the network only when it is asked to.
+
+diff --git a/app/settings/mappingmanager.cpp b/app/settings/mappingmanager.cpp
+--- a/app/settings/mappingmanager.cpp
++++ b/app/settings/mappingmanager.cpp
+@@ -16,12 +16,6 @@ MappingManager::MappingManager()
+ {
+     QSettings settings;
+ 
+-    // Load updated mappings from the Internet once per Moonlight launch
+-    if (s_MappingFetcher == nullptr) {
+-        s_MappingFetcher = new MappingFetcher();
+-        s_MappingFetcher->start();
+-    }
+-
+     // First load existing saved mappings. This ensures the user's
+     // hints can always override the old data.
+     int mappingCount = settings.beginReadArray(SER_GAMEPADMAPPING);

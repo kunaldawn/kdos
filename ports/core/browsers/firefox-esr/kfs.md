@@ -49,8 +49,11 @@ Rust. It uses the GTK 3 toolkit with both its Wayland and X11 backends, and the 
 - `--with-app-name=firefox-esr`, `MOZ_APP_REMOTINGNAME=firefox-esr` — The program's name, and its
   internal name, which is the Wayland app id and the profile and remoting name. With an update
   channel other than `release` the remoting name would default to `firefox-esr-esr`. The binary,
-  `/usr/lib/firefox-esr`, the desktop entry, the app id and `StartupWMClass` all carry the one
-  name, so the panel finds the entry for the window.
+  `/usr/lib/firefox-esr`, the desktop entry and the app id all carry the one name, so the panel finds
+  the entry for the window. The entry names no `StartupWMClass`: Plasma compares that key with the
+  program's file name before it looks at the app id, so with it every window Firefox draws, a
+  [web app's](../../../../docs/kdos/04-programs/plasma-shell.md#web-apps) included, would go under
+  Firefox's own button.
 - `--enable-official-branding` — Build with the Firefox name and logo from
   `browser/branding/official` rather than the unbranded artwork. Mozilla's help text for the switch
   asks that such builds be distributed only with permission under its trademark policy; KDOS

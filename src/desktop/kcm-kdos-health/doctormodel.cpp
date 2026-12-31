@@ -5,10 +5,12 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   doctormodel — `kdos doctor --json`, a row per check
+ *   doctormodel — `kdos doctor --json` and `kdos hardware --json`, in rows
  */
 
 #include "doctormodel.h"
+
+#include <KLocalizedString>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -41,7 +43,10 @@ QVariant DoctorModel::data(const QModelIndex &index, int role) const
         return r.section;
     case LevelRole:
         /* A word, not a number, so the page reads as what it means. */
-        return r.level == Ok ? QStringLiteral("ok") : r.level == Skip ? QStringLiteral("skip") : QStringLiteral("warn");
+        return r.level == Ok ? QStringLiteral("ok")
+            : r.level == Skip ? QStringLiteral("skip")
+            : r.level == Note ? QStringLiteral("note")
+                              : QStringLiteral("warn");
     default:
         return {};
     }
@@ -70,8 +75,7 @@ bool DoctorModel::parse(const QByteArray &json)
             Row r;
             r.section = o.value(QStringLiteral("section")).toString();
             r.message = o.value(QStringLiteral("message")).toString();
-            const QString level = o.value(QStringLiteral("level")).toString();
-            r.level = level == QLatin1String("ok") ? Ok : level == QLatin1String("skip") ? Skip : Warn;
+            r.level = levelOf(o.value(QStringLiteral("level")).toString());
             if (r.message.isEmpty()) {
                 continue;
             }
@@ -80,14 +84,74 @@ bool DoctorModel::parse(const QByteArray &json)
     }
     beginResetModel();
     m_rows = rows;
+    m_advice.clear();
     endResetModel();
     return ok;
+}
+
+DoctorModel::Level DoctorModel::levelOf(const QString &word)
+{
+    return word == QLatin1String("ok") ? Ok
+        : word == QLatin1String("skip") ? Skip
+        : word == QLatin1String("note") ? Note
+                                        : Warn;
+}
+
+void DoctorModel::append(const QList<Row> &rows)
+{
+    if (rows.isEmpty()) {
+        return;
+    }
+    beginInsertRows({}, int(m_rows.size()), int(m_rows.size() + rows.size()) - 1);
+    m_rows += rows;
+    endInsertRows();
+}
+
+bool DoctorModel::appendDevices(const QByteArray &json)
+{
+    const QJsonObject doc = QJsonDocument::fromJson(json).object();
+    const QJsonValue devices = doc.value(QStringLiteral("devices"));
+    if (!devices.isArray()) {
+        return false;
+    }
+    QList<Row> rows;
+    const QJsonArray list = devices.toArray();
+    for (const QJsonValue &v : list) {
+        const QJsonObject o = v.toObject();
+        const QString label = o.value(QStringLiteral("label")).toString();
+        if (label.isEmpty()) {
+            continue;
+        }
+        Row r;
+        r.section = i18nc("@title:group", "Devices");
+        r.level = levelOf(o.value(QStringLiteral("level")).toString());
+        r.message = i18nc("@info %1 is a kind of device, %2 its name, %3 a sentence about its state",
+                          "%1: %2. %3",
+                          label,
+                          o.value(QStringLiteral("name")).toString(),
+                          o.value(QStringLiteral("detail")).toString());
+        rows.append(r);
+    }
+    append(rows);
+    m_advice = doc.value(QStringLiteral("advice")).toString();
+    return true;
+}
+
+void DoctorModel::appendDevicesUnread(const QString &message)
+{
+    append({Row{i18nc("@title:group", "Devices"), Skip, message}});
+}
+
+QString DoctorModel::advice() const
+{
+    return m_advice;
 }
 
 void DoctorModel::clear()
 {
     beginResetModel();
     m_rows.clear();
+    m_advice.clear();
     endResetModel();
 }
 
@@ -111,7 +175,7 @@ QString DoctorModel::text() const
             out += QLatin1Char('\n') + section + QLatin1Char('\n');
             first = false;
         }
-        const char *tag = r.level == Ok ? "[ ok ]" : r.level == Skip ? "[skip]" : "[warn]";
+        const char *tag = r.level == Ok ? "[ ok ]" : r.level == Skip ? "[skip]" : r.level == Note ? "[note]" : "[warn]";
         out += QStringLiteral("  ") + QLatin1String(tag) + QLatin1Char(' ') + r.message + QLatin1Char('\n');
     }
     return out;

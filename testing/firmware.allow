@@ -1,0 +1,67 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   testing/firmware.allow — firmware the installation medium goes without
+# ---------------------------------
+#
+# Read by testing/firmwarecheck.py, whose header describes the three kinds
+# of line. A glob's `*` crosses `/`.
+
+# Server and data-centre cards. firmware-misc ships their files and
+# `kdos firmware sync` installs it over any other link the machine has.
+absent ct*fw-*.bin Brocade BR-series 10 GbE server adapters
+absent liquidio/* Cavium LiquidIO server adapters
+absent cxgb3/* Chelsio T3 server adapters
+absent cxgb4/* Chelsio T4 to T6 server adapters
+absent mellanox/* Mellanox Spectrum switches
+absent myri10ge_*.dat Myricom 10 GbE server adapters
+absent netronome/* Netronome Agilio server adapters
+absent phanfw.bin NetXen and QLogic 10 GbE server adapters
+absent qed/* QLogic FastLinQ server adapters
+
+# Files the drivers name and linux-firmware does not hold.
+unshipped BCM2033-* a USB Bluetooth dongle
+unshipped bfubase.frm the AVM BlueFRITZ! USB dongle
+unshipped mrvl/* chips linux-firmware has no file for
+unshipped mediatek/mt7927/* the MT7927's Bluetooth
+unshipped mediatek/mt7928/* the MT7935, which linux-firmware holds no file for
+unshipped rtl_bt/* SDIO and UART chips linux-firmware holds no file for
+unshipped brcm/* boards and Apple machines linux-firmware holds no file for
+unshipped softing-4.6/* the Softing CAN PCMCIA cards
+unshipped sun/cassini.bin the Sun Cassini PCI card
+unshipped tehuti/aqr105-tn40xx.cld the AQR105 PHY of TN40xx cards
+unshipped adf7242_firmware.bin an IEEE 802.15.4 radio
+unshipped rtl_nic/rtl815[79]-1.fw the 5 and 10 Gbit USB chips
+unshipped ath10k/* older versions of a file that is present
+unshipped ath6k/* older versions and boards of the AR6003 and AR6004
+unshipped fw.ram.bin the AR6004's, named without its directory
+unshipped wlan/prima/* a phone SoC's Wi-Fi
+unshipped wil6* the wil6436 and the second name of the wil6210's file
+unshipped atmel_at76c50* 802.11b USB adapters
+unshipped b43/* Broadcom's older PCI cards
+unshipped b43legacy/* Broadcom's older PCI cards
+unshipped ipw2* Intel's 802.11b/g cards
+unshipped iwlwifi-* versions newer or older than the file that is present, and unreleased chips
+unshipped isl388* Prism54 cards
+unshipped 3826.* Prism54 on SPI
+unshipped sd8* a second name of a libertas/ file that is present
+unshipped usb8388.bin a second name of a libertas/ file that is present
+unshipped libertas/* a second name of a libertas/ file that is present
+unshipped mwl8k/* the 88W8363
+unshipped mt76[02][38]_e[12].bin router chips
+unshipped plfxlc/* pureLiFi adapters
+unshipped rs9113_wlan_qspi.rps the driver requests it under rsi/
+unshipped zd1211/* ZyDAS ZD1211 USB adapters
+
+# Drivers that request a file and declare none.
+request as21xxx aeonsemi/as21x1x_fw.bin
+request rsi_91x rsi/rs9113_wlan_qspi.rps
+request rsi_91x rsi/rs9113_wlan_bt_dual_mode.rps
+request rsi_91x rsi/rs9113_ap_bt_dual_mode.rps
+request rsi_91x rsi/rs9116_wlan.rps
+request rsi_91x rsi/rs9116_wlan_bt_classic.rps
+request cw1200_core wsm_22.bin

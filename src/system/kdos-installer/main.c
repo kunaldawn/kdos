@@ -44,7 +44,8 @@ static int last_focus = -1;
  */
 int page_index(const char *id)
 {
-	for (int i = 0; i < ki_npages; i++)
+	/* The page past the wizard's own is the repair's (pages.c). */
+	for (int i = 0; i <= ki_npages; i++)
 		if (!strcmp(ki_pages[i]->id, id))
 			return i;
 	return -1;
@@ -52,7 +53,7 @@ int page_index(const char *id)
 
 void page_goto(int n)
 {
-	if (n < 0 || n >= ki_npages)
+	if (n < 0 || n > ki_npages)
 		return;
 	ki_page = n;
 	ktui_focus_set(0);
@@ -96,9 +97,13 @@ static void draw_header(void)
 	time_t t = time(NULL);
 	struct tm tm;
 	localtime_r(&t, &tm);
-	snprintf(right, sizeof(right), "%s  %d/%d  %02d:%02d ",
-		 ki_pages[ki_page]->title, ki_page + 1, ki_npages, tm.tm_hour,
-		 tm.tm_min);
+	if (cfg.plan == PLAN_REPAIR)
+		snprintf(right, sizeof(right), "Repair  %02d:%02d ", tm.tm_hour,
+			 tm.tm_min);
+	else
+		snprintf(right, sizeof(right), "%s  %d/%d  %02d:%02d ",
+			 ki_pages[ki_page]->title, ki_page + 1, ki_npages,
+			 tm.tm_hour, tm.tm_min);
 	int rw = ktui_utf8_width(right);
 	if (rw + (int)strlen(left) + 2 < ktui_w)
 		ktui_draw_text(ktui_w - rw - 1, 0, rw, right, KT_BG, KT_ACCENT, 0);
@@ -114,7 +119,8 @@ static void draw_sidebar(KRect r)
 	ktui_draw_vline(r.x + r.w, r.y, r.h, KT_G_VL, KT_DIM, KT_BG);
 
 	int y = r.y;
-	for (int i = 0; i < ki_npages; i++) {
+	/* A repair is on none of the wizard's pages, so none is marked done. */
+	for (int i = 0; i < ki_npages && cfg.plan != PLAN_REPAIR; i++) {
 		if (y >= r.y + r.h)
 			break;
 		int state = i < ki_page ? 2 : i == ki_page ? 1 : 0;
@@ -191,13 +197,22 @@ static void draw_nav(int y)
 	if (p->hide_nav)
 		return;
 
-	if (ktui_button(krect(bx, y, 14, 1), "Back", ki_page > 0, 0))
+	/* The first page has nothing behind it, and its button there leads to
+	 * the one thing this program does besides installing. It is drawn after
+	 * Next, because the control drawn first holds the focus a page opens
+	 * with: Enter on Welcome goes on with the install. */
+	int first = ki_page == 0;
+	if (!first && ktui_button(krect(bx, y, 14, 1), "Back", 1, 0))
 		nav_back();
 	/* The page before the summary says "Review", not "Next" — the label is
 	 * the last chance to signal that the questionnaire is over. */
 	if (ktui_button(krect(bx + 16, y, 16, 1),
-		      ki_page == ki_npages - 4 ? "Review" : "Next", 1, 1))
+		      ki_page == ki_npages - 4 ? "Review" : "Next", 1, 1)) {
 		nav_next();
+		return;
+	}
+	if (first && ktui_button(krect(bx, y, 14, 1), "Repair", 1, 0))
+		page_goto(page_index("repair"));
 }
 
 static void draw_hints(int y)
@@ -410,6 +425,7 @@ static void usage(void)
 	       "  --dump look       the accents and desks the answers may name\n"
 	       "  --dump keymap     the boot prompt's console keymap for the\n"
 	       "                    answers' layout, and the keys it types alike\n"
+	       "  --dump repair     the KDOS systems already installed (root)\n"
 	       "  --json            render --dump as JSON instead of text\n"
 	       "  --payload-kb N    with --dump: take N KiB as the size of the\n"
 	       "                    tree an install copies, instead of measuring\n"
@@ -559,18 +575,26 @@ int main(int argc, char **argv)
 
 	fputs("kinstall: measuring the live system...\n", stderr);
 	probe_system();
-	probe_payload();
+	/* A repair copies nothing, so it neither measures the payload nor
+	 * reads the applications. */
+	int repair = unattended && cfg.plan == PLAN_REPAIR;
+	if (!repair)
+		probe_payload();
 	probe_disks();
+	if (repair)
+		ki_repair_scan();
 	/* The answer file's applications, groups and ports, taken before the
 	 * screen is: a name the catalogue or the tree has not is named on
 	 * standard error here, where it can be read, and every later call
 	 * finds nothing to drop. Groups only when the file names them: with
 	 * none the language rule ticks them when the Applications page is
 	 * reached, from the keyboard chosen by then. */
-	ki_apps_enter();
-	if (cfg.groups_set)
-		ki_groups_enter();
-	ki_ports_enter();
+	if (!repair) {
+		ki_apps_enter();
+		if (cfg.groups_set)
+			ki_groups_enter();
+		ki_ports_enter();
+	}
 
 	ktui_term_init(want_mouse);
 	ktui_draw_init();
@@ -584,12 +608,19 @@ int main(int argc, char **argv)
 		/* The wizard reaches the Applications page on its way past;
 		 * an unattended install does not, and would carry no packs at
 		 * all with an answer file that named some. */
-		ki_apps_enter();
-		ki_groups_enter();
-		ki_ports_enter();
+		if (!repair) {
+			ki_apps_enter();
+			ki_groups_enter();
+			ki_ports_enter();
+		}
 		install_plan();
 		install_start(0);
 		ki_page = page_index("install");
+	} else if (cfg.plan == PLAN_REPAIR) {
+		/* The wizard's pages have no repair among their plans, so the
+		 * page takes it and Back leads to a wizard with the default. */
+		cfg.plan = PLAN_WIPE;
+		page_goto(page_index("repair"));
 	} else {
 		page_goto(0);
 	}
@@ -621,15 +652,17 @@ int main(int argc, char **argv)
 		 * ONLY A FINISHED INSTALL REBOOTS. A failed one with reboot = 1
 		 * would restart the live system and take with it the reason
 		 * and the log, which live in its RAM; it exits 1 instead and
-		 * says why on standard error.
+		 * says why on standard error. A rehearsal installed nothing
+		 * to start, and its log lives in the same RAM, so it exits 0
+		 * whatever `reboot` says.
 		 */
 		if (unattended && !inst.running && (inst.done || inst.failed)) {
 			static double at;
 			if (!at)
 				at = kb_now_s();
 			else if (kb_now_s() - at > 5.0) {
-				if (cfg.reboot_after && inst.done &&
-				    !inst.failed) {
+				if (cfg.reboot_after && !cfg.dry_run &&
+				    inst.done && !inst.failed) {
 					ktui_term_shutdown();
 					execlp("reboot", "reboot", NULL);
 					_exit(0);
@@ -644,6 +677,12 @@ int main(int argc, char **argv)
 
 	ktui_input_shutdown();
 	ktui_term_shutdown();
+	/* Nothing retries the failed step once the wizard is left, so an
+	 * install beside another system gives the space it had taken back. */
+	char undo[256];
+	if (inst.failed && cfg.plan == PLAN_BESIDE &&
+	    ki_beside_undo(undo, sizeof(undo)))
+		fprintf(stderr, "kinstall: %s\n", undo);
 	/* The screen that showed the reason is gone with the terminal, so a
 	 * script reading only standard error still learns it, and where the
 	 * whole account is. */

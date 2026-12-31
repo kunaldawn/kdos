@@ -30,7 +30,8 @@ needs is compiled into it from source:
 - **The terminal wizard.** Every `.c` file in `src/system/kdos-installer`, by glob. A glob is a
   pattern such as `*.c` that the shell expands to every file name that matches it.
 - **The installer's core.** Every `.c` file in `src/system/kinstall-core`, by glob: the probe, the
-  answers and their check, the install steps, the dumps and the event stream. Every front end of
+  answers and their check, the reader of a disk's partition table, the install and repair steps, the
+  dumps and the event stream. Every front end of
   the installer uses this code.
 - **The catalogue reader.** `catalogue.c` from `src/system/kdos-appbox`, the reader for the
   application catalogue. The installer runs before anything it could call exists, so it reads the

@@ -229,4 +229,4 @@ outside that root.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 367.* Previous: [366. The account numbers](018-accounts.md) · [Contents](../README.md) · Next: [368. The application launchers](030-launchers.md)
+*Part XV. The image, chapter 368.* Previous: [367. The account numbers](018-accounts.md) · [Contents](../README.md) · Next: [369. The application launchers](030-launchers.md)

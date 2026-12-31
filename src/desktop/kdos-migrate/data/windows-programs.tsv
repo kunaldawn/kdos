@@ -1,0 +1,102 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   Windows installers and what does the same job on KDOS
+# ---------------------------------
+#
+#   <patterns> TAB <program> TAB <lane> TAB <target> TAB <name here>
+#   TAB <desktop entry> TAB <note>
+#
+# Patterns are globs over the file's name, any case, separated by `|`; `_`, `-`,
+# `+` and `.` in the name are read as spaces, so `7z*x64.exe` is written
+# `7z*`. The first row that matches is the one shown. Lanes:
+#
+#   port   a KDOS port; the entry is the one it installs
+#   box    a row of the application catalogue
+#   web    a row of webapps.tsv, by its name
+#   none   nothing to install, and the note says why
+#
+# testing/selftest.sh holds every target to the tree.
+chromesetup*|chrome installer*|googlechrome*	Google Chrome	box	app.google-chrome	Google Chrome		
+firefox*	Firefox	port	firefox-esr	Firefox	firefox-esr.desktop	
+microsoftedge*|edgesetup*	Microsoft Edge	box	app.edge	Microsoft Edge		
+bravebrowser*	Brave	box	app.brave	Brave		
+operasetup*|opera *	Opera	box	app.opera	Opera		
+tor browser*|torbrowser*	Tor Browser	box	app.tor-browser	Tor Browser		
+thunderbird*	Thunderbird	port	thunderbird	Thunderbird	thunderbird.desktop	
+officesetup*|setup office*|o365*|microsoft365*	Microsoft Office	port	libreoffice	LibreOffice	libreoffice-startcenter.desktop	LibreOffice opens and saves Word, Excel and PowerPoint files. Microsoft 365 also works in the browser, as a web app.
+libreoffice*	LibreOffice	port	libreoffice	LibreOffice	libreoffice-startcenter.desktop	
+teams*|msteams*	Microsoft Teams	web	Microsoft Teams	Microsoft Teams		
+onedrive*	OneDrive	web	OneDrive	OneDrive		The web app shows your files. It does not keep a folder on this computer in step.
+googledrive*	Google Drive	web	Google Drive	Google Drive		The web app shows your files. It does not keep a folder on this computer in step.
+whatsapp*	WhatsApp	web	WhatsApp	WhatsApp		
+telegram*|tsetup*|tportable*	Telegram	box	app.telegram	Telegram		
+signal desktop*	Signal	box	app.signal	Signal		
+discord*	Discord	box	app.discord	Discord		
+slack*	Slack	box	app.slack	Slack		
+zoom*	Zoom	box	app.zoom	Zoom		
+element*	Element	box	app.element	Element		
+spotify*	Spotify	box	app.spotify	Spotify		
+vlc*	VLC	port	vlc	VLC	vlc.desktop	
+obs studio*	OBS Studio	port	obs-studio	OBS Studio	com.obsproject.Studio.desktop	
+handbrake*	HandBrake	port	handbrake	HandBrake	fr.handbrake.ghb.desktop	
+kdenlive*	Kdenlive	port	kdenlive	Kdenlive	org.kde.kdenlive.desktop	
+shotcut*	Shotcut	port	shotcut	Shotcut	org.shotcut.Shotcut.desktop	
+audacity*	Audacity	port	audacity	Audacity	org.audacityteam.Audacity.desktop	
+musescore*	MuseScore	port	musescore	MuseScore	org.musescore.MuseScore.desktop	
+itunes*	iTunes	port	elisa	Elisa	org.kde.elisa.desktop	Elisa plays the music files you have. It cannot play purchases protected by Apple or manage an iPhone.
+foobar2000*|aimp*|musicbee*|winamp*	this music player	port	strawberry	Strawberry	org.strawberrymusicplayer.strawberry.desktop	
+gimp*	GIMP	port	gimp	GIMP	gimp.desktop	
+photoshop*	Adobe Photoshop	port	gimp	GIMP	gimp.desktop	GIMP opens Photoshop files, and may lose some layer effects.
+paint net*|paintnet*	Paint.NET	port	krita	Krita	org.kde.krita.desktop	
+krita*	Krita	port	krita	Krita	org.kde.krita.desktop	
+inkscape*	Inkscape	port	inkscape	Inkscape	org.inkscape.Inkscape.desktop	
+illustrator*	Adobe Illustrator	port	inkscape	Inkscape	org.inkscape.Inkscape.desktop	
+lightroom*	Adobe Lightroom	port	darktable	darktable	org.darktable.darktable.desktop	
+darktable*	darktable	port	darktable	darktable	org.darktable.darktable.desktop	
+blender*	Blender	port	blender	Blender	blender.desktop	
+figmasetup*|figma*	Figma	web	Figma	Figma		
+canva*	Canva	web	Canva	Canva		
+notion*	Notion	web	Notion	Notion		
+obsidian*	Obsidian	box	app.obsidian	Obsidian		
+joplin*	Joplin	box	app.joplin	Joplin		
+anki*	Anki	box	app.anki	Anki		
+zotero*	Zotero	box	app.zotero	Zotero		
+acrordr*|adobereader*|reader *install*|acrobat*	Adobe Acrobat Reader	port	okular	Okular	org.kde.okular.desktop	
+foxit*|sumatrapdf*	this PDF reader	port	okular	Okular	org.kde.okular.desktop	
+calibre*	calibre	port	calibre	calibre	calibre-gui.desktop	
+winrar*|7z*|7 zip*|peazip*|winzip*|bandizip*	this archive program	port	ark	Ark	org.kde.ark.desktop	Ark opens zip, 7z and rar files; double-click one.
+npp *|notepad++*|notepad *	Notepad++	port	kate	Kate	org.kde.kate.desktop	
+vscodeusersetup*|vscodesetup*|vscode*	Visual Studio Code	box	app.vscode	Visual Studio Code		
+sublime text*	Sublime Text	box	app.sublime-text	Sublime Text		
+jetbrains toolbox*	JetBrains Toolbox	box	app.jetbrains-toolbox	JetBrains Toolbox		
+arduino*	Arduino IDE	box	app.arduino	Arduino IDE		
+postman*	Postman	box	app.postman	Postman		
+putty*	PuTTY	port	konsole	Konsole	org.kde.konsole.desktop	Type ssh and the server's name in Konsole.
+winscp*|filezilla*	this file transfer program	port	filezilla	FileZilla	filezilla.desktop	
+wireshark*	Wireshark	port	wireshark	Wireshark	org.wireshark.Wireshark.desktop	
+qbittorrent*|utorrent*|bittorrent*	this torrent program	port	qbittorrent	qBittorrent	org.qbittorrent.qBittorrent.desktop	
+keepass*	KeePass	port	keepassxc	KeePassXC	org.keepassxc.KeePassXC.desktop	KeePassXC opens the same .kdbx file.
+bitwarden*	Bitwarden	box	app.bitwarden	Bitwarden		
+1password*	1Password	box	app.1password	1Password		
+steamsetup*|steam*	Steam	box	app.steam	Steam		Steam runs most Windows games itself.
+epicinstaller*|epicgames*|gog galaxy*|setup galaxy*	this game launcher	box	app.heroic	Heroic		Heroic signs in to the Epic and GOG stores and installs the games you own.
+battle net*|ubisoft*|uplay*|eaapp*|origin*	this game launcher	box	app.lutris	Lutris		
+minecraft*	Minecraft	box	app.prismlauncher	Prism Launcher		
+rufus*|balenaetcher*|win32diskimager*	this disk image writer	port	isoimagewriter	ISO Image Writer	org.kde.isoimagewriter.desktop	
+virtualbox*|vmware*	this virtual machine program	port	virt-manager	Virtual Machine Manager	virt-manager.desktop	
+freecad*	FreeCAD	port	freecad	FreeCAD	org.freecad.FreeCAD.desktop	
+kicad*	KiCad	port	kicad	KiCad	org.kicad.kicad.desktop	
+qgis*	QGIS	port	qgis	QGIS	org.qgis.qgis.desktop	
+sharex*|greenshot*|lightshot*	this screenshot program	port	spectacle	Spectacle	org.kde.spectacle.desktop	Press Print.
+windirstat*|treesize*|wiztree*	this disk usage program	port	filelight	Filelight	org.kde.filelight.desktop	
+*geforce*|*nvidia*|*radeon*|*adrenalin*|igfx*|gfx win*	A graphics driver	none				KDOS has its own graphics drivers, and a Windows driver cannot be used here.
+*driver*|*chipset*	A Windows driver	none				KDOS has its own drivers, and a Windows driver cannot be used here.
+vc redist*|vcredist*|dxwebsetup*|directx*|dotnet*|ndp*|windowsdesktop runtime*	A part of Windows that programs need	none				KDOS programs do not use it.
+avast*|avg *|mbsetup*|malwarebytes*|norton*|mcafee*|kaspersky*	A Windows antivirus program	none				It looks for Windows malware in a running Windows, and does nothing here.
+ccleaner*|*cleaner*|driverbooster*	A Windows clean-up program	none				There is no Windows here for it to clean.
+mediacreationtool*|windows11installationassistant*|windows10upgrade*	A tool that installs Windows	none				It runs only in Windows.

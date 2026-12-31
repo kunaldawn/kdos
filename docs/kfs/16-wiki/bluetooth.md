@@ -42,7 +42,7 @@ The other parts come from these ports:
   profile a headset uses, which is the mode it works in: one for music, another for calls.
 - **Adapter firmware.** Firmware is the code a Bluetooth adapter needs loaded before it works. It
   comes from the vendor's port of [linux-firmware](#port-linux-firmware). Intel's, Realtek's,
-  MediaTek's, Qualcomm's (`qca/`, in [firmware-qualcomm](#port-firmware-qualcomm)) and Broadcom's
+  MediaTek's, Marvell's and TI's (both in [firmware-mediatek](#port-firmware-mediatek)), Qualcomm's (`qca/`, in [firmware-qualcomm](#port-firmware-qualcomm)) and Broadcom's
   (in [firmware-broadcom](#port-firmware-broadcom)) are on the installation medium. For any other
   adapter, `sudo kdos firmware sync` installs the firmware it asks for. The command needs `sudo`
   because it installs packages.
@@ -296,7 +296,7 @@ The line must carry `-E` and `--kernel=6fbaf188-05e0-496a-9885-d6ddfdb4e03e`.
   no range of adapters and devices has been tested. The procedures for pairing, connecting and
   playing to a headset are upstream's and have not been run on KDOS with a real adapter; only the
   daemon with no adapter, in a virtual machine, has been checked
-- [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem):
+- [Mobile broadband, PPPoE and tethering have not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware):
   Bluetooth tethering is built and has not been connected on hardware
 
 ## See also
@@ -312,4 +312,4 @@ The line must carry `-E` and `--kernel=6fbaf188-05e0-496a-9885-d6ddfdb4e03e`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 424.* Previous: [423. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [425. Printing and scanning](printing-and-scanning.md)
+*Part XVI. System administration, chapter 426.* Previous: [425. udev and device groups](udev-and-device-groups.md) · [Contents](../README.md) · Next: [427. Printing and scanning](printing-and-scanning.md)

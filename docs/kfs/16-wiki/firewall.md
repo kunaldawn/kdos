@@ -348,4 +348,4 @@ It was in `50-kdos-services.nft`, which `kdos-powerd` rewrites whole. Move it to
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 412.* Previous: [411. Fingerprints, FIDO keys and smart cards](fingerprint-fido-smartcards.md) · [Contents](../README.md) · Next: [413. SSH server](ssh-server.md)
+*Part XVI. System administration, chapter 414.* Previous: [413. Fingerprints, FIDO keys and smart cards](fingerprint-fido-smartcards.md) · [Contents](../README.md) · Next: [415. SSH server](ssh-server.md)

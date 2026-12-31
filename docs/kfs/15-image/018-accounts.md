@@ -133,11 +133,11 @@ next free number from 70 up, for the user and for its group. Without the line th
 stops at this step. `testing/preflight.sh` fails on a table that names a name or a number twice,
 or that disagrees with `fs/etc`.
 
-`testing/updatecompat.sh` holds a release candidate to the published 0.2 image. It fails when an
-account of 0.2's image has another number in the candidate's slot, or when an account only the
-slot has takes a number 0.2 gives to another. It then runs 0.2's own carry, and fails when a number
+`testing/updatecompat.sh` holds a release candidate to the published 0.3 image. It fails when an
+account of 0.3's image has another number in the candidate's slot, or when an account only the
+slot has takes a number 0.3 gives to another. It then runs 0.3's own carry, and fails when a number
 names two accounts afterwards, or when an owner in the image manifest names another account than
-it does in the slot. Last, it runs 0.2's carry and the candidate's on machines whose installer
+it does in the slot. Last, it runs 0.3's carry and the candidate's on machines whose installer
 renamed or dropped `kdos`, and fails when either gives back an account the machine removed, or
 when, after the candidate's settle, a group only the slot brought names `kdos` on such a machine
 or leaves out the owner of a machine that has one.
@@ -156,4 +156,4 @@ owned by the account the build gave it to, and `/usr/share/kdos/accounts-pristin
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 366.* Previous: [365. The image stage](017-stage.md) · [Contents](../README.md) · Next: [367. Cleaning up the root](020-cleanup.md)
+*Part XV. The image, chapter 367.* Previous: [366. The image stage](017-stage.md) · [Contents](../README.md) · Next: [368. Cleaning up the root](020-cleanup.md)

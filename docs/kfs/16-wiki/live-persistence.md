@@ -48,25 +48,25 @@ The decision is below, taken from the generated `init`. The `\$` you see is the 
 escaping: the init is written by a heredoc (a block of text inside a shell script), and the
 generated script has a plain `$`:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1475-1547 pin=534689bd2caa -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1547-1619 pin=534689bd2caa -->
 
 `find_persist` is the lookup. It asks for the label again every tenth of a second while USB storage
 is still arriving. A stick is enumerated when the kernel has detected it and set it up, and a
 store on a stick that is enumerated after the medium is found is still used:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1165-1268 pin=4d82dbf65d60 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1237-1340 pin=4d82dbf65d60 -->
 
 A store can be on the same disk the medium was found on. The medium's whole-disk mount keeps the
 kernel from opening any partition on that disk, so such a store is mounted through a loop device
 at the partition's offset. A loop device is a kernel device that presents a file, or a region of
 a disk, as a disk of its own. `persist_dev` decides which way to mount:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1270-1292 pin=cbb91ba467b9 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1342-1364 pin=cbb91ba467b9 -->
 
 The store's mount is moved into the new root as `/mnt/persist`. The running session can then see
 it, and the shutdown can remount it read-only by that name before it reboots:
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1614-1623 pin=3877b564d3c6 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1686-1695 pin=3877b564d3c6 -->
 
 On the store itself, the overlay uses two directories, which the initramfs creates when they are
 missing:
@@ -81,7 +81,7 @@ device when the store is on the boot disk:
 
 The menu entry that skips the store:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=426-431 pin=2aed62e4ba8e -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=428-433 pin=2aed62e4ba8e -->
 
 ## Usage
 
@@ -331,4 +331,4 @@ space. Reset it or make a larger one on another device.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 401.* Previous: [400. A/B slots and rollback](ab-slots-and-rollback.md) · [Contents](../README.md) · Next: [402. Filesystems and fstab](filesystems-and-fstab.md)
+*Part XVI. System administration, chapter 403.* Previous: [402. A/B slots and rollback](ab-slots-and-rollback.md) · [Contents](../README.md) · Next: [404. Filesystems and fstab](filesystems-and-fstab.md)

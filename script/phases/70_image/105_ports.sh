@@ -58,7 +58,8 @@
 # ../../../script/book). The recipe hash follows those links, and one left
 # dangling drops out of it, so /ports would hash the port differently from
 # the tree its package was built from and the machine would take the
-# installed package for stale. kdos-kfs builds only in a checkout even so:
+# installed package for stale. fs/ goes to /ports/fs for the same reason:
+# kdos-base-files packages it through its `fs` link (../../../fs). kdos-kfs builds only in a checkout even so:
 # its renderer reads ports/core and script/phases, which /ports does not have.
 
 set -e
@@ -127,6 +128,8 @@ for d in docs/kdos docs/screenshots docs/kfs script/book; do
     mkdir -p "$TREE/${d%/*}"
     cp -R "/kdos/$d" "$TREE/$d"
 done
+# Whole, dotfiles included: the hash and the package both hold them.
+cp -R /kdos/fs "$TREE/fs"
 find "$TREE/src" "$TREE/docs" "$TREE/script" -mindepth 1 \( -name '.*' -o -name __pycache__ \) -prune -exec rm -rf {} +
 chmod -R u=rwX,go=rX "$STAGE"
 nsrc=$(find "$TREE/src" -mindepth 3 -maxdepth 3 -name kpkgbuild | wc -l)

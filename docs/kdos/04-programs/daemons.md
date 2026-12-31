@@ -66,7 +66,7 @@ boot leaves the daemon out.
 
 | Daemon | Socket | System bus | Command-line client | Other clients | Init script | Skipped at boot when |
 |---|---|---|---|---|---|---|
-| `kdos-settingsd` | — | `org.freedesktop.hostname1`, `org.freedesktop.timedate1`, `org.freedesktop.locale1` | `kdos timezone`, `kdos hostname`, `kdos locale`, `kdos keymap` | System Settings' Date & Time page, plasma-setup, the login screen's KWin (`kwin_wayland --locale1`), startplasma, System Monitor's OS sensors | `43_settingsd.sh` | The binary is missing |
+| `kdos-settingsd` | — | `org.freedesktop.hostname1`, `org.freedesktop.timedate1`, `org.freedesktop.locale1`, `io.kdos.Dns1` | `kdos timezone`, `kdos hostname`, `kdos locale`, `kdos keymap` | System Settings' Date & Time and Encrypted DNS pages, plasma-setup, the login screen's KWin (`kwin_wayland --locale1`), startplasma, System Monitor's OS sensors | `43_settingsd.sh` | The binary is missing |
 | `kdos-sysupdated` | — | `org.freedesktop.sysupdate1`, `io.kdos.Slots1` | `kdos update`, `kdos-bootctl` (which it runs) | Discover, the System Versions page, `kdos-notice` | `46_sysupdated.sh` | The binary is missing |
 | `kdos-powerd` | `/run/kdos-powerd.sock` | `io.kdos.Power1` | `kdos-power` | The Firewall settings page, `kdos-fwask` and `kded-kdos` (over the bus), `kdos theme`, `kdos phosphor`, `kdos doctor` | `55_powerd.sh` | The binary is missing |
 | `kdos-energyd` | `/run/kdos-energyd.sock` | — | `kdos-energy` | System Monitor's KDOS sensors (`ksystemstats-kdos`), `kdos doctor` | `56_energyd.sh` | The binary is missing, or no `/sys/class/powercap/*/energy_uj` is readable |
@@ -133,7 +133,7 @@ as [elogind](../06-reference/glossary.md#elogind) reports it.
 
 | Daemon | root | `wheel` | The active local session | Anyone else |
 |---|---|---|---|---|
-| `kdos-settingsd` | Every method, without asking polkit | polkit's answer | Time zone and network time without a password (the Date & Time page asks for one anyway, see [Checking, then asking, then writing](#checking-then-asking-then-writing)); the clock, locale, keyboard and names after an administrator's password | Refused |
+| `kdos-settingsd` | Every method, without asking polkit | polkit's answer | Time zone and network time without a password (the Date & Time page asks for one anyway, see [Checking, then asking, then writing](#checking-then-asking-then-writing)); the clock, locale, keyboard, names and encrypted DNS after an administrator's password | Refused |
 | `kdos-sysupdated` | Every method, without asking polkit | polkit's answer | Checking and `Bless` without a password; installing, trying a slot and changing the channel after an administrator's password | Refused |
 | `kdos-powerd`, socket | Every verb | Every verb | `ping`, `firewall list`, `firewall knocks`, and `accent` and `splash` when polkit grants them without a prompt | `ping`, `firewall list` and `firewall knocks` |
 | `kdos-powerd`, bus | Every method | polkit's answer | The accent and the splash without a password; the firewall after an administrator's password | The reads only |
@@ -512,9 +512,10 @@ daemon takes no part in it. What runs, in order:
    NetworkManager, built with `-Dsuspend_resume=elogind`, takes its devices down.
 3. The hooks in `/usr/lib/elogind/system-sleep` run, TLP's `49-tlp-sleep` among them, which saves
    the radio states and applies TLP's suspend settings.
-4. The kernel suspends to RAM. `/etc/elogind/sleep.conf.d/50-kdos.conf` turns hibernation and the
-   hybrid modes off, because swap on KDOS is zram, a compressed store held in memory, which holds
-   nothing across a power-off.
+4. The kernel suspends to RAM. The hybrid modes are off in
+   `/etc/elogind/sleep.conf.d/50-kdos.conf`. Hibernation goes through the same steps with login1's
+   `Hibernate`, and a hook of its own, `90-kdos-hibernate`; see
+   [Hibernation](../03-architecture/boot-and-init.md#hibernation).
 5. On waking the hooks run again with `post`, and `PrepareForSleep(false)` brings NetworkManager
    back.
 
@@ -1309,7 +1310,8 @@ language and regional formats a program uses. The daemon is reached on the syste
 KDE does not write these settings to files itself. It calls three interfaces that systemd defined:
 `org.freedesktop.hostname1`, `org.freedesktop.timedate1` and `org.freedesktop.locale1`. KDOS has
 no systemd, so this daemon answers for them. It serves every method and property of the three
-interfaces except hostname1's `Describe`, which nothing on the system calls. It is C on `basu` and
+interfaces except hostname1's `Describe`, which nothing on the system calls. A fourth interface,
+`io.kdos.Dns1`, is KDOS's own (see [Encrypted DNS](#encrypted-dns)). The daemon is C on `basu` and
 `libkbase` and links no glib and no Qt.
 
 Its callers are:
@@ -1500,10 +1502,34 @@ which is a program name and a list of arguments handed over directly, with no sh
 them. That matters because every argument they are given came over a bus. The three are found
 through `PATH` and skipped when missing.
 
+### Encrypted DNS
+
+`io.kdos.Dns1`, on `/io/kdos/Dns1`, decides who answers the machine's name lookups. System Settings'
+[Encrypted DNS page](kdos-settings.md#encrypted-dns) is its face.
+
+| Member | What it does |
+|---|---|
+| `Provider` | The property to read the choice from: empty for off, `automatic`, or a service's id. A change is signalled |
+| `Unavailable` | Why it cannot be turned on: `proxy` when `dnscrypt-proxy` or the list of services is missing, `networkmanager` when that is missing or disabled, else empty |
+| `ListProviders()` | The id, name and description of each service in `/usr/share/kdos/dns-providers` |
+| `SetProvider(id, interactive)` | Changes the choice, after polkit's `io.kdos.dns.set` |
+
+Turning it on takes these steps, and turning it off takes them back in reverse order:
+
+1. Write `/etc/kdos/encrypted-dns.toml`, the proxy's configuration, and remove the marker
+   `service disable encrypted-dns` leaves, which would keep the proxy down at the next boot.
+2. `service restart encrypted-dns`, which starts `dnscrypt-proxy` on `127.0.0.54`.
+3. Write `/etc/NetworkManager/conf.d/50-kdos-encrypted-dns.conf`, which gives NetworkManager's
+   `dnsmasq` the proxy for every name no VPN, private domain or `.local` rule claims.
+4. Ask NetworkManager to read its configuration again.
+
+The order matters. Any other one leaves a moment when every lookup goes to an address nobody
+answers. A step that fails puts back the service that was on, or off.
+
 ### Starting and testing it
 
 `43_settingsd.sh` starts the daemon under `ksvc` after `polkitd` and before the display manager,
-with `--restart-with dbus` and `--final-exit 3`, and waits for all three names. The daemon exits 3
+with `--restart-with dbus` and `--final-exit 3`, and waits for all four names. The daemon exits 3
 when another process owns one of them.
 
 A kernel left with no hostname, which is what `SetStaticHostname("")` and a missing
@@ -1560,7 +1586,7 @@ centres read to describe a piece of software.
 | `Manager.ListJobs`, `ListAppStream` | The running job; the AppStream URL |
 | `Target.GetAppStream` | `file:///run/kdos/sysupdate/io.kdos.system.metainfo.xml` |
 | `Target.GetVersion` | The running version |
-| `Target.CheckNew` | The version on offer, or empty for nothing. Discover calls it when it opens and on Refresh; it fetches the signed indexes at most once per `--refresh-after` and downloads no package |
+| `Target.CheckNew` | The version on offer, or empty for nothing. Discover calls it when it opens and on Refresh; it fetches the signed indexes at most once per `--refresh-after`, and the binhost index again when a stick was mounted or taken out, and downloads no package |
 | `Target.List`, `Describe` | The installed and offered versions |
 | `Target.Acquire("", 0)` | All the long work: `kdos update apply --acquire --mount --progress 3`. Its reply is a job path, whose `Progress` Discover watches |
 | `Target.Install("", 0)` | The short arm: `kdos update apply --arm --mount --progress 3` |
@@ -1639,6 +1665,13 @@ fetches the signed tree and release index and, through that index, the binhost i
 image manifest, so what it offers is only what the index named. The hour is judged by the `fetch`
 line of `/var/lib/kdos/update.state`. A `no-network` code there counts as no fetch, so the next
 `CheckNew` after connecting tries again at once. A `fetch-failed` keeps its time.
+
+A stick or disk can carry the release's packages, so one that comes or goes is not held for the
+hour. `CheckNew` compares the mounts under `/run/media`, `/media` and `/mnt` with those at its last
+fetch. When they differ it runs `kdos update fetch --binhost-only`, once per change, on a machine
+with slots as on one without. The fetch finds the
+[offline media](../03-architecture/packaging.md#the-offline-media); the daemon reads nothing on the
+stick itself.
 
 The document is kept in each slot, so the first boot of a slot, or the boot a rollback returns to,
 finds one written before that root was what it is now. Two rules deal with that:
@@ -1811,7 +1844,7 @@ kdos-sysupdated [--session] [--root DIR] [--proc DIR]
 | `--proc DIR` | `/proc` | Read processes from another tree |
 | `--bless-after` | 60 | Seconds the greeter must stay up to earn the graphical mark |
 | `--tick` | 5 | Seconds between checks of the boot state |
-| `--refresh-after` | 3600 | Seconds between fetches by `CheckNew` (the tree and indexes, or the binhost index alone on a machine with no second slot); `0` never fetches |
+| `--refresh-after` | 3600 | Seconds between fetches by `CheckNew` (the tree and indexes, or the binhost index alone on a machine with no second slot). A stick mounted or taken out has the binhost index fetched sooner; `0` never fetches |
 | `--sync-limit` | 20 | Seconds a `kdos-bootctl` run may take before it is killed and counted as failed |
 
 `--session --root` together is how the whole flow runs without root. Without `--session` the

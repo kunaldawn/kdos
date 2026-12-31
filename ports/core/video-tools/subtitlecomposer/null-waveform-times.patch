@@ -1,0 +1,15 @@
+Subject: set the waveform's end time for a video with no audio
+
+Offered upstream: https://invent.kde.org/multimedia/subtitlecomposer/-/commit/2cce6c32eea38d72d997b0a3b1e072e6463a72a6
+
+--- a/src/gui/waveform/waveformwidget.cpp
++++ b/src/gui/waveform/waveformwidget.cpp
+@@ -342,7 +342,7 @@
+ 	clearAudioStream();
+ 
+ 	m_timeStart.setMillisTime(0.);
+-	m_timeStart.setMillisTime(msecVideoLength);
++	m_timeEnd.setMillisTime(msecVideoLength);
+ 	// will do onTimeUpdated() during event from m_wfBuffer->setNullAudioStream()
+ 	m_wfBuffer->setNullAudioStream(msecVideoLength);
+ }

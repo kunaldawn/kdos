@@ -151,14 +151,25 @@ named by KDOS's greeter theme.
 Both are upstream QML that KDOS does not patch; an explicit `Accessible.name` on each field closes
 it.
 
-### Screen recording has not been shown to record anything
+### Screen capture has been tried in virtual machines only
 
-Spectacle's screen recording and the ScreenCast portal both read a PipeWire stream that KWin
-publishes for the screen. In every virtual machine the images have run in, on plain and on virgl
-graphics, the consumer fails to connect (`kpipewire_logging: PipeWire remote error: -2 target not
-found` in the log) and the recording holds no picture. A screenshot works. Whether recording works
-on a real GPU has not been tried, so this cannot yet be told apart from a limit of the emulated
-graphics.
+Recording and sharing the screen have been checked on the rig, a virtual machine, on plain and on
+virgl graphics:
+
+- Spectacle recorded the screen on both, and a window and a region on plain graphics.
+- A program that asked the ScreenCast portal for the monitor recorded it on both.
+- Firefox ESR shared the monitor from a web page on both, and on virgl it was seen to keep running
+  after the share ended.
+
+Each recording was decoded and its frames change. `testing/flows/08-screen-capture.sh` repeats the
+Spectacle screen recording and the portal share.
+
+What has not been tried is a session drawn by a real graphics card, OBS Studio, a share from a
+boxed browser, a recording with sound, and any format but WebM.
+
+`PipeWire remote error: -2 target not found` in the session's log is not a failed recording.
+WirePlumber sends it to a reader whose stream KWin has already closed, which happens whenever the
+portal's chooser opens and replaces its previews.
 
 ### Orca reads a panel's description twice
 
@@ -714,8 +725,8 @@ Under a dark scheme, the store lane of `testing/appsweep.sh` measured:
 - light windows from ColMap, Luminance HDR, PulseView, Scribus and heaptrack, all Qt 5;
 - a dark window from NanoVNA-Saver, a Qt 6 program through PySide6. ParaView and Vorta drew dark
   too; which Qt each links was not checked;
-- dark windows from Okteta and KStars. They are Qt 5 programs of KDE Frameworks 5 that apply the
-  KDE colour scheme themselves. heaptrack is a Frameworks 5 program too, and does not.
+- a dark window from Okteta, a Qt 5 program of KDE Frameworks 5 that applies the KDE colour scheme
+  itself. heaptrack is a Frameworks 5 program too, and does not.
 
 The host's own Qt 5 programs are themed through qt5ct (see
 [Applications outside KDE](../03-architecture/design-language.md#applications-outside-kde)). No
@@ -1140,7 +1151,7 @@ A PyQt5 program is affected only when it loads one of those seven modules and al
 or `hashlib`, directly or through a library. `from PyQt5 import Qt`, which GNU Radio's gr-qtgui
 runs, loads all seven. A Python program that needs both uses PyQt6, whose Qt links OpenSSL 4.
 
-### The only graphical Matrix client is a boxed one
+### No KDE Matrix client is a port
 
 NeoChat and Nheko are not ports. Both reach Matrix's end-to-end encryption through libolm, which
 its maintainers have declared unsupported and which carries three advisories that will never be
@@ -1148,8 +1159,10 @@ fixed (CVE-2024-45191, CVE-2024-45192 and CVE-2024-45193). libQuotient, the libr
 has no build without libolm, and its release on vodozemac, the maintained implementation, is still
 a beta.
 
-Two clients are available instead:
+Three clients are available instead:
 
+- Fractal is a native port (`sudo kdos update install fractal`), a GTK 4 program whose encryption is
+  vodozemac. It has no voice or video calls.
 - Element runs as a box app from its publisher's repository (`kdos app install app.element`).
 - `iamb` is a terminal client whose encryption is vodozemac.
 
@@ -1390,7 +1403,8 @@ The reason differs for each:
 - **Anki** needs a cargo and a yarn vendor bundle in one recipe, a musl build of a native rollup
   addon, and about seventeen Python ports that do not exist.
 - **Ghidra** builds with Gradle, and Gradle's own build needs a Gradle seed and several hundred
-  Maven artifacts that `ports/fetch` has no mode to bundle.
+  Maven artifacts that `ports/fetch` has no mode to bundle. Its decompiler is a port, as
+  `rz-ghidra`, a plug-in of `rizin` and Cutter.
 - **LanguageTool** pulls in well over a hundred Java libraries, each of which would have to be
   compiled from its sources, since upstream's prebuilt jars are not accepted.
 - **Weasis** needs a Maven build and its own fork of OpenCV's Java binding, whose DICOM codecs have
@@ -1463,11 +1477,31 @@ reading the virtual camera has been tried on an image, and the module has not be
 Hatari, the Atari ST emulator, needs a TOS or EmuTOS image, an operating system for the Atari.
 Building EmuTOS needs an m68k cross toolchain that is not a port, so the user supplies the image.
 
-### Cantor has no Maxima, Sage or Scilab backend
+### Cantor has no Sage or Scilab backend
 
-Cantor's Maxima, Sage and Scilab backends are built and drive the program of that name, and none
-of the three is a port: Maxima needs a Common Lisp (SBCL or ECL), which is not a port either. A
-worksheet offers them and cannot start one. Python, R, Octave, Lua, Qalculate and KAlgebra work.
+Cantor's Sage and Scilab backends are built and drive the program of that name, and neither is a
+port. A worksheet offers them and cannot start one. Python, R, Octave, Maxima, Lua, Qalculate and
+KAlgebra work.
+
+### A game exported from Godot runs on musl only
+
+The export templates the `godot` port carries are built here, so a game exported for Linux with
+them runs on KDOS and on another musl system. It does not start on a distribution built on glibc.
+Exporting for those, and for Windows, the web or Android, needs upstream's own templates, which
+Godot's *Manage Export Templates* window downloads. The port is built without C# and without
+AccessKit, so a screen reader reads nothing in the editor.
+
+### Any program of the user at the desk can create a keyboard
+
+KDE Connect, which is in the base, installs a udev rule that gives the user at the desk write
+access to `/dev/uinput`, so that a tablet's pen can draw on this machine. Whatever runs as that user
+can open the device as well, create a keyboard, and type into any window, a password prompt
+included. Solaar's rules that press a key, click or scroll use the same access. To take it away,
+and those two uses with it, mask the rule and restart:
+
+```sh
+sudo ln -s /dev/null /etc/udev/rules.d/40-kdeconnect-uinput.rules
+```
 
 ### Qt Creator and KDevelop show no Qt documentation
 
@@ -1636,24 +1670,29 @@ The installer also writes a firmware boot entry naming it where
 The machine that needs it is an early Atom tablet, and nothing here has one. What is verified is
 that the binary is built and placed. BIOS and 64-bit UEFI are the two that have been booted.
 
-### No hibernation
+### Hibernation needs a disk swap as large as memory
 
 Hibernation saves the contents of memory to disk and powers the machine off, so a session survives
-without power. KDOS does not do it. KDOS suspends to RAM only: the machine sleeps with its memory
-still powered. There is no disk image to wake from, for two reasons:
+without power. KDOS offers it only where the next start can wake the session; everywhere else
+Sleep, which keeps memory powered, is the only choice, and no Hibernate button is shown.
 
-- Swap is zram, which is memory and holds nothing across a power-off.
-- The [initramfs](glossary.md#initramfs) sets up no `resume=` device.
+- **The installer's default swap is too small for most machines.** It is 4096 MiB, and the swap must
+  hold all of memory. Choose a larger swap on the Disk page when you install. An installed
+  machine's swap volume is not enlarged by any KDOS tool.
+- **A machine updated in place from a release without hibernation is offered none** until its
+  initramfs is renewed, which an update that writes a whole slot does.
+- **Not offered** with software RAID, an LVM RAID or mirror volume, thin pool, cache or snapshot, or
+  a virtio-gpu display.
+- **Suspend-then-hibernate and hybrid sleep are off.** The first needs the machine to wake itself by
+  the clock, which has been measured on no machine.
+- **No waking has been tried on a physical machine.** It has been tested in QEMU only.
+- **Another system started in between is not noticed.** One that writes to KDOS's filesystems while
+  a session is saved leaves them damaged when the session wakes. Only the installer's Repair drops
+  the saved session first.
 
-The system is set up to match:
-
-- `/etc/elogind/sleep.conf.d/50-kdos.conf` turns hibernation and the hybrid modes off (see
-  [Configuration](configuration.md)).
-- [elogind](glossary.md#elogind) answers `CanHibernate` with `no`.
-- Neither the Leave menu, PowerDevil nor the login screen offers a Hibernate button.
-
-To keep a session across a power-off, save the work and shut down. Sleep keeps it only while the
-battery lasts.
+`sudo kdos-bootctl hibernate` says what this machine lacks. See
+[Hibernation](../03-architecture/boot-and-init.md#hibernation) for how a session is saved, woken
+and refused.
 
 ### Broad hardware support is not a goal
 
@@ -1679,7 +1718,7 @@ What stays under `qcom/` is what x86 drivers request:
 A kernel whose `mlxsw` asks for a newer Spectrum revision than the recipe keeps finds no file. It
 leaves the switch on the firmware in its flash.
 
-### The installation medium leaves NVIDIA's and the less common firmware out
+### The installation medium leaves RTX 50 and the less common firmware out
 
 Some devices do not work, or work only in part, in a live session until you fetch their firmware,
 because the medium carries only part of it.
@@ -1687,27 +1726,36 @@ because the medium carries only part of it.
 **On the medium:**
 
 - Intel's, AMD's, MediaTek's and Realtek's firmware, and SOF;
+- the Marvell and Texas Instruments Wi-Fi and Bluetooth firmware, and the small network cards',
+  which are in `firmware-mediatek`;
 - Qualcomm's and Atheros' Wi-Fi and Bluetooth firmware, `ath10k`, `ath11k` and `ath12k` among it
   (`firmware-qualcomm`);
-- Broadcom's and Cypress' Wi-Fi and Bluetooth firmware (`firmware-broadcom`).
+- Broadcom's and Cypress' Wi-Fi and Bluetooth firmware (`firmware-broadcom`);
+- the part of NVIDIA's that the medium has room for (`firmware-nvidia-live`): the GeForce GTX 950
+  to 1080, GTX 16, RTX 20, RTX 30 and RTX 40. The RTX 30 and 40 get the older of the two GSP
+  images `nouveau` accepts, which is half the size. (GSP is the processor inside those cards that
+  runs NVIDIA's own firmware.)
 
 **Not on the medium.** These are prebuilt packages in the release's binary host (the
 [binhost](glossary.md#binhost)):
 
-- NVIDIA's;
+- the whole of NVIDIA's (`firmware-nvidia`), which adds the RTX 50;
 - the rest (`firmware-misc`), the Cirrus Logic and TI speaker amplifiers' among it.
 
 `sudo kdos firmware sync` installs the packages the machine's devices need. It needs `sudo`
 because it installs packages on the system. Until it has run, a live session on hardware that
 needs one of those packages has:
 
-- software rendering on an NVIDIA GPU from second-generation Maxwell (the GeForce GTX 950) on;
+- software rendering on an RTX 50;
 - silent laptop speakers behind a Cirrus Logic or TI amplifier, though headphones work;
 - no use of the device on the less common hardware, such as a server network card or a TV tuner.
 
+No NVIDIA card has been run on the medium's part of the firmware.
+
 The command needs a network to fetch the packages: Ethernet, a USB-tethered phone, or a supported
-Wi-Fi card. The live session's notice names the port. The installer runs the command into the new
-disk when it has a network.
+Wi-Fi card. The live session's notice names the port. `nouveau` lists the files of every card it
+drives, so on any NVIDIA card the notice names `firmware-nvidia`, also where the medium's part is
+enough. The installer runs the command into the new disk when it has a network.
 
 **How the command decides.** `kdos firmware sync` reads two things:
 
@@ -1792,15 +1840,49 @@ util-linux, the package `lsblk` comes from, is built without libudev, because eu
 util-linux's libblkid first. lsblk can therefore learn those values only by probing the device,
 which it does only as root.
 
-### A USB modem that first appears as a storage device is not switched into a modem
+### Mobile broadband, PPPoE and tethering have not been connected on hardware
 
-Some USB mobile-broadband sticks first present themselves as a storage device, and need a tool to
-switch them into a modem. That tool, `usb_modeswitch`, is not a port. Such a stick therefore shows
-up as a small read-only disk, and ModemManager never sees it.
+These connections are built and none has been made with a real device:
 
-A built-in WWAN card, and a stick that appears as a modem straight away, connect through
-NetworkManager. Mobile broadband, PPPoE and Bluetooth tethering are built and have not been
-connected on hardware.
+- a built-in WWAN card, or a USB modem, through ModemManager and NetworkManager;
+- a USB mobile-broadband stick that first shows up as a small read-only disk. `usb_modeswitch`
+  switches it into a modem when it is plugged in, for the models `usb-modeswitch-data` lists. A
+  stick it does not list stays a disk;
+- PPPoE;
+- a phone's Bluetooth tethering;
+- a phone's USB tethering, from Android and from an iPhone.
+
+### Broadcom's BCM4360, BCM4352 and BCM43142 run on a closed driver of 2015
+
+These three families of Wi-Fi chip, found in many MacBooks from 2013 on and in some Dell, HP and
+Lenovo laptops, have no working driver in the kernel. KDOS drives them with `wl`, Broadcom's own.
+What that means:
+
+- Part of it is a binary object without source. Broadcom's last release is of 2015, and nobody
+  fixes a fault in that part.
+- It has loaded in this kernel, in a virtual machine without such a chip, and has not joined a
+  network on a real laptop.
+- The kernel's defences against speculative-execution attacks do not cover the binary object. The
+  kernel logs a warning with a call trace, `Unpatched return thunk in use`, once when the driver
+  loads.
+- It offers no WPA3. A network that accepts only WPA3 cannot be joined.
+- It does not load on a processor that enforces indirect branch tracking, a defence of Intel's
+  11th generation and later, because the binary object would crash the kernel there. The laptops
+  that shipped with these chips are older; the case is a card moved into a newer machine. The
+  kernel log then says `wl: not loaded`. Adding `ibt=off` to the kernel command line lets it load,
+  and turns that defence off for the whole kernel. This has not been tried on such a processor.
+
+It loads only on a machine with one of those chips (see
+[linux's note](../../../ports/core/boot/linux/kfs.md)). An empty
+`/etc/udev/rules.d/70-kdos-broadcom-wl.rules` keeps it from loading there too.
+
+### Broadcom's older PCI Wi-Fi cards have no firmware
+
+The `b43` and `b43legacy` drivers run Broadcom's PCI Wi-Fi cards from before the BCM4360, such as
+the BCM4311, BCM4322 and BCM4331. They need firmware files under `b43/` that upstream's
+`linux-firmware` does not hold and no KDOS port ships, so such a card finds no network. The
+BCM4313, BCM43224 and BCM43225 are not among them: `brcmsmac` drives those, with firmware the
+medium carries.
 
 ### A UEFI firmware (capsule) update has not been applied
 
@@ -1951,6 +2033,24 @@ list and `/etc/keymap` written by hand still offer `es`. The laptop's tables sta
 because a machine whose `/etc/keymap` names `es` or `pt` typed its disk passphrase on them (see
 [kbd's note](../../../ports/core/base/kbd/kfs.md)).
 
+### Move from Windows leaves passwords and Wi-Fi keys behind
+
+Windows encrypts the passwords saved in Chrome, Edge and Brave, and the keys of its Wi-Fi networks,
+to the Windows account, and only a running Windows opens them. Move from Windows says so, and names
+the Wi-Fi networks so that you can type each key once. In the old browser, passwords can be
+exported to a file or synchronised to an account before the move. Firefox keeps its passwords in its
+profile, which does come across, except where a primary password is set: Firefox then asks for it.
+A file OneDrive keeps online only, and a file Windows encrypted with EFS, are listed and not copied.
+
+It has been tested on NTFS and BitLocker volumes in a virtual machine. No volume a real Windows
+wrote has been opened with it.
+
+### A web app plays nothing protected by DRM
+
+Web apps open in Firefox, which KDOS builds without DRM playback, so Netflix, Disney+ and Spotify's
+web player do not play in one. Web Apps does not suggest them. Spotify and Google Chrome are in the
+[application catalogue](../02-user-guide/applications.md#what-the-catalogue-carries).
+
 ### A USB stick Windows left in use opens only after `ntfsfix`
 
 An NTFS volume that Windows did not shut down cleanly is marked dirty: Windows' fast startup
@@ -1959,7 +2059,9 @@ leaves it so at every shutdown, and so does a stick pulled out without being eje
 not set!` in the kernel log), and KDOS ships no udisks setting that forces it. udisks mounts
 read-write and moves on to its next NTFS driver, `ntfs`, only when the kernel lacks the first, so
 the mount fails and the stick does not open at all, read-only included. A read-only mount from a
-terminal, `sudo mount -o ro /dev/sdb1 /mnt`, does open it.
+terminal, `sudo mount -o ro /dev/sdb1 /mnt`, does open it, and so does
+[Move from Windows](../04-programs/plasma-shell.md#move-from-windows), to copy a person's folders
+from it.
 
 Shut Windows down fully, with fast startup off or by holding Shift while choosing Shut Down, and
 eject the stick there. Without Windows at hand, clear the mark from a terminal, where `sdb1` is the
@@ -2241,12 +2343,17 @@ when a firmware update changes the measurements. A PCR is a register in the chip
 measurement of the software the machine started, and the policy names the values the key is
 released for. None of that is decided.
 
-### The installer cannot install beside another system
+### The installer never shrinks another system's partition
 
-Neither the window nor `kinstall` offers to shrink a partition or to install alongside another
-operating system. You resize the other system's partitions first in Partition Manager
-(`ntfsresize`, `ntfs-3g` and `parted` ship) and then reuse them, as
-[Installation](../02-user-guide/installation.md#beside-another-system) describes.
+The installer adds KDOS in space no partition uses, and neither it nor `kinstall` makes that space.
+Windows shrinks its own partition in Disk Management; another Linux is shrunk with its own tools or
+in Partition Manager. It uses the largest free space only, and refuses a dos (MBR) disk, a hybrid
+one and a machine started in legacy BIOS mode, where the reuse plan and partitions made by hand
+remain. See [Installation](../02-user-guide/installation.md#beside-another-system).
+
+It has been tested in a virtual machine, on a disk partitioned as Windows partitions one with NTFS
+filesystems made on Linux: the install changed no sector outside its own partitions but the
+partition table's, and started. No copy of Windows itself has been on the disk.
 
 Starting the other system afterwards depends on the firmware.
 
@@ -2275,7 +2382,9 @@ that disk at all: no BIOS chainload entry is written.
 
 KDOS reads the hardware clock, the battery-backed clock that keeps time while the machine is off,
 as UTC (see [Where each setting is kept](../04-programs/daemons.md#where-each-setting-is-kept)).
-Windows keeps it in local time unless told otherwise, and KDOS has no setting to read it that way.
+Windows keeps it in local time unless told otherwise, and KDOS has no setting to read it that way:
+Windows is told, with [one registry
+value](../02-user-guide/installation.md#beside-another-system). Until it is, this happens.
 East of UTC, KDOS therefore starts ahead by the zone's offset after Windows has run, and stays so
 until chrony steps the clock back, which needs the network. KDOS then writes UTC back, and Windows
 starts behind by the same offset.
@@ -2348,8 +2457,8 @@ A machine with one root slot updates in place, package by package (see
 [Taking a path from another package](../03-architecture/packaging.md#taking-a-path-from-another-package)).
 The client that runs that update is the one the machine already has. v0.2's installs the newer
 version of each package the machine holds and each package of its world set it lacks, and no
-dependency a package gained. Measured against the v0.3 release candidate by
-`testing/updatecompat.sh`, these packages gained one that a v0.2 machine holding them may lack:
+dependency a package gained. Measured against the v0.3 release, these packages
+gained one that a v0.2 machine holding them may lack:
 
 | Package | Gained | On a machine that holds it, after the update |
 |---|---|---|
@@ -2405,8 +2514,7 @@ bind a private API of a library that moved (Qt, OCaml). The 33 ports `ports/kept
 at 0.2's version and release with a recipe 0.3 changed, and a one-slot machine keeps 0.2's build
 of each. The file gives each one's reason: a version-checker key, a patch description, debug
 information, or a flag that lets the newer toolchain build the same code. A new install or a
-machine with two slots has 0.3's builds. `testing/updatecompat.sh` holds the list to the recipes
-(see [Testing](../05-developer/testing.md#updatecompatsh)).
+machine with two slots has 0.3's builds.
 
 ### An update with --root compiles against the running system
 
@@ -2530,7 +2638,7 @@ whole root slot published as one signed release.
 **What has not.** v0.2's index names no slot image, so no published image exists to fetch. An
 image update has been applied on an installed A/B virtual machine from a signed local stick image
 and not from a release. So `kdos update apply` has not written a slot from a published release,
-and how long that takes and how much space it needs are not measured.
+and how long that takes is not measured.
 
 **Without a key.** An image built without a release key has an empty `/etc/kdos/keys/tree`, and on
 it `fetch` stops before the network and reports `no-key`. With no key in `/etc/kdos/keys` the
@@ -2549,41 +2657,19 @@ the machine changed keeps its copy, with the new default beside it as `.kdos-new
 `kdos update notes` prints those files. The What's New page shows the release notes and not that
 list.
 
-### An update in place leaves the files KDOS ships from fs/ at the installed release's
+### A one-slot v0.2 machine's update does not bring the files KDOS ships from fs/
 
-On a machine with one root, and with `kdos update apply --in-place` anywhere, an update installs
-packages into the running root. The files KDOS ships from `fs/` belong to no package, and the
-published ports tree does not carry `fs/`. They reach a machine only in a slot image, so on such a
-machine they stay as the release it was installed from shipped them. Measured on a one-slot v0.2
-machine updated to the v0.3 candidate:
+The files KDOS ships from `fs/` (the boot scripts, `/etc/os-release`, the polkit rules) reach a
+root updated in place in the `kdos-base-files` package, and `kpkg` in `kdos-kpkg` (see
+[Files KDOS ships from `fs/`](../03-architecture/packaging.md#files-kdos-ships-from-fs)). Both come
+in as dependencies of `kdos-tools`. v0.2's client installs no dependency a package gained, so its
+in-place update leaves those files and `kpkg` at 0.2's. After the update,
+`sudo kdos update install kdos-base-files` brings both in. v0.3's client installs them with
+`kdos-tools`, and a machine with two slots gets them in its image.
 
-- `/etc/os-release` still names 0.2, and so do the boot menu's entries.
-  `/etc/kdos-release` follows the update.
-- `inittab`, `rcS` and the service scripts, the polkit rules, SDDM's configuration and
-  `/usr/local/lib/kdos/session-common.sh` stay at 0.2's. So what a 0.3 package needs at boot
-  ships in a package: `kdos-appbox` installs `16_run-media`, which makes the `/run/media` its
-  boxes bind, and `16_mqueue`, which mounts the `/dev/mqueue` a box with `devices = private` and
-  `ipc = shared` is given, where 0.3's `rcS` would not reach such a machine. The script first runs at the
-  next boot, so a pack or store box first made between the update and that boot, with no stick
-  mounted since the machine started, is made without `/run/media` and shows no stick or second
-  disk. `kdos-box remove <name>` and the next launch make it again with it; a store box loses
-  what it wrote inside its container. And a program 0.2's scripts run keeps its name: 0.2's
-  `06_utmps` runs `/usr/bin/execline-cd`, which execline 2.10 calls `cd`, and the 0.3 `execline`
-  package links the old name to it.
-- What 0.3 added under `fs/` is absent: the service scripts for the virtual-machine guest tools,
-  `/etc/yt-dlp/config`, and the list of 0.2's `/etc` files that
-  [the settle](../03-architecture/boot-and-init.md#settling-a-slots-etc) reads, so the settle has
-  nothing to act on.
-- `kpkg`, which `10_bootstrap` compiles into the root and no package owns, stays 0.2's, and every
-  later in-place update installs with it. It removes a directory an upgrade leaves out of a
-  package once the directory is empty, without asking whether another package lists it, which is
-  why the 0.3 `kdeconnect` package lists three of `hicolor-icon-theme`'s directories although it
-  installs nothing in them, where 0.2's installs its status icons. `kdos update` itself is
-  `kdos-tools`, a package, and is 0.3's after the update.
-- The packages new to the 0.3 base image are not installed, since the in-place update installs
-  only what the machine holds and its world set. Each one is a `sudo kdos update install` away.
-
-A reinstall, or a second slot from an LVM erase install, brings a machine the whole release.
+The packages new to a release's base image are not installed by any in-place update, which takes
+only what the machine holds, what those packages need and its world set. Each one is a
+`sudo kdos update install` away.
 
 ### Without automatic login, a desktop that breaks only after a login is not rolled back
 
@@ -2597,33 +2683,41 @@ it instead. So a release whose desktop fails only once somebody logs in is confi
 The way back is by hand, from System Versions or `sudo kdos-bootctl try <slot>`. See
 [A/B root slots](../02-user-guide/installation.md#ab-root-slots).
 
-### An update turns the SSH server off again
+### The SSH server stays off after a 0.3 machine's update when its slots are separate containers
 
-A service is enabled by the absence of its marker in `/etc/service.disabled/`, and the image
-ships one marker, `sshd`. The arm carries the files the running root has into the new slot, and
-never a deletion, so a machine that turned SSH on starts the new version with SSH off. The
-firewall's open `ssh` is an edited file and is carried, so port 22 stays open with nothing
-listening. `sudo service enable sshd` and `sudo service start sshd` on the new version turn it
-back on. See [What the slots share](../02-user-guide/installation.md#what-the-slots-share).
+An update keeps a service you switched on switched on (see
+[Services switched on](../03-architecture/boot-and-init.md#services-switched-on)). 0.3's update
+client does not do this itself, so the new slot reads the old one on its first boot. When each slot
+is in a LUKS container of its own, only the running one is open then, and the old slot cannot be
+read. The SSH server is off on the new version, and the boot log says that the other slot cannot be
+read. `sudo service enable sshd` and `sudo service start sshd` turn it back on. Updates after that
+one keep it, because the client that arms them carries the choice itself.
 
-### A wired connection can stay *unavailable* for a whole boot, with its cable connected
+### Why a wired card once missed its cable is not known
 
-NetworkManager can leave an Ethernet card *unavailable* for a whole boot, with no address and no
-connection, while the kernel reports the link up. `nmcli device status` shows the card
-`unavailable`, and `ip -br link` shows it `UP` with `LOWER_UP`, the kernel's sign that a cable is
-connected. NetworkManager's log for that boot, in `/var/log/messages`, has the card's
-`unmanaged -> unavailable` line and no `carrier: link connected` line after it. Every other boot
-logs that line within milliseconds and connects.
+NetworkManager takes a wired card out of *unavailable* when the kernel tells it that a cable is
+connected. Once, on the trial boot of an updated 0.3 slot in a virtual machine, it never acted on
+that message: `nmcli device status` showed the card `unavailable` for the whole boot while
+`ip -br link` showed `LOWER_UP`, the kernel's sign of a connected cable.
 
-This has been seen once in six boots of an updated 0.3 slot, in a virtual machine with a virtio
-network card, and on the trial boot after the update. It has not been reproduced. On that boot the
-card had its usual name, `eth0`, and NetworkManager took it over as on every other boot. The
-connection was the default *Wired connection 1* that NetworkManager makes at each start, not one
-carried from the previous version. What stays unknown is why NetworkManager did not see the carrier
-the kernel reported. Whether a first install or a physical card can hit it is not known either.
+NetworkManager now asks the kernel again six seconds after it brings a card up, so a card that
+missed the message connects then. A boot on which that happened has the line
+`carrier: the kernel has a link that no event reported` in `/var/log/messages`. When the message
+is lost on purpose (`testing/netcheck.sh`), the card connects within ten seconds, and without the
+second look it never does.
 
-`sudo service restart networkmanager` connects the card. NetworkManager reads the link's carrier
-from the kernel when it starts, so the new process sees the cable. A reboot also connects it.
+What lost the message on that one boot stays unknown. It did not come back in 240 boots of a
+virtual machine with the same kernel and network card, and whether a physical card can hit it is not
+known. A message lost at another moment, such as when a cable is plugged in later, is not covered:
+unplug the cable and plug it in again, or run `sudo service restart networkmanager`.
+
+### Encrypted DNS does not work with a clock that is years wrong
+
+The [encrypted DNS](../02-user-guide/administration.md#encrypted-dns) services prove who they are
+with certificates, which are valid between two dates. A machine whose clock battery is dead can
+start with a date years too early, when no certificate is valid. chrony cannot repair the clock, because it
+finds its time servers by name. Set the clock on System Settings' Date & Time page, or turn
+encrypted DNS off until chrony has set it.
 
 ### `/var`, `/opt`, `/srv` and `/usr/local` stay in the slot they were made in
 
@@ -3032,7 +3126,6 @@ See [Testing](../05-developer/testing.md).
 | `freedoom` | The PDF manuals | asciidoctor-pdf | one feature |
 | `gcc-arm-none-eabi`, `gcc-avr`, `gcc-riscv64-unknown-elf` | Graphite loop optimisations | isl | one feature |
 | `gdb` | CTF traces, source highlighting through GNU source-highlight, Intel Processor Trace, AMD GPU debugging, debuginfod | babeltrace, source-highlight, libipt, amd-dbgapi; elfutils is built without debuginfod | one feature each, vendor; Pygments colours the source |
-| `gdk-pixbuf` | Sandboxed image loading through glycin | glycin | one feature; the built-in loaders read every format |
 | `ghostwriter` | The MultiMarkdown exporter | MultiMarkdown | one feature; cmark and pandoc export |
 | `gimp` | MNG, WMF and ILBM files; JavaScript and Lua plug-ins; full dashboard backtraces | libmng, libwmf, libilbm, gjs, lua-lgi, libbacktrace | one feature each |
 | `git` | `git svn` and `git cvsserver`, which are removed from the package | Subversion's Perl bindings (SVN::Core); DBI with DBD::SQLite | one feature each |
@@ -3062,6 +3155,8 @@ See [Testing](../05-developer/testing.md).
 | `kosmindoormap` | Routing inside a building | recastnavigation | one feature |
 | `kpty` | A login record for each terminal | libutempter | one feature |
 | `ktexteditor` | `.editorconfig` files | EditorConfig | one feature |
+| `kstars` | A close view of a planet and its moons ("View in XPlanet") | xplanet | one feature |
+| `kstars`, `libindi` | PixInsight's XISF picture format | libXISF | one feature; pictures are written as FITS |
 | `kup` | Versioned backups with `bup` | bup | one feature; restic keeps versions |
 | `ldns` | A default DNSSEC trust anchor: `drill -S` needs `-k` | `/etc/unbound/root.key` (unbound, dns-root-data) | one feature |
 | `libbluray` | AACS-encrypted discs; BD-J menus | libaacs, Apache Ant | vendor (keys), large (a JDK under ffmpeg) |
@@ -3120,6 +3215,7 @@ See [Testing](../05-developer/testing.md).
 | `smplayer` | The MPlayer back end | MPlayer | superseded: mpv is the player |
 | `solid` | Naming a music player as one | media-player-info | one feature |
 | `sonnet` | The Hebrew and Finnish spelling engines | Hspell, Voikko | one feature each |
+| `subtitlecomposer` | Speech recognition | PocketSphinx | one feature |
 | `texlive` | `xindy` | clisp | large |
 | `texstudio` | The embedded terminal | QTermWidget | one feature |
 | `thunderbird` | The RLBox WebAssembly sandbox | wasi-sdk | large |
@@ -3134,6 +3230,7 @@ See [Testing](../05-developer/testing.md).
 | `wireshark` | cpuinfo, and the AMR, G.729, iLBC and spandsp RTP decoders | cpuinfo, opencore-amr, bcg729, libilbc, spandsp | one feature each |
 | `wv` | Embedded Windows Metafile pictures | libwmf | one feature |
 | `xastir` | Speech | festival | one feature |
+| `xournalpp` | A stack trace in the crash log | cpptrace | one feature |
 | `yosys` | `show` without `-viewer` | xdot | one feature |
 | `zint` | The GS1 Syntax Engine | libgs1encoders | one feature; zint checks GS1 data with its own rules |
 
@@ -3452,16 +3549,16 @@ each recipe's upstream URL. That works only while upstream still serves the exac
 `KDOS_SOURCES_BASE` can point `make fetch` at another copy laid out the same way, and nothing
 publishes such a copy. See [Developing](../05-developer/developing.md#where-sources-come-from).
 
-### KDOS 0.3 has no full offline ISO
+### Joining the offline ISO is untested on Windows and macOS
 
-The release notes 0.3 ships with, which Release Notes and `kdos update notes` show, list a
-[full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) among its changes. The
-0.3 release carries none: its files are the live ISO, the checksums and their signature, and the
-release key. `ports/publish --full-iso` and `KDOS_IMAGE=full` can make and publish one, and no 0.3
-image was made that way.
+A release gives commands to join the parts of the
+[full offline ISO](../03-architecture/packaging.md#the-offline-media) on Linux, macOS and Windows.
+Only the Linux ones, by hand and through `kdos-get-full.sh`, are run by KDOS's own tests. The other
+two use the systems' own tools (`cat` and `shasum`; `copy /b` and `certutil`) and have not been run
+on those systems.
 
-A 0.3 machine installs software over the network, from the release's binhost, through Discover,
-the installer's groups or `sudo kdos update install`.
+Nothing has to be joined to install without a network: the application volumes hold the same
+packages and go onto a stick as they are downloaded.
 
 ### Some packages may not go on sold media
 
@@ -3484,7 +3581,9 @@ commercial product contact their authors first.
 
 The installation medium carries the first three, since `ports/base` names them, so a copy of the
 ISO that is sold must be built without them. The other four reach only a medium that also carries
-the binhost or the source archive. The spec sheet on kdos.dev lists every component of the ISO
+the binhost, which the [offline media](../03-architecture/packaging.md#the-offline-media) do. Their
+`LICENCES.txt` names all seven, from the list in `ports/noncommercial`, and there is no switch that
+builds an offline medium without them. The spec sheet on kdos.dev lists every component of the ISO
 whose licence limits passing it on, read from `ports/base` by `script/site/mksite.py`, which stops
 on a licence of the ISO it has not classified.
 

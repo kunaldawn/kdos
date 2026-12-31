@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = moonlight-qt
+version     = 6.2.0
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/moonlight-stream/moonlight-qt/releases/download/v$version/MoonlightSrc-$version.tar.gz
+sha256      = 217afac54e4f8734f3d97b32cb8c8b46b677e87f25b77c945343dd06f359e189  moonlight-qt-6.2.0.tar.gz
+description = Moonlight — plays the games of another PC over the network, streamed by Sunshine or NVIDIA GameStream
+homepage    = https://moonlight-stream.org/
+license     = GPL-3.0-or-later
+depends     = pkgconf qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtwayland openssl opus ffmpeg libva libdrm libplacebo sdl2-compat sdl2-ttf wayland libX11 mesa

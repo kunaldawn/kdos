@@ -1,0 +1,6 @@
+#!/bin/sh
+# elogind runs this with `pre` before a sleep and `post` after it, then the kind
+# of sleep. kdos-bootctl writes and deletes the note the next start needs to
+# wake a hibernated session; a suspend to memory needs none.
+[ "$2" = hibernate ] || exit 0
+exec /usr/bin/kdos-bootctl hibernate "$1"

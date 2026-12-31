@@ -943,7 +943,12 @@ unlock_root() {
 # the unlock above it would unlock whichever container the command line
 # mentions and then look for the other slot's filesystem inside it.
 #
+HIB_RC=2
+HIBERNATED=()
 if [ -n "\$BOOTSTATE_UUID" ] && [ -x /bin/kdos-bootctl ]; then
+    # Tells the root's kdos-bootctl that this initramfs reads the note, without
+    # which the machine is offered no hibernation. /dev moves to the root.
+    : > /dev/.kdos-hibernate
     sp_total 1
     sp_step "BOOT SLOT"
     modprobe -q vfat 2>/dev/null
@@ -978,6 +983,18 @@ if [ -n "\$BOOTSTATE_UUID" ] && [ -x /bin/kdos-bootctl ]; then
         SLOT_CRYPT=""
         [ -n "\$SEL" ] && SLOT_CRYPT=\$(KDOS_BOOTSTATE=/esp/EFI/kdos/bootstate \
                /bin/kdos-bootctl crypt "\$SEL" 2>/dev/null)
+        # A HIBERNATED SESSION IS JUDGED AGAINST THE ROOT \`select\` CHOSE,
+        # and on this kernel. A refused one loses its note here, before any
+        # root is mounted: the note is the only way into the image, so nothing
+        # can wake it over the filesystems this boot is about to write. An
+        # accepted one keeps its note until the swap is reachable, so three
+        # wrong passphrases and a restart do not cost the session.
+        HIBERNATED=(\$(KDOS_BOOTSTATE=/esp/EFI/kdos/bootstate \
+               /bin/kdos-bootctl hibernate claim "\${SEL:-\$ROOT_UUID}" \
+               2>/dev/console; echo "\$?"))
+        HIB_RC=\${HIBERNATED[-1]}
+        [ "\$HIB_RC" = 1 ] && KDOS_BOOTSTATE=/esp/EFI/kdos/bootstate \
+               /bin/kdos-bootctl hibernate forget
         # The console map the passphrase prompt loads is read here too, for
         # the same reason: the ESP is not mounted again before the unlock.
         esp_keymap /esp
@@ -1076,6 +1093,61 @@ if [ -n "\$CRYPTDEV" ]; then
         sp_fail
         rescue "Failed to unlock \$CRYPTDEV"
     fi
+fi
+
+#
+# A HIBERNATED SESSION IS WOKEN HERE: after the container is open and the
+# volume groups are active, since the swap may be a volume inside both, and
+# before e2fsck and the mount, since either writes to a root the image still
+# has mounted. The kernel is never told by a resume= of its own: it would look
+# before any of that, and would wake an image without asking whose it is.
+#
+# THE NOTE GOES BEFORE THE ATTEMPT, so an image that hangs the machine is tried
+# once. A woken image replaces this kernel and nothing below runs; an attempt
+# that returns starts the machine afresh. HIB_RC is what \`claim\` said: 0 wake
+# it, 1 refuse it, 2 no note. A refused one is dropped too, which gives the
+# swap area its own signature back; its device gets one look, since the note
+# that made it dangerous is already gone.
+#
+# A MACHINE WHOSE CONTAINER WAS OPENED WAKES FROM ENCRYPTED SWAP ONLY, whatever
+# the note says of it: the ESP is not encrypted, so a note edited to \`plain\`
+# would otherwise hand a stranger's disk to the kernel. A session is never
+# saved outside the encryption there.
+#
+wake_session() {
+    local uuid="\$1" offset="\$2" crypt="\$3" dev="" tries=1
+    [ -n "\$CRYPTDEV" ] && crypt=crypt
+    [ "\$HIB_RC" = 0 ] && tries=10
+    for i in \$(seq 1 \$tries); do
+        activate_lvm
+        dev=\$(blkid -U "\$uuid")
+        [ -n "\$dev" ] && break
+        [ "\$i" = "\$tries" ] || sleep 1
+    done
+    if [ "\$HIB_RC" = 0 ]; then
+        if mount -t vfat "\$ESP_DEV" /esp; then
+            KDOS_BOOTSTATE=/esp/EFI/kdos/bootstate \
+                /bin/kdos-bootctl hibernate forget \
+                || echo "The hibernation note could not be deleted"
+            umount /esp
+        fi
+        if [ -z "\$dev" ]; then
+            echo "Hibernated session: no swap with UUID \$uuid"
+            return 1
+        fi
+        sync
+        /bin/kdos-bootctl hibernate resume "\$dev" "\$offset" "\$crypt"
+    fi
+    [ -n "\$dev" ] && /bin/kdos-bootctl hibernate drop "\$dev" "\$offset"
+    return 1
+}
+# Four words: what \`claim\` printed and its status. Fewer is a note it could
+# not read, which names no device to drop.
+if [ "\${#HIBERNATED[@]}" = 4 ]; then
+    sp_total 1
+    sp_step "HIBERNATED SESSION"
+    wake_session "\${HIBERNATED[@]:0:3}"
+    sp_ok
 fi
 
 if [ -n "\$ROOT_UUID" ]; then

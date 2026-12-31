@@ -22,6 +22,7 @@ patch -p1 -i "$PORT_SRC/notifier-restart-labels.patch"
 patch -p1 -i "$PORT_SRC/origin-beside-install.patch"
 patch -p1 -i "$PORT_SRC/broken-install-label.patch"
 patch -p1 -i "$PORT_SRC/sysupdate-call-timeout.patch"
+patch -p1 -i "$PORT_SRC/no-offline-sheet.patch"
 
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \

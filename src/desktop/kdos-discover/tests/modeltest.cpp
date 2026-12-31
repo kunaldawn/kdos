@@ -625,6 +625,8 @@ void ModelTest::binhostLocality()
     // The medium's own index: every binhost file beside it, on the medium.
     QVERIFY(binhostIsLocal("file:///mnt/iso/sources/binhost\n", beside));
     QVERIFY(!binhostIsLocal("https://github.com/kunaldawn/kdos/releases/download/v0.3", beside));
+    // A set of application volumes on a stick: the build's own index.
+    QVERIFY(binhostIsLocal("file:///run/media/kdos/MY STICK/kdos-apps/kdos-apps-v0.4\n", beside));
     // A published index names releases; copied to a stick it still sends
     // every package to them.
     const QByteArray published = "# kdos-update-index 1\nversion v0.3\n"

@@ -16,7 +16,7 @@ in which you meet the system:
 
 - the boot menu and the login
 - the desktop and its applications
-- the colour schemes it can wear
+- the colour schemes it can wear, and its winter look
 - the installer
 - the text console
 
@@ -35,6 +35,7 @@ What you are looking at:
   compiled for KDOS and dressed in its look. Plasma runs on Wayland, the system that programs use
   to put their windows on the screen.
 - The *accents* are KDOS's {{ACCENTS}} colour schemes.
+- The *holiday look* is a winter night for December, off until you turn it on.
 - *Phosphor mode* draws the whole screen like an old CRT monitor, the glass-tube kind of screen
   that came before flat panels.
 
@@ -66,6 +67,8 @@ group: Applications
 terminal dolphin kate okular discover discover-app
 group: Accents and Phosphor mode
 settings-look accent-bone accent-amber accent-phosphor accent-ice accent-norton accent-borland accent-perfect accent-paper phosphor-mode
+group: The holiday look
+season-desktop season-snowfall season-welcome season-splash season-greeter
 group: The installer
 installer-welcome installer-disk installer-look
 group: Terminal and console

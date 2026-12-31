@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Program
+Comment=What to use on KDOS instead of a Windows program
+Exec=kdos-windows-program %f
+Icon=application-x-ms-dos-executable
+Terminal=false
+StartupNotify=true
+NoDisplay=true
+Categories=Qt;KDE;System;
+MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/msix;application/msixbundle;application/appx;application/appxbundle;

@@ -89,6 +89,16 @@ class Backend : public QObject
     /* readReleaseName() of the running root. */
     Q_PROPERTY(QString releaseName READ releaseName CONSTANT)
 
+    /* `kdos hardware --json` as rows for the Welcome page's readout, and
+     * its advice on missing firmware; empty until it answers, and when it
+     * cannot. */
+    Q_PROPERTY(QVariantList hardware READ hardware NOTIFY hardwareChanged)
+    Q_PROPERTY(QString hardwareAdvice READ hardwareAdvice NOTIFY hardwareChanged)
+    /* `--dump repair`: the KDOS systems on this machine's disks and the
+     * encrypted partitions still locked. Read as root, with the answers'
+     * passphrase, when the Repair page asks. */
+    Q_PROPERTY(QVariantMap repair READ repair NOTIFY repairChanged)
+
     Q_PROPERTY(bool partitionManagerAvailable READ partitionManagerAvailable CONSTANT)
     Q_PROPERTY(bool partitionManagerRunning READ partitionManagerRunning NOTIFY partitionManagerRunningChanged)
     /* System Settings' network page is open, from the Applications page. */
@@ -118,6 +128,9 @@ public:
     QVariantMap apps() const { return m_apps; }
     QVariantMap plan() const { return m_plan; }
     QVariantMap consoleKeymap() const { return m_console; }
+    QVariantList hardware() const { return m_hardware; }
+    QVariantMap repair() const { return m_repair; }
+    QString hardwareAdvice() const { return m_hardwareAdvice; }
     bool busy() const { return !m_dumps.isEmpty(); }
     QString error() const { return m_error; }
     QStringList timeZones() const;
@@ -239,6 +252,16 @@ public:
      * the volume groups of a disk attached after boot. A refused or
      * dismissed request falls back to the probe as this user. */
     Q_INVOKABLE void lookAgain();
+    /* What each device is and whether it works, as this user. It decides
+     * nothing: an install goes on with a dead camera, so a failure here is
+     * never the wizard's error, which holds Next back. */
+    Q_INVOKABLE void refreshHardware();
+    Q_INVOKABLE void refreshRepair();
+    /* A device report as readout rows {key, value}: a kind whose devices
+     * all work is one row, and every device that does not is a row with its
+     * name and what is wrong. Keyboards, drives, batteries and other parts
+     * are a row only when something is wrong with them. */
+    static QVariantList hardwareRows(const QVariantMap &report);
     /* The accents and desks the backend accepts. */
     Q_INVOKABLE void refreshLook();
     /* The application groups, into the application tree. */
@@ -323,6 +346,8 @@ Q_SIGNALS:
     void appsChanged();
     void planChanged();
     void consoleKeymapChanged();
+    void hardwareChanged();
+    void repairChanged();
     void busyChanged();
     void errorChanged();
     void partitionManagerRunningChanged();
@@ -371,6 +396,10 @@ private:
     QProcess *m_partitionManager = nullptr;
     QProcess *m_networkSettings = nullptr;
     QProcess *m_install = nullptr;
+    QProcess *m_hardwareProcess = nullptr;
+    QVariantList m_hardware;
+    QVariantMap m_repair;
+    QString m_hardwareAdvice;
     /* The kinstall a dump as this user runs. */
     const QString m_kinstall;
     QVariantMap m_resolution;

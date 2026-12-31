@@ -47,6 +47,13 @@
  *                                      /etc file of that root an earlier
  *                                      release shipped and nobody edited
  *                                      (the initramfs; image.c)
+ *   kdos-bootctl carry-services        in a slot on trial that an earlier
+ *                                      release's client armed, the services
+ *                                      switched on in the other slot are
+ *                                      switched on here (rcS)
+ *   kdos-bootctl hibernate ...         whether this machine may hibernate, and
+ *                                      whether a start may wake the image
+ *                                      (hibernate.c)
  *
  * The shape is RAUC's state machine and none of its dependencies: a file with
  * `active`, `try` and `attempts` in it, one decision, and one place that
@@ -3634,12 +3641,117 @@ static int cmd_mark_good(BootState *st, int have)
 	return rc;
 }
 
+/* What hibernate.c asks of the boot state; see kdos-tools.h. */
+int bootctl_next_boot(KdtNextBoot *b)
+{
+	BootState st;
+	char esp[1024], d[64], k[PATH_MAX];
+	int own;
+
+	memset(b, 0, sizeof(*b));
+	if (state_load(&st) != 0)
+		return -1;
+	b->slot = this_slot(&st);
+	b->next = next_slot(&st);
+	b->trial = st.trying >= 0;
+	if (b->slot >= 0)
+		kb_strlcpy(b->root, st.slot[b->slot], sizeof(b->root));
+	if (esp_root(esp, sizeof(esp)) == 0 &&
+	    slot_boot_dir(esp, b->next, d, sizeof(d), &own)) {
+		snprintf(k, sizeof(k), "%s/%s/vmlinuz", esp, d);
+		kernel_version(k, b->kernel, sizeof(b->kernel));
+	}
+	return 0;
+}
+
+int bootctl_esp(char *out, size_t n)
+{
+	return esp_root(out, n);
+}
+
+int bootctl_esp_write(const char *path, const char *data, size_t n)
+{
+	return esp_replace(path, data, n);
+}
+
+int bootctl_esp_settle(const char *path)
+{
+	return esp_settle(path);
+}
+
+/*
+ * `carry-services`: kdt_services_carry for a slot whose arming client did not
+ * run it. 0.3's carry copies files and cannot say that a marker is gone, and
+ * the new release cannot change the client that armed it, so the slot asks
+ * the other one itself, from rcS, before a service starts. Only on the trial
+ * boot and only while the slot has no record that it was done: a confirmed
+ * slot's services are its owner's.
+ *
+ * The other root is mounted read-only under /run and unmounted again. One
+ * that cannot be read (a slot in a LUKS container of its own is not open
+ * here) changes nothing and is said, since the SSH server is then off.
+ */
+static int cmd_carry_services(const BootState *st, int have)
+{
+	const char *root = sysroot();
+	char dir[PATH_MAX], dev[96];
+
+	if (!have || !root || st->trying < 0 || this_slot(st) != st->trying ||
+	    kdt_services_done(root))
+		return 0;
+	int other = !st->trying;
+	if (!st->slot[other][0])
+		return 0;
+	snprintf(dir, sizeof(dir), "%s/run/kdos/other-slot",
+		 strcmp(root, "/") ? root : "");
+	snprintf(dev, sizeof(dev), "UUID=%s", st->slot[other]);
+	if (kb_mkdir_p(dir) != 0) {
+		fprintf(stderr, "bootctl: cannot make %s\n", dir);
+		return 1;
+	}
+	KbArgv m = {0};
+	kb_argv_add(&m, "mount");
+	kb_argv_add(&m, "-o");
+	kb_argv_add(&m, "ro,nosuid,nodev,noexec");
+	kb_argv_add(&m, dev);
+	kb_argv_add(&m, dir);
+	kb_argv_end(&m);
+	int rc = kb_run(&m);
+	if (rc != 0) {
+		rmdir(dir);
+		fprintf(stderr, "bootctl: slot %s cannot be read; a service "
+				"switched on there, such as the SSH server, "
+				"is off here until `service enable`\n",
+			slot_name(other));
+		return 1;
+	}
+	int n = kdt_services_carry(dir, root);
+	KbArgv u = {0};
+	kb_argv_add(&u, "umount");
+	kb_argv_add(&u, dir);
+	kb_argv_end(&u);
+	if (kb_run(&u) == 0)
+		rmdir(dir);
+	if (n < 0) {
+		fprintf(stderr, "bootctl: the services switched on in slot %s "
+				"could not be switched on here\n",
+			slot_name(other));
+		return 1;
+	}
+	if (n)
+		printf("%d service%s switched on in slot %s %s switched on "
+		       "here\n", n, n == 1 ? "" : "s", slot_name(other),
+		       n == 1 ? "is" : "are");
+	return 0;
+}
+
 static int bootctl_run(int argc, char **argv);
 
 /*
  * Every command that reads or changes this machine's own boot state leaves
  * the copies a session reads current (publish, THE COPIES A SESSION CAN
- * READ). `select` is not one: it runs in the initramfs, whose /run the booted
+ * READ), and elogind's answer to whether the machine may hibernate, which an
+ * armed update turns to no. `select` is not one: it runs in the initramfs, whose /run the booted
  * system does not keep.
  */
 int bootctl_main(int argc, char **argv)
@@ -3657,6 +3769,8 @@ int bootctl_main(int argc, char **argv)
 		}
 		return kdt_image_settle_cmd(argv[2]);
 	}
+	if (!strcmp(cmd, "hibernate"))
+		return kdt_hibernate_cmd(argc, argv);
 	int rc = bootctl_run(argc, argv);
 
 	for (int i = 0; touches[i]; i++)
@@ -3664,6 +3778,7 @@ int bootctl_main(int argc, char **argv)
 			BootState st;
 			if (state_load(&st) == 0)
 				publish(&st);
+			kdt_hibernate_refresh();
 			break;
 		}
 	return rc;
@@ -3689,6 +3804,8 @@ static int bootctl_run(int argc, char **argv)
 		return cmd_deploy(&st, have, argc, argv);
 	if (!strcmp(cmd, "mark-good"))
 		return cmd_mark_good(&st, have);
+	if (!strcmp(cmd, "carry-services"))
+		return cmd_carry_services(&st, have);
 	/* No boot state needed and none consulted: the colours of the menu are
 	 * not the A/B machine's business, and a machine with no bootstate must
 	 * still be able to repaint its bootloader. */
@@ -4015,6 +4132,8 @@ static int bootctl_run(int argc, char **argv)
 		"                     unfill <a|b>|\n"
 		"                     deploy <root> [<a|b>]|\n"
 		"                     settle <root>|\n"
+		"                     carry-services|\n"
+		"                     hibernate [status]|\n"
 		"                     palette [<accent>]|\n"
 		"                     splash phosphor|snow|modern|\n"
 		"                     loaders [--print] [<limine.conf>]|\n"

@@ -21,12 +21,14 @@ The pages, in the order the tour shows them:
 | Keys | The few chords that do most of the work, from the bindings in force |
 | Privacy and Network | What is fetched and when, the captive-portal check, the firewall, the wallet |
 | Help and Library | Searching the offline library, the KDOS book on this machine and KDOS from Scratch, the terminal's help, and the library applications installed |
-| Getting Started | A checklist for a new machine, which stays in the system tray until done |
+| Getting Started | A checklist for a new machine, which stays in the system tray until done, and buttons for Move from Windows and Web Apps |
 | Make It Yours | Installs groups of programs prebuilt; under them, Discover, its ports, packs and boxes, and what a box may touch |
 
 Plasma's own Enjoy It! page follows Make It Yours and ends the tour, so an installed machine's tour
-holds nine KDOS pages, ten in December. Two more pages are not part of every tour:
+holds nine KDOS pages, ten in December. Three more pages are not part of every tour:
 
+- on the live medium, This Computer, straight after Accessibility: each device and whether it
+  works, from `kdos hardware`;
 - on the live medium, a page after Your System that keeps the session's changes on the stick;
 - What's New, opened after an update, or after going back by hand from a newer version this
   account used.
@@ -43,20 +45,21 @@ desktop programs use to reach each other). And [plasma-welcome](#port-plasma-wel
 
 ## Flags
 
-- `-D BUILD_TESTING=OFF` — Builds no tests. The test is written in QML: `tests/tst_groups.qml.in`
-  checks the Make It Yours page's rules in `extra-pages/kdos/groups.js`, and `qmltestrunner` runs
-  it. `testing/plasmatest.sh` builds it in the development container, where Qt's test runner is.
+- `-D BUILD_TESTING=OFF` — Builds no tests. The tests are written in QML: `tests/tst_groups.qml.in`
+  checks the Make It Yours page's rules in `extra-pages/kdos/groups.js`, `tests/tst_devices.qml.in`
+  the This Computer page's in `extra-pages/kdos/devices.js`, and `qmltestrunner` runs both. `testing/plasmatest.sh` builds it in the development container, where Qt's test runner is.
 
 ## Notes
 
 **Layout.** The parts the pages share are in `extra-pages/kdos/`: the command runner, the accent
-list, the swatches, the desk pictures and the groups page's rules. They sit in a folder because
+list, the swatches, the desk pictures and the rules of the groups and devices pages. They sit in a folder because
 Welcome Center loads every file in `extra-pages` as a page and skips folders.
 
 The folder's `qmldir`, the file that lists a folder's QML types, makes the accent list a
 singleton, one object for every page that shows swatches. A folder with a `qmldir` exposes only
 the types it names, so the file lists every QML file in the folder. A part added without a line
-there cannot be used by any page. `groups.js` is imported by its path and needs no line.
+there cannot be used by any page. `groups.js` and `devices.js` are imported by their paths and need
+no line.
 
 **Commands.** A page may only run programs through Welcome Center's `Utils.runCommand`. That
 function splits one string on spaces and starts the program directly, with no shell.
@@ -85,6 +88,13 @@ program is a page of driver and font warnings, so `Run.qml` cuts it to the sente
 command's last line of output. When a command fails, Welcome Center hands back that sentence
 instead of the command's output. A page that reads JSON therefore treats anything that does not
 parse as the command's "nothing to report" answer.
+
+**This Computer.** `02-Hardware.qml` shows `kdos hardware --json` as it comes, the devices that need
+attention first. A level the page does not know is drawn as not checked and never as working, so
+only the command's own `ok` is a tick. The command exits 0 for a report with faults in it, because
+the page would otherwise be handed Welcome Center's failure sentence and lose the report. It runs
+as the session's user, who cannot read the kernel log, so one button runs it with `sudo` in
+Konsole.
 
 **Freshness.** The Accessibility and Look pages read their settings again, and the Keys page its
 chords (key combinations), whenever the page is shown and whenever the Welcome Center window comes
@@ -153,7 +163,8 @@ The Accessibility page is `00-`. [plasma-welcome](#port-plasma-welcome)'s
 `early-distro-pages.patch` shows `00-` to `09-` pages straight after the welcome page, so the
 number puts Accessibility before anything else is asked. It is the second page at an installed
 first login, and the third on the live medium, where the live page comes before the welcome page.
-Without the patch it is the first KDOS page. No other page is numbered below `10-`. Make It Yours
+Without the patch it is the first KDOS page. `02-Hardware.qml` and `05-Season.qml` follow it for the
+same reason. No other page is numbered below `10-`. Make It Yours
 is `95-`, the last KDOS page.
 
 **What is installed.** The image carries the KDOS book but not KDOS from Scratch, which
@@ -195,9 +206,9 @@ launch action carries four chords: it names `Meta+Space`, the Keys page's, on ev
 Each has its own text. Only two slots show the previous version and its System Versions button:
 the other two cases have no previous version to start.
 
-**Modes.** The live-medium page, `35-Persist.qml`, sits after Your System. It shows only when
+**Modes.** The live-medium pages, `02-Hardware.qml` and `35-Persist.qml`, show only when
 Welcome Center was started with `--live-environment`, which its kded module passes whenever
-`plasma-welcomerc` says `LiveEnvironment=true`. `show` is read the moment a page is made, so the
+`plasma-welcomerc` says `LiveEnvironment=true`. `show` is read the moment a page is made, so each
 page reads the argument rather than waiting on a command.
 
 The holiday page, `05-Season.qml`, shows when the machine's local month is December, read the
@@ -210,7 +221,7 @@ The launcher entry passes the argument too, on the live medium alone.
 `/usr/share/kdos/data-live/applications/org.kde.plasma-welcome.desktop` (from the `fs/` tree) is
 upstream's entry with that `Exec`, and `kdos_session_live_data` puts the directory in front of
 `XDG_DATA_DIRS` only when the root is the live overlay. A tour reopened from Kickoff on the live
-medium therefore keeps the Install and Keep Your Changes pages, and an installed machine's
+medium therefore keeps the Install, This Computer and Keep Your Changes pages, and an installed machine's
 launcher opens the ordinary tour.
 
 The Privacy page reads the same argument. On the live medium, `xdg-live/kwalletrc` turns the
@@ -220,7 +231,7 @@ open on the switched-off subsystem. Elsewhere the paragraph shows only on a mach
 automatically.
 
 The Privacy page also offers NetworkManager's captive-portal check, which
-[networkmanager](#port-networkmanager)'s `20-kdos-connectivity.conf` names and leaves off. The
+[networkmanager](#port-networkmanager)'s `20-kdos-connectivity.conf` names and leaves off, and a live boot turns on. The
 page reads the `ConnectivityCheckAvailable` and `ConnectivityCheckEnabled` properties with
 `dbus-send --system` and shows the point only where the check is available. Turn On and Turn Off
 set `ConnectivityCheckEnabled`, which polkit allows the active session without a password and

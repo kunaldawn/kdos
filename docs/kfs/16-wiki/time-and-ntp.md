@@ -293,4 +293,4 @@ and in again.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 394.* Previous: [393. Out of memory](out-of-memory.md) · [Contents](../README.md) · Next: [395. Locale and console](locale-and-console.md)
+*Part XVI. System administration, chapter 396.* Previous: [395. Out of memory](out-of-memory.md) · [Contents](../README.md) · Next: [397. Locale and console](locale-and-console.md)

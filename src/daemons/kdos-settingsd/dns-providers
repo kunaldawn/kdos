@@ -1,0 +1,8 @@
+# The encrypted DNS services System Settings offers, one per line:
+#   id <tab> name <tab> IPv4 stamp <tab> IPv6 stamp <tab> description
+# A stamp holds a DNS-over-HTTPS server's address, host name and path
+# (https://dnscrypt.info/stamps-specifications/), so the proxy reaches the
+# server without an unencrypted lookup of its name.
+quad9	Quad9	sdns://AgMAAAAAAAAABzkuOS45LjkADWRucy5xdWFkOS5uZXQKL2Rucy1xdWVyeQ	sdns://AgMAAAAAAAAADVsyNjIwOmZlOjpmZV0ADWRucy5xdWFkOS5uZXQKL2Rucy1xdWVyeQ	Quad9 Foundation, Switzerland. Refuses names known to be malicious.
+cloudflare	Cloudflare	sdns://AgcAAAAAAAAABzEuMS4xLjEAEmNsb3VkZmxhcmUtZG5zLmNvbQovZG5zLXF1ZXJ5	sdns://AgcAAAAAAAAAFlsyNjA2OjQ3MDA6NDcwMDo6MTExMV0AEmNsb3VkZmxhcmUtZG5zLmNvbQovZG5zLXF1ZXJ5	Cloudflare, United States. Unfiltered.
+dns4eu	DNS4EU	sdns://AgcAAAAAAAAADDg2LjU0LjExLjEwMAAWdW5maWx0ZXJlZC5qb2luZG5zNC5ldQovZG5zLXF1ZXJ5	sdns://AgcAAAAAAAAAGVsyYTEzOjEwMDE6Ojg2OjU0OjExOjEwMF0AFnVuZmlsdGVyZWQuam9pbmRuczQuZXUKL2Rucy1xdWVyeQ	DNS4EU, run for the European Union by Whalebone, Czechia. Unfiltered.

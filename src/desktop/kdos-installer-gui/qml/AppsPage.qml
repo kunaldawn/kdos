@@ -274,7 +274,7 @@ WizardPage {
          * before the choice. The command stands on a line of its own, so the
          * label's wrapping never splits it at a space. */
         text: page.fromMedium
-            ? i18n("KDOS applications are installed ready to run into the new system during the install from this medium, with no network needed.")
+            ? i18n("KDOS applications are installed ready to run into the new system during the install from a medium attached to this computer, with no network needed.")
             : page.offline
             ? i18n("No network was found, so the install only records the KDOS applications chosen here, and this installs them after the first boot once there is a network:\n%1", page.pendingCommand)
             : page.binhost === true

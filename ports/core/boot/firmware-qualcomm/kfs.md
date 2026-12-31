@@ -11,7 +11,7 @@ This port takes:
 - the Atheros USB and `wil6210` files at the top of the tree;
 - what is kept of `qcom/`: the AI 100 accelerators and the modem firehose programmers.
 
-That comes to 468 files and links, 86,103,920 bytes. The installation medium carries this port, so
+That comes to 468 files and links, 73,849,987 bytes. The installation medium carries this port, so
 a laptop with a Qualcomm Atheros card has Wi-Fi and Bluetooth in the live session.
 
 ## Flags

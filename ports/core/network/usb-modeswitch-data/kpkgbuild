@@ -1,0 +1,18 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = usb-modeswitch-data
+version     = 20261111
+release     = 1
+source      = https://www.draisberghof.de/usb_modeswitch/$name-$version.tar.bz2
+sha256      = 221507574da7d11debdba94e40cf164b59fb8b19be1a3ecbec76e348b7a4fa73  usb-modeswitch-data-20261111.tar.bz2
+description = The switching messages of each known USB modem, and the udev rule that starts usb_modeswitch
+homepage    = https://www.draisberghof.de/usb_modeswitch/
+license     = GPL-2.0-or-later

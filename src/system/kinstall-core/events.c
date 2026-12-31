@@ -170,11 +170,15 @@ int ki_events_run(void)
 	 * target check, the A/B decision and the copy's progress all read it. */
 	probe_system();
 	probe_disks();
-	if (disk_by_path(cfg.disk))
-		probe_payload();
-	ki_apps_enter();
-	ki_groups_enter();
-	ki_ports_enter();
+	if (cfg.plan == PLAN_REPAIR) {
+		ki_repair_scan();
+	} else {
+		if (disk_by_path(cfg.disk))
+			probe_payload();
+		ki_apps_enter();
+		ki_groups_enter();
+		ki_ports_enter();
+	}
 	install_plan();
 	plan_line();
 
@@ -209,6 +213,16 @@ int ki_events_run(void)
 	if (inst.failed && !inst.done &&
 	    strstr(inst.failmsg, "exited unexpectedly"))
 		fail_line(inst.cur, inst.failmsg);
+	/* No page behind this stream retries a step, so the space an install
+	 * beside another system had taken is free again for the next run. */
+	if (inst.failed && cfg.plan == PLAN_BESIDE &&
+	    ki_beside_undo(why, sizeof(why))) {
+		char line[300];
+
+		snprintf(line, sizeof(line), "W%s", why);
+		on_line(line);
+		install_log(why);
+	}
 	exit_line(inst.done && !inst.failed ? 0 : 1);
 	return inst.done && !inst.failed ? 0 : 1;
 }

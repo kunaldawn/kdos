@@ -31,7 +31,7 @@
 # THE CANDIDATE NAMES NO RELEASE. Its version is the first twelve characters
 # of the commit the recipe tree's TREE names, the name an untagged build
 # gives its binhost, and every lane carries it: the tree's TREE names the
-# commit and its time and no `version`, so a v0.2 machine takes the binhost
+# commit and its time and no `version`, so a v0.3 machine takes the binhost
 # from `binhost =` rather than from a GitHub release of that name; the
 # binhost's index says `version <short commit>`; the image is made with
 # `--version <short commit>`.
@@ -39,12 +39,12 @@
 #   tree/     kdos-ports.tar.xz, the staged /ports packed as
 #             `ports/publish --release` packs a release's tree (sorted
 #             names, the commit's time, uid 0, xz -9), signed with the
-#             release key: a v0.2 machine takes a tree only by that key
+#             release key: a v0.3 machine takes a tree only by that key
 #   binhost/  the binhost's files and its kdos-update.idx with `-` lines;
 #             an index whose version is not the short commit is rewritten
 #             with it and signed again with the binhost key. Every entry
 #             must name a file of its size. Each package (*.tar.xz) is
-#             hard-linked, or copied (17 GiB for v0.2's) where OUT is on
+#             hard-linked, or copied (17 GiB for v0.3's) where OUT is on
 #             another filesystem: a build puts a package in place only by
 #             a rename, so the lane's link keeps the bytes it was staged
 #             with. Every other file is copied: PACKAGES, the signatures,

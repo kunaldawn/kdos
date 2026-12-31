@@ -27,25 +27,27 @@ tree. Each port builds the same tarball and keeps its share.
 [firmware-map](#port-firmware-map) builds it once more and records which port ships each file,
 for [`kdos firmware sync`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-firmware).
 
-The installation medium carries the six ports most machines and most laptops need. Every
-other one is a prebuilt package from the release's binary host, its store of packages that are
+The installation medium carries the six ports most machines and most laptops need, and
+[firmware-nvidia-live](#port-firmware-nvidia-live), a second copy of the part of firmware-nvidia
+it has room for. That one is not a share of the split, and this meta does not depend on it. Every
+other port is a prebuilt package from the release's binary host, its store of packages that are
 already compiled (see
 [The base image](../../../../docs/kdos/03-architecture/packaging.md#the-base-image)).
 
 | Port | Takes | Files and links | Bytes | On the medium |
 |---|---|---|---|---|
-| [firmware-intel](#port-firmware-intel) | `i915/`, `xe/`, `intel/` (iwlwifi, Bluetooth `ibt-*`, IPU, VPU, ISH, QAT, ice, the AVS and catpt DSPs), the top-level `iwlwifi-*` and `qat_*` links, `isci/` | 825 | 179,215,313 | yes |
-| [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 1,047 | 49,740,843 | yes |
-| [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files | 135 | 40,039,808 | yes |
-| [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 169 | 10,742,646 | yes |
-| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/` (`ath10k`, `ath11k` and `ath12k` among them), `qca/`, `ar3k/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 468 | 86,103,920 | yes |
-| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 163 | 14,900,487 | yes |
-| [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 507 | 114,317,252 | no |
-| [firmware-misc](#port-firmware-misc) | everything else: the Cirrus Logic and TI speaker amplifiers (`cirrus/`, `cs42l43.bin`, `ti/audio/` and the TI links at the top), Marvell, Mellanox, Netronome, QLogic and Chelsio server networking, TV tuners, older Wi-Fi | 3,882 | 124,307,763 | no |
+| [firmware-intel](#port-firmware-intel) | `i915/`, `xe/`, `intel/` (iwlwifi, Bluetooth `ibt-*`, IPU, VPU, ISH, QAT, ice, the AVS and catpt DSPs), the top-level `iwlwifi-*` and `qat_*` links, `isci/` | 825 | 161,756,731 | yes |
+| [firmware-amd](#port-firmware-amd) | `amdgpu/`, `radeon/`, `r128/`, `amd/`, `amdnpu/`, `amdtee/`, `amd-ucode/` | 1,047 | 45,247,577 | yes |
+| [firmware-mediatek](#port-firmware-mediatek) | `mediatek/` and Ralink's top-level `rt2*`, `rt3*` and `rt73` files; the Wi-Fi, Bluetooth and small network cards of makers without a port: Marvell (`mrvl/`, `libertas/`, `mwl8k/`), Texas Instruments (`ti-connectivity/`), `rsi/`, Atmel, 3Com, `e100/`, Tehuti, Airoha and others | 278 | 53,915,505 | yes |
+| [firmware-realtek](#port-firmware-realtek) | `rtw88/`, `rtw89/`, `rtlwifi/`, `rtl_bt/`, `rtl_nic/`, `realtek/` | 169 | 9,086,971 | yes |
+| [firmware-qualcomm](#port-firmware-qualcomm) | `ath*/` (`ath10k`, `ath11k` and `ath12k` among them), `qca/`, `ar3k/`, `qcom/` and Atheros' top-level `ath3k`, `ar5523`, `ar7010`, `ar9170`, `ar9271`, `carl9170`, `htc_*` and `wil6210` files | 468 | 73,849,987 | yes |
+| [firmware-broadcom](#port-firmware-broadcom) | `brcm/`, `cypress/`, `bnx2/`, `bnx2x/`, `tigon/` | 163 | 13,535,545 | yes |
+| [firmware-nvidia](#port-firmware-nvidia) | `nvidia/` | 507 | 109,123,593 | no |
+| [firmware-misc](#port-firmware-misc) | everything else: the Cirrus Logic and TI speaker amplifiers (`cirrus/`, `cs42l43.bin`, `ti/audio/` and the TI links at the top), Mellanox, Netronome, QLogic, Chelsio and Marvell server networking, TV tuners | 3,739 | 102,047,722 | no |
 
 The bytes are the files each package installs, measured from a build of upstream's 20261124
 release. Each package also carries the licence texts, 1,040,417 bytes. The medium's six come to
-380,743,017 bytes and the two left off it to 238,625,015.
+357,392,316 bytes and the two left off it to 211,171,315.
 
 AMD's CPU microcode, the updates a processor loads for its own internal code, is in
 firmware-amd, under `amd-ucode/`. `090_initramfs.sh` concatenates it into the early microcode
@@ -58,6 +60,12 @@ payloads that are installed as upstream publishes them; see
 
 ## Notes
 
+**Level 19 is the highest that is worth it.** The six ports on the medium are 357,392,316 bytes at
+19 and 380,743,017 at upstream's 3. The kernel decompresses a file in one pass into a buffer of
+its known size, so the limit on the window (the span of earlier output a compressed file refers
+back to) that `zstd` sets for streams does not apply. The file must record its own size for that,
+which `zstd` writes only when it is given a file and not a pipe.
+
 Every port of the split, and firmware-map, names the same source file,
 `linux-firmware-$version.tar.xz`, with the same checksum, and its `version` equals this port's.
 All of them carry `group = linux-firmware`, so the version checker offers the set only as one
@@ -69,7 +77,8 @@ from firmware-map's, a vendor the rule names that is not a port, and a port of t
 meta's `depends` leaves out. That one script does six things:
 
 1. It installs every file and link upstream's `WHENCE` lists into a staging tree, a scratch
-   directory, with upstream's own `copy-firmware.sh --zstd`. Each `File:` entry lands
+   directory, with upstream's own `copy-firmware.sh --zstd`. `ZSTD_CLEVEL=1` makes that pass
+   fast, because step 5 compresses the files that are kept again. Each `File:` entry lands
    compressed as `<name>.zst` and each `RawFile:` entry, the AMD microcode among them,
    uncompressed. The kernel decompresses the files as it loads them: the
    [linux](#port-linux) port's `kdos.config` sets `CONFIG_FW_LOADER_COMPRESS` and
@@ -95,8 +104,10 @@ meta's `depends` leaves out. That one script does six things:
    path. So the top-level `iwlwifi-*` links travel with `intel/iwlwifi/` and the TI amplifier
    links at the top with `ti/audio/`, and no package holds a link to another package's file. The
    vendor port's build fails if one does.
-5. In a vendor port, it copies the files and links that are its own into `$PKG/lib/firmware`.
-   It fails when there are none, which is what a misspelt vendor in the rule produces. In
+5. In a vendor port, it copies the files and links that are its own into `$PKG/lib/firmware` and
+   compresses each file again with `zstd -19`, one file to a processor. It fails when there are
+   none, which is what a misspelt vendor in the rule produces. firmware-nvidia-live copies what
+   the script's `fw_live` function names, into `$PKG/lib/firmware/updates`. In
    firmware-map, it writes one `<port> <path>` line per file and link instead, to
    `/usr/share/kdos/firmware-map`. The path is written without `.zst`, as a driver requests it,
    and the lines are sorted by path.
@@ -118,15 +129,16 @@ files. `replaces` otherwise asks for the replaced package to be in `depends`. Th
 in the vendor ports' `depends`, because it depends on them. It owns no path, so installing it
 again never contends with them.
 
-A file never moves from one vendor port to another while a released client can update a root in
-place. `kdos update apply` on a root with no second slot installs a newer version of each package
+A file moves from one vendor port to another only when every root that holds the old port holds
+the new one, while a released client can update a root in place. `kdos update apply` on a root with no second slot installs a newer version of each package
 the root holds and every package of the world set it lacks, and the v0.2 client, which every v0.2
 machine runs for its update to the next release, installs no dependency a package gained. The
 older port's upgrade then deletes the files it no longer ships, and nothing installs the port that
 took them. On a laptop that loses its Wi-Fi firmware this way, `kdos firmware sync` has no network
 to fetch it back with. `testing/updatecompat.sh` fails a release candidate in which a file a v0.2
-package shipped belongs to a package that a v0.2 root holding the first may lack. That is why the
-medium carries firmware-qualcomm and firmware-broadcom whole and not only their laptop Wi-Fi and
+package shipped belongs to a package that a v0.2 root holding the first may lack. That is why
+firmware-mediatek, which every installed machine has, holds the small makers' network firmware and
+names firmware-misc in `replaces`. It is also why the medium carries firmware-qualcomm and firmware-broadcom whole and not only their laptop Wi-Fi and
 Bluetooth, and why the speaker amplifiers stay in firmware-misc, which the medium leaves out.
 
 The packages install into `/lib/firmware`. `/lib` is a link to `/usr/lib` in the KDOS root, so

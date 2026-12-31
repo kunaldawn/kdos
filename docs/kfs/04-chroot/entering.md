@@ -192,7 +192,7 @@ variables kpkg itself reads:
 
 ### The command, in an empty environment
 
-<!-- kfs:include script/chroot/exec.sh lines=255-284 pin=5d467222de22 -->
+<!-- kfs:include script/chroot/exec.sh lines=256-286 pin=40d28d025415 -->
 
 This is the last line of the script, and the one that enters the chroot. It does three things in
 order:
@@ -228,7 +228,7 @@ The variables that cross into the chroot:
 :   The job count from `make build`. When it is empty, the phase environment computes it inside
     the chroot.
 
-`KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KPKG_KEEP_CACHE`
+`KDOS_ISO_SOURCES`, `KDOS_ISO_OFFLINE`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KPKG_KEEP_CACHE`
 :   The opt-in switches of the image phase, and the codec and block size of the image's
     `system.sfs`. `KPKG_KEEP_CACHE` is `KDOS_MAKE_BINHOST` again under the name kpkg reads, so
     that every package is kept for the [binhost](../17-appendices/glossary.md#binhost).

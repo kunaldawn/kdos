@@ -6,12 +6,15 @@ port's rule takes:
 
 - `cirrus/`, `cs42l43.bin` and `ti/audio/`, the firmware and tunings of the Cirrus Logic and TI
   smart speaker amplifiers in many laptops, with the TI links at the top of the tree;
-- Marvell, Mellanox, Netronome, QLogic, Chelsio and NXP networking;
+- Mellanox, Netronome, QLogic, Chelsio and NXP networking, and Marvell's switches and server
+  accelerators;
 - TV tuners and capture cards;
-- USB serial adapters;
-- the older Wi-Fi chips.
+- USB serial adapters.
 
-That is 3,882 files and links, 124,307,763 bytes. This port is not on the installation medium;
+The Wi-Fi, Bluetooth and small network cards of makers without a port are in
+[firmware-mediatek](#port-firmware-mediatek), which the medium carries.
+
+That is 3,739 files and links, 102,047,722 bytes. This port is not on the installation medium;
 `kdos firmware sync` installs it. Until it is installed, a laptop whose speakers sit behind one
 of those amplifiers plays nothing through them, though headphones work.
 

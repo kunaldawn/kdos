@@ -10,12 +10,12 @@
 
 name        = firmware-mediatek
 version     = 20261124
-release     = 1
+release     = 2
 source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
 sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
-description = MediaTek and Ralink device firmware from linux-firmware — mt76 Wi-Fi and Bluetooth, the Wi-Fi of most AMD laptops
+description = MediaTek, Ralink, Marvell and TI device firmware from linux-firmware — mt76 and mwifiex Wi-Fi and Bluetooth, and the smaller network cards
 homepage    = https://gitlab.com/kernel-firmware/linux-firmware
 license     = LicenseRef-linux-firmware
 group       = linux-firmware
 depends     = zstd
-replaces    = linux-firmware
+replaces    = linux-firmware firmware-misc

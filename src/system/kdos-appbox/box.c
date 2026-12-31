@@ -185,14 +185,47 @@ int profile_x11(const Profile *p)
 }
 
 /*
+ * 1 when render node `name` is a virtio-gpu whose host offers no 3D. The
+ * features file holds one character per bit, and bit 0, the first, is
+ * VIRTIO_GPU_F_VIRGL. A node with no virtio device under it, or bits that
+ * cannot be read, is taken for a card.
+ */
+static int render_node_2d(const char *name)
+{
+	char dir[PATH_MAX], path[PATH_MAX + 300];
+	struct dirent *e;
+	DIR *d;
+	int flat = 0;
+
+	snprintf(dir, sizeof(dir), "/sys/class/drm/%s/device", name);
+	d = opendir(dir);
+	if (!d)
+		return 0;
+	while (!flat && (e = readdir(d)) != NULL) {
+		FILE *f;
+
+		if (strncmp(e->d_name, "virtio", 6))
+			continue;
+		snprintf(path, sizeof(path), "%s/%s/features", dir, e->d_name);
+		f = fopen(path, "re");
+		if (!f)
+			continue;
+		flat = fgetc(f) == '0';
+		fclose(f);
+	}
+	closedir(d);
+	return flat;
+}
+
+/*
  * A DRM RENDER NODE THIS USER CAN OPEN, which is the whole of "can anything
  * here draw on the card". OPENED AND NOT STAT()ED: the node is owned by the
  * `render` group, and a session outside that group reaches the same dead end
  * as a machine with no card at all — a name in /dev is not access to it.
  *
- * It is also the virgl test. virtio-gpu publishes a render node only when the
- * host offered VIRGL, so a plain `make run` has none and every answer below
- * resolves to software with nothing else asked.
+ * A virtio-gpu node opens whether or not the host draws for it, so one whose
+ * host offered no 3D is passed over: every answer below then resolves to
+ * software in a plain virtual machine.
  */
 int box_render_node(char *out, size_t n)
 {
@@ -208,7 +241,8 @@ int box_render_node(char *out, size_t n)
 		char path[9 + 255 + 1];
 		int fd;
 
-		if (strncmp(e->d_name, "renderD", 7))
+		if (strncmp(e->d_name, "renderD", 7) ||
+		    render_node_2d(e->d_name))
 			continue;
 		snprintf(path, sizeof(path), "/dev/dri/%s", e->d_name);
 		fd = open(path, O_RDWR | O_CLOEXEC);
@@ -1829,7 +1863,7 @@ void profile_print(const Profile *p)
 		       gpu	   ? node
 		       : !reach	   ? "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — no /dev/dri inside this box"
 		       : node[0]   ? "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — the profile refuses the card"
-				   : "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — no render node on this machine");
+				   : "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — no 3D graphics on this machine");
 	}
 	printf("memory      = %-11s %s\n", p->memory[0] ? p->memory : "unlimited",
 	       p->memory[0] ? "--memory" : "");

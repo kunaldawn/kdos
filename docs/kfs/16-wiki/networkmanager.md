@@ -127,18 +127,19 @@ A file in `/etc/NetworkManager/conf.d` with the same name as one in
 `/usr/lib/NetworkManager/conf.d` replaces it. The port installs two such files, written by its
 `build.sh`:
 
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=64-78 pin=74bbfcda84d7 -->
+<!-- kfs:include ports/core/network/networkmanager/build.sh lines=67-81 pin=74bbfcda84d7 -->
 
 The two files set these things:
 
 - `dns=dnsmasq` is the resolver. What it does is on the [DNS](dns.md) page.
 - `[connectivity]` names the captive-portal check, `http://networkcheck.kde.org/`, which answers
-  `OK`, and leaves the check off. A captive portal is a network that shows a sign-in page before
-  it lets you through.
+  `OK`, and leaves the check off. On the live medium `04_live-root` turns it on, in
+  `/run/NetworkManager/conf.d/30-kdos-live.conf`, which no installation carries over. A captive
+  portal is a network that shows a sign-in page before it lets you through.
 
-Because the check is off, nothing is fetched until a person turns it on, on the Welcome tour's
+On an installed system nothing is fetched until a person turns the check on, on the Welcome tour's
 Privacy page. That page sets NetworkManager's `ConnectivityCheckEnabled`. NetworkManager keeps
-this choice in `/var/lib/NetworkManager/NetworkManager-intern.conf`, and it wins over this file.
+this choice in `/var/lib/NetworkManager/NetworkManager-intern.conf`, and it wins over both files.
 With the check on, a network that answers with a sign-in page is reported as a captive portal and
 the network applet offers it.
 
@@ -244,7 +245,7 @@ them.
 
 `nmtui` is a terminal program. This part of the port's `build.sh` writes a menu entry for it:
 
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=80-93 pin=1eb9017530c9 -->
+<!-- kfs:include ports/core/network/networkmanager/build.sh lines=83-96 pin=1eb9017530c9 -->
 
 With this entry, `nmtui` appears in the menu as *nmtui*, described as *Network connections in a
 terminal*. It sits among the network applications rather than beside System Settings' own network
@@ -360,7 +361,7 @@ The other kinds of connection are each made with one `nmcli` command, or have a 
 | A VPN | See [VPN](vpn.md) |
 
 `nmcli` accepts both commands and saves the profile.
-[Mobile broadband, PPPoE and Bluetooth tethering](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem)
+[Mobile broadband, PPPoE and Bluetooth tethering](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
 are built and have not been connected on hardware.
 
 ### Turning NetworkManager off
@@ -502,7 +503,7 @@ dispatcher and the privileged helper. See
 
 ## Known gaps
 
-- [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem)
+- [Mobile broadband, PPPoE and tethering have not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
 - [kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   the `dnsmasq` and `glib-networking`/`openconnect` rows
@@ -524,4 +525,4 @@ dispatcher and the privileged helper. See
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 415.* Previous: [414. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [416. DNS](dns.md)
+*Part XVI. System administration, chapter 417.* Previous: [416. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [418. DNS](dns.md)

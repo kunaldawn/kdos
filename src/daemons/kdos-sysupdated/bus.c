@@ -494,13 +494,31 @@ static void cont_checknew(sd_bus_message *m, void *ud, int allowed,
 	 * index alone, which is how a session with no terminal gets programs
 	 * to install and the sizes Make It Yours shows, and the answer is ""
 	 * once it ends, since Acquire would refuse whatever was offered.
+	 *
+	 * A STICK PUT IN OR TAKEN OUT IS NOT HELD FOR THE HOUR: it can carry the
+	 * release's packages, and Discover sends an offline person here to have
+	 * them found. When the mounted sticks are not those of the last fetch,
+	 * the binhost index alone is fetched again, once per change.
 	 */
 	int slots = state_slots_ok();
 	long long last = state_fetch_time(), now = (long long)time(NULL);
 	int fetch = su.refresh_after > 0 && !job_child &&
 		    (now < last || now - last >= su.refresh_after);
 	int how = !fetch ? CHECK_LOCAL : slots ? CHECK_FETCH : CHECK_BINHOST;
-	if ((fetch || su.refresh) && bus_refresh(how) == 0) {
+	char *media = state_media();
+	if (!fetch && su.refresh_after > 0 && !job_child &&
+	    strcmp(media, su.media ? su.media : "")) {
+		fetch = 1;
+		how = CHECK_BINHOST;
+	}
+	int started = (fetch || su.refresh) && bus_refresh(how) == 0;
+	if (started && fetch) {
+		free(su.media);
+		su.media = media;
+	} else {
+		free(media);
+	}
+	if (started) {
 		su.waiters = kb_realloc(su.waiters, (size_t)(su.nwaiters + 1) *
 						    sizeof(*su.waiters));
 		su.waiters[su.nwaiters++] = sd_bus_message_ref(m);

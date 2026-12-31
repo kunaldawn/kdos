@@ -737,8 +737,8 @@ Debian package from outside the catalogue installed in a box of its own. The ses
 from the `colors.css` the bridge writes beside it.
 
 **Qt without KDE's integration.** This row reads the same theme: the GTK platform theme takes its
-palette from it. The three Qt 5 applications on the KDE runtime (Okteta, KStars and Heaptrack)
-take that row too, since Debian's KDE platform integration is for Qt 6 alone.
+palette from it. The two Qt 5 applications on the KDE runtime (Okteta and Heaptrack) take
+that row too, since Debian's KDE platform integration is for Qt 6 alone.
 
 **Two limits.** A running boxed GTK program keeps the theme and the colours it started with: an
 accent switch, or a switch between dark and light, reaches it at its next start (see

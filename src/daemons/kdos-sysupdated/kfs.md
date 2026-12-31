@@ -61,6 +61,10 @@ AppStream file. polkit is the service that decides whether a caller may do a pri
   `kdos-update.idx` first. It takes the binhost index and slot image manifest only where that
   file says, with the hash it gives. The offer in the update document is made from those alone.
   See [Packaging](../../../docs/kdos/03-architecture/packaging.md#publishing-a-release).
+- **A stick is noticed by the mount table alone.** `CheckNew` compares the lines under
+  `/run/media`, `/media` and `/mnt` with those of its last fetch and has `kdos update` fetch the
+  binhost index again when they differ. The daemon opens no file on a stick, whose contents anybody
+  may have written.
 - **The update is a slot image or binhost packages, whichever `kdos update check` offered.** The
   daemon passes no lane to `kdos update apply`. The update document's `lane` only changes the
   AppStream text, which names the signed system image or the packages.

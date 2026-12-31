@@ -40,6 +40,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/sysmacros.h>
@@ -104,13 +105,47 @@ static const struct {
 	{ "Finish",      "flush and unmount" },
 };
 
+/* A REPAIR'S STEPS, on the plan of that name: the same table, page, log and
+ * protocol as an install's, over the system repair.c found. */
+enum {
+	R_PREPARE = 0,
+	R_CHECK,
+	R_MOUNT,
+	R_BOOT,
+	R_PASSWORD,
+	R_FINISH,
+	R_COUNT
+};
+
+static const struct {
+	const char *title;
+	const char *detail;
+	int weight;
+} rsteps[R_COUNT] = {
+	{ "Prepare",    "find the system and unmount it", 5 },
+	{ "Check",      "check its filesystems and mend what can be mended", 60 },
+	{ "Mount",      "attach its roots and its EFI system partition", 5 },
+	{ "Bootloader", "Limine, the boot menu, the boot state, each slot's kernel", 20 },
+	{ "Password",   "a new password for one account", 2 },
+	{ "Finish",     "flush and unmount", 5 },
+};
+
+static int nsteps(void)
+{
+	return cfg.plan == PLAN_REPAIR ? R_COUNT : S_COUNT;
+}
+
 /* ════════════════════════════════════════════════════════════════════════
  * Parent side
  * ════════════════════════════════════════════════════════════════════════ */
 
 static int step_skipped(int i)
 {
-	if (i == S_PARTITION && cfg.plan != PLAN_WIPE)
+	if (cfg.plan == PLAN_REPAIR)
+		return (i == R_CHECK && !(cfg.repair & KI_REPAIR_CHECK)) ||
+		       (i == R_BOOT && !(cfg.repair & KI_REPAIR_BOOT)) ||
+		       (i == R_PASSWORD && !(cfg.repair & KI_REPAIR_PASSWORD));
+	if (i == S_PARTITION && !ki_own_layout())
 		return 1;
 	if (i == S_SLOTB && !ki_ab())
 		return 1;
@@ -134,7 +169,7 @@ static int step_skipped(int i)
  * KI_COPY_MIB_S for ki_need_bytes() and KI_SLOTB_MIB_S for the payload less
  * the box store, which slot B's -x copy never enters. Packs weighs its two
  * seconds of recording and, only when a binhost is named and can be reached
- * (ki_packs_reachable: a network, or the boot medium's own binhost),
+ * (ki_packs_reachable: a network, or a binhost on the boot medium or a stick),
  * KI_PACKS_PORT_DS for each port of the chosen native groups and each port
  * picked alone that they do not hold, an allowance no install has measured;
  * otherwise the groups and ports go to groups-pending and
@@ -192,16 +227,16 @@ static const char *partition_detail(void)
 {
 	static char d[160];
 	const char *swap = ki_wipe_part_swap() ? ", swap" : "";
+	const char *head = cfg.plan == PLAN_BESIDE
+				   ? "add to the partition table: ESP"
+				   : "write the GPT layout: ESP, BIOS boot";
 
-	if (cfg.plan == PLAN_WIPE && cfg.lvm)
-		snprintf(d, sizeof(d),
-			 "write the GPT layout: ESP, BIOS boot%s, %sLVM volume "
-			 "for %s",
-			 swap, cfg.luks ? "encrypted " : "",
+	if (ki_own_layout() && cfg.lvm)
+		snprintf(d, sizeof(d), "%s%s, %sLVM volume for %s", head, swap,
+			 cfg.luks ? "encrypted " : "",
 			 ki_ab() ? "both system slots" : "the root");
 	else
-		snprintf(d, sizeof(d),
-			 "write the GPT layout: ESP, BIOS boot%s, %sroot", swap,
+		snprintf(d, sizeof(d), "%s%s, %sroot", head, swap,
 			 cfg.luks ? "encrypted " : "");
 	return d;
 }
@@ -227,6 +262,8 @@ static const char *packs_detail(void)
  * no NVRAM, so no boot entry is written and the step must not promise one. */
 static const char *boot_detail(void)
 {
+	if (cfg.plan == PLAN_BESIDE)
+		return "Limine on KDOS's own ESP and the UEFI boot entry";
 	return ki_sys.uefi
 		? "Limine on the ESP, the BIOS boot code, the UEFI boot entry"
 		: "Limine on the ESP and the BIOS boot code";
@@ -235,8 +272,17 @@ static const char *boot_detail(void)
 void install_plan(void)
 {
 	memset(inst.step, 0, sizeof(inst.step));
-	inst.nsteps = S_COUNT;
-	for (int i = 0; i < S_COUNT; i++) {
+	inst.nsteps = nsteps();
+	for (int i = 0; i < inst.nsteps; i++) {
+		if (cfg.plan == PLAN_REPAIR) {
+			inst.step[i].title = rsteps[i].title;
+			inst.step[i].detail = rsteps[i].detail;
+			inst.step[i].weight = rsteps[i].weight;
+			inst.step[i].state = step_skipped(i) ? ST_SKIP
+							     : ST_PENDING;
+			inst.step[i].frac = -1;
+			continue;
+		}
 		inst.step[i].title = steps[i].title;
 		inst.step[i].detail = i == S_PARTITION ? partition_detail()
 				      : i == S_APPS ? packs_detail()
@@ -382,7 +428,7 @@ void install_start(int from_step)
 	}
 	ki_answer_notes_clear();
 
-	for (int i = from_step; i < S_COUNT; i++) {
+	for (int i = from_step; i < nsteps(); i++) {
 		inst.step[i].state = step_skipped(i) ? ST_SKIP : ST_PENDING;
 		inst.step[i].frac = -1;
 		inst.step[i].note[0] = 0;
@@ -444,7 +490,7 @@ static void handle_line(char *s)
 	switch (c) {
 	case 'S': {
 		int n = atoi(arg);
-		if (n >= 0 && n < S_COUNT) {
+		if (n >= 0 && n < nsteps()) {
 			inst.cur = n;
 			inst.step[n].state = ST_RUNNING;
 			inst.step[n].t0 = kb_now_s();
@@ -463,7 +509,7 @@ static void handle_line(char *s)
 	}
 	case 'K': {
 		int n = atoi(arg);
-		if (n >= 0 && n < S_COUNT)
+		if (n >= 0 && n < nsteps())
 			inst.step[n].state = ST_SKIP;
 		break;
 	}
@@ -506,7 +552,7 @@ static void handle_line(char *s)
 		install_log(arg);
 		break;
 	case 'D':
-		for (int i = 0; i < S_COUNT; i++)
+		for (int i = 0; i < nsteps(); i++)
 			if (inst.step[i].state == ST_RUNNING) {
 				inst.step[i].state = ST_DONE;
 				inst.step[i].t1 = kb_now_s();
@@ -840,12 +886,18 @@ static int run_limit(char *const argv[], const char *stdin_data,
 		     LineParse parse, void (*tick)(void), const int *ok_codes,
 		     int nok, int quiet_s, const char *watch)
 {
-	char cmd[512] = "";
+	/* A command longer than a log line goes on, indented, in the next: the
+	 * copy's names every path it leaves out. */
+	char cmd[1000] = "$ ";
 	for (int i = 0; argv[i]; i++) {
+		if (i && strlen(cmd) + strlen(argv[i]) + 2 > sizeof(cmd)) {
+			logf_("%s", cmd);
+			kb_strlcpy(cmd, "    ", sizeof(cmd));
+		}
 		cat(cmd, sizeof(cmd), argv[i]);
 		cat(cmd, sizeof(cmd), " ");
 	}
-	logf_("$ %s", cmd);
+	logf_("%s", cmd);
 	kb_strlcpy(run_end, "exit 0", sizeof(run_end));
 
 	if (cfg.dry_run) {
@@ -2323,6 +2375,39 @@ static void drop_account(const char *user)
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
+/*
+ * WHAT THE INSTALL MAY TAKE DOWN: the whole disk on the erase plan, and on the
+ * beside plan only what stands on the partitions the install itself added,
+ * which are there on a retry and at the end. They are known by the table and
+ * not by their numbers alone: with one of them missing, that number may be
+ * another system's.
+ */
+static void release_layout(void)
+{
+	KiNewPart np[KI_GAP_PARTS];
+	const Disk *d = disk_by_path(cfg.disk);
+	KiGpt g;
+	int n;
+
+	if (cfg.plan == PLAN_WIPE) {
+		release_disk(cfg.disk);
+		return;
+	}
+	if (cfg.dry_run || !d || !(n = ki_beside_parts(d, np)))
+		return;
+	if (ki_gpt_read(cfg.disk, d->sector_size, &g) == KI_GPT_OK &&
+	    ki_beside_present(&g, np, n))
+		for (int i = 0; i < n; i++) {
+			char dev[96], real[PATH_MAX];
+
+			ki_part_name(d->path, np[i].num, dev, sizeof(dev));
+			release_holders(kb_basename(realpath(dev, real) ? real
+									: dev),
+					0);
+		}
+	ki_gpt_free(&g);
+}
+
 static void do_prepare(void)
 {
 	char why[256];
@@ -2345,7 +2430,7 @@ static void do_prepare(void)
 	if (cfg.luks && !kb_have_prog("cryptsetup"))
 		fail("cryptsetup is not installed — cannot create an encrypted "
 		     "root");
-	if (cfg.plan == PLAN_WIPE && cfg.lvm && !kb_have_prog("lvm"))
+	if (ki_own_layout() && cfg.lvm && !kb_have_prog("lvm"))
 		fail("lvm is not installed — cannot put the root on LVM");
 	for (const char **p = (const char *[]){ "mount", "umount",
 						"mkfs.vfat", "rsync", NULL };
@@ -2381,9 +2466,12 @@ static void do_prepare(void)
 	try_(um);
 	char *umb[] = { "umount", "-R", TARGET_B, NULL };
 	try_(umb);
-	unmount_disk(cfg.disk);
-	if (cfg.plan == PLAN_WIPE)
-		release_disk(cfg.disk);
+	/* The beside plan writes only where nothing is mounted: the other
+	 * system's filesystems stay as this session has them. */
+	if (cfg.plan != PLAN_BESIDE)
+		unmount_disk(cfg.disk);
+	if (ki_own_layout())
+		release_layout();
 	else if (cfg.part_root[0])
 		/* A logical volume is not under the disk's name. */
 		unmount_dev(cfg.part_root);
@@ -2391,10 +2479,270 @@ static void do_prepare(void)
 	emit('P', "1");
 }
 
+/* ── the beside plan's table ───────────────────────────────────────────── */
+
+static FILE *table_out;
+
+/* The dump's own lines alone: a warning sfdisk prints beside them would make
+ * the copy a script sfdisk refuses to read back. */
+static void table_line(const char *line)
+{
+	static const char *const keys[] = {
+		"label:", "label-id:", "device:", "unit:", "first-lba:",
+		"last-lba:", "table-length:", "grain:", "sector-size:",
+	};
+	int ours = !strncmp(line, cfg.disk, strlen(cfg.disk));
+
+	for (size_t i = 0; !ours && i < sizeof(keys) / sizeof(keys[0]); i++)
+		ours = !strncmp(line, keys[i], strlen(keys[i]));
+	if (ours)
+		fprintf(table_out, "%s\n", line);
+	else
+		logf_("%s", line);
+}
+
+/* KI_TABLE_BACKUP, or $KINSTALL_TABLE_BACKUP for a test, which writes no
+ * /run. */
+static const char *table_path(void)
+{
+	const char *e = getenv("KINSTALL_TABLE_BACKUP");
+
+	return e && *e ? e : KI_TABLE_BACKUP;
+}
+
+/* `sfdisk --dump` of the disk into KI_TABLE_BACKUP, the form `sfdisk <disk>
+ * <` restores, so the table that was there outlives anything after this. */
+static int table_backup(char *err, size_t n)
+{
+	static const int ok[] = { 0 };
+	char *dump[] = { "sfdisk", "--dump", cfg.disk, NULL };
+	const char *path = table_path();
+	char dir[PATH_MAX];
+	int rc;
+
+	kb_strlcpy(dir, path, sizeof(dir));
+	*strrchr(dir, '/') = 0;
+	kb_mkdir_p(dir);
+	table_out = fopen(path, "we");
+	if (!table_out) {
+		snprintf(err, n, "cannot keep a copy of the partition table in "
+				 "%s: %s", path, strerror(errno));
+		return -1;
+	}
+	rc = run_full(dump, NULL, table_line, NULL, ok, 1);
+	if (fclose(table_out) || rc) {
+		snprintf(err, n, "cannot keep a copy of %s's partition table",
+			 cfg.disk);
+		return -1;
+	}
+	return 0;
+}
+
+int ki_beside_write(char *err, size_t n)
+{
+	KiNewPart np[KI_GAP_PARTS];
+	const Disk *d = disk_by_path(cfg.disk);
+	char script[512];
+	KiGpt was, now;
+	Disk again;
+	int np_n, rc = -1;
+
+	if (!d || !(np_n = ki_beside_parts(d, np))) {
+		snprintf(err, n, "%s has no free space to install into",
+			 cfg.disk);
+		return -1;
+	}
+	ki_beside_script(np, np_n, d->sector_size, script, sizeof(script));
+	if (!script[0]) {
+		snprintf(err, n, "the new partitions' script does not fit");
+		return -1;
+	}
+	logf_("partitions added to %s:", cfg.disk);
+	for (char *p = script, *nl; (nl = strchr(p, '\n')); p = nl + 1) {
+		*nl = 0;
+		logf_("  %s", p);
+		*nl = '\n';
+	}
+	if (ki_gpt_read(cfg.disk, d->sector_size, &was) != KI_GPT_OK) {
+		snprintf(err, n, "cannot read %s's partition table", cfg.disk);
+		ki_gpt_free(&was);
+		return -1;
+	}
+	if (ki_beside_present(&was, np, np_n)) {
+		logf_("%s already holds them", cfg.disk);
+		ki_gpt_free(&was);
+		return 0;
+	}
+	/* The free space as the table gives it now, and not as the probe saw
+	 * it: another program may have written a partition there since. */
+	again = *d;
+	ki_disk_gap(&again);
+	if (again.gap_start != d->gap_start ||
+	    again.gap_sectors != d->gap_sectors ||
+	    memcmp(again.gap_num, d->gap_num, sizeof(d->gap_num))) {
+		snprintf(err, n, "the partitions on %s changed since it was "
+				 "looked at; nothing was written — start the "
+				 "installer again", cfg.disk);
+		ki_gpt_free(&was);
+		return -1;
+	}
+	if (cfg.dry_run) {
+		char *sf[] = { "sfdisk", "--append", cfg.disk, NULL };
+
+		run(sf);
+		ki_gpt_free(&was);
+		return 0;
+	}
+	if (table_backup(err, n)) {
+		ki_gpt_free(&was);
+		return -1;
+	}
+
+	/*
+	 * --append KEEPS THE TABLE, and the script names no label, start or
+	 * number sfdisk would have to choose. --no-reread because the other
+	 * system's partitions may be mounted; the kernel is told of the added
+	 * ones alone. Never wiped: what sits at the new offsets is cleared
+	 * partition by partition in Format, on nodes that end where the free
+	 * space does.
+	 */
+	char *sf[] = { "sfdisk", "--append", "--no-reread", "--wipe", "never",
+		       "--wipe-partitions", "never", cfg.disk, NULL };
+	static const int ok0[] = { 0 };
+	int sf_rc = run_full(sf, script, NULL, NULL, ok0, 1);
+	int read = ki_gpt_read(cfg.disk, d->sector_size, &now);
+
+	if (sf_rc)
+		snprintf(err, n, "sfdisk could not add the partitions (exit "
+				 "%d); the table as it was is in %s", sf_rc,
+			 table_path());
+	else if (read != KI_GPT_OK || !ki_beside_present(&now, np, np_n) ||
+		 !ki_beside_kept(&was, &now, np, np_n))
+		snprintf(err, n, "%s's partition table did not come out as "
+				 "planned; the table as it was is in %s",
+			 cfg.disk, table_path());
+	else
+		rc = 0;
+	ki_gpt_free(&was);
+	ki_gpt_free(&now);
+	return rc;
+}
+
+int ki_beside_undo(char *err, size_t n)
+{
+	KiNewPart np[KI_GAP_PARTS];
+	const Disk *d = disk_by_path(cfg.disk);
+	char num[KI_GAP_PARTS][12];
+	KiGpt was, now;
+	int np_n, rc = -1;
+
+	if (cfg.dry_run || !d || !(np_n = ki_beside_parts(d, np)))
+		return 0;
+	if (ki_gpt_read(cfg.disk, d->sector_size, &was) != KI_GPT_OK) {
+		snprintf(err, n, "cannot read %s's partition table", cfg.disk);
+		ki_gpt_free(&was);
+		return -1;
+	}
+	if (!ki_beside_present(&was, np, np_n)) {
+		ki_gpt_free(&was);
+		return 0;
+	}
+	/* What the failed install left standing on them comes down first. */
+	unmount_below(TARGET_B "/");
+	unmount_below(TARGET "/");
+	char *umb[] = { "umount", TARGET_B, NULL };
+	char *um[] = { "umount", TARGET, NULL };
+	if (kb_path_exists(TARGET_B))
+		try_(umb);
+	if (kb_path_exists(TARGET))
+		try_(um);
+	release_layout();
+	char *sf[8 + KI_GAP_PARTS] = { "sfdisk", "--no-reread", "--wipe",
+				       "never", "--delete", cfg.disk };
+	for (int i = 0; i < np_n; i++) {
+		snprintf(num[i], sizeof(num[i]), "%d", np[i].num);
+		sf[6 + i] = num[i];
+	}
+	static const int ok0[] = { 0 };
+	int sf_rc = run_full(sf, NULL, NULL, NULL, ok0, 1);
+
+	if (!sf_rc && ki_gpt_read(cfg.disk, d->sector_size, &now) == KI_GPT_OK) {
+		rc = ki_beside_kept(&was, &now, np, np_n) ? 0 : -1;
+		ki_gpt_free(&now);
+	}
+	if (rc)
+		snprintf(err, n, "the partitions added to %s could not be "
+				 "removed again; the table as it was is in %s",
+			 cfg.disk, table_path());
+	ki_gpt_free(&was);
+	return rc;
+}
+
+/* The kernel's nodes for a table just written. udev can be a beat behind
+ * sfdisk; the node has to exist before mkfs, and the root is the last
+ * partition, so its node is the last to appear. */
+static void settle_nodes(void)
+{
+	char *pp[] = { "partprobe", cfg.disk, NULL };
+	try_(pp);
+	char *us[] = { "udevadm", "settle", NULL };
+	try_(us);
+
+	for (int i = 0; i < 50; i++) {
+		char p2[96];	/* same width as part_esp/part_root */
+		ki_part_name(cfg.disk, ki_wipe_part_root(), p2, sizeof(p2));
+		if (kb_path_exists(p2) || cfg.dry_run)
+			break;
+		struct timespec ts = { 0, 100000000 };
+		nanosleep(&ts, NULL);
+	}
+}
+
+static void partition_beside(void)
+{
+	KiNewPart np[KI_GAP_PARTS];
+	const Disk *d = disk_by_path(cfg.disk);
+	char why[256];
+	int n = d ? ki_beside_parts(d, np) : 0;
+
+	emit('N', "adding partitions to the free space of %s", cfg.disk);
+	if (ki_beside_write(why, sizeof(why)))
+		fail("%s", why);
+	settle_nodes();
+	/* THE NODE IS THE PARTITION JUST ADDED OR NOTHING IS FORMATTED: a
+	 * kernel that kept an older table would give the number to another
+	 * extent, and mkfs would run on it. */
+	for (int i = 0; i < n && !cfg.dry_run; i++) {
+		char dev[96], real[PATH_MAX], sys[PATH_MAX], v[32] = "";
+		unsigned long long st;
+
+		ki_part_name(cfg.disk, np[i].num, dev, sizeof(dev));
+		if (!realpath(dev, real))
+			fail("%s did not appear after it was added", dev);
+		snprintf(sys, sizeof(sys), "/sys/class/block/%.64s/start",
+			 kb_basename(real));
+		kb_read_line_file(sys, v, sizeof(v));
+		st = strtoull(v, NULL, 10);
+		snprintf(sys, sizeof(sys), "/sys/class/block/%.64s/size",
+			 kb_basename(real));
+		kb_read_line_file(sys, v, sizeof(v));
+		if (st != np[i].start ||
+		    strtoull(v, NULL, 10) != np[i].sectors)
+			fail("%s is not the partition just added to %s; nothing "
+			     "was formatted — restart and install again", dev,
+			     cfg.disk);
+	}
+	emit('P', "1");
+}
+
 static void do_partition(void)
 {
 	char layout[512];
 
+	if (cfg.plan == PLAN_BESIDE) {
+		partition_beside();
+		return;
+	}
 	emit('N', "wiping %s", cfg.disk);
 	char *wipe[] = { "wipefs", "-a", cfg.disk, NULL };
 	must(wipe);
@@ -2431,21 +2779,7 @@ static void do_partition(void)
 	if (rc)
 		fail("sfdisk failed (exit %d)", rc);
 
-	char *pp[] = { "partprobe", cfg.disk, NULL };
-	try_(pp);
-	char *us[] = { "udevadm", "settle", NULL };
-	try_(us);
-
-	/* udev can be a beat behind sfdisk; the node has to exist before mkfs.
-	 * The root is the last partition, so its node is the last to appear. */
-	for (int i = 0; i < 50; i++) {
-		char p2[96];	/* same width as part_esp/part_root */
-		ki_part_name(cfg.disk, ki_wipe_part_root(), p2, sizeof(p2));
-		if (kb_path_exists(p2) || cfg.dry_run)
-			break;
-		struct timespec ts = { 0, 100000000 };
-		nanosleep(&ts, NULL);
-	}
+	settle_nodes();
 
 	/*
 	 * THE BIOS BOOT PARTITION STARTS ZEROED. It is raw space, at an offset
@@ -2482,7 +2816,7 @@ static void do_partition(void)
 /* The name the container is opened under, on the kernel command line and in
  * /dev/mapper. Fixed rather than configurable: the initramfs has to be told it
  * anyway, and a second knob buys nothing. */
-#define LUKS_NAME "kdosroot"
+#define LUKS_NAME KI_LUKS_NAME
 
 /* The raw partition holding the LUKS header, once part_root has been redirected
  * at the mapper device. Empty when the install is not encrypted. */
@@ -2492,10 +2826,28 @@ static char luks_part[192];
  * container opened on it. Empty when the root is not on LVM. */
 static char pv_dev[192];
 
+/* The system a repair works on, in the child: a copy, its partitions as the
+ * install's own names for them are set from it. */
+static KiFound rep;
+static int rep_active;		/* the slot the boot state starts          */
+static void repair_load(void);
+
 static void resolve_parts(void)
 {
-	if (cfg.plan == PLAN_WIPE) {
-		ki_part_name(cfg.disk, KI_PART_ESP, part_esp, sizeof(part_esp));
+	if (cfg.plan == PLAN_REPAIR) {
+		char esp[64], why[256];
+		int format;
+
+		repair_load();
+		if (!part_esp[0] &&
+		    !ki_repair_esp(&rep, esp, sizeof(esp), &format, why,
+				   sizeof(why)))
+			kb_strlcpy(part_esp, esp, sizeof(part_esp));
+		return;
+	}
+	if (ki_own_layout()) {
+		ki_part_name(cfg.disk, ki_wipe_part_esp(), part_esp,
+			     sizeof(part_esp));
 		if (ki_wipe_part_swap())
 			ki_part_name(cfg.disk, ki_wipe_part_swap(), part_swap,
 				     sizeof(part_swap));
@@ -2525,7 +2877,7 @@ static void resolve_parts(void)
 	 * both slots; the initramfs activates on each side of the unlock, so
 	 * it finds the group either way.
 	 */
-	if (cfg.plan == PLAN_WIPE && cfg.lvm) {
+	if (ki_own_layout() && cfg.lvm) {
 		kb_strlcpy(pv_dev, part_root, sizeof(pv_dev));
 		snprintf(part_root, sizeof(part_root), "/dev/%s/%s", KI_VG,
 			 KI_LV_A);
@@ -2641,8 +2993,8 @@ static void do_format(void)
 		fail("no root partition resolved");
 	/* A retried Format meets whatever the failed one opened on this
 	 * disk, and luksFormat and pvcreate both refuse a held partition. */
-	if (cfg.plan == PLAN_WIPE)
-		release_disk(cfg.disk);
+	if (ki_own_layout())
+		release_layout();
 	/* The device that has to exist now is the one the first command
 	 * writes: the container's partition, the physical volume's, or the
 	 * root itself. The mapper device and the volume appear later. */
@@ -2688,7 +3040,9 @@ static void do_format(void)
 	must((char *const *)mk.v);
 	emit('P', "0.6");
 
-	if (cfg.format_esp && part_esp[0]) {
+	/* An ESP the layout has just made holds nothing to keep, whatever the
+	 * answers say of an existing one. */
+	if ((cfg.format_esp || cfg.plan == PLAN_BESIDE) && part_esp[0]) {
 		emit('N', "mkfs vfat on %s", part_esp);
 		char *mv[] = { "mkfs.vfat", "-F", "32", "-n", "KDOS_EFI",
 			       part_esp, NULL };
@@ -3432,6 +3786,25 @@ static void do_config(void)
 	if (slurp(TARGET "/etc/fstab", buf, sizeof(buf)) > 0)
 		cat(fst, sizeof(fst), buf);
 	wr("/etc/fstab", "%s", fst);
+	/* The swap line is all hibernation takes from an install:
+	 * `kdos-bootctl hibernate` finds the area at every boot and offers it
+	 * only when it holds all of memory, so the log says which this is. */
+	if ((swap_uuid[0] || strstr(fst, "/swapfile\t")) && ki_sys.mem_kb)
+		logf_(((unsigned long long)cfg.swap_mb << 10) - 4 >=
+				      ki_sys.mem_kb
+			      ? "the swap holds all of memory: hibernation can "
+				"be offered"
+			      : "the swap is smaller than memory: hibernation "
+				"will not be offered");
+	/* The table the disk had before KDOS was added to it, where the
+	 * installed system can be asked for it: the copy made before the write
+	 * is in the live session's RAM. */
+	if (cfg.plan == PLAN_BESIDE && !cfg.dry_run) {
+		mkpath(TARGET "/var/lib/kdos");
+		if (ki_copy_file(table_path(), TARGET KI_TABLE_KEPT) < 0)
+			emit('W', "no copy of the disk's earlier partition "
+				  "table was kept");
+	}
 	emit('P', "0.3");
 
 	wr("/etc/hostname", "%s\n", cfg.hostname);
@@ -4202,6 +4575,35 @@ static void nvram_drop_stale(void)
 	}
 }
 
+/* `kdos-bootctl deploy` for each slot that holds a system, on the target's
+ * boot state: the slot started first is the one that has to work. */
+static void repair_deploy(void)
+{
+	static const int ok[] = { 0 };
+	static char env[] = "KDOS_BOOTSTATE=" TARGET
+			    "/boot/efi/EFI/kdos/bootstate";
+
+	if (!kb_have_prog("kdos-bootctl"))
+		fail("kdos-bootctl is not on this medium — no kernel can be "
+		     "put on the ESP");
+	for (int k = 0; k < 2; k++) {
+		int i = k ? !rep_active : rep_active;
+		char *a[] = { "env", env, "kdos-bootctl", "deploy",
+			      i ? TARGET_B : TARGET, i ? "b" : "a", NULL };
+
+		if (!rep.ready[i])
+			continue;
+		if (run_full(a, NULL, NULL, NULL, ok, 1) == 0)
+			continue;
+		if (i == rep_active)
+			fail("the kernel of slot %c could not be put on the "
+			     "EFI system partition", i ? 'b' : 'a');
+		emit('W', "the kernel of slot %c could not be put on the EFI "
+			  "system partition; slot %c starts", i ? 'b' : 'a',
+		     rep_active ? 'b' : 'a');
+	}
+}
+
 static void do_boot(void)
 {
 	char root_uuid[64] = "", esp_uuid[64] = "", b_uuid[64] = "";
@@ -4222,7 +4624,15 @@ static void do_boot(void)
 		Part bp;
 		probe_part(part_b, &bp);
 		kb_strlcpy(b_uuid, bp.uuid, sizeof(b_uuid));
-		if (!b_uuid[0] && !cfg.dry_run)
+		/* A repair meets a slot whose filesystem is gone, and the
+		 * other one still starts; it is recorded as no slot, since
+		 * the boot state can only name a filesystem. */
+		if (!b_uuid[0] && !cfg.dry_run && cfg.plan == PLAN_REPAIR)
+			emit('W', "%s holds no filesystem: this system starts "
+				  "from slot a, and has no second slot for "
+				  "updates until that volume is formatted and "
+				  "named with kdos-bootctl set-slot b", part_b);
+		else if (!b_uuid[0] && !cfg.dry_run)
 			fail("cannot read a UUID back from %s", part_b);
 	}
 	if (part_esp[0]) {
@@ -4326,6 +4736,21 @@ static void do_boot(void)
 	 * later kernel — the `linux` postinstall's, where it wrote one, else
 	 * the image's own.
 	 */
+	/* A repair keeps the menu and the boot state that still start this
+	 * system, whose entries may carry words somebody added, and writes the
+	 * ones that do not. Its kernels go in through `kdos-bootctl deploy`
+	 * below: the two slots hold two releases, each with its own. */
+	int repair = cfg.plan == PLAN_REPAIR;
+	int menu_ok = repair && ki_repair_menu_ok(TARGET "/boot/efi", &rep);
+	int state_ok = repair && ki_repair_state(TARGET "/boot/efi", &rep,
+						 &rep_active);
+	if (repair) {
+		logf_("boot menu: %s", menu_ok ? "starts this system, kept"
+					       : "lost, written again");
+		logf_("boot state: %s", state_ok ? "names this system, kept"
+						 : "lost, written again");
+	}
+
 	/* The release in every entry's title and in the first entry's
 	 * comment, the words kdos-bootctl's menu_sync writes from the slot's
 	 * release record: "KDOS 0.2.1", "KDOS 0.2.1 (slot B)", or "KDOS" and
@@ -4338,6 +4763,8 @@ static void do_boot(void)
 	}
 
 	emit('N', "kernel and initramfs onto the ESP");
+	if (repair)
+		goto kernels_done;
 	mkpath(TARGET "/boot/efi/EFI/kdos/a");
 	must_copy(kb_path_exists(TARGET "/boot/initramfs-kdos.cpio.gz")
 			  ? TARGET "/boot/initramfs-kdos.cpio.gz"
@@ -4370,6 +4797,7 @@ static void do_boot(void)
 	} else {
 		esp_room_for_b();
 	}
+kernels_done:;
 
 	/* The menu's face and wallpaper, so an installed machine looks like the
 	 * medium it came from. Both are optional: absent, Limine draws its own
@@ -4477,39 +4905,40 @@ static void do_boot(void)
 	 * `timeout: 0` does not mean "boot at once with a menu"; it boots the
 	 * default entry without drawing one, and those entries go with it.
 	 */
-	wr("/boot/efi/limine.conf",
-	   "# Written by the KDOS installer.\n"
-	   "timeout: 10\n"
-	   "default_entry: 1\n"
-	   "\n"
-	   "%s"
-	   "%s%s"
-	   "\n"
-	   "/%s\n"
-	   "    comment: Start this computer (slot A%s)\n"
-	   "    protocol: linux\n"
-	   "    path: boot():/EFI/kdos/a/vmlinuz\n"
-	   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
-	   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 " KI_QUIET "\n"
-	   "\n"
-	   "/%s (verbose)\n"
-	   "    comment: Every kernel message on the console\n"
-	   "    protocol: linux\n"
-	   "    path: boot():/EFI/kdos/a/vmlinuz\n"
-	   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
-	   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 loglevel=7\n"
-	   "\n"
-	   "/%s (single user)\n"
-	   "    comment: A root shell for root's password, no desktop\n"
-	   "    protocol: linux\n"
-	   "    path: boot():/EFI/kdos/a/vmlinuz\n"
-	   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
-	   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 loglevel=7 single\n"
-	   "%s%s",
-	   theme, paper, fontline, name, a_note,
-	   slot_opt, crypt_opt, root_uuid, name,
-	   slot_opt, crypt_opt, root_uuid, name,
-	   slot_opt, crypt_opt, root_uuid, b_entry, memtest);
+	if (!menu_ok)
+		wr("/boot/efi/limine.conf",
+		   "# Written by the KDOS installer.\n"
+		   "timeout: 10\n"
+		   "default_entry: 1\n"
+		   "\n"
+		   "%s"
+		   "%s%s"
+		   "\n"
+		   "/%s\n"
+		   "    comment: Start this computer (slot A%s)\n"
+		   "    protocol: linux\n"
+		   "    path: boot():/EFI/kdos/a/vmlinuz\n"
+		   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
+		   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 " KI_QUIET "\n"
+		   "\n"
+		   "/%s (verbose)\n"
+		   "    comment: Every kernel message on the console\n"
+		   "    protocol: linux\n"
+		   "    path: boot():/EFI/kdos/a/vmlinuz\n"
+		   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
+		   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 loglevel=7\n"
+		   "\n"
+		   "/%s (single user)\n"
+		   "    comment: A root shell for root's password, no desktop\n"
+		   "    protocol: linux\n"
+		   "    path: boot():/EFI/kdos/a/vmlinuz\n"
+		   "    module_path: boot():/EFI/kdos/a/initramfs.cpio.gz\n"
+		   "    cmdline: kdos_slot=a %s%sroot=UUID=%s rw console=tty0 loglevel=7 single\n"
+		   "%s%s",
+		   theme, paper, fontline, name, a_note,
+		   slot_opt, crypt_opt, root_uuid, name,
+		   slot_opt, crypt_opt, root_uuid, name,
+		   slot_opt, crypt_opt, root_uuid, b_entry, memtest);
 
 	/*
 	 * THE OTHER SYSTEMS' LOADERS become chainload entries after the KDOS
@@ -4552,7 +4981,7 @@ static void do_boot(void)
 	 * the A/B layout both slots are volumes of one group inside one
 	 * container, so both name it.
 	 */
-	if (esp_uuid[0]) {
+	if (esp_uuid[0] && !state_ok) {
 		mkpath(TARGET "/boot/efi/EFI/kdos");
 		wr("/boot/efi/EFI/kdos/bootstate",
 		   "# KDOS boot state. Written by the installer; maintained by\n"
@@ -4561,11 +4990,16 @@ static void do_boot(void)
 		   "slot_b   = %s\n"
 		   "crypt_a  = %s\n"
 		   "crypt_b  = %s\n"
-		   "active   = a\n"
+		   "active   = %s\n"
 		   "try      = \n"
 		   "attempts = 0\n",
-		   root_uuid, b_uuid, luks_uuid, b_uuid[0] ? luks_uuid : "");
+		   root_uuid, b_uuid, luks_uuid, b_uuid[0] ? luks_uuid : "",
+		   repair && rep_active ? "b" : "a");
 	}
+	/* Each slot's kernel out of its own root, and the menu's entries made
+	 * again from the state: the slot it starts first. */
+	if (repair)
+		repair_deploy();
 
 	/*
 	 * THE CONSOLE MAP FOR THE DISK PASSPHRASE, beside the boot state: the
@@ -4601,7 +5035,18 @@ static void do_boot(void)
 	 * list. Limine's own `error:` lines are in kinstall.log either way.
 	 */
 	int bb = ki_bios_boot_part();
-	if (bb < 0) {
+	const Disk *bd = disk_by_path(cfg.disk);
+	if (cfg.plan == PLAN_BESIDE || (repair && rep.beside) ||
+	    (repair && ki_sys.uefi &&
+	     (bb < 0 || (bd && ki_disk_windows(bd))))) {
+		/* The first sector and any BIOS boot partition here belong to
+		 * the system that was on the disk first. */
+		logf_("no BIOS boot code: %s keeps the one it has", cfg.disk);
+		if (!ki_sys.uefi)
+			emit('W', "this KDOS was added beside another system "
+				  "and starts on UEFI only; this machine "
+				  "started in legacy BIOS mode");
+	} else if (bb < 0) {
 		bios_problem("%s has no BIOS boot partition — this disk starts "
 			     "on UEFI only", cfg.disk);
 	} else if (!kb_have_prog("limine")) {
@@ -4683,14 +5128,333 @@ static void do_finish(void)
 	unmount_below(TARGET "/");
 	char *u[] = { "umount", TARGET, NULL };
 	try_(u);
-	/* THE ERASED DISK IS LET GO: its volume group deactivated and its
+	/* THE INSTALL'S DISK IS LET GO: its volume group deactivated and its
 	 * container closed, as Prepare does before it writes. Left active, the
 	 * group's name stands on this disk, and an install onto another disk
-	 * from the same live session refuses it as a clash. Only the erase
-	 * plan's disk is wholly the install's; a reused disk may hold volumes
-	 * this session still uses. */
-	if (cfg.plan == PLAN_WIPE)
-		release_disk(cfg.disk);
+	 * from the same live session refuses it as a clash. Only the
+	 * partitions the install made are wholly its own; a reused disk may
+	 * hold volumes this session still uses. */
+	if (ki_own_layout())
+		release_layout();
+	emit('P', "1");
+}
+
+/* ── a repair's own steps ──────────────────────────────────────────────── */
+
+static void repair_unmount(void)
+{
+	unmount_below(TARGET_B "/");
+	unmount_below(TARGET "/");
+	char *b[] = { "umount", TARGET_B, NULL };
+	char *a[] = { "umount", TARGET, NULL };
+	if (kb_path_exists(TARGET_B))
+		try_(b);
+	if (kb_path_exists(TARGET))
+		try_(a);
+}
+
+/* The system named by the answers into this process's own names for its
+ * partitions. Each step asks for it: a retried step runs in a child of its
+ * own, which no Prepare came before. */
+static void repair_load(void)
+{
+	const KiFound *f;
+	char why[256];
+
+	if (rep.disk[0])
+		return;
+	if (ki_repair_check(why, sizeof(why)) || !(f = ki_repair_pick(why, sizeof(why))))
+		fail("%s", why);
+	rep = *f;
+	rep_active = ki_repair_slot(&rep);
+	kb_strlcpy(cfg.disk, rep.disk, sizeof(cfg.disk));
+	cfg.luks = rep.luks[0] != 0;
+	kb_strlcpy(luks_part, rep.luks, sizeof(luks_part));
+	kb_strlcpy(part_root, rep.root[0], sizeof(part_root));
+	kb_strlcpy(part_b, rep.root[1], sizeof(part_b));
+	kb_strlcpy(part_home, rep.home, sizeof(part_home));
+	kb_strlcpy(cfg.keymap, rep.keymap[0] ? rep.keymap : "us",
+		   sizeof(cfg.keymap));
+	if (rep.accent[0])
+		kb_strlcpy(cfg.theme, rep.accent, sizeof(cfg.theme));
+	logf_("root = %s", part_root);
+	if (part_b[0])
+		logf_("B    = %s", part_b);
+	if (rep.luks[0])
+		logf_("LUKS = %s", rep.luks);
+}
+
+/*
+ * A SESSION SAVED BY HIBERNATION ENDS HERE, before a filesystem of its system
+ * is checked or mounted: it still has them mounted, and the next start would
+ * wake it over what the repair changed. Asked again before the mounts, since
+ * an ESP that could not be mounted at first may have been mended by the check.
+ */
+static void repair_unsave(void)
+{
+	char esp[64], why[256];
+	int format, rc;
+
+	if (ki_repair_esp(&rep, esp, sizeof(esp), &format, why, sizeof(why)) ||
+	    format)
+		return;
+	unmount_dev(esp);
+	mkpath(TARGET);
+	char *m[] = { "mount", "-t", "vfat", esp, TARGET, NULL };
+	if (cfg.dry_run) {
+		logf_("would drop a hibernated session noted on %s", esp);
+		return;
+	}
+	if (run(m)) {
+		logf_("%s cannot be mounted to look for a hibernated session",
+		      esp);
+		return;
+	}
+	rc = ki_repair_unsave(TARGET);
+	/* The live desktop looks at every new mount, and one it is still
+	 * reading is busy for a moment. */
+	for (int i = 0; umount2(TARGET, 0) < 0; i++) {
+		if (errno != EBUSY || i == 40)
+			fail("cannot unmount %s: %s", esp, strerror(errno));
+		usleep(250000);
+	}
+	if (rc < 0)
+		fail("the session this system saved when it hibernated cannot "
+		     "be dropped from %s, and would damage what is repaired",
+		     esp);
+	if (rc)
+		emit('W', "this system was hibernated; its saved session is "
+			  "dropped and it starts afresh");
+}
+
+static void repair_prepare(void)
+{
+	if (geteuid() != 0 && !cfg.dry_run)
+		fail("kinstall must run as root");
+	repair_load();
+	emit('N', "%s on %s", rep.name[ki_repair_slot(&rep)], rep.disk);
+	repair_unmount();
+	unmount_dev(part_root);
+	if (part_b[0])
+		unmount_dev(part_b);
+	if (part_home[0])
+		unmount_dev(part_home);
+	repair_unsave();
+	emit('P', "1");
+}
+
+/*
+ * EACH CHECKER IN THE MODE THAT DECIDES NOTHING BY ITSELF: what it can mend
+ * without losing a file it mends, and damage it would have to choose about
+ * stops the repair with the command to run, before anything is mounted for
+ * writing. Damage in a slot that holds no system (not `needed`) is only named:
+ * the other slot is still there to start. xfs_repair refuses a dirty journal,
+ * which a mount replays, so an xfs is mounted once first; btrfs has no such
+ * mode and is only read.
+ */
+static void repair_check_fs(const char *dev, int needed)
+{
+	static const int zero[] = { 0 }, mended[] = { 0, 1 };
+	char *ext[] = { "e2fsck", "-f", "-p", (char *)dev, NULL };
+	char *xfs[] = { "xfs_repair", (char *)dev, NULL };
+	char *btr[] = { "btrfs", "check", "--readonly", (char *)dev, NULL };
+	char *f2f[] = { "fsck.f2fs", "-a", (char *)dev, NULL };
+	char *fat[] = { "fsck.vfat", "-a", (char *)dev, NULL };
+	char **a;
+	Part p;
+	int rc, nok = 1;
+
+	probe_part(dev, &p);
+	a = !strcmp(p.fstype, "ext4")	 ? ext
+	    : !strcmp(p.fstype, "xfs")	 ? xfs
+	    : !strcmp(p.fstype, "btrfs") ? btr
+	    : !strcmp(p.fstype, "f2fs")	 ? f2f
+	    : !strcmp(p.fstype, "vfat")	 ? fat
+					 : NULL;
+	if (!a) {
+		logf_("%s holds no filesystem to check", dev);
+		return;
+	}
+	if (!kb_have_prog(a[0])) {
+		emit('W', "%s is not on this medium — %s was not checked", a[0],
+		     dev);
+		return;
+	}
+	emit('N', "%s", dev);
+	if (a == xfs) {
+		char *m[] = { "mount", (char *)dev, TARGET, NULL };
+		char *u[] = { "umount", TARGET, NULL };
+
+		mkpath(TARGET);
+		if (run(m) == 0)
+			run(u);
+	}
+	/* These exit 1 for errors they have corrected. */
+	if (a == ext || a == fat || a == f2f)
+		nok = 2;
+	rc = run_full(a, NULL, NULL, NULL, nok == 2 ? mended : zero, nok);
+	if (rc && a == fat)
+		emit('W', "fsck.vfat could not mend %s (see the log)", dev);
+	else if (rc && !needed)
+		emit('W', "%s, which holds no system to start, could not be "
+			  "mended (see the log)", dev);
+	else if (rc)
+		fail("%s is damaged in a way that needs a decision; copy its "
+		     "files off first, then run %s %s", dev, a[0], dev);
+}
+
+static void repair_check(void)
+{
+	char esp[64], why[256];
+	int format;
+
+	repair_load();
+	for (int i = 0; i < 2; i++)
+		if (rep.root[i][0])
+			repair_check_fs(rep.root[i], rep.ready[i]);
+	emit('P', "0.6");
+	if (part_home[0])
+		repair_check_fs(part_home, 1);
+	emit('P', "0.9");
+	if (!ki_repair_esp(&rep, esp, sizeof(esp), &format, why, sizeof(why)) &&
+	    !format) {
+		unmount_dev(esp);
+		repair_check_fs(esp, 1);
+	}
+	emit('P', "1");
+}
+
+static void repair_mount(void)
+{
+	char why[256], esp[64];
+	int format;
+	Part p;
+
+	repair_load();
+	repair_unmount();
+	repair_unsave();
+	if (rep.ready[0] || !part_b[0]) {
+		mkpath(TARGET);
+		emit('N', "mounting %s at %s", part_root, TARGET);
+		char *m[] = { "mount", part_root, TARGET, NULL };
+		must(m);
+	}
+	if (rep.ready[1]) {
+		mkpath(TARGET_B);
+		emit('N', "mounting %s at %s", part_b, TARGET_B);
+		char *m[] = { "mount", part_b, TARGET_B, NULL };
+		must(m);
+	}
+	if (!(cfg.repair & KI_REPAIR_BOOT)) {
+		emit('P', "1");
+		return;
+	}
+
+	if (ki_repair_esp(&rep, esp, sizeof(esp), &format, why, sizeof(why)))
+		fail("%s", why);
+	kb_strlcpy(part_esp, esp, sizeof(part_esp));
+	unmount_dev(part_esp);
+	if (format && !ki_repair_blank(part_esp))
+		fail("%s holds data but no filesystem that can be read, and "
+		     "may hold another system's loader; mend it with fsck.vfat "
+		     "-a %s, or empty it with wipefs -a and mkfs.vfat -F 32, "
+		     "and repair again", part_esp, part_esp);
+	if (format) {
+		/* The old volume id again, so every fstab still names it. */
+		char id[16] = "";
+		size_t n = 0;
+
+		for (const char *c = rep.esp_uuid; *c && n + 1 < sizeof(id); c++)
+			if (isxdigit((unsigned char)*c))
+				id[n++] = *c;
+		id[n] = 0;
+		emit('N', "formatting the empty %s as FAT32", part_esp);
+		char *mk[] = { "mkfs.vfat", "-F", "32", "-n", "KDOS_EFI",
+			       n == 8 ? "-i" : part_esp,
+			       n == 8 ? id : NULL, part_esp, NULL };
+		must(mk);
+	}
+	mkpath(TARGET "/boot/efi");
+	emit('N', "mounting %s at %s/boot/efi", part_esp, TARGET);
+	char *me[] = { "mount", part_esp, TARGET "/boot/efi", NULL };
+	must(me);
+	probe_part(part_esp, &p);
+	if (p.uuid[0] && strcasecmp(p.uuid, rep.esp_uuid)) {
+		for (int i = 0; i < 2; i++) {
+			const char *root = i ? TARGET_B : TARGET;
+			int rc = rep.ready[i] ? ki_repair_fstab(root, p.uuid)
+					      : 0;
+
+			if (rc < 0)
+				fail("cannot write %s/etc/fstab: %s", root,
+				     strerror(errno));
+			if (rc)
+				logf_("%s/etc/fstab: /boot/efi is UUID=%s",
+				      root, p.uuid);
+		}
+	}
+	emit('P', "1");
+}
+
+/* The new password in one slot. An account made since the other slot was last
+ * filled is in one slot alone; only the slot whose accounts were listed has to
+ * hold it, and it is written first. */
+static void repair_slot_password(int i, const char *hash, int must_have)
+{
+	const char *root = i ? TARGET_B : TARGET;
+	int rc = ki_repair_shadow(root, cfg.username, hash);
+
+	if (rc < 0)
+		fail("cannot write %s/etc/shadow: %s", root, strerror(errno));
+	if (rc)
+		logf_("updated %s/etc/shadow", root);
+	else if (must_have)
+		fail("%s/etc/shadow has no account '%s'", root, cfg.username);
+	else
+		emit('W', "slot %c has no account '%s'; its password is set in "
+			  "slot %c alone", i ? 'b' : 'a', cfg.username,
+		     i ? 'a' : 'b');
+}
+
+static void repair_password(void)
+{
+	const char *hash = hash_password(cfg.userpass);
+
+	repair_load();
+	int first = ki_repair_slot(&rep);
+	repair_slot_password(first, hash, 1);
+	if (rep.ready[!first])
+		repair_slot_password(!first, hash, 0);
+	emit('W', "KWallet still opens with %s's old password; it asks for it "
+		  "at the next login", cfg.username);
+	emit('P', "1");
+}
+
+static void repair_finish(void)
+{
+	repair_load();
+	emit('N', "flushing");
+	if (!cfg.dry_run)
+		sync();
+	repair_unmount();
+	/* The group and the container go down with the rest, so the disk can
+	 * be unplugged, and an install after this finds no clash. */
+	if (part_b[0] || rep.home[0]) {
+		char vg[64];
+		const char *at = rep.root[0] + strlen("/dev/");
+
+		snprintf(vg, sizeof(vg), "%.*s", (int)strcspn(at, "/"), at);
+		char *v[] = { "lvm", "vgchange", "-an", vg, NULL };
+		try_(v);
+	}
+	/* Whatever name its container was opened under: with several encrypted
+	 * systems the fixed name may be another's. */
+	if (rep.luks[0] && !cfg.dry_run) {
+		char real[PATH_MAX];
+
+		release_holders(kb_basename(realpath(rep.luks, real)
+						    ? real : rep.luks), 0);
+	}
 	emit('P', "1");
 }
 
@@ -4745,17 +5509,22 @@ int install_child_main(int fd, int from_step)
 		do_finish,
 	};
 
+	static void (*const rfns[R_COUNT])(void) = {
+		repair_prepare, repair_check, repair_mount, do_boot,
+		repair_password, repair_finish,
+	};
+
 	if (cfg.dry_run)
 		logf_("DRY RUN — nothing is written to any disk");
 
-	for (int i = from_step; i < S_COUNT; i++) {
+	for (int i = from_step; i < nsteps(); i++) {
 		if (step_skipped(i)) {
 			emit('K', "%d", i);
 			continue;
 		}
 		emit('S', "%d", i);
 		emit('P', "-1");
-		fns[i]();
+		(cfg.plan == PLAN_REPAIR ? rfns : fns)[i]();
 	}
 
 	emit('D', "%s", "");

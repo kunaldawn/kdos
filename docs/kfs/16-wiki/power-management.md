@@ -62,10 +62,11 @@ inhibitor is a lock a program takes with elogind to delay or block a power actio
 PowerDevil's power button to shut down too, so the key powers off in every one of these places.
 `InhibitDelayMaxSec` gives the screen locker time to lock before the machine sleeps.
 
-Only suspend to RAM is offered: the machine sleeps with its work kept in memory. The setting
-comes from `fs/etc/elogind/sleep.conf.d/50-kdos.conf`:
+Suspend to RAM is offered everywhere but on the display named below: the machine sleeps with its
+work kept in memory. Hibernation is off until `kdos-bootctl hibernate` finds that the machine can
+wake from it. Both settings are in `fs/etc/elogind/sleep.conf.d/50-kdos.conf`:
 
-<!-- kfs:include fs/etc/elogind/sleep.conf.d/50-kdos.conf lines=14-22 pin=9a46f7ee6d90 -->
+<!-- kfs:include fs/etc/elogind/sleep.conf.d/50-kdos.conf lines=14-26 pin=68f6a31ffabb -->
 
 A machine whose display is virtio-gpu is offered no suspend at all. virtio-gpu is the usual
 display in QEMU, virt-manager and GNOME Boxes, so this matters when you run KDOS in a virtual
@@ -180,9 +181,10 @@ loginctl reboot
 `kdos-power suspend`, `poweroff` and `reboot` are the same three, run through `loginctl`. Over SSH,
 where polkit asks for an administrator, `sudo loginctl poweroff` or `sudo poweroff` work as well.
 
-Hibernation, which saves memory to disk and powers the machine off, is not offered: `sleep.conf.d`
-turns it off, and the [initramfs](../../kdos/06-reference/glossary.md#initramfs) sets up no resume
-device.
+Hibernation saves memory to disk and powers the machine off. `loginctl hibernate` works where the
+disk swap is as large as memory, and `sudo kdos-bootctl hibernate` says whether this machine
+qualifies and what it lacks. The conditions are in
+[Hibernation](../../kdos/03-architecture/boot-and-init.md#hibernation).
 
 ### Switching the power profile
 
@@ -340,4 +342,4 @@ and what TLP set for the processor (`sudo tlp-stat -p`).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 429.* Previous: [428. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [430. Laptops](laptops.md)
+*Part XVI. System administration, chapter 431.* Previous: [430. Graphics drivers](graphics-drivers.md) · [Contents](../README.md) · Next: [432. Laptops](laptops.md)

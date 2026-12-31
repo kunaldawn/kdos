@@ -189,6 +189,13 @@ mount --make-rshared /
 # They are executed in numeric order with the argument 'start'.
 # Each script is responsible for checking if its daemon exists before running.
 
+# In a slot on its trial boot that 0.3's client filled, the services switched
+# on in the other slot are switched on here before any starts: that client
+# leaves the marker that keeps the SSH server off. Nothing anywhere else.
+if command -v kdos-bootctl >/dev/null 2>&1; then
+    kdos-bootctl carry-services || true
+fi
+
 INIT_DIR="/etc/init.d"
 DISABLED_DIR="/etc/service.disabled"
 

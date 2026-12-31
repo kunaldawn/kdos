@@ -60,9 +60,7 @@
 #                 files at the release's bytes on every machine it updates
 # Left out of both: the account files and fstab, which `kdos image carry`
 # merges and never replaces, and kdos-release, mtab, ld.so.cache and
-# udev/hwdb.bin, which it never carries. testing/updatecompat.sh compares the
-# v0.2 list with the published v0.2 ISO's /etc, so a line with bytes the
-# image did not hold fails there.
+# udev/hwdb.bin, which it never carries.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

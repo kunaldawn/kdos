@@ -1,0 +1,48 @@
+/*
+    SPDX-FileCopyrightText: 2026 Kunal Dawn <kunal.dawn@gmail.com>
+    SPDX-License-Identifier: MIT
+*/
+
+// The This Computer page's rules, against `kdos hardware --json` shaped
+// input. CMake writes the absolute path of devices.js in.
+
+import QtQuick
+import QtTest
+
+import "@DEVICES_JS@" as Devices
+
+TestCase {
+    name: "Devices"
+
+    readonly property var sample: ({
+        devices: [
+            { label: "Bluetooth", name: "B", detail: "hci0 answers.", level: "ok" },
+            { label: "Sound", name: "S", detail: "It is off.", level: "note" },
+            { label: "Wi-Fi", name: "W", detail: "No firmware.", level: "warn" },
+            { label: "Camera", name: "C", detail: "Try it.", level: "skip" },
+        ],
+        advice: null
+    })
+
+    function test_attentionFirst() {
+        compare(Devices.ordered(sample).map(d => d.label).join(), "Wi-Fi,Bluetooth,Sound,Camera");
+        compare(Devices.count(sample, "warn"), 1);
+        compare(Devices.count(sample, "ok"), 1);
+    }
+
+    // Only the command's own `ok` is a tick.
+    function test_unknownLevelIsNotWorking() {
+        const r = Devices.ordered({ devices: [{ label: "X", level: "fine" }, { label: "Y" }] });
+        compare(r.length, 2);
+        compare(r[0].level, "skip");
+        compare(r[1].level, "skip");
+        compare(r[1].detail, "");
+    }
+
+    function test_notAReport() {
+        compare(Devices.ordered(null).length, 0);
+        compare(Devices.ordered({}).length, 0);
+        compare(Devices.ordered({ devices: [null, 3, { name: "no label" }] }).length, 0);
+        compare(Devices.count(null, "warn"), 0);
+    }
+}

@@ -1,0 +1,41 @@
+Subject: pick the icon set from the default scheme's background, not its name
+
+To offer upstream: education/kstars
+
+KStars draws its toolbar with Breeze's dark icons or its light ones. For the
+Default theme it takes the light-background set unless the desktop's colour
+scheme has "Dark" in its name, so any other dark scheme gets dark icons on a
+dark toolbar. The brightness of the scheme's window colour answers for all.
+
+--- a/kstars/auxiliary/thememanager.cpp
++++ b/kstars/auxiliary/thememanager.cpp
+@@ -128,6 +128,9 @@
+     updateCurrentDesktopDefaultThemePreview();
+ 
+     QString theme(currentThemeName());
++    QString filename        = d->themeMap.value(theme);
++    KSharedConfigPtr config = KSharedConfig::openConfig(filename);
++    QPalette palette        = SchemeManager::createApplicationPalette(config);
+ 
+     // Do not set icon theme inside a flatpak
+     if (!KSUtils::isFlatpak())
+@@ -135,18 +138,14 @@
+         IconTheme themeIconType = BREEZE_DARK_THEME;
+ 
+         if (theme == "Macintosh" || theme == "White Balance" || theme == "High Key" || (theme == "Default"
+-                && currentDesktopdefaultTheme().contains("Dark") == false))
++                && palette.color(QPalette::Window).lightness() >= 128))
+             themeIconType = BREEZE_THEME;
+ 
+         setIconTheme(themeIconType);
+     }
+ 
+-    QString filename        = d->themeMap.value(theme);
+-    KSharedConfigPtr config = KSharedConfig::openConfig(filename);
+     // hint for the style to synchronize the color scheme with the window manager/compositor
+     qApp->setProperty("KDE_COLOR_SCHEME_PATH", filename);
+-    QPalette palette = SchemeManager::createApplicationPalette(config);
+-
+     qApp->setPalette(palette);
+ 
+     QList<QWidget *> widgets = qApp->allWidgets();

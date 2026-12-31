@@ -168,6 +168,69 @@ static const char *preflight_failing(void)
 	return NULL;
 }
 
+#define HW_LINES 32
+
+/*
+ * WHAT DOES NOT WORK HERE, from `kdos hardware`: each device it warns of, as
+ * "<kind>: <what is wrong>". Asked once, since the page is drawn at every
+ * key. It decides nothing, an install goes on with a dead camera, so a
+ * report that could not be read is no line at all.
+ */
+static char hw_line[HW_LINES][512];
+static int hw_n, hw_state;		/* 1 read, -1 not readable */
+
+static void hardware_read(void)
+{
+	KbArgv a = { 0 };
+	KbBuf out = { 0 };
+	char kind[64] = "";
+
+	kb_argv_add(&a, kb_have_prog("kdos") ? "kdos" : "/usr/local/bin/kdos");
+	kb_argv_add(&a, "hardware");
+	kb_argv_end(&a);
+	hw_state = kb_run_capture_buf(&a, &out) == 0 && out.p ? 1 : -1;
+	for (char *l = out.p, *nl; hw_state > 0 && l && *l; l = nl) {
+		nl = strchr(l, '\n');
+		if (nl)
+			*nl++ = 0;
+		if (!strncmp(l, "  [warn] ", 9)) {
+			snprintf(kind, sizeof(kind), "%.*s",
+				 (int)strcspn(l + 9, ":"), l + 9);
+		} else if (kind[0] && hw_n < HW_LINES && !strncmp(l, "         ", 9)) {
+			snprintf(hw_line[hw_n++], sizeof(hw_line[0]),
+				 "%s: %.440s", kind, l + 9);
+			kind[0] = 0;
+		} else {
+			kind[0] = 0;
+		}
+	}
+	kb_buf_free(&out);
+}
+
+static void hardware_draw(KRect b, int y)
+{
+	int end = b.y + b.h;
+
+	if (!hw_state)
+		hardware_read();
+	if (hw_state < 0 || y + 2 > end)
+		return;
+	ktui_section(b.x, y++, b.w, "HARDWARE");
+	if (!hw_n)
+		ktui_para(b.x, y, b.w, "no device with a fault was found", KT_TEXT);
+	for (int i = 0; i < hw_n && y < end; i++) {
+		int left = hw_n - i;
+		if (left > 1 && y + 3 > end) {
+			char more[96];
+			snprintf(more, sizeof(more),
+				 "%d more: `kdos hardware` lists them", left);
+			ktui_para(b.x, y, b.w, more, KT_WARN);
+			return;
+		}
+		y += ktui_para(b.x, y, b.w, hw_line[i], KT_WARN);
+	}
+}
+
 static void welcome_draw(KRect b)
 {
 	int y = b.y;
@@ -247,7 +310,7 @@ static void welcome_draw(KRect b)
 		y += ktui_para(b.x + 2, y, b.w - 2, c[i].msg,
 			       c[i].ok ? KT_TEXT : KT_ERR);
 	}
-
+	hardware_draw(b, y + 1);
 }
 
 static int welcome_validate(char *err, size_t n)
@@ -1107,6 +1170,55 @@ static int fs_rows(KRect b, int y)
 	return y;
 }
 
+/* What the beside plan says of a disk with a BitLocker volume, whether or not
+ * KDOS fits on it: Windows measures how the computer starts, and asks for the
+ * recovery key once that has changed. Returns the rows it took. */
+static int bitlocker_note(KRect b, int y)
+{
+	return ktui_para(b.x, y, b.w,
+			 "This disk is encrypted with BitLocker. Save the "
+			 "recovery key before anything else: Windows can ask "
+			 "for it once the way the computer starts has changed. "
+			 "BitLocker itself can stay on.", KT_WARN);
+}
+
+/* What the beside plan says where the disk has no room for it, or cannot
+ * take it at all: the reason, and for a disk short of space how to make some.
+ * Windows does the shrinking: only it can move what a mounted NTFS or a
+ * BitLocker volume holds. */
+static void beside_advice(KRect b, int y, const Disk *d, const char *why)
+{
+	int windows = ki_disk_windows(d);
+
+	y += ktui_para(b.x, y, b.w, why, KT_ERR);
+	/* A disk that is refused for its table or the firmware is not helped
+	 * by more room. */
+	if (!ki_sys.uefi ||
+	    (d->gap_why[0] && strcmp(d->gap_why, "has no unallocated space")))
+		return;
+	y++;
+	ktui_section(b.x, y, b.w, "MAKE ROOM FIRST");
+	y++;
+	if (!windows) {
+		ktui_para(b.x, y, b.w,
+			  "Shrink a partition from the system that is on this "
+			  "disk and leave the space unallocated, then start "
+			  "this medium again. This installer shrinks nothing.",
+			  KT_MID);
+		return;
+	}
+	y += ktui_para(b.x, y, b.w,
+		       "In Windows: open Disk Management, right-click C:, "
+		       "choose Shrink Volume and leave the new space "
+		       "unallocated. Then hold Shift while choosing Shut down, "
+		       "so Windows closes its disks, and start this medium "
+		       "again. This installer shrinks nothing.", KT_MID);
+	if (windows == 2) {
+		y++;
+		bitlocker_note(b, y);
+	}
+}
+
 static void layout_draw(KRect b)
 {
 	Disk *d = disk_by_path(cfg.disk);
@@ -1120,10 +1232,15 @@ static void layout_draw(KRect b)
 	y += ktui_para(b.x + 4, y, b.w - 4,
 		       "GPT: 512M EFI system, 1M BIOS boot, then root; "
 		       "starts on UEFI and on legacy BIOS", KT_MID);
+	ktui_radio(b.x, y++, b.w, "Install beside what is there, in free space",
+		 &cfg.plan, PLAN_BESIDE);
+	y += ktui_para(b.x + 4, y, b.w - 4,
+		       "keeps Windows and every other partition; UEFI only",
+		       KT_MID);
 	ktui_radio(b.x, y++, b.w, "Use partitions that already exist",
 		 &cfg.plan, PLAN_REUSE);
 	y += ktui_para(b.x + 4, y, b.w - 4,
-		       "keeps every other partition — the dual-boot path",
+		       "formats the root, keeps every other partition",
 		       KT_MID);
 	ktui_radio(b.x, y++, b.w, "Partition it myself first (cfdisk)",
 		 &cfg.plan, PLAN_MANUAL);
@@ -1240,7 +1357,23 @@ static void layout_draw(KRect b)
 		return;
 	}
 
-	/* PLAN_WIPE */
+	if (cfg.plan == PLAN_BESIDE) {
+		char why[256];
+
+		if (!d)
+			return;
+		if (ki_beside_check(d, why, sizeof(why))) {
+			beside_advice(b, y, d, why);
+			return;
+		}
+		if (ki_disk_windows(d) == 2)
+			y += bitlocker_note(b, y) + 1;
+	}
+
+	if (cfg.plan == PLAN_NONE)
+		return;
+
+	/* PLAN_WIPE and PLAN_BESIDE, which make the same layout */
 	ktui_section(b.x, y, b.w, "FILESYSTEM AND SWAP");
 	y++;
 	y = fs_rows(b, y);
@@ -1284,16 +1417,18 @@ static void layout_draw(KRect b)
 				 kb_human_size(ki_slot_mb() << 20));
 		else
 			snprintf(ab, sizeof(ab),
-				 "two slots need %s; this disk holds one only — "
+				 "two slots need %s; this %s holds one only — "
 				 "updates will have no second root",
 				 kb_human_size((ki_ab_need_mb() + KI_ESP_MB +
-						KI_BIOS_BOOT_MB) << 20));
+						KI_BIOS_BOOT_MB) << 20),
+				 cfg.plan == PLAN_BESIDE ? "free space"
+							 : "disk");
 		y += ktui_para(b.x + 4, y, b.w - 4, ab, KT_MID);
 	}
 	/*
-	 * LUKS2 on the root partition. Offered on the WIPE plan only: encrypting
-	 * a partition destroys what is on it, and the reuse plan exists for
-	 * people who are keeping something.
+	 * LUKS2 on the root partition. Offered where the install makes that
+	 * partition itself: encrypting one destroys what is on it, and the
+	 * reuse plan exists for people who are keeping something.
 	 */
 	ktui_check(b.x, y++, b.w, "Encrypt the root filesystem (LUKS2)",
 		   &cfg.luks);
@@ -1360,7 +1495,9 @@ static void layout_draw(KRect b)
 	ktui_section(b.x, y, b.w, "WHAT WILL BE WRITTEN");
 	y++;
 
-	unsigned long long total = ki_disk_bytes(d);
+	int beside = cfg.plan == PLAN_BESIDE;
+	unsigned long long total = beside ? d->gap_sectors * 512ULL
+					  : ki_disk_bytes(d);
 	unsigned long long esp = (unsigned long long)KI_ESP_MB << 20;
 	unsigned long long swp = ki_wipe_part_swap()
 					 ? (unsigned long long)cfg.swap_mb << 20
@@ -1368,7 +1505,8 @@ static void layout_draw(KRect b)
 	unsigned long long root = ki_wipe_root_bytes();
 
 	/* The partitions in the order do_partition writes them, each carrying
-	 * its number: the ESP on KT_WARN, the partitions between it and the
+	 * its number, over the whole disk or the free space the plan fills: the
+	 * ESP on KT_WARN, the partitions between it and the
 	 * last on alternating fills, and the last, the root, in the accent.
 	 * With two slots the last one splits, in the proportions of the volumes
 	 * listed below, into slot A in the accent, slot B as shade beside it —
@@ -1391,6 +1529,8 @@ static void layout_draw(KRect b)
 		wesp = 2;
 	if (wbios < 1)
 		wbios = 1;
+	if (beside)
+		wbios = 0;
 	if (swp && wswp < 2)
 		wswp = 2;
 	int wroot = bwid - wesp - wbios - wswp;
@@ -1400,9 +1540,11 @@ static void layout_draw(KRect b)
 	int biosfill = swp ? other : peer, swpfill = peer;
 	int rfill = peer, lvfill = other;
 	int cur = 0;
-	cur = bar_segment(bar, cur, wesp, cur, KT_WARN, KT_G_FULL, KI_PART_ESP);
-	cur = bar_segment(bar, cur, wbios, cur, biosfill, KT_G_FULL,
-			  KI_PART_BIOS_BOOT);
+	cur = bar_segment(bar, cur, wesp, cur, KT_WARN, KT_G_FULL,
+			  ki_wipe_part_esp());
+	if (!beside)
+		cur = bar_segment(bar, cur, wbios, cur, biosfill, KT_G_FULL,
+				  KI_PART_BIOS_BOOT);
 	if (swp)
 		cur = bar_segment(bar, cur, wswp, cur, swpfill, KT_G_FULL,
 				  ki_wipe_part_swap());
@@ -1431,13 +1573,16 @@ static void layout_draw(KRect b)
 	y += 2;
 
 	char nm[96];
-	ki_part_name(d->path, KI_PART_ESP, nm, sizeof(nm));
+	ki_part_name(d->path, ki_wipe_part_esp(), nm, sizeof(nm));
 	y += part_line(b, y, KT_WARN, 2, 14, nm, kb_human_size(esp),
 		       "EFI System, FAT32, mounted at /boot/efi");
-	ki_part_name(d->path, KI_PART_BIOS_BOOT, nm, sizeof(nm));
-	y += part_line(b, y, biosfill, 2, 14, nm,
-		       kb_human_size((unsigned long long)KI_BIOS_BOOT_MB << 20),
-		       "BIOS boot, Limine's legacy-BIOS stage");
+	if (!beside) {
+		ki_part_name(d->path, KI_PART_BIOS_BOOT, nm, sizeof(nm));
+		y += part_line(b, y, biosfill, 2, 14, nm,
+			       kb_human_size((unsigned long long)KI_BIOS_BOOT_MB
+					     << 20),
+			       "BIOS boot, Limine's legacy-BIOS stage");
+	}
 	if (swp) {
 		ki_part_name(d->path, ki_wipe_part_swap(), nm, sizeof(nm));
 		y += part_line(b, y, swpfill, 2, 14, nm, kb_human_size(swp),
@@ -1475,9 +1620,16 @@ static void layout_draw(KRect b)
 	}
 	y++;
 
-	ktui_para(b.x, y, b.w,
-	     "Everything currently on this disk is destroyed. Nothing happens "
-	     "until you confirm on the summary page.", KT_ERR);
+	if (beside)
+		ktui_para(b.x, y, b.w,
+			  "These partitions are added in the unallocated space; "
+			  "every other one is kept. Nothing happens until you "
+			  "confirm on the summary page.", KT_WARN);
+	else
+		ktui_para(b.x, y, b.w,
+			  "Everything currently on this disk is destroyed. "
+			  "Nothing happens until you confirm on the summary "
+			  "page.", KT_ERR);
 }
 
 static int layout_validate(char *err, size_t n)
@@ -1495,9 +1647,13 @@ static int layout_validate(char *err, size_t n)
 			return 1;
 		}
 	}
+	if (cfg.plan == PLAN_NONE) {
+		snprintf(err, n, "choose how the disk is used");
+		return 1;
+	}
 	if (cfg.plan == PLAN_MANUAL) {
 		snprintf(err, n,
-			 "run cfdisk, or switch to one of the other two modes");
+			 "run cfdisk, or switch to one of the other modes");
 		return 1;
 	}
 	if (cfg.plan == PLAN_REUSE) {
@@ -2013,13 +2169,14 @@ static void apps_draw(KRect b)
 	 * groups are only recorded, and why, and names the command that
 	 * installs them. The command stands on a line of its own: the
 	 * paragraph wraps at a space, and a wrap inside it splits the command
-	 * a reader types. A medium carrying its release's binhost (the full
-	 * offline ISO) needs no network. */
+	 * a reader types. The offline ISO, or a mounted stick with this
+	 * release's application volumes, needs no network. */
 	if (ki_packs_reachable()) {
 		y += ktui_para(b.x, y, b.w, ki_binhost_medium
 			  ? "A native group is installed ready to run into the "
-			    "new system during the install, from this medium, "
-			    "with no network. A boxed group is built by podman "
+			    "new system during the install, from a medium of "
+			    "this machine, with no network. A boxed group is "
+			    "built by podman "
 			    "from the catalogue after the first login. Space "
 			    "toggles a group."
 			  : "A native group is downloaded ready to run into the new "
@@ -2088,7 +2245,7 @@ static void apps_draw(KRect b)
 	 * own line above. */
 	if ((nn || np) && ki_packs_reachable())
 		snprintf(native, sizeof(native), "%s, %s during the install",
-			 what, ki_binhost_medium ? "installed from this medium"
+			 what, ki_binhost_medium ? "installed from a medium here"
 						 : "downloaded");
 	else if ((nn || np) && ki_binhost_named)
 		snprintf(native, sizeof(native),
@@ -2248,6 +2405,15 @@ static void summary_confirm(void)
 		else
 			snprintf(msg, sizeof(msg), "Everything on %s is erased. "
 				 "There is no undo.", disk);
+	} else if (cfg.plan == PLAN_BESIDE) {
+		kb_strlcpy(title, "Install beside what is there?",
+			   sizeof(title));
+		snprintf(msg, sizeof(msg), "KDOS is added in %s of unallocated "
+			 "space on %s. The partitions already on it are left "
+			 "alone. Keep a backup all the same: a partition table "
+			 "is about to be changed.",
+			 kb_human_size(d ? d->gap_sectors * 512ULL : 0),
+			 cfg.disk);
 	} else {
 		snprintf(title, sizeof(title), "Format %s?", cfg.part_root);
 		if (cfg.format_esp)
@@ -2266,6 +2432,7 @@ static void summary_confirm(void)
 	confirm_wrap(msg, wrapped, sizeof(wrapped));
 	ktui_modal_confirm(title, wrapped,
 			   cfg.plan == PLAN_WIPE ? "Erase and install"
+			   : cfg.plan == PLAN_BESIDE ? "Install beside"
 						 : "Format and install",
 			   "Back", summary_go);
 }
@@ -2376,9 +2543,10 @@ static void summary_draw(KRect b)
 	}
 	y += kv_wrap(b, y, "mode",
 	      cfg.plan == PLAN_WIPE ? "erase the disk and repartition"
+	      : cfg.plan == PLAN_BESIDE ? "add to the disk's unallocated space"
 				    : "use existing partitions",
 	      cfg.plan == PLAN_WIPE ? KT_ERR : KT_TEXT);
-	if (cfg.plan == PLAN_WIPE && cfg.lvm) {
+	if (ki_own_layout() && cfg.lvm) {
 		if (ki_ab())
 			snprintf(v, sizeof(v), "LVM%s, slots A and B of %s each, "
 				 "/home shared", cfg.luks ? " inside LUKS2" : "",
@@ -2487,7 +2655,14 @@ static void summary_draw(KRect b)
 				break;
 		}
 	} else {
-		if (cfg.format_esp)
+		if (cfg.plan == PLAN_BESIDE)
+			snprintf(whatbuf, sizeof(whatbuf), "Starting the install "
+				 "adds partitions in %s of unallocated space on "
+				 "%s. The partitions already there are left "
+				 "alone.",
+				 kb_human_size(d ? d->gap_sectors * 512ULL : 0),
+				 cfg.disk);
+		else if (cfg.format_esp)
 			snprintf(whatbuf, sizeof(whatbuf), "Starting the install "
 				 "reformats the root partition %s and the EFI "
 				 "system partition %s. Other partitions on the "
@@ -2922,7 +3097,9 @@ static void done_draw(KRect b)
 	 * hold before, so the page says so and offers no Reboot now: that
 	 * would restart the live machine, RAM and log with it, for a disk
 	 * with nothing to boot. */
+	int mend = cfg.plan == PLAN_REPAIR;
 	const char *msg = cfg.dry_run ? "REHEARSAL COMPLETE"
+				      : mend ? "REPAIR COMPLETE"
 				      : "INSTALLATION COMPLETE";
 	ktui_draw_text(b.x + (b.w - (int)strlen(msg)) / 2, y, b.w, msg, KT_ACCENT,
 		  KT_BG, 0);
@@ -2931,8 +3108,9 @@ static void done_draw(KRect b)
 	char v[128];
 	duration_words(v, sizeof(v), install_seconds());
 	y += kv_wrap(b, y, "took", v, KT_TEXT);
-	y += kv_wrap(b, y, cfg.dry_run ? "rehearsed on" : "installed to",
-		     cfg.disk, KT_TEXT);
+	y += kv_wrap(b, y, cfg.dry_run ? "rehearsed on"
+		       : mend ? "repaired" : "installed to",
+		     mend ? cfg.part_root : cfg.disk, KT_TEXT);
 	y += kv_wrap(b, y, "log", "/var/log/kinstall.log", KT_TEXT);
 	y++;
 	if (inst.nwarn) {
@@ -2944,7 +3122,7 @@ static void done_draw(KRect b)
 
 	y += ktui_para(b.x, y, b.w, cfg.dry_run
 		  ? "Nothing was written to the disk: the log names every "
-		    "command the install would have run."
+		    "command that would have run."
 		  : "Choose Reboot now, and take the boot medium out when the "
 		    "screen goes dark, before the firmware starts it again.",
 		  KT_MID);
@@ -3029,10 +3207,160 @@ void ki_draw_help(void)
 
 /* ──────────────────────────────────────────────────────────────────────── */
 
+/* ════════════════════════════════════════════════════════════════════════
+ * THE REPAIR, off the wizard's path: the Welcome page's Repair button leads
+ * here, and its steps run on the Install page as an install's do.
+ * ════════════════════════════════════════════════════════════════════════ */
+
+static int rep_boot = 1, rep_fsck, rep_pass;
+static int rep_sys, rep_user;
+static Config rep_kept;		/* the wizard's answers, meanwhile        */
+
+static void repair_scan(void)
+{
+	probe_disks();
+	ki_repair_scan();
+	if (rep_sys >= ki_nfound)
+		rep_sys = rep_user = 0;
+}
+
+static void repair_page_enter(void)
+{
+	rep_kept = cfg;
+	cfg.plan = PLAN_REPAIR;
+	cfg.luks_pass[0] = cfg.userpass[0] = cfg.userpass2[0] = 0;
+	repair_scan();
+}
+
+/* Back to the wizard, whose answers this page has borrowed. */
+static void repair_leave(void)
+{
+	cfg = rep_kept;
+	page_goto(0);
+}
+
+/* The page's choices into the answers the core reads. */
+static void repair_answers(void)
+{
+	const KiFound *f = rep_sys < ki_nfound ? &ki_found[rep_sys] : NULL;
+
+	cfg.repair = (rep_boot ? KI_REPAIR_BOOT : 0) |
+		     (rep_fsck ? KI_REPAIR_CHECK : 0) |
+		     (rep_pass ? KI_REPAIR_PASSWORD : 0);
+	kb_strlcpy(cfg.part_root, f ? f->root[f->ready[0] ? 0 : 1] : "",
+		   sizeof(cfg.part_root));
+	kb_strlcpy(cfg.username, f && rep_user < f->nuser ? f->user[rep_user]
+							  : "",
+		   sizeof(cfg.username));
+}
+
+static void repair_draw(KRect b)
+{
+	int y = b.y, fw = b.w - 20 > 32 ? 32 : b.w - 20;
+	char why[256];
+
+	ktui_section(b.x, y++, b.w, "THE SYSTEM TO REPAIR");
+	for (int i = 0; i < ki_nfound; i++) {
+		const KiFound *f = &ki_found[i];
+		char l[256];
+
+		snprintf(l, sizeof(l), "%s%s%s", f->name[ki_repair_slot(f)],
+			 f->host[0] ? ", " : "", f->host);
+		if (ktui_radio(b.x, y++, b.w, l, &rep_sys, i))
+			rep_user = 0;
+		snprintf(l, sizeof(l), "%s on %s%s",
+			 f->root[f->ready[0] ? 0 : 1], f->disk,
+			 f->root[1][0] ? ", two slots" : "");
+		y += ktui_para(b.x + 4, y, b.w - 4, l, KT_MID);
+	}
+	if (!ki_nfound && !ki_nlocked)
+		y += ktui_para(b.x, y, b.w,
+			       geteuid() ? "Finding a system needs root."
+					 : "No KDOS system was found on this "
+					   "machine's disks.", KT_ERR);
+	/* Drawn under an id scope of its own: opening the container takes the
+	 * field away, and the controls below keep their places. */
+	ktui_id_push("luks");
+	if (ki_nlocked) {
+		char l[128];
+
+		snprintf(l, sizeof(l), "%s is encrypted. Its passphrase shows "
+				       "what is inside.", ki_locked[0]);
+		y += ktui_para(b.x, y, b.w, l, KT_WARN);
+		ktui_draw_text(b.x, y, 16, "passphrase", KT_MID, KT_BG, 0);
+		ktui_input(krect(b.x + 17, y, fw - 11, 1), cfg.luks_pass,
+			   sizeof(cfg.luks_pass), 1, "");
+		if (ktui_button(krect(b.x + 17 + fw - 9, y, 10, 1), "Open",
+				cfg.luks_pass[0] != 0, 0))
+			repair_scan();
+		y += 2;
+	}
+	ktui_id_pop();
+	y++;
+
+	ktui_section(b.x, y++, b.w, "WHAT TO DO");
+	ktui_check(b.x, y++, b.w, "Make it start again", &rep_boot);
+	y += ktui_para(b.x + 4, y, b.w - 4,
+		       "the boot loader, its menu, the boot state and the "
+		       "kernels, put back on the EFI system partition", KT_MID);
+	ktui_check(b.x, y++, b.w, "Check and mend its filesystems", &rep_fsck);
+	ktui_check(b.x, y++, b.w, "Set a new password", &rep_pass);
+	ktui_id_push("password");
+	if (rep_pass && rep_sys < ki_nfound) {
+		const KiFound *f = &ki_found[rep_sys];
+
+		for (int i = 0; i < f->nuser; i++)
+			ktui_radio(b.x + 4, y++, b.w - 4, f->user[i], &rep_user,
+				   i);
+		if (!f->nuser)
+			y += ktui_para(b.x + 4, y, b.w - 4,
+				       "this system has no account to log in "
+				       "with", KT_ERR);
+		ktui_draw_text(b.x + 4, y, 13, "password", KT_MID, KT_BG, 0);
+		ktui_input(krect(b.x + 17, y++, fw, 1), cfg.userpass,
+			   sizeof(cfg.userpass), 1, "");
+		ktui_draw_text(b.x + 4, y, 13, "again", KT_MID, KT_BG, 0);
+		ktui_input(krect(b.x + 17, y++, fw, 1), cfg.userpass2,
+			   sizeof(cfg.userpass2), 1, "");
+	}
+	ktui_id_pop();
+	y++;
+
+	repair_answers();
+	int refused = ki_repair_check(why, sizeof(why));
+
+	if (refused && ki_nfound)
+		y += ktui_para(b.x, y, b.w, why, KT_MID);
+	if (ktui_button(krect(b.x, y, 20, 1), "Start the repair", !refused, 1)) {
+		install_plan();
+		install_start(0);
+		page_goto(page_index("install"));
+		return;
+	}
+	if (ktui_button(krect(b.x + 22, y, 10, 1), "Back", 1, 0))
+		repair_leave();
+}
+
+static int repair_event(KtuiEvent *ev)
+{
+	if (ev->type == KT_EVT_KEY && ev->key == KT_K_ESC) {
+		repair_leave();
+		return 1;
+	}
+	return 0;
+}
+
+static Page page_repair = {
+	"repair", "Repair", "an installed KDOS, put right", repair_page_enter,
+	repair_draw, NULL, repair_event, 1
+};
+
+/* The wizard's pages in order, then the repair's, which ki_npages does not
+ * count: the sidebar, Next and the page numbers end at Done. */
 Page *ki_pages[] = {
 	&page_welcome, &page_keyboard, &page_time, &page_disk, &page_layout,
 	&page_accounts, &page_system, &page_apps, &page_summary, &page_install,
-	&page_done,
+	&page_done, &page_repair,
 };
 
-int ki_npages = (int)(sizeof(ki_pages) / sizeof(ki_pages[0]));
+int ki_npages = (int)(sizeof(ki_pages) / sizeof(ki_pages[0])) - 1;

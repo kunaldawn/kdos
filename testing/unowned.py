@@ -27,8 +27,8 @@
 #   - kpkg's own state: var/lib/kpkg;
 #   - the merged-/usr links and the var/run and var/lock links the
 #     bootstrap makes;
-#   - kpkg and kinstall, which 10_bootstrap compiles into the root and no
-#     port packages (BOOTSTRAP below), and the passwd-, group-, shadow- and
+#   - kpkg's configuration and kinstall, which 10_bootstrap installs
+#     (BOOTSTRAP below), and the passwd-, group-, shadow- and
 #     gshadow- copies shadow's tools write beside the account files they
 #     edit;
 #   - what is generated over every package (GENERATED below): the shared
@@ -96,6 +96,7 @@ GENERATED = (
     'usr/share/kdos/alien-apps',
     'usr/share/kdos/SOURCES',
     'usr/share/kdos/etc-pristine/image',
+    'usr/share/kdos/etc-pristine/kdos-*',
     'usr/share/kdos/accounts-pristine/image',
     'usr/share/licenses/kdos/LICENSE',
     'usr/share/swcatalog/xml/kdos-ports.xml',
@@ -107,11 +108,6 @@ GENERATED = (
 # What 10_bootstrap installs outside any package (120_kpkg.sh,
 # 130_kinstall.sh), and the backups shadow's account tools keep.
 BOOTSTRAP = (
-    'usr/bin/kpkg',
-    'usr/bin/kpkgadd',
-    'usr/bin/kpkgbuild',
-    'usr/bin/kpkgdel',
-    'usr/bin/kpkgdepends',
     'etc/kpkg.conf',
     'usr/bin/kinstall',
     'etc/passwd-',

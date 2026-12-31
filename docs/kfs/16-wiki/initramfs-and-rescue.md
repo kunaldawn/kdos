@@ -291,4 +291,4 @@ These limits are recorded in the book's list of known gaps:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 398.* Previous: [397. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [399. Microcode and firmware](microcode-and-firmware.md)
+*Part XVI. System administration, chapter 400.* Previous: [399. Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md) · [Contents](../README.md) · Next: [401. Microcode and firmware](microcode-and-firmware.md)

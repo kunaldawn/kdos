@@ -35,6 +35,8 @@ target_link_libraries(kdosfirewall PUBLIC Qt6::Core Qt6::DBus KF6::I18n)
 kcmutils_add_qml_kcm(kcm_kdos_firewall SOURCES firewallkcm.cpp)
 target_link_libraries(kcm_kdos_firewall PRIVATE kdosfirewall KF6::CoreAddons KF6::KCMUtilsQuick Qt6::Qml)
 
+add_subdirectory(dns)
+
 file(GLOB KDOS_LIBKBASE ${KDOS_LIBS}/libkbase/*.c)
 add_executable(kdos-fwask fwask/main.c fwask/fwcore.c ${KDOS_LIBKBASE})
 set_target_properties(kdos-fwask PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)

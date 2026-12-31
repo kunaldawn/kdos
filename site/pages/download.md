@@ -61,10 +61,11 @@ smaller disk, down to about {{DISK_ONE}} without swap, gets one slot and no undo
 from the system before it works. The ISO has:
 
 - Intel's, AMD's, MediaTek's and Realtek's
-- the Qualcomm Atheros and Broadcom Wi-Fi and Bluetooth of most laptops
+- the Qualcomm Atheros, Broadcom, Marvell and TI Wi-Fi and Bluetooth of most laptops
+- NVIDIA's, for the GeForce GTX 950 to the RTX 40
 
-An NVIDIA graphics card from the GeForce GTX 950 on, the Cirrus and TI amplifiers of some laptops'
-speakers and less common devices need `sudo kdos firmware sync` first. That command needs a
+An NVIDIA RTX 50, the Cirrus and TI amplifiers of some laptops' speakers and less common devices
+need `sudo kdos firmware sync` first. That command needs a
 network: Ethernet, a USB-tethered phone or a Wi-Fi card that already works. The installer adds the
 firmware to the new system when it has a network.
 
@@ -219,17 +220,17 @@ desktop, or run `sudo kinstall` for the text-mode installer. It asks for:
 Nothing is written until you confirm its summary, with one exception: a partition table you edit
 yourself in Partition Manager (or `cfdisk` in `kinstall`) is written the moment you apply it.
 
-Only one choice sets up the slots that let an update be undone: erasing a whole disk of the size
-under [What it needs](#what-it-needs), with the two system slots left ticked as they are by
-default.
+Two choices set up the slots that let an update be undone: erasing a whole disk of the size under
+[What it needs](#what-it-needs), and installing beside another system in free space of that size,
+with the two system slots left ticked as they are by default.
 
 The installer does not shrink another system's partition for you. To keep Windows or another
-Linux, [make the room first](book:02-user-guide/installation.md#beside-another-system), and that
-install gets one slot. How the other system starts afterwards depends on the firmware:
+Linux, [make the room first](book:02-user-guide/installation.md#beside-another-system), then choose
+**Install beside what is there**. It needs a computer started in UEFI mode, writes to no partition
+that is already there, and KDOS's boot menu gets an entry for the other system's loader.
 
-- On UEFI, KDOS's boot menu gets an entry for the other system's loader.
-- On legacy BIOS, KDOS's boot loader takes the disk's boot code, so the other system does not
-  start from that disk.
+The same installer repairs a KDOS that does not start, or whose password is lost: **Repair…** on
+its first page.
 
 [Installation](book:02-user-guide/installation.md) goes through every page.
 :::
@@ -288,6 +289,21 @@ kdos app install app.scribus           # a boxed application
 ```
 
 [Applications](book:02-user-guide/applications.md) covers every way in full.
+
+### For a computer with no network
+
+The [release page]({{RELEASE_URL}}) also has every prebuilt package of the release, in two forms.
+Take the one that suits you:
+
+- **Application volumes**, the files whose names start with `kdos-apps-`. Copy them as they are to a
+  second USB stick, into a folder named `kdos-apps`. Any stick will do, FAT32 ones included, and
+  you can leave out the last volumes, which hold the games. On KDOS, open the stick in the file
+  manager, then use Discover after a **Refresh**, or `sudo kdos update install <name>`.
+- **The full offline ISO**, the live ISO with the packages already on it, for one large stick. It
+  comes in parts to join first. The release page has the commands for Linux, macOS and Windows.
+
+Both work with the installer too, so a computer that never sees a network can have the whole of
+KDOS.
 
 ## Staying up to date
 

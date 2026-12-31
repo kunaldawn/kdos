@@ -16,6 +16,7 @@ and for contributors who change the installer. It covers:
 - what each install step writes;
 - the answer-file keys for unattended installs. An answer file holds the installer's answers in
   advance, and an unattended install runs from one with nobody at the keyboard;
+- the repair of a KDOS already installed;
 - the event stream the graphical installer reads;
 - the reasons behind the design.
 
@@ -40,7 +41,7 @@ prepares.
 | **ESP** | The EFI system partition: the FAT32 partition the firmware and the bootloader read |
 | **Slot** | One of the two root filesystems, A and B. An update is written into the slot that is not running; see [The A/B layout](#the-ab-layout) |
 | **Point of no return** | The Summary page's install button. Nothing is written to any disk before it |
-| **Plan** | How the chosen disk is used: `wipe` erases and repartitions it; `reuse` keeps its partitions and formats only the root; `manual` lets you partition it first and then reuses the result (with `cfdisk` in the terminal wizard, with Partition Manager in the graphical one) |
+| **Plan** | How the chosen disk is used: `wipe` erases and repartitions it; `beside` adds partitions in its free space and keeps every one it has ([Beside another system](#beside-another-system)); `reuse` keeps its partitions and formats only the root; `manual` lets you partition it first and then reuses the result (with `cfdisk` in the terminal wizard, with Partition Manager in the graphical one) |
 
 ## How the installer works
 
@@ -66,7 +67,8 @@ There is one exception, on a real run. The manual plan opens a partition editor,
 writes whatever partition table you save in it. A dry run, a rehearsal started with `--dry-run`
 that executes no install command, does not open it.
 
-**The install runs as a separate process.** The install itself is thirteen steps. They run in a
+**The install runs as a separate process.** The install itself is thirteen steps, and a
+[repair](#repairing-an-installed-system) six of its own. They run in a
 forked child process: a second copy of the installer that the first one starts and watches. The
 child reports over a pipe, a one-way channel between two processes, one line per event. Each line
 starts with a letter that says what it is: a step started or skipped, progress, a note, a log
@@ -153,6 +155,7 @@ kinstall [options]
 | `--dump plan` | Print the steps these answers would run, and exit |
 | `--dump apps` | Print the boxed application groups and the native groups, ticked as the answers tick them, and the route the boxed ones would take, and exit |
 | `--dump resolve` | Print the packages the chosen native groups and ports would install, what needs each and what they cost, and exit |
+| `--dump repair` | Print the KDOS systems on this machine's disks and the encrypted partitions still locked, and exit. Root only. See [Repairing an installed system](#repairing-an-installed-system) |
 | `--dump look` | Print the accents and desks the answers may name, and exit |
 | `--dump keymap` | Print the console keymap the boot prompt types with for the answers' layout, whether a passphrase on that layout can be judged, and the characters the keymap types on other keys (`differ`) or alike (`same`), and exit |
 | `--json` | Print `--dump` as JSON instead of text |
@@ -180,7 +183,8 @@ the live account, an administrator, can open it from the window's Done page.
 
 The log holds commands and their output and no secret. Passwords and the passphrase reach their
 programs on a pipe, never in an argument, and nothing logs them. Each line carries an `[HH:MM:SS]`
-stamp. On the Install page `L` shows it in full, and on the Done page `L` opens it in the same
+stamp. A command longer than a line of about 1,000 bytes goes on in the next ones, indented and
+broken between arguments. On the Install page `L` shows it in full, and on the Done page `L` opens it in the same
 pager as **View log**.
 
 **Where programs are found.** `PATH` is the list of directories a program name is looked up in. At
@@ -202,8 +206,8 @@ script can test.
 | Exit status | Means |
 |---|---|
 | 0 | Finished: help, version, a dump, a saved answer file, a completed install, or the wizard quit |
-| 1 | An unknown option, an unreadable `--config` file, a `--save` that could not be written, `--events` without `--unattended` or with anything but `json`, or an `--unattended` install that failed |
-| 2 | `--dump` given something other than `probe`, `plan`, `apps`, `resolve`, `look` or `keymap`, or, under `--events`, answers refused before anything was written |
+| 1 | An unknown option, an unreadable `--config` file, a `--save` that could not be written, `--dump repair` without root, `--events` without `--unattended` or with anything but `json`, or an `--unattended` install that failed |
+| 2 | `--dump` given something other than `probe`, `plan`, `apps`, `resolve`, `look`, `keymap` or `repair`, or, under `--events`, answers refused before anything was written |
 
 ## Keys
 
@@ -255,7 +259,8 @@ and the colour mode (`24-bit`, `256`, `vt palette` or `ansi`).
 This section goes through the terminal wizard page by page: what each page shows, what it asks,
 and what it refuses. A table of the pages comes first, then one entry per page in order.
 
-The terminal wizard is eleven pages. Each has a fixed identifier, and an unattended install finds
+The terminal wizard is eleven pages, and a twelfth, the
+[repair](#repairing-an-installed-system)'s, that the **Repair** button on Welcome opens. Each has a fixed identifier, and an unattended install finds
 the Install page by that identifier rather than by its position. The graphical installer's pages
 are in [The graphical installer](#the-graphical-installer).
 
@@ -309,6 +314,11 @@ fails with `!` and words it as the failure and its cost:
 
 Limine is the bootloader KDOS installs, the program the firmware starts and which in turn starts
 the kernel. Its payload is the two files named in the last row.
+
+Last is a **HARDWARE** list, one line per device that [`kdos hardware`](kdos-command.md#kdos-hardware)
+warns of, or a line saying that no device with a fault was found. It takes the rows the page has
+left; past those one line says how many more there are. It decides nothing, and it is left out when
+the report could not be read.
 
 The page refuses to continue without root or without a disk that is not read-only.
 
@@ -427,7 +437,7 @@ shows. (A hard-linked file is one file stored once under several names.) Three p
   change there moves the requirement only when you pass the Disk page again. The install's own
   target check counts it with the final answers before anything is written.
 
-**Layout.** This page decides how the chosen disk is divided. It offers the three plans:
+**Layout.** This page decides how the chosen disk is divided. It offers four plans:
 
 - **Erase the whole disk and lay it out for KDOS** (`wipe`): a GPT table with a 512 MiB ESP, a
   1 MiB BIOS boot partition, an optional swap partition and the root. GPT is a partition table
@@ -449,6 +459,12 @@ shows. (A hard-linked file is one file stored once under several names.) Three p
   the accent in the chosen scheme, so the root's edges show in every scheme. On the Disk page's
   bar a partition that ends within half a cell of the disk's end reaches the end of the bar; free
   space of half a cell or more shows as shade.
+- **Install beside what is there, in free space** (`beside`): the same choices as the erase plan,
+  laid out in the largest unallocated space of the disk, which the bar draws beside the partitions
+  that are kept. On a disk with a BitLocker volume the page says to save the recovery key first,
+  whether KDOS fits or not. Where the plan is refused the page says why, and on a disk that holds
+  Windows it adds how to make room there: Disk Management's **Shrink Volume…**. See
+  [Beside another system](#beside-another-system).
 - **Use partitions that already exist** (`reuse`): two lists, the ESP and the root, each row named
   as the Disk page's table names it. The root list holds the disk's partitions and then every
   logical volume on the machine (see [A root on LVM](#a-root-on-lvm)). **Reformat the ESP as
@@ -468,8 +484,8 @@ choice made on the erase plan still applies. That gives a swap file of the chose
 by default) on the reused root. When a swap partition was chosen it gives no swap at all, because
 the reuse plan makes no partitions.
 
-**The swap must fit beside one root.** On the erase plan without two slots, a swap file or
-partition comes out of the same disk as the install. The disk must hold:
+**The swap must fit beside one root.** On the erase and beside plans without two slots, a swap file
+or partition comes out of the same room as the install. The disk, or its free space, must hold:
 
 - the payload;
 - 768 MiB;
@@ -526,6 +542,7 @@ an unattended run ends](#fallbacks-and-how-an-unattended-run-ends)). That check 
 - encryption on an image without `cryptsetup`;
 - LVM on an image without `lvm`;
 - a volume-group name clash (see [A root on LVM](#a-root-on-lvm));
+- on the beside plan, everything [Beside another system](#beside-another-system) lists;
 - a swap that does not fit beside one root (above);
 - an ESP and root that are the same partition;
 - the disk's BIOS boot partition, or a partition the probe marks `remap`, chosen as the ESP or the
@@ -622,8 +639,8 @@ no row of their own:
   the binary host, the source of prebuilt packages (see
   [binhost](../06-reference/glossary.md#binhost)), and on the network:
 
-  - "installed from this medium during the install" when the binary host is the boot medium's own
-    (the [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso));
+  - "installed from this medium during the install" when the binary host is on the boot medium or
+    on a mounted stick or disk (the [offline media](../03-architecture/packaging.md#the-offline-media));
   - "downloaded during the install" when a binary host is named and there is a network;
   - "recorded; installed after the first boot once there is a network" when a binary host is named
     and there is none;
@@ -654,6 +671,9 @@ first" while a preflight line fails.
 
 - On the erase plan: *Erase the disk?*, "Everything on <model>, <size> (<device>) is erased:
   <contents>. There is no undo.", with **Erase and install** and **Back**.
+- On the beside plan: *Install beside what is there?*, naming the size of the unallocated space,
+  that the partitions already there are left alone, and that a backup is wanted because a partition
+  table is about to change, with **Install beside** and **Back**.
 - On the existing-partitions plan: *Format <root>?*, naming the root and, with **Reformat the
   ESP** ticked, the ESP, with **Format and install** and **Back**.
 
@@ -778,7 +798,7 @@ rather than run.
 | # | Step | Does | Skipped when |
 |---|---|---|---|
 | 1 | Prepare | Checks the target and the tools, stops every swap area but zram, takes down anything holding the disk | — |
-| 2 | Partition | Writes the GPT layout: a 512 MiB ESP, a 1 MiB BIOS boot partition, an optional swap partition, then the root, or with LVM the physical volume that holds the root (both slots' roots on the A/B layout), inside a LUKS container when encrypted. The plan's line for the step says which, in at most 80 characters, which the graphical Summary's value column wraps inside itself ("write the GPT layout: ESP, BIOS boot, LVM volume for both system slots", with "encrypted LVM volume" when encrypted and "the root" on one slot) | The plan is not `wipe` |
+| 2 | Partition | Writes the GPT layout: a 512 MiB ESP, a 1 MiB BIOS boot partition, an optional swap partition, then the root, or with LVM the physical volume that holds the root (both slots' roots on the A/B layout), inside a LUKS container when encrypted. The plan's line for the step says which, in at most 80 characters, which the graphical Summary's value column wraps inside itself ("write the GPT layout: ESP, BIOS boot, LVM volume for both system slots", with "encrypted LVM volume" when encrypted and "the root" on one slot). On `beside` it adds the same partitions but the BIOS boot one to the table that is there | The plan is `reuse` |
 | 3 | Format | Encrypts and creates the volume group and its volumes if asked, then makes the filesystems | — |
 | 4 | Mount | Mounts the root at `/mnt/kinstall`, the ESP at `/mnt/kinstall/boot/efi`, and on the A/B layout the shared home and the pack store | — |
 | 5 | Copy system | Copies the live tree with `rsync`, without the live session | — |
@@ -789,7 +809,7 @@ rather than run.
 | 10 | Theme | Writes the accent and the desk the first login takes, the splash's and console's accent, and the login screen's look, seeds `/etc/skel` and the new home in the accent, and with `screen_reader` on turns Orca on for the login screen and the account (see [The screen reader](#the-screen-reader)) | — |
 | 11 | Slot B | Copies slot A, as it now stands, into the second root | The machine has one root |
 | 12 | Bootloader | Limine on the ESP, kernel and initramfs for each slot, the menu, the BIOS boot code ([Both firmwares](#both-firmwares)), and on UEFI firmware the NVRAM entry. The plan's line for the step names what this firmware gets: "Limine on the ESP, the BIOS boot code, the UEFI boot entry" on UEFI, "Limine on the ESP and the BIOS boot code" on BIOS | — |
-| 13 | Finish | Flushes and unmounts; on the erase plan, lets go of the disk's volume group and LUKS container | — |
+| 13 | Finish | Flushes and unmounts; on the erase and beside plans, lets go of the disk's volume group and LUKS container | — |
 
 **Prepare** checks that the install can finish, then frees the disk. The step fails when:
 
@@ -818,7 +838,8 @@ All of it is asked before anything is written. The step then frees the disk:
 3. On the `wipe` plan it takes down whatever holds the disk (see [A root on
    LVM](#a-root-on-lvm)); on `reuse` it unmounts the chosen root by device number.
 
-**Partition** writes the new partition table. In order, it:
+**Partition** writes the new partition table. On the `beside` plan it adds to the one that is there,
+as [Beside another system](#beside-another-system) describes. On `wipe`, in order, it:
 
 1. runs `wipefs -a` on the disk, which removes the signatures of whatever was on it;
 2. feeds `sfdisk --wipe always` the layout: ESP type `U` as partition 1, the BIOS boot type
@@ -1178,7 +1199,7 @@ update has an inactive slot to be written into.
 **Finish** flushes and unmounts the target. It runs `sync`, which flushes data still held in
 memory to the disks, and unmounts everything under `/mnt/kinstall`, then `/mnt/kinstall` itself.
 
-On the erase plan it then lets go of the disk as Prepare takes it down: `lvm vgchange -an kdos`
+On the erase and beside plans it then lets go of the disk as Prepare takes it down: `lvm vgchange -an kdos`
 and the LUKS container closed. Left active, the group's name would stand on this disk, and an
 install onto another disk from the same live session would refuse it as a clash. A reused disk may
 hold volumes the live session still uses, so the reuse plan leaves it as it is.
@@ -1231,17 +1252,18 @@ XKB is the keyboard layout system the graphical session uses.
 | `timezone` | A `TZ` value | `:/etc/localtime` | Written to `/etc/profile.d/20-timezone.sh`. Keep the default: the colon form makes [musl](../06-reference/glossary.md#musl), the C library, read the same file `/etc/localtime` points at |
 | `timezone_label` | A zone name, `Area/City` | `UTC` | `/etc/localtime` is linked to `/usr/share/zoneinfo/<zone>`, and the Wi-Fi country is taken from it |
 | `disk` | A whole-disk device, such as `/dev/nvme0n1` | none | Required |
-| `plan` | `wipe`, `reuse` or `manual` | `wipe` | **Any other value means `wipe`, which erases the disk.** `manual` behaves as `reuse` in an unattended run |
+| `plan` | `wipe`, `beside`, `reuse`, `manual` or `repair` | `wipe` | Any other value is refused before anything is written, so a misspelt `beside` never erases the disk. `manual` behaves as `reuse` in an unattended run |
+| `repair` | Any of `boot`, `check` and `password`, separated by spaces | none | What `plan = repair` does; see [Repairing an installed system](#repairing-an-installed-system) |
 | `esp` | A partition device | none | The EFI system partition, for `reuse` |
-| `root` | A partition or logical-volume device | none | The root, for `reuse` |
-| `format_esp` | `1` or `0` | `1` | Format the ESP as FAT32. It applies on every plan; with `wipe` the new ESP has no filesystem until it is formatted, so leave it at `1` |
+| `root` | A partition or logical-volume device | none | The root, for `reuse`; for `repair`, either root of the system to repair, needed only where more than one is found |
+| `format_esp` | `1` or `0` | `1` | Format the ESP as FAT32. It applies to `wipe` and `reuse`; with `wipe` the new ESP has no filesystem until it is formatted, so leave it at `1`. `beside` always formats the ESP it adds |
 | `fstype` | `ext4`, `btrfs`, `xfs` or `f2fs` | `ext4` | An unknown name falls back to `ext4` |
-| `swap` | `file`, `partition` or `none` | `file` | **Any other value means `none`**. A swap partition is made only on the `wipe` plan; on `reuse`, `partition` means no swap at all. On the A/B layout either is a swap volume |
+| `swap` | `file`, `partition` or `none` | `file` | **Any other value means `none`**. A swap partition is made only on the `wipe` and `beside` plans; on `reuse`, `partition` means no swap at all. On the A/B layout either is a swap volume |
 | `swap_mb` | Megabytes | `4096` | |
-| `luks` | `1` or `0` | `0` | Encrypt the root with LUKS2. The wizard offers it only on the `wipe` plan; an answer file applies it to whichever root the plan names. Refused with `swap = partition` beside one root, whose swap partition would be outside the container |
+| `luks` | `1` or `0` | `0` | Encrypt the root with LUKS2. The wizard offers it on the `wipe` and `beside` plans; an answer file applies it to whichever root the plan names. Refused with `swap = partition` beside one root, whose swap partition would be outside the container |
 | `luks_passphrase` | Text, at most 127 bytes | none | Never written by `--save` |
 | `luks_console_ack` | `yes`, `true` or `1` | off | The passphrase can be typed at the boot prompt. Without it a passphrase the console keymap types differently is refused; see [The keyboard](#the-keyboard). Never written by `--save` |
-| `lvm` | `1` or `0` | `1` | Put the root on LVM, with the `wipe` plan. This is what gives the machine two root slots; see [A root on LVM](#a-root-on-lvm) |
+| `lvm` | `1` or `0` | `1` | Put the root on LVM, with the `wipe` and `beside` plans. This is what gives the machine two root slots; see [A root on LVM](#a-root-on-lvm) |
 | `hostname` | Text, at most 63 bytes | `kdos` | |
 | `oem` | yes or no | no | Make no account; the first person to start the machine makes one. See [An OEM install](#an-oem-install) |
 | `username` | Text, at most 32 bytes | `kdos` | The live account is renamed to this. A name the system holds is refused; see [Names the system holds](#names-the-system-holds) |
@@ -1497,6 +1519,8 @@ machine as the probe saw it. It passes when:
 
 - the disk is one the probe found, and by `ki_disk_check()` it is not the boot medium, not
   read-only and at least the payload plus 768 MiB plus 2 GiB;
+- on the beside plan, the free space takes the install (see [Beside another
+  system](#beside-another-system));
 - an encrypted root has no swap partition: on the erase plan with one root a swap partition lies
   outside the LUKS container, and memory paged out to it is written unencrypted, so only a swap
   file or none passes (on the two-slot layout the swap is a volume inside the container);
@@ -1551,14 +1575,15 @@ point of no return, and refusing there would leave nothing installed over a spel
   native member of the tree picked singly is 2.4 KiB) keeps its whole words, and each word left
   off is named, `kinstall: <key>: '<word>' does not fit; dropped`. A word is never cut into
   another name;
-- an unknown `plan` becomes `wipe`, and an unknown `swap` becomes `none`. Check these two with
-  `--dump plan` before running unattended, because `wipe` erases the disk.
+- an unknown `plan` is no plan, and the install is refused; an empty or missing one is `wipe`,
+  which erases the disk;
+- an unknown `swap` becomes `none`. Check both with `--dump plan` before running unattended.
 
 **How an unattended run ends.** A terminal unattended run ends by itself whichever way it went.
 When the install finishes or fails, the last screen stays up for five seconds, then:
 
 - an install that worked reboots the machine with `reboot = 1` (the default) and exits with status
-  0 with `reboot = 0`;
+  0 with `reboot = 0`; a `--dry-run` that worked exits with status 0 either way;
 - an install that failed exits with status 1 whatever `reboot` says. Once the terminal is
   restored it prints `kinstall: <reason>` and `kinstall: the log is /var/log/kinstall.log` on
   standard error. A reboot would take the reason and the live session's log with it.
@@ -1578,14 +1603,15 @@ kinstall --dump apps  [--json]
 kinstall --dump resolve [--json]
 kinstall --dump look  [--json]
 kinstall --dump keymap [--json]
+kinstall --dump repair [--json]
 ```
 
 A dump prints what the installer knows or would do, and installs nothing. Use one to check an
 answer file before you run it, to see why a disk is refused, or to collect details for a bug
-report. There are six: `probe` shows the machine, `plan` shows what the answers would do, `apps`
+report. There are seven: `probe` shows the machine, `plan` shows what the answers would do, `apps`
 lists the application groups, `resolve` lists the packages the chosen groups and ports bring,
-`look` lists the accents and desks, and `keymap` shows the console keymap the boot prompt types
-with.
+`look` lists the accents and desks, `keymap` shows the console keymap the boot prompt types with,
+and `repair` lists the KDOS systems already installed.
 
 None needs a terminal, none writes to a disk, and each prints to standard output only. Run as root,
 `--dump probe` and `--dump plan` first activate the machine's LVM volume groups, so that the volumes
@@ -1637,7 +1663,12 @@ The rest of this section describes each dump in turn.
     from udev's `ID_FS_PUBLISHER_ID` for a disk the probe cannot open;
   - whether the install fits (`fits`, with the reason in `problem`, by `ki_disk_check()`);
   - whether two slots do (`ab_fits`, by `ki_ab()` on that disk erased onto LVM). The text form
-    prints a refused disk's reason, and `one slot`, under it.
+    prints a refused disk's reason, and `one slot`, under it;
+  - the largest unallocated space, in `free`: its size (`bytes`), whether the beside plan can use
+    it (`fits`, with the reason in `problem`) and whether two slots fit there (`ab_fits`). The text
+    form's line is `beside:`;
+  - whether an NTFS or BitLocker partition is on it (`windows`), and whether one is locked by
+    BitLocker (`bitlocker`), from the volume's boot sector.
 
   It also reports the signature written on the whole device, with or without partitions:
 
@@ -1671,9 +1702,9 @@ The rest of this section describes each dump in turn.
   udev probed through the same node. The partition is read from its whole disk at its own offset
   instead, so Ventoy's boot partition reads as `vfat VTOYEFI`, and it is never an ESP.
 
-  An exFAT filesystem is named by its boot sector, with its label and uuid taken from udev's
-  record, since the label is a root-directory entry. A filesystem no signature matches takes
-  udev's type, label and uuid.
+  An exFAT or NTFS filesystem is named by its boot sector, with its label and uuid taken from
+  udev's record, since neither keeps the label in the boot sector. A filesystem no signature matches
+  takes udev's type, label and uuid.
 
   *The logical volumes.* Run as root, the probe first activates every LVM volume group, as the
   wizard does, so the volumes it lists are the ones the reuse plan would offer. Run as an ordinary
@@ -1731,9 +1762,11 @@ The rest of this section describes each dump in turn.
     up with a carrier. (A default route is where traffic goes for every network the machine is
     not directly on, and a carrier is a live link on the cable or radio.) The probe's text form
     prints the same as its `network` line;
-  - `"medium"`, true when that binhost is the boot medium's `/mnt/iso/sources/binhost`, whose
+  - `"medium"`, true when that binhost is on the boot medium or on a mounted stick or disk, and its
     `kdos-update.idx` names the release the TREE stamp names. (The TREE stamp is the file
-    `/ports/TREE`.)
+    `/ports/TREE`.) The places are those of
+    [The offline media](../03-architecture/packaging.md#the-offline-media), read by the same
+    `medium.c` as `kdos update`;
 
   With a binhost, no network and no such medium the groups are recorded too, and the Packs step's
   line says so.
@@ -1846,6 +1879,10 @@ The rest of this section describes each dump in turn.
   and when the answers name no XKB layout, whose passphrase is typed on the keymap itself.
   It reads no passphrase, and prints none. The text form prints `differ` and `same` only when
   `judged` is.
+- **`repair`** is `systems`, each with its `root`, `disk`, release `name`, `hostname`, number of
+  `slots`, whether it is `encrypted` and the `users` that can log in, and `locked`, the encrypted
+  partitions the answers' `luks_passphrase` did not open. It mounts each root read-only to read it,
+  so it runs only as root.
 
 ## Trying it without installing
 
@@ -1878,9 +1915,8 @@ what it does:
 - The Done page reads **REHEARSAL COMPLETE** and offers no **Reboot now** (see **Done** under
   [the pages](#the-pages)).
 
-An unattended rehearsal ends as an unattended install does: with `reboot = 1`, the default, it
-reboots the machine five seconds after its last step. Put `reboot = 0` in the answer file to
-rehearse without a reboot.
+An unattended rehearsal never reboots, whatever `reboot` says in the answer file: it exits 0 five
+seconds after its last step, so the live session and its log are still there to read.
 
 ## The filesystem table
 
@@ -1935,6 +1971,110 @@ A filesystem whose `mkfs` is missing from the image is still listed, marked "no 
 image", and the Prepare step refuses it before anything is written. The row stays visible because
 a control that silently snaps back is harder to understand than one that says why.
 
+## Beside another system
+
+`plan = beside` puts KDOS in unallocated space and keeps every partition the disk has. The person's
+side of it, making the room in Windows first, is in
+[Installation](../02-user-guide/installation.md#beside-another-system). This section is what the
+installer holds itself to. The code is `src/system/kinstall-core/gpt.c`, `conf.c`'s
+`ki_beside_check()` and `install.c`'s `ki_beside_write()`.
+
+**The space.** `gpt.c` reads the table itself, both headers and entry arrays with their checksums,
+at the disk's own sector size, and takes the largest run no entry covers, on 1 MiB boundaries.
+Smaller runs are left alone. The plan is refused, before anything is written, when:
+
+- the machine started in legacy BIOS mode;
+- the disk has a dos (MBR) table, or a *hybrid* one, whose MBR repeats some of the GPT's partitions
+  and would go on describing the old layout;
+- either copy of the GPT is damaged, or two entries overlap;
+- fewer than three entries of the table are free;
+- the largest free run holds less than the install needs (`need_bytes`);
+- a volume group named `kdos` exists, on this disk or another.
+
+**The layout** is the erase plan's without the BIOS boot partition: a 512 MiB ESP named `KDOS EFI`,
+`KDOS swap` when a swap partition was asked for on one root, and `KDOS`, the root or the LVM
+physical volume. The A/B decision, encryption and the volumes are the same as on the erase plan,
+over the free run's size. KDOS never shares the ESP that is there: Windows makes one of 100 MiB,
+which cannot hold two slots' kernels, and an ESP nobody else writes is one nobody else breaks.
+
+**The write.** The Partition step reads the table again and stops if it is not the one the plan was
+made from. It saves `sfdisk --dump`'s copy to `/run/kinstall/partition-table.sfdisk`, then appends
+with `sfdisk --append`, naming each partition's number, start and size. It never writes a `label:`
+line, which would make a new table, and it has `sfdisk` wipe nothing. It then
+checks that every entry that was there still holds the same 128 bytes, and that each new device
+node covers the extent just added, before any filesystem is made. The sectors that change outside
+the new partitions are the table's own: the two headers and the entries added.
+
+**When it fails.** A step retried after the Partition step finds its partitions and goes on.
+Leaving the installer after a failure removes them again (`ki_beside_undo()`), as does an
+`--unattended` run that failed. On success the saved table is copied to
+`/var/lib/kdos/partition-table-before.sfdisk` on the installed system.
+
+`testing/fixtures/kinstall/beside.py` runs all of it over disk images and compares every sector
+before and after.
+
+## Repairing an installed system
+
+A repair puts an installed KDOS right without installing it again: a disk whose boot loader is gone,
+a damaged filesystem, a forgotten password. **Repair** on either front end's Welcome page opens it,
+and an answer file runs it unattended:
+
+```
+plan = repair
+repair = boot check password
+username = ann
+password = the new one
+```
+
+**Finding the system.** The repair mounts every root filesystem on the machine read-only, without
+replaying its journal, and takes one whose `os-release` says `ID=kdos`. The root it runs from is
+never offered. The two slots of one volume group are one system. An encrypted partition is opened
+with `luks_passphrase`; without one, or with a wrong one, it is listed as locked. When exactly one
+system is found it need not be named; otherwise `root =` names either of its roots. "Without
+replaying its journal" is `noload`, `norecovery` or `rescue=nologreplay`, whichever the filesystem
+has: a read-only mount alone still replays it, which writes to a disk nobody has chosen yet.
+
+It runs six steps in place of the install's:
+
+| # | Step | Does | Skipped when |
+|---|---|---|---|
+| 1 | Prepare | Checks the answers, unmounts the system's filesystems and, when the system is [hibernated](../03-architecture/boot-and-init.md#hibernation), drops the saved session with a warning. That session still has these filesystems mounted, and waking it after a repair would damage them, so a session that cannot be dropped stops the repair | — |
+| 2 | Check | `check`: `e2fsck -f -p`, `xfs_repair`, `fsck.f2fs -a` or, reading only, `btrfs check`, on both roots and the shared home, and `fsck.vfat -a` on the ESP. Damage a checker would have to choose about stops the repair with the command to run, before anything else is written; in a slot that holds no system it is a warning | `check` not chosen |
+| 3 | Mount | Looks for a saved session again, on an ESP that the check may have mended, then mounts the roots and the ESP | — |
+| 4 | Bootloader | `boot`: see below | `boot` not chosen |
+| 5 | Password | `password`: the account's new password in `/etc/shadow` of both slots. An account made since the other slot was last filled is not in that slot, which is a warning. KWallet still opens with the old one, and asks for it | `password` not chosen |
+| 6 | Finish | Flushes, unmounts, and lets go of the volume group and the container | — |
+
+**What `boot` rebuilds.** The ESP is the one the system's `/etc/fstab` mounts, wherever it is. If no
+partition has that UUID it is the disk's only ESP, and `fstab` is given its UUID. An ESP that is
+empty, its first MiB all zeros, is formatted, with its old volume id. One that shows no filesystem
+but is not empty may be a FAT with a damaged boot sector, holding another system's loader: the repair
+stops and names the commands. One of several that are not this system's is never guessed at. On it
+the step writes:
+
+- Limine's loaders again, `EFI/BOOT/BOOTX64.EFI` included, and the NVRAM entry on UEFI firmware;
+- `EFI/kdos/bootstate`, only when it is missing, torn, or names a filesystem that is not there. The
+  new one starts the slot confirmed last, told by the date of that root's
+  `/var/lib/kdos/loaders-searched`. A slot B whose volume holds no filesystem is left out of it,
+  with a warning: the system then has one slot until the volume is formatted and named with
+  `kdos-bootctl set-slot b`;
+- `limine.conf`, only when no KDOS entry in it starts a root that is there. A menu that is right
+  keeps its kernel parameters and any edits;
+- each slot's kernel and initramfs, from that slot's own `/boot`, through `kdos-bootctl deploy`.
+  When the active slot's cannot be written the step fails; the other slot's is a warning.
+
+The disk's BIOS boot code is written again as the install writes it, except where it belongs to
+another system: on UEFI firmware a disk with Windows, and on any firmware a KDOS installed with the
+beside plan, told by its `/var/lib/kdos/partition-table-before.sfdisk`.
+
+Files of other systems on a shared ESP are left as they are, except that the removable-media loader
+`EFI/BOOT/BOOTX64.EFI` becomes Limine's, as the install makes it.
+
+`--dump plan` with such answers names the system, the refusal if there is one and the six steps. As an
+ordinary user it says that the systems were not looked for.
+
+`testing/fixtures/kinstall/repair.sh` holds these decisions over directories and files.
+
 ## A root on LVM
 
 LVM, the Logical Volume Manager, lets one partition hold several volumes whose sizes are not fixed
@@ -1943,7 +2083,7 @@ words recur below: a *physical volume* is a partition handed to LVM, a *volume g
 made of one or more physical volumes, and a *logical volume* is a piece of that pool that is used
 like a partition.
 
-The erase plan can put the root on LVM, and the reuse plan can put it on a logical volume that
+The erase and beside plans can put the root on LVM, and the reuse plan can put it on a logical volume that
 already exists. Either way `root=` and the `fstab` line name the filesystem's UUID, as for a
 partition, and the initramfs activates every volume group before looking for it; see
 [Activating volume groups](../03-architecture/boot-and-init.md#activating-volume-groups).
@@ -1952,7 +2092,8 @@ partition, and the initramfs activates every volume group before looking for it;
 
 The erase plan's layout is fixed:
 
-- The ESP, the BIOS boot partition and any swap partition stay plain partitions.
+- The ESP, the BIOS boot partition (which the beside plan does not make) and any swap partition stay
+  plain partitions.
 - The root partition is typed Linux LVM and becomes the only physical volume of a volume group
   named `kdos`.
 - With encryption on, LUKS is opened on the partition and the physical volume is inside it, so one
@@ -2168,7 +2309,7 @@ With no catalogue the page lists the native groups alone. With no groups of eith
 that nothing can be chosen. The Packs step is skipped when nothing of either kind is chosen.
 
 **It lists groups, not applications.** Six named bundles is something to read during an
-install; the shipped catalogue's 98 applications is not. A tick on the terminal wizard's page is
+install; the shipped catalogue's 95 applications is not. A tick on the terminal wizard's page is
 a whole group; an answer file may also name single applications (below). The catalogue
 (`src/system/kdos-appbox/catalogue`, described in [The
 catalogue](../03-architecture/packs-and-boxes.md#the-catalogue)) defines the groups below. Each is
@@ -2665,9 +2806,10 @@ So are other labels, including `kdos-bootctl`'s `KDOS update trial`. Without
 
 **Which partition it names.** The entry names the partition the ESP is actually on. The step reads
 the partition's index from `/sys/class/block/<node>/partition` rather than guessing it from the
-device name: only the erase plan puts the ESP at index 1, and a reuse install takes whichever
-partition was picked. Where the index cannot be read no entry is created, and a warning on the
-Install and Done pages says so. The removable-media fallback still starts the disk, whereas a
+device name: only the erase plan puts the ESP at index 1, the beside plan gives it the first free
+number, and a reuse install takes whichever partition was picked. Where the index cannot be read no
+entry is created, and a warning on the Install and Done pages says so. The removable-media fallback
+still starts the disk, whereas a
 guessed index would be a boot option the firmware cannot load.
 
 ### No ownership-preserving copies
@@ -2792,7 +2934,8 @@ places, and `kdos update` looks in them in this order:
 
 1. `binhost =` in `update.conf`;
 2. `$KDOS_UPDATE_BINHOST`;
-3. the boot medium's `/sources/binhost` of the release named in `/ports/TREE`;
+3. the [offline media](../03-architecture/packaging.md#the-offline-media) of the release named in
+   `/ports/TREE`: the boot medium's `/sources/binhost`, then a mounted stick or disk;
 4. that release itself, which carries its index beside the tree.
 
 When a binhost is named and it can be reached, over a network or on the medium itself, **Packs**
@@ -2837,7 +2980,8 @@ window with ten steps down its side. Clicking a step already answered returns to
 cannot be reached that way.
 
 The steps are Welcome, Keyboard, Disk, Encryption, Account, Look, Applications, Summary, Install
-and Done.
+and Done. Welcome's **Repair…** turns them into four, Welcome, Repair, Repairing and Done, until
+**Back** returns to Welcome.
 
 **The look** is KDOS's terminal style, the text tools' look drawn in Qt (see
 [The text tools](../03-architecture/design-language.md#the-text-tools)). It is type and layout,
@@ -2901,6 +3045,13 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   of the disks found can take the install), Boot (the firmware) and Install size. On a page with
   less than 24 grid units beside the banner the readout sits under it, and with no banner it
   stands alone.
+- **What works here.** Under the banner a second readout, "What works on this computer", is
+  [`kdos hardware --json`](kdos-command.md#kdos-hardware) run once as the session's user when the
+  wizard starts (`Backend::refreshHardware`). A kind of device that works is one row reading
+  "Works"; a device that does not, or was not checked, is a row with its name and why
+  (`Backend::hardwareRows`). Keyboards, drives, batteries and other parts are listed only when
+  something is wrong with them. When firmware is missing, a warning under it says how to get it.
+  Neither holds **Next** back, and neither is shown when the report could not be read.
 - **Memory.** When the probe's `memory_kb` is under its `memory_low_kb`, a warning says "This
   computer has <size> of memory, less than the 4 GB KDOS needs. When memory runs out, KDOS closes
   the largest application." (`WelcomePage.memoryLow`). It does not hold **Next** back. A probe with
@@ -2918,6 +3069,20 @@ accent reaching text as `linkColor`. The fixed-width font is `Kirigami.Theme.fix
   was found to install on.". With disks of which none can take it (as when the stick KDOS runs
   from is the only disk in sight) it says "No disk here can take the install: " followed by the
   first refused disk's `problem` as a sentence ("/dev/sda is the medium this runs from.").
+
+**Repair.** Reached from Welcome's **Repair…**, with no other page answered; see [Repairing an
+installed system](#repairing-an-installed-system) for what it does.
+
+- The systems come from `kinstall --dump repair` as root, through `pkexec`. An encrypted partition
+  is asked for its passphrase, and **Unlock** runs the dump again with it. A passphrase that opens
+  none of the locked partitions is answered until the field changes: beside **Quit**, or under the
+  field when another system is already chosen.
+- **Make it start again** is ticked; **Check and repair its file systems** and **Set a new
+  password**, for one of the system's accounts, are not.
+- **Repair** starts it with no further question, since it erases nothing. The Install and Done pages
+  show it as they show an install, and after a failure Done leads back to this page.
+- The page borrows the Account and Encryption pages' answers and puts back what was typed there when
+  it is left.
 
 **Keyboard.** Asks for the XKB layout and variant, from `xkeyboard-config`'s `evdev.lst`. XKB is
 the keyboard-layout system the graphical session uses. The console keymap is the one `libkbase`'s
@@ -2977,8 +3142,8 @@ How the rows behave:
   too small says so in the page's own units, from the probe's `need_bytes`, with as many decimals
   as keep the two sizes apart.
 - When exactly one disk can take the install and none is chosen, the page chooses it on arrival.
-- Choosing a disk with no partitions sets the erase plan, since the reuse plan has nothing there
-  to use.
+- Choosing a disk with no partitions sets the erase plan, since the other plans have nothing there
+  to keep.
 
 The page probes the disks again on every visit. It also probes them after a pause whenever the
 swap changes or whether the box store is kept does (`Answers::storeKept()`: the box-images
@@ -3000,6 +3165,13 @@ ticked.
   still goes on an LVM volume group, so a second slot can be added later.
 - Erasing a disk with partitions adds a warning naming each by type, label and size ("Erasing this
   disk destroys: …"), and erasing a physical volume a warning naming its group.
+
+*Install beside what is there, in free space* adds KDOS in the largest unallocated space, by the probe's
+`free` (see [Beside another system](#beside-another-system)). A line says how large that space is,
+or why the plan cannot be used, which holds Next. When it cannot be used on a disk with Windows, the
+page adds how to shrink the Windows partition from Windows. With a BitLocker volume on the disk the
+page says that the recovery key is wanted first, whether KDOS fits or not. The slots, encryption,
+filesystem and swap are asked for as on the erase plan.
 
 *Use partitions that already exist* offers two lists, each partition named by device, size,
 filesystem and label:
@@ -3030,8 +3202,9 @@ partition, with two narrower cases:
 The size field is shown on every plan and greyed while the swap is None, so the form's labels and
 controls keep their place. After a pause on each change, the page runs `--dump plan` as the
 session's user and shows its `swap_problem` (the target check's swap rule alone) under the size.
-On the erase plan with a swap, Next waits for that plan ("Checking that the swap fits…") and then
-until the swap fits.
+On the erase and beside plans with a swap, Next waits for that plan ("Checking that the swap fits…")
+and then until the swap fits. Under a beside plan that is refused itself, neither is shown: no swap
+would make it fit.
 
 **Encryption.** Asks whether to encrypt the system with LUKS2, and the passphrase twice.
 

@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libev
+version     = 4.33
+release     = 1
+source      = http://dist.schmorp.de/libev/Attic/$name-$version.tar.gz
+sha256      = 507eb7b8d1015fbec5b935f34ebed15bf346bed04a11ab82b8eee848c4205aea  libev-4.33.tar.gz
+description = Event loop library over epoll, with timers, signals and child watchers
+homepage    = http://software.schmorp.de/pkg/libev.html
+license     = BSD-2-Clause OR GPL-2.0-or-later
+depends     = musl

@@ -1,0 +1,25 @@
+Subject: find export templates under /usr/lib/godot/export_templates too
+
+Upstream looks only in the user's own data directory, which the template
+manager fills by downloading. The templates this port builds are installed
+under /usr/lib/godot/export_templates/<version>, so a Linux export works
+with nothing downloaded. A template in the user's directory wins.
+
+diff --git a/editor/export/editor_export_platform.cpp b/editor/export/editor_export_platform.cpp
+--- a/editor/export/editor_export_platform.cpp
++++ b/editor/export/editor_export_platform.cpp
+@@ -606,6 +606,14 @@ String EditorExportPlatform::find_export_template(const String &p_template_file_
+ 		return template_path;
+ 	}
+ 
++#ifdef LINUXBSD_ENABLED
++	// The templates the distribution packages; the user's own are preferred.
++	const String system_template_path = String("/usr/lib/godot/export_templates").path_join(current_version).path_join(p_template_file_name);
++	if (FileAccess::exists(system_template_path)) {
++		return system_template_path;
++	}
++#endif
++
+ 	// Not found.
+ 	if (r_err) {
+ 		*r_err += TTR("No export template found at the expected path:") + "\n" + template_path + "\n";

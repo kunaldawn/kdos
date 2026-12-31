@@ -1,0 +1,25 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/noncommercial — packages whose terms forbid selling them
+# ---------------------------------
+#
+#   <port> <why, one line>
+#
+# A copy of KDOS that is sold must leave these out. The licence notice on the
+# offline ISO and in every application volume names each line
+# (script/lib/offline.sh), and testing/preflight.sh fails when a name here has
+# no recipe or when docs/kdos/06-reference/known-gaps.md lists other names.
+# The live ISO carries the ones ports/base brings in.
+
+7zip its RAR decoder is under the unRAR licence, which forbids charging for it
+celestia-content part of its textures is under CC BY-NC-SA 3.0 and CC BY-NC 3.0 IGO
+devilutionx the Sustainable Use License allows only free, non-commercial distribution
+libretro-genesis-plus-gx its licence forbids selling it or using it in a commercial product
+libretro-snes9x the Snes9x licence forbids commercial distribution
+sauerbraten three of its interface images are under CC BY-NC-SA
+sideband it is under CC BY-NC-SA 4.0 and CC BY-NC-ND 4.0

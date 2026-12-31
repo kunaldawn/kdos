@@ -3,15 +3,16 @@
 
 # org.freedesktop.hostname1, timedate1 and locale1: the machine's name, clock,
 # time zone, locale and keyboards, for the Date & Time page, plasma-setup and
-# the login screen, whose compositor takes its keyboard layout from locale1.
+# the login screen, whose compositor takes its keyboard layout from locale1;
+# and io.kdos.Dns1, the Encrypted DNS page's switch.
 #
 # AFTER polkitd (41), because every method asks it, and BEFORE the display
 # manager, which inittab starts once rcS has finished: a login screen that
 # came up before locale1 had an owner would read no layout and offer US
 # QWERTY at the password prompt. `wait_bus_name` holds the boot here until
-# all three names are owned, where there is a system bus to own them on;
+# all four names are owned, where there is a system bus to own them on;
 # one name not taken in ten seconds is the daemon failing, and the boot goes
-# on rather than waiting ten more for each of the other two. There is no
+# on rather than waiting ten more for each of the others. There is no
 # activation file, so a call made before then is refused rather than
 # starting a second, unsupervised copy.
 #
@@ -36,7 +37,8 @@ case "$1" in
         [ -S /run/dbus/system_bus_socket ] || exit 0
         wait_bus_name org.freedesktop.hostname1 &&
             wait_bus_name org.freedesktop.timedate1 &&
-            wait_bus_name org.freedesktop.locale1
+            wait_bus_name org.freedesktop.locale1 &&
+            wait_bus_name io.kdos.Dns1
         ;;
     stop)
         stop_service "$NAME"

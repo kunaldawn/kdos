@@ -5,12 +5,16 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   Health — `kdos doctor`, a row per check
+ *   Health — `kdos doctor`, a row per check, and `kdos hardware`, a row
+ *   per device
  *
  * Laid out as kinfocenter's command-output pages are — loading, nothing to
  * show, the report; Check Again, Copy to Clipboard and a filter — with one
  * row per check instead of a block of text, so a check that needs attention
  * is marked in the negative colour and named as such to a screen reader.
+ * The devices are the last section. When one lacks firmware, a message over
+ * the list says how to get it, over a phone's connection when the machine
+ * has none.
  * Save Bug Report writes `kdos report`'s redacted file and names it in a
  * message whose action opens its folder.
  * Check Again's shortcut is a key string, not a StandardKey: Kirigami's
@@ -90,8 +94,15 @@ KCM.ScrollViewKCM {
             text: root.controller.warnings > 0
                 ? i18ndcp("kdos-kcm-health", "@info", "%1 check needs attention.", "%1 checks need attention.", root.controller.warnings)
                 : root.controller.skipped > 0
-                    ? i18ndcp("kdos-kcm-health", "@info", "Everything checked is fine; %1 check could not run on this machine.", "Everything checked is fine; %1 checks could not run on this machine.", root.controller.skipped)
+                    ? i18ndcp("kdos-kcm-health", "@info", "Everything checked is fine; %1 item could not be checked on this machine.", "Everything checked is fine; %1 items could not be checked on this machine.", root.controller.skipped)
                     : i18ndc("kdos-kcm-health", "@info", "Everything checked is fine.")
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: root.hasReport && root.controller.advice.length > 0
+            type: Kirigami.MessageType.Information
+            text: root.controller.advice
         }
 
         Kirigami.SearchField {
@@ -128,6 +139,7 @@ KCM.ScrollViewKCM {
 
             readonly property bool failed: level === "warn"
             readonly property bool skipped: level === "skip"
+            readonly property bool noted: level === "note"
 
             width: ListView.view.width
             hoverEnabled: false
@@ -138,6 +150,8 @@ KCM.ScrollViewKCM {
                 ? i18ndc("kdos-kcm-health", "@info accessible %1 is a check's message", "Needs attention: %1", message)
                 : skipped
                     ? i18ndc("kdos-kcm-health", "@info accessible %1 is a check's message", "Not checked here: %1", message)
+                : noted
+                    ? i18ndc("kdos-kcm-health", "@info accessible %1 is a device and its state", "Note: %1", message)
                     : i18ndc("kdos-kcm-health", "@info accessible %1 is a check's message", "Passed: %1", message)
 
             contentItem: RowLayout {
@@ -147,7 +161,7 @@ KCM.ScrollViewKCM {
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: Kirigami.Units.iconSizes.small
                     implicitHeight: Kirigami.Units.iconSizes.small
-                    source: check.failed ? "data-error" : check.skipped ? "data-information" : "data-success"
+                    source: check.failed ? "data-error" : check.skipped || check.noted ? "data-information" : "data-success"
                     Accessible.ignored: true
                 }
 

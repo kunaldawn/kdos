@@ -2,6 +2,6 @@
 # phase list and environment, bootstrap step script and kfs:include
 # target; the ports that link a book under docs/ excluded:
 # written by make_data.py, compared by testing/kfscheck.py
-sha256 2a7c7b41794222d5a624c4227b5d640aa9974a71cb4a79766e125392435cc76f
-ports 2484
-files 2060
+sha256 0bb162ced8c2b5d5180fa739e7070be8cd5baaea505d60871ea230d081554c6e
+ports 2517
+files 2094

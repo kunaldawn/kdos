@@ -630,6 +630,69 @@ static void esp_keymap(void)
 	unsetenv("KDOS_SETTINGSD_ESP");
 }
 
+static void encrypted_dns(void)
+{
+	KsDnsProvider v[KS_DNS_PROVIDERS];
+	int n = ks_dns_providers(v), distinct = 1;
+	char cur[KS_DNS_ID], *list, *s;
+
+	for (int i = 0; i < n; i++)
+		for (int j = 0; j < i; j++)
+			distinct &= strcmp(v[i].id, v[j].id) != 0;
+	list = slurp("share/kdos/dns-providers");
+	{
+		int lines = 0;
+
+		for (char *p = list; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL)
+			lines += *p != '#' && *p != '\n';
+		CHECK(n > 1 && n == lines && distinct,
+		      "every shipped DNS provider line is well formed, its id its own");
+	}
+	CHECK(ks_dns_known("automatic") && ks_dns_known(v[0].id) &&
+	      !ks_dns_known("") && !ks_dns_known("nobody"),
+	      "automatic and each provider are known, and nothing else");
+	CHECK(ks_dns_write_proxy(v[0].id) == 0 &&
+	      (ks_dns_current(cur, sizeof(cur)), !cur[0]),
+	      "the proxy's file alone is off: the lookups have not moved");
+	CHECK(ks_dns_write_nm() == 0 &&
+	      (ks_dns_current(cur, sizeof(cur)), !strcmp(cur, v[0].id)),
+	      "with NetworkManager's beside it, its provider is on");
+	{
+		struct stat st;
+
+		CHECK(stat(tp("etc/kdos/encrypted-dns.toml"), &st) == 0 &&
+		      (st.st_mode & 04),
+		      "and the proxy can read its file once it is nobody");
+	}
+	s = slurp("etc/kdos/encrypted-dns.toml");
+	CHECK(s && strstr(s, "netprobe_address = '9.9.9.9:53,[2620:fe::fe]:53'"),
+	      "a network with IPv6 alone ends the proxy's wait too");
+	free(s);
+	kb_mkdir_p(tp("etc/service.disabled"));
+	kb_write_file(tp("etc/service.disabled/encrypted-dns"), "");
+	CHECK(ks_dns_write_proxy(v[0].id) == 0 &&
+	      !kb_path_exists(tp("etc/service.disabled/encrypted-dns")),
+	      "turning it on clears the marker that would keep the proxy down at boot");
+	CHECK(ks_dns_write_proxy("nobody") != 0, "an unknown provider writes nothing");
+	CHECK(ks_dns_remove_nm() == 0 && ks_dns_remove_proxy() == 0 &&
+	      ks_dns_remove_nm() == 0, "removing them twice is not an error");
+	kb_write_file(tp("share/kdos/dns-providers"),
+		      "# c\nx'y\tX\tsdns://AA\tsdns://AA\tt\n"
+		      "automatic\tX\tsdns://AA\tsdns://AA\tt\n"
+		      "a\tX\tsdns://A'\nb\tB\thttps://b\tsdns://AA\tt\n"
+		      "c\tC\tsdns://AA'\tsdns://AA\tt\n"
+		      "ok\tOK\tsdns://AA\tsdns://AA\tt\n");
+	n = ks_dns_providers(v);
+	CHECK(n == 1 && !strcmp(v[0].id, "ok"),
+	      "a line that could close a quote or lacks a field is left out");
+	unlink(tp("share/kdos/dns-providers"));
+	s = kb_strdup(ks_dns_unavailable());
+	CHECK(!strcmp(s, "proxy"), "no provider list: it cannot be turned on");
+	free(s);
+	kb_write_file(tp("share/kdos/dns-providers"), list);
+	free(list);
+}
+
 int main(int argc, char **argv)
 {
 	char path[4096];
@@ -654,5 +717,6 @@ int main(int argc, char **argv)
 	locales();
 	keyboards();
 	esp_keymap();
+	encrypted_dns();
 	return fails;
 }

@@ -296,7 +296,7 @@ The command prints the lines of the log that mention `udisksd`.
 ## Known gaps
 
 - [Burning a disc and writing an image are unproved on hardware](../../kdos/06-reference/known-gaps.md#burning-a-disc-and-writing-an-image-are-unproved-on-hardware)
-- [A USB modem that first appears as a storage device is not switched into a modem](../../kdos/06-reference/known-gaps.md#a-usb-modem-that-first-appears-as-a-storage-device-is-not-switched-into-a-modem)
+- [Mobile broadband, PPPoE and tethering have not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
 
 ## See also
 
@@ -307,4 +307,4 @@ The command prints the lines of the log that mention `udisksd`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 403.* Previous: [402. Filesystems and fstab](filesystems-and-fstab.md) · [Contents](../README.md) · Next: [404. Encrypted root](encrypted-root.md)
+*Part XVI. System administration, chapter 405.* Previous: [404. Filesystems and fstab](filesystems-and-fstab.md) · [Contents](../README.md) · Next: [406. Encrypted root](encrypted-root.md)

@@ -27,7 +27,7 @@ import org.kdos.installer
 WizardPage {
     id: page
 
-    heading: i18nc("@title", "Installing KDOS")
+    heading: Backend.answers.plan === "repair" ? i18nc("@title", "Repairing KDOS") : i18nc("@title", "Installing KDOS")
     readonly property var events: Backend.events
     /* The window's announcement clock, handed to the console. */
     property var clock: null
@@ -65,7 +65,7 @@ WizardPage {
                     wrapMode: Text.Wrap
                     text: page.events.currentTitle.length > 0
                         ? i18nc("@info %1 step", "%1…", page.events.currentTitle)
-                        : i18n("Waiting for permission to install…")
+                        : i18n("Waiting for permission…")
                 }
 
                 QQC2.ProgressBar {

@@ -25,3 +25,4 @@ pdf4qt
 calibre
 
 arianna
+xournalpp

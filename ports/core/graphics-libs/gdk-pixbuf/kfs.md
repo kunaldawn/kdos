@@ -25,8 +25,8 @@ it) and the many other ports that name it load images through it too. Its comman
   PNM, QTIF, TGA, XBM and XPM. They default to disabled, and without them no program that loads
   images through GdkPixbuf opens those formats.
 - `-D glycin=disabled` — Build no glycin loader, which hands decoding to the glycin library.
-  glycin is not a port. On Linux, upstream's `auto` turns the loader on as a required dependency,
-  so without the switch the configuration stops. With glycin off, the PNG and JPEG loaders are the
+  [glycin](#port-glycin) links GTK 4, which is built after gdk-pixbuf. On Linux, upstream's `auto`
+  turns the loader on as a required dependency, so without the switch the configuration stops. With glycin off, the PNG and JPEG loaders are the
   ones built into the library, and the rest are modules.
 - `-D introspection=enabled` — Generate `GdkPixbuf-2.0.gir` and its typelib. These files describe
   the library's API so that other languages can call it. GTK's, libnotify's and librsvg's own

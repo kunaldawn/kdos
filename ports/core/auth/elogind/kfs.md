@@ -181,7 +181,9 @@ at boot.
   - `InhibitDelayMaxSec=5` bounds how long the lock screen and KWin may delay a suspend.
 - `/etc/elogind/sleep.conf.d/50-kdos.conf`. Hibernation, suspend-then-hibernate and hybrid sleep
   are refused, so `CanHibernate` and the related calls answer `no` and Plasma hides those actions.
-  Swap on KDOS is zram, so there is no disk to resume from. These keys are read from
+  On a machine that can wake a hibernated session, `kdos-bootctl hibernate refresh` allows the
+  first in `/run/elogind/sleep.conf.d/55-kdos-hibernate.conf`; elogind reads the drop-ins again at
+  every `Can…` call, so the answer follows the boot state. These keys are read from
   `sleep.conf`, not `logind.conf`; a `[Sleep]` section in a `logind.conf` drop-in is ignored.
 - `/run/elogind/sleep.conf.d/60-kdos-virtio-gpu.conf`. `40_elogind.sh` writes it before elogind
   starts, and only on a machine with a virtio-gpu display (a virtual machine). It sets

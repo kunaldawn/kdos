@@ -38,7 +38,12 @@ Kirigami.ApplicationWindow {
     minimumHeight: Kirigami.Units.gridUnit * 30
 
     readonly property var steps: [
-        { id: "welcome",    title: i18nc("@title wizard step", "Welcome"),      page: welcomePage },
+        { id: "welcome",    title: i18nc("@title wizard step", "Welcome"),      page: welcomePage }
+    ].concat(repairing ? [
+        { id: "repair",     title: i18nc("@title wizard step", "Repair"),       page: repairPage },
+        { id: "install",    title: i18nc("@title wizard step", "Repairing"),    page: installPage },
+        { id: "done",       title: i18nc("@title wizard step", "Done"),         page: donePage }
+    ] : [
         { id: "keyboard",   title: i18nc("@title wizard step", "Keyboard"),     page: keyboardPage },
         { id: "disk",       title: i18nc("@title wizard step", "Disk"),         page: diskPage },
         { id: "encryption", title: i18nc("@title wizard step", "Encryption"),   page: encryptionPage },
@@ -48,7 +53,24 @@ Kirigami.ApplicationWindow {
         { id: "summary",    title: i18nc("@title wizard step", "Summary"),      page: summaryPage },
         { id: "install",    title: i18nc("@title wizard step", "Install"),      page: installPage },
         { id: "done",       title: i18nc("@title wizard step", "Done"),         page: donePage }
-    ]
+    ])
+    /* Welcome's Repair button turns the wizard into the repair's four steps;
+     * Back to Welcome turns it back. `plan` is what the Disk page had set. */
+    property bool repairing: false
+    property string installPlan
+    function setRepairing(on) {
+        if (on === repairing) {
+            return;
+        }
+        if (on) {
+            installPlan = Backend.answers.plan;
+            Backend.answers.plan = "repair";
+        } else {
+            repairPage.clear();
+            Backend.answers.plan = installPlan;
+        }
+        repairing = on;
+    }
     property int current: 0
     /* A button described by `live`, the reason Next is disabled as problem
      * shows it. While the button has the focus its description holds
@@ -114,10 +136,13 @@ Kirigami.ApplicationWindow {
     /* Next, as the button and Alt+Right both take it: not off the Summary,
      * whose next step is the install and is the button's alone. */
     readonly property bool canGoNext: !locked && currentPage.complete && !Backend.busy
-                                      && steps[current].id !== "summary"
+                                      && steps[current].id !== "summary" && steps[current].id !== "repair"
     function stepBack() {
         if (!locked && current > 0) {
             go(current - 1);
+            if (current === 0) {
+                setRepairing(false);
+            }
         }
     }
     function stepNext() {
@@ -136,6 +161,7 @@ Kirigami.ApplicationWindow {
 
     Component.onCompleted: {
         Backend.refreshProbe();
+        Backend.refreshHardware();
         Backend.refreshLook();
         Backend.refreshApps();
         go(0);
@@ -282,6 +308,8 @@ Kirigami.ApplicationWindow {
             ? (eraseDialog.erased
                ? i18n("Everything on %1 will be erased: %2. There is no undo after this.", eraseDialog.disk, eraseDialog.erased)
                : i18n("Everything on %1 will be erased. There is no undo after this.", eraseDialog.disk))
+            : Backend.answers.plan === "beside"
+              ? i18n("KDOS is added in the unallocated space of %1. The partitions already on it are kept, but a partition table is about to be changed: have a backup.", eraseDialog.disk)
             : Backend.answers.formatEsp
               ? i18n("The root partition %1 and the EFI system partition %2 will be formatted. Other partitions are kept.",
                      eraseDialog.root, eraseDialog.esp)
@@ -471,9 +499,17 @@ Kirigami.ApplicationWindow {
                     Layout.fillHeight: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing * 2
                     Layout.rightMargin: Kirigami.Units.largeSpacing * 2
-                    currentIndex: root.current
+                    currentIndex: pageIndexes.indexOf(root.steps[root.current].id)
+                    readonly property var pageIndexes: ["welcome", "keyboard", "disk", "encryption", "account", "look",
+                                                        "apps", "summary", "repair", "install", "done"]
 
-                    WelcomePage { id: welcomePage }
+                    WelcomePage {
+                        id: welcomePage
+                        onRepair: {
+                            root.setRepairing(true);
+                            root.go(root.indexOf("repair"));
+                        }
+                    }
                     KeyboardPage { id: keyboardPage }
                     DiskPage { id: diskPage }
                     EncryptionPage { id: encryptionPage }
@@ -481,13 +517,14 @@ Kirigami.ApplicationWindow {
                     LookPage { id: lookPage }
                     AppsPage { id: appsPage }
                     SummaryPage { id: summaryPage }
+                    RepairPage { id: repairPage }
                     InstallPage {
                         id: installPage
                         clock: root.speech
                     }
                     DonePage {
                         id: donePage
-                        onRetry: root.go(root.indexOf("summary"))
+                        onRetry: root.go(root.indexOf(root.repairing ? "repair" : "summary"))
                     }
                 }
 
@@ -688,19 +725,23 @@ Kirigami.ApplicationWindow {
                         text: i18nc("@action:button", "Back")
                         icon.name: "go-previous"
                         enabled: root.current > 0
-                        onClicked: root.go(root.current - 1)
+                        onClicked: root.stepBack()
                     }
                     ReasonButton {
                         objectName: "nextButton"
                         live: problem.text
                         readonly property bool last: root.steps[root.current].id === "summary"
-                        text: last ? i18nc("@action:button", "Install…") : i18nc("@action:button", "Next")
-                        icon.name: last ? "run-install" : "go-next"
+                        readonly property bool repair: root.steps[root.current].id === "repair"
+                        text: last ? i18nc("@action:button", "Install…")
+                            : repair ? i18nc("@action:button", "Repair") : i18nc("@action:button", "Next")
+                        icon.name: last ? "run-install" : repair ? "tools-wizard" : "go-next"
                         enabled: root.currentPage.complete && !Backend.busy
                         onClicked: {
                             if (last) {
                                 eraseDialog.open();
                             } else {
+                                /* A repair erases nothing, so it starts
+                                 * with no dialog. */
                                 root.go(root.current + 1);
                             }
                         }

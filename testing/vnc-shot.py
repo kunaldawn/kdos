@@ -30,10 +30,11 @@ greeter; an installed disk shows the greeter. Before any step runs the run
 passes a READINESS GATE, polled in the guest over the serial console: for
 `--until plasma` (the default) org.kde.plasmashell is owned on the user's bus,
 /run/user/<uid>/bus, and KSplash has reached its last stage (or is gone); for
-`--until greeter` sddm-greeter and its KWin run as the `sddm` account. A gate
-that is not passed within `--gate-timeout` FAILS THE RUN with the processes,
-SDDM's log and the session log printed, instead of photographing a black
-screen; `--until shell` skips it, for a run whose root script is the test.
+`--until greeter` sddm-greeter and its KWin run as the `sddm` account and the
+screen is lit. A gate that is not passed within `--gate-timeout` FAILS THE RUN
+with its reason instead of photographing a black screen, and when a process is
+what is missing the processes, SDDM's log and the session log are printed;
+`--until shell` skips it, for a run whose root script is the test.
 
 `--gl` asks for virtio-vga-gl on an egl-headless display, so KWin composites
 with OpenGL on the host's GPU through virgl. Without it KWin renders on
@@ -68,6 +69,7 @@ rig section:
 
 import argparse
 import base64
+import collections
 import json
 import os
 import re
@@ -591,6 +593,49 @@ def rfb_shot(host, port, out):
     return w, h
 
 
+def frame_lit(path):
+    """Whether a P6 frame rfb_shot wrote shows a graphical screen.
+
+    The measure is flow_lit's in testing/flows/lib.sh: a 64x36 grid of its
+    pixels holds at least 16 colours, and none of them covers more than 98%
+    of the points. Black, QEMU's "Display output is not active" frame and a
+    text console are all unlit.
+    """
+    with open(path, "rb") as f:
+        data = f.read()
+    w, h = (int(v) for v in data.split(b"\n", 2)[1].split())
+    start = len(data) - 3 * w * h
+    seen = collections.Counter()
+    for gy in range(36):
+        for gx in range(64):
+            o = start + 3 * ((gy * h // 36 + h // 72) * w
+                             + gx * w // 64 + w // 128)
+            seen[data[o:o + 3]] += 1
+    return len(seen) >= 16 and max(seen.values()) <= 0.98 * 64 * 36
+
+
+def wait_lit(ser, port, scratch, limit):
+    """Poll the screen until it is lit; the seconds it took, or None.
+
+    A frame that could not be read counts as unlit: a loaded host's VNC
+    server can miss a socket timeout, and the next poll asks again. The
+    serial console is pumped, as in a --sleep.
+    """
+    t0 = time.monotonic()
+    while True:
+        try:
+            rfb_shot("127.0.0.1", port, scratch)
+            if frame_lit(scratch):
+                return time.monotonic() - t0
+        except (OSError, RuntimeError):
+            pass
+        if time.monotonic() - t0 >= limit:
+            return None
+        ser.pump()
+        ser.buf = ser.buf[-8000:]
+        time.sleep(0.3)
+
+
 # ── what runs in the guest ──────────────────────────────────────────────
 #
 # Each of these is sent down the serial console by guest_run() and run by
@@ -865,6 +910,12 @@ def main():
                          "onwards: the frames of an animation")
     ap.add_argument("--sleep", action=Step, type=float,
                     help="wait this many seconds before the next step")
+    ap.add_argument("--wait-lit", action=Step, nargs="?", const=60.0,
+                    type=float, metavar="SECONDS",
+                    help="wait up to SECONDS (60) for a lit graphical screen, "
+                         "one that is neither black nor a text console: the "
+                         "greeter after a logout. A screen still unlit fails "
+                         "the run (exit 3) once every step has run")
     ap.add_argument("--keys", action=Step,
                     help="monitor sendkey, e.g. meta_l or ctrl-esc")
     ap.add_argument("--chord", action=Step,
@@ -962,8 +1013,8 @@ def main():
                     help="what the readiness gate waits for before the first "
                          "step: plasma (the default) is the autologin "
                          "session with its shell up and KSplash done; "
-                         "greeter is SDDM's greeter, for a disk with no "
-                         "autologin; shell is the serial root shell alone, "
+                         "greeter is SDDM's greeter drawn on the screen, for "
+                         "a disk with no autologin; shell is the serial root shell alone, "
                          "for a run whose root script is the test")
     ap.add_argument("--no-session", dest="until", action="store_const",
                     const="shell",
@@ -1055,6 +1106,14 @@ def main():
                     help="attach a raw file as a virtio disk the GUEST writes "
                          "a tar onto, which is how files come back out. "
                          "--data-disk is input only")
+    ap.add_argument("--no-net", action="store_true",
+                    help="give the guest no network device at all: a machine "
+                         "with no connection, for the offline media")
+    ap.add_argument("--nic", default="virtio-net-pci", metavar="MODEL",
+                    choices=["virtio-net-pci", "e1000", "e1000e", "igb",
+                             "rtl8139", "vmxnet3", "usb-net"],
+                    help="the network card the guest sees: each model is a "
+                         "different kernel driver (default virtio-net-pci)")
     ap.add_argument("--usb", default=None,
                     help="attach a raw disk image as a removable USB 3 "
                          "stick on its own xHCI controller")
@@ -1162,8 +1221,14 @@ def main():
         "-serial", "chardev:ser0",
         "-chardev", "socket,id=mon0,path=%s,server=on,wait=off" % mon_sock,
         "-monitor", "chardev:mon0",
-        "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
     ]
+    # QEMU ADDS A NETWORK CARD OF ITS OWN when the command line names none, so
+    # a guest without one takes `-nic none` and not merely a missing option.
+    if args.no_net:
+        qemu += ["-nic", "none"]
+    else:
+        qemu += ["-netdev", "user,id=net0",
+                 "-device", "%s,netdev=net0" % args.nic]
     if not args.no_cdrom:
         qemu += ["-cdrom", args.iso]
     if args.disk:
@@ -1410,6 +1475,20 @@ def main():
             if rc != 0:
                 raise SystemExit("[rig] the readiness gate failed: no %s"
                                  % what)
+            if args.until == "greeter":
+                # THE GREETER'S PROCESS RUNS SECONDS BEFORE ITS WINDOW, and a
+                # password typed at the black screen in between reaches
+                # nothing. The password field has the focus from the first
+                # frame, so a lit screen is one a --type can log in at.
+                took = wait_lit(ser, args.vnc_port,
+                                os.path.join(run, "lit.ppm"),
+                                args.gate_timeout)
+                if took is None:
+                    raise SystemExit("[rig] the readiness gate failed: the "
+                                     "greeter runs and the screen is unlit "
+                                     "after %ds" % args.gate_timeout)
+                print("the greeter is on the screen %.1fs later" % took,
+                      flush=True)
             time.sleep(args.wait)
 
         # The session account's environment, for every --cmd; ENV_SH says
@@ -1536,6 +1615,15 @@ def main():
                     time.sleep(min(2.0, max(0.1, end - time.time())))
                     ser.pump()
                     ser.buf = ser.buf[-8000:]
+            elif kind == "wait_lit":
+                took = wait_lit(ser, args.vnc_port,
+                                os.path.join(run, "lit.ppm"), value)
+                if took is None:
+                    print("[rig] the screen is unlit after %gs" % value,
+                          flush=True)
+                    failed.append("--wait-lit %g" % value)
+                else:
+                    print("the screen is lit after %.1fs" % took, flush=True)
             elif kind == "dismiss_picker":
                 out, _rc = guest_run(ser, DISMISS_SH,
                                      [args.user, str(int(value))],
@@ -1647,12 +1735,12 @@ def main():
                 vm.kill()
         else:
             print("VM left running (pid %d); sockets in %s" % (vm.pid, run))
-    # A FAILED ROOT SCRIPT FAILS THE RUN, after every step has run and the VM
+    # A FAILED ROOT SCRIPT OR --wait-lit FAILS THE RUN, after every step has run and the VM
     # is down: a probe's verdict is the run's exit status, so `make` and a
     # loop can act on it, and the photographs taken around it are still
     # written.
     if failed:
-        print("[rig] root scripts that failed: " + ", ".join(failed),
+        print("[rig] steps that failed: " + ", ".join(failed),
               flush=True)
         sys.exit(3)
 

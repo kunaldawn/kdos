@@ -12,8 +12,10 @@
 #                                        musl-locales definitions
 #   <dir>/sys     KDOS_SETTINGSD_SYS   — one laptop's firmware, as sysfs
 #                                        shows it
-#   <dir>/bin     first on PATH        — service, loadkeys, iw and chronyd,
+#   <dir>/bin     first on PATH        — service, loadkeys, iw, chronyd,
+#                                        dnscrypt-proxy and NetworkManager,
 #                                        each recording its argv in ran.log
+#                                        and failing while fail-<name> exists
 set -eu
 D=$1
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -111,12 +113,16 @@ for l in en_US.UTF-8 en_GB.UTF-8 de_DE.UTF-8; do
 done
 for l in de ja sr@latin; do mkdir -p "$D/share/locale/$l/LC_MESSAGES"; done
 
+# ── the encrypted DNS services, as shipped ───────────────────────────────
+mkdir -p "$D/share/kdos"
+cp "$REPO/src/daemons/kdos-settingsd/dns-providers" "$D/share/kdos/dns-providers"
+
 # ── the programs, each a recorder ────────────────────────────────────────
-for p in service loadkeys iw chronyd; do
+for p in service loadkeys iw chronyd dnscrypt-proxy NetworkManager; do
     cat > "$D/bin/$p" <<EOF
 #!/bin/sh
 printf '%s\n' "$p \$*" >> "$D/ran.log"
-exit 0
+[ ! -e "$D/fail-$p" ]
 EOF
     chmod 755 "$D/bin/$p"
 done

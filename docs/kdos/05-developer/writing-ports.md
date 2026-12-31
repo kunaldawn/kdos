@@ -305,7 +305,7 @@ The *Repeats* column marks the keys that may appear on more than one line.
 |---|---|---|---|
 | `name` | yes | | The package name |
 | `version` | yes | | Upstream's version, written without a hyphen. A package file is named `<name>-<version>-<release>.tar.xz` and is taken apart from the right, so a hyphenated version makes that name ambiguous, and preflight refuses it. Spell a tag like `1.9.0-Jumbo-1` as `1.9.0.jumbo1`, and carry upstream's own form in a helper the `source` line reads |
-| `release` | yes | | The recipe's own revision number. Bump it to force a rebuild for a reason the recipe hash cannot see; when a library the package links changes its soname, or a private API it binds (Qt's) moves, while the port's version stays (see [Installed consumers of a bump](#installed-consumers-of-a-bump)); and, between two releases, in every port under `src/` whose recipe changed and every other port whose package installs or does something the previous release's did not, at an unchanged version. A machine with one slot takes a package only when its version or release moved (see [Packaging](../03-architecture/packaging.md#updating-a-machine)); `ports/kept-v0.3` lists the changed ports of `ports/core` whose previous build still serves |
+| `release` | yes | | The recipe's own revision number. Bump it to force a rebuild for a reason the recipe hash cannot see; when a library the package links changes its soname, or a private API it binds (Qt's) moves, while the port's version stays (see [Installed consumers of a bump](#installed-consumers-of-a-bump)); and, between two releases, in every port under `src/` whose recipe changed and every other port whose package installs or does something the previous release's did not, at an unchanged version. A machine with one slot takes a package only when its version or release moved (see [Packaging](../03-architecture/packaging.md#updating-a-machine)); `ports/kept-v0.4` lists the changed ports of `ports/core` whose previous build still serves |
 | `source` | | yes | An upstream URL, a `filename::url` pair, or a bare file name beside the recipe |
 | `sha256` | | yes | `<64 hex>  <filename>`, one per declared file: every `source`, plus a vendor bundle or anything else beside the recipe the build opens |
 | `description` | preflight | | One line. `kpkg info` prints it and the binary-package index carries it; it is not a comment. It reads exactly as the port's row in [the ports catalogue](../06-reference/ports-catalogue.md) |
@@ -2847,7 +2847,7 @@ hook can read `$name` and `$version`.
 
 ### What the existing hooks do
 
-Thirty ports have one:
+Thirty-two ports have one:
 
 - `avahi`, `clamav`, `geoclue`, `gnuhealth`, `kolibri`, `libstoragemgmt`, `maddy`,
   `minidlna`, `mosquitto`, `mumble`, `networkmanager-openconnect`, `networkmanager-openvpn`,
@@ -2894,6 +2894,9 @@ Thirty ports have one:
   is `x86_64-pc-linux-musl`, so its package replaces none of them. No package owns them, and
   without the hook about 195 MB of a second toolchain ships. The hook runs once the native
   compiler is installed, and finds nothing on any later install.
+- `kdos-base-files` and `kdos-kpkg` run `/usr/lib/kdos/etc-defaults`, which puts their `/etc`
+  defaults in place and keeps every edited file (see
+  [Files KDOS ships from `fs/`](../03-architecture/packaging.md#files-kdos-ships-from-fs)).
 
 ### Writing a hook
 
@@ -3064,7 +3067,7 @@ The build has no network, so a program whose language fetches its dependencies a
 (Rust crates, Go modules, Python packages, Hackage packages) needs them downloaded in advance. That
 is vendoring: `ports/fetch` runs the language's own tool against the port's source and packs what
 it downloads into `<name>-vendor-<version>.tar.xz` beside the tarball. `build.sh` unpacks that
-bundle and builds offline. Set `vendoring =` in the recipe to ask for it; 169 ports do (81 Rust,
+bundle and builds offline. Set `vendoring =` in the recipe to ask for it; 174 ports do (86 Rust,
 39 Go, 43 Python, 4 Haskell, 2 Node).
 
 A bundle with a `sha256 =` line is an archived source like any other. `ports/fetch` takes it from
@@ -3643,7 +3646,8 @@ under two recipes. `perf` is `tools/perf/` inside the kernel tree and carries it
 `group = linux`, so the version checker offers the two only as one bump, and `perf` sits on
 `linux`'s shelf, `boot`.
 
-`linux` is also the one port that builds a kernel module from outside the kernel tree. Its second
+`linux` is also the one port that builds kernel modules from outside the kernel tree, and it
+builds two. Its second
 source is v4l2loopback's tarball, at the version in its `_v4l2loopback` helper, and `build.sh`
 builds the module with `make M=` against the tree it has just built, so the module is signed with
 the kernel's key and installed with its modules. `v4l2loopback-utils` builds `v4l2loopback-ctl`
@@ -3651,6 +3655,11 @@ from the same tarball, under the same file name and checksum, at that version as
 `version`. The version checker reads only a recipe's first source, so a v4l2loopback release
 reaches the tree as a bump of `v4l2loopback-utils`, and preflight fails until `linux`'s helper and
 its `sha256` line name the same release.
+
+Its third source is `wl`, Broadcom's Wi-Fi driver, whose version is the helper `_wl`. Broadcom has
+made no release since 2015, so no version checker watches it. What moves is
+`wl-linux-7.patch`, which follows the kernel's interfaces: when `wl` does not compile
+after a kernel bump, that patch needs the next change (see [linux's note](../../../ports/core/boot/linux/kfs.md)).
 
 ## Checking a recipe change
 

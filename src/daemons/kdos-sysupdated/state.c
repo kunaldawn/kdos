@@ -159,6 +159,32 @@ long long state_fetch_time(void)
 	return t;
 }
 
+/*
+ * The sticks and disks mounted where a release's packages are looked for
+ * (kdos-tools' medium.c), as the mount table's own lines; "" for none. Freed
+ * by the caller. Only the text is compared: nothing on a stick is read here.
+ */
+char *state_media(void)
+{
+	char p[1024];
+	KbBuf b = {0};
+	char *data;
+
+	snprintf(p, sizeof(p), "%s/self/mounts", su.proc);
+	data = kb_read_all(p, NULL);
+	for (char *l = data; l && *l;) {
+		size_t len = strcspn(l, "\n");
+		char *m = memchr(l, ' ', len);
+		if (m && (!strncmp(m, " /run/media/", 12) ||
+			  !strncmp(m, " /media/", 8) ||
+			  !strncmp(m, " /mnt/", 6)))
+			kb_buf_printf(&b, "%.*s\n", (int)len, l);
+		l += len + (l[len] == '\n');
+	}
+	free(data);
+	return b.p ? b.p : kb_strdup("");
+}
+
 static int fetch_offline(void)
 {
 	char code[32];

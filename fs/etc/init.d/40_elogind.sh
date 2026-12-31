@@ -66,6 +66,13 @@ case "$1" in
             rm -f "$_drop"
         fi
         unset _drop
+        # HIBERNATION, on the machine that can wake from it: a disk swap as
+        # large as memory, and a next start that boots this slot on this
+        # kernel. It names that swap to the kernel, which would otherwise save
+        # memory into zram, and writes the drop-in that allows it. The swap
+        # areas are on by now (rcS, 03_lvm.sh). Every later change of the boot
+        # state asks again: an armed update turns it off.
+        [ -x /usr/bin/kdos-bootctl ] && /usr/bin/kdos-bootctl hibernate refresh
         # In the foreground (no --daemon), so the supervisor watches the
         # daemon itself; elogind-run execs it, so its comm is `elogind`, the
         # name kdos-oomd protects.

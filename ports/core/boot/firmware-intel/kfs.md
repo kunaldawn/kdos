@@ -8,7 +8,7 @@ share of [linux-firmware](#port-linux-firmware), the collection of such files. I
 - the Bluetooth `ibt-*` files;
 - the IPU camera, VPU, ISH sensor-hub, QAT, `ice` and audio DSP firmware under `intel/`.
 
-That is 825 files and links, 179,215,313 bytes. The installation medium carries this port.
+That is 825 files and links, 161,756,731 bytes. The installation medium carries this port.
 Without it Intel graphics from Gen12 on run nothing on the GPU and Intel Wi-Fi does not come up.
 The SOF audio firmware is a separate upstream, [sof-firmware](#port-sof-firmware).
 

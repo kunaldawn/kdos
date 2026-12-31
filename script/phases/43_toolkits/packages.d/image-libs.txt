@@ -35,3 +35,6 @@ libkdcraw
 # Image processing that STREAMS rather than loads, so a 20000x20000 scan is a
 # few megabytes of memory instead of a few gigabytes.
 libvips
+
+# Decodes an image in a sandboxed process of its own.
+glycin

@@ -81,10 +81,10 @@ It changes eight things:
   display mode set on either side of the greeter then falls inside a black frame.
 - **No Hibernate button where hibernation is impossible.** Hibernation saves the contents of
   memory to disk and powers the machine off. The button is shown only where `sddm.canHibernate`
-  holds; Breeze only disables it and draws it dimmed. KDOS turns hibernation off in
-  `/etc/elogind/sleep.conf.d/50-kdos.conf`, because its swap is zram (compressed RAM). elogind,
-  the service that handles logins and power requests, therefore answers `CanHibernate` with `no`,
-  and the action row shows Sleep, Restart and Shut Down.
+  holds; Breeze only disables it and draws it dimmed. elogind, the service that handles logins and
+  power requests, answers `CanHibernate` with `no` on every machine whose next start could not wake
+  the session (see [Hibernation](../../../docs/kdos/03-architecture/boot-and-init.md#hibernation)),
+  and the action row there shows Sleep, Restart and Shut Down.
 - **A named password field.** Qt Quick gives a field in the password-edit state no accessible
   name of its own, only the one QML sets (see [qt6-qtdeclarative](#port-qt6-qtdeclarative)), and
   Breeze's `Login.qml` sets none, so the screen reader found only its description. The patch names

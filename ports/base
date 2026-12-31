@@ -98,11 +98,16 @@ orca brltty liblouis
 
 # Boot, firmware and the kernel. The firmware is the common hardware's and a
 # laptop's: Intel and AMD graphics, Wi-Fi and Bluetooth, MediaTek's (most AMD
-# laptops' Wi-Fi), Realtek's, Qualcomm's and Atheros', Broadcom's and Cypress'
-# Wi-Fi and Bluetooth, and SOF audio. The other vendor ports are one
-# `kdos firmware sync` away, and firmware-map is how that command knows which.
+# laptops' Wi-Fi) with Marvell's, TI's and the small network cards' in the same
+# port, Realtek's, Qualcomm's and Atheros', Broadcom's and Cypress' Wi-Fi and
+# Bluetooth, and SOF audio. firmware-nvidia-live is the part of NVIDIA's that
+# fits, GeForce GTX 950 to RTX 40; it is the largest single thing here the
+# medium can do without, so it leaves first when the image outgrows
+# KDOS_ISO_MAX. The other vendor ports are one `kdos firmware sync` away, and
+# firmware-map is how that command knows which. testing/firmwarecheck.py stops
+# the image when a network driver on it lacks a file one of the ports ships.
 linux firmware-intel firmware-amd firmware-realtek firmware-mediatek
-firmware-qualcomm firmware-broadcom firmware-map
+firmware-qualcomm firmware-broadcom firmware-nvidia-live firmware-map
 sof-firmware intel-ucode wireless-regdb limine
 efibootmgr efivar fwupd memtest86plus
 
@@ -118,12 +123,15 @@ pinentry plocate
 # Accounts and the login.
 accountsservice elogind pam polkit sddm shadow sudo turnstile utmps fprintd
 
-# Networking.
-chrony dhcpcd dnsmasq ethtool iproute2 iptables iw nftables networkmanager
+# Networking. usbmuxd pairs an iPhone, without which its USB tethering gives no
+# address, and usb_modeswitch turns a mobile-broadband stick that first shows
+# up as a disk into a modem.
+chrony dhcpcd dnscrypt-proxy dnsmasq ethtool iproute2 iptables iw nftables networkmanager
 networkmanager-openvpn openvpn openconnect networkmanager-openconnect vpnc
 networkmanager-vpnc openresolv ppp wireguard-tools
-wpa_supplicant modemmanager mobile-broadband-provider-info iputils openssh
-curl rsync
+wpa_supplicant modemmanager mobile-broadband-provider-info usb_modeswitch
+usb-modeswitch-data iputils openssh
+curl rsync usbmuxd
 
 # Disks and filesystems: what the installer and Partition Manager write with.
 cryptsetup gptfdisk lvm2 thin-provisioning-tools mdadm parted smartmontools udisks2 nvme-cli hdparm

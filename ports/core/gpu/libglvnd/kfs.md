@@ -25,9 +25,11 @@ How a Wayland client and an X11 client under Xwayland each reach Mesa through it
 - `-D gles1=false` — Builds no `libGLESv1_CM`, the OpenGL ES 1.x library. [mesa](#port-mesa) is
   built `-D gles1=disabled`, so there would be no vendor behind it.
 - `-D egl=true` — Builds `libEGL`. This is upstream's default.
-- `-D tls=false` — Keeps each thread's current dispatch table through POSIX thread-specific data
-  instead of a `__thread` variable. Both are ways to give every thread its own copy of a value.
-  Upstream's default is on.
+- `-D tls=true` — Keeps each thread's current dispatch table, the list of functions its OpenGL
+  calls go to, in a `__thread` variable. This is upstream's default. The variable starts every
+  thread on a table of functions that do nothing. With `false` the table is kept through POSIX
+  thread-specific data, which starts empty, and an OpenGL call on a thread that never had a
+  context jumps through a null pointer.
 - `-D hgl=false` — Builds no Haiku GL front end. The option has an effect only on Haiku.
 - `-D asm=enabled` — Uses the assembly entry-point stubs for x86-64, and makes their absence a
   configure error. On musl the stubs are the TSD variant (`x86_64_tsd`): upstream builds the TLS
@@ -40,3 +42,7 @@ How a Wayland client and an X11 client under Xwayland each reach Mesa through it
 
 `gles1=false` here and Mesa's `gles1=disabled` go together. If you turn on one without the other,
 you get either a front end with no driver or a driver with no front end.
+
+Firefox needs `tls=true`. When a screen share that used the graphics card ends, it deletes its
+framebuffer on a thread that never made a context current, and with `tls=false` that call takes the
+whole browser down. `testing/flows/cast.sh no-context` makes the same call.

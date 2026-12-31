@@ -1,0 +1,247 @@
+Subject: let the dnsmasq plugin honour the global-dns resolve-mode "prefer"
+
+A [global-dns-domain-*] section replaces the DNS configuration of every
+connection, split DNS of a VPN included. resolve-mode=prefer is documented to
+keep the connections' own domains, and only the dnsconfd plugin reads it.
+
+With prefer and a "*" domain, the dnsmasq plugin sends general queries to the
+global servers and keeps:
+
+- every domain of a VPN, WireGuard included, and all queries while a VPN
+  answers for every name;
+- of any other connection, the reverse zones of its own subnets and the
+  domains with no suffix on the Public Suffix List (lan, home.arpa). Its
+  domains come from the network it joined, which could otherwise claim "com".
+
+The hash that decides whether an update is needed covers the connections in
+that mode, and resolv.conf keeps their search domains but not their servers.
+
+To offer upstream: NetworkManager/NetworkManager.
+
+--- a/man/NetworkManager.conf.5
++++ b/man/NetworkManager.conf.5
+@@ -1421,7 +1421,8 @@
+ prefer
+ \- Forbids DNS servers retrieved from connections to be used for general queries that are not subdomains of domains set by connection\&.
+ exclusive
+-\- Forbids use of connection DNS servers for any query\&. Currently relevant only for Dnsconfd plugin\&.
++\- Forbids use of connection DNS servers for any query\&. The dnsmasq plugin knows only
++prefer, and there a VPN keeps all of its domains, any other connection only domains outside the Public Suffix List, and a VPN that takes every name replaces the global servers while it is up\&. Other plugins than Dnsconfd ignore the key\&.
+ .RE
+ .PP
+ \fIcertification\-authority\fR
+--- a/src/core/dns/nm-dns-dnsmasq.c
++++ b/src/core/dns/nm-dns-dnsmasq.c
+@@ -15,6 +15,10 @@
+ #include <sys/stat.h>
+ #include <linux/if.h>
+ 
++#if WITH_LIBPSL
++#include <libpsl.h>
++#endif
++
+ #include "libnm-glib-aux/nm-dbus-aux.h"
+ #include "libnm-core-intern/nm-core-internal.h"
+ #include "libnm-platform/nm-platform.h"
+@@ -843,7 +847,8 @@
+ static void
+ add_global_config(NMDnsDnsmasq            *self,
+                   GVariantBuilder         *dnsmasq_servers,
+-                  const NMGlobalDnsConfig *config)
++                  const NMGlobalDnsConfig *config,
++                  gboolean                 skip_default)
+ {
+     guint i, j;
+ 
+@@ -856,6 +861,9 @@
+ 
+         nm_assert(name);
+ 
++        if (skip_default && nm_streq(name, "*"))
++            continue;
++
+         for (j = 0; servers && servers[j]; j++) {
+             char str[NM_INET_ADDRSTRLEN];
+ 
+@@ -868,9 +876,54 @@
+     }
+ }
+ 
++/* Whether a name under @domain can exist only on a private network: no suffix of it
++ * is on the Public Suffix List, or it is the "home.arpa" of RFC 8375. Without the list
++ * nothing is known to be private. */
++static gboolean
++domain_is_private(const char *domain)
++{
++#if WITH_LIBPSL && defined(PSL_TYPE_NO_STAR_RULE)
++    const psl_ctx_t *psl   = psl_builtin();
++    gs_free char    *lower = NULL;
++    const char      *s;
++    gsize            len;
++
++    if (!psl)
++        return FALSE;
++
++    lower = g_ascii_strdown(domain, -1);
++    len   = strlen(lower);
++    while (len > 0 && lower[len - 1] == '.')
++        lower[--len] = '\0';
++    if (len == 0)
++        return FALSE;
++
++    if (nm_streq(lower, "home.arpa") || g_str_has_suffix(lower, ".home.arpa"))
++        return TRUE;
++
++    for (s = lower; s; s = (s = strchr(s, '.')) ? s + 1 : NULL) {
++        if (psl_is_public_suffix2(psl, s, PSL_TYPE_ANY | PSL_TYPE_NO_STAR_RULE))
++            return FALSE;
++    }
++    return TRUE;
++#else
++    return FALSE;
++#endif
++}
++
++/* With @prefer_global the general queries belong to the global servers. A VPN keeps
++ * everything it was given, because its servers are reached through the tunnel. Any
++ * other connection keeps only its private domains: its list comes from the network it
++ * joined, which could otherwise claim "com" or a site's own domain and see the
++ * queries for it. */
+ static void
+-add_ip_config(NMDnsDnsmasq *self, GVariantBuilder *servers, const NMDnsConfigIPData *ip_data)
++add_ip_config(NMDnsDnsmasq            *self,
++              GVariantBuilder         *servers,
++              const NMDnsConfigIPData *ip_data,
++              gboolean                 prefer_global)
+ {
++    const gboolean     only_private =
++        prefer_global && ip_data->ip_config_type != NM_DNS_IP_CONFIG_TYPE_VPN;
+     const char        *iface;
+     const char        *domain;
+     char               ip_addr_to_string_buf[IP_ADDR_TO_STRING_BUFLEN];
+@@ -890,11 +943,14 @@
+ 
+         ip_addr_to_string(ip_data->addr_family, &a, iface, ip_addr_to_string_buf);
+ 
+-        if (!ip_data->domains.has_default_route_explicit && ip_data->domains.has_default_route)
++        if (!only_private && !ip_data->domains.has_default_route_explicit
++            && ip_data->domains.has_default_route)
+             add_dnsmasq_nameserver(self, servers, ip_addr_to_string_buf, NULL);
+         if (ip_data->domains.search) {
+             for (j = 0; ip_data->domains.search[j]; j++) {
+                 domain = nm_utils_parse_dns_domain(ip_data->domains.search[j], NULL);
++                if (only_private && !domain_is_private(domain))
++                    continue;
+                 add_dnsmasq_nameserver(self,
+                                        servers,
+                                        ip_addr_to_string_buf,
+@@ -920,15 +976,31 @@
+ {
+     GVariantBuilder          servers;
+     const NMDnsConfigIPData *ip_data;
++    gboolean                 hides_connections;
++    gboolean                 prefer_global;
++    gboolean                 vpn_default = FALSE;
++
++    hides_connections = nm_global_dns_config_hides_connections(global_config);
++    prefer_global     = global_config && !hides_connections
++                    && nm_global_dns_config_lookup_domain(global_config, "*");
++
++    if (prefer_global) {
++        /* A VPN that answers for every name replaces the global servers while it is up. */
++        c_list_for_each_entry (ip_data, ip_data_lst_head, ip_data_lst) {
++            if (ip_data->ip_config_type == NM_DNS_IP_CONFIG_TYPE_VPN
++                && ip_data->domains.has_default_route)
++                vpn_default = TRUE;
++        }
++    }
+ 
+     g_variant_builder_init(&servers, G_VARIANT_TYPE("aas"));
+ 
+     if (global_config)
+-        add_global_config(self, &servers, global_config);
++        add_global_config(self, &servers, global_config, vpn_default);
+ 
+-    if (!global_config || !nm_global_dns_config_lookup_domain(global_config, "*")) {
++    if (!hides_connections) {
+         c_list_for_each_entry (ip_data, ip_data_lst_head, ip_data_lst)
+-            add_ip_config(self, &servers, ip_data);
++            add_ip_config(self, &servers, ip_data, prefer_global);
+     }
+ 
+     return g_variant_new("(aas)", &servers);
+--- a/src/core/dns/nm-dns-manager.c
++++ b/src/core/dns/nm-dns-manager.c
+@@ -1256,7 +1256,7 @@
+         has_global_dns_section = nm_global_dns_has_global_dns_section(global);
+     }
+ 
+-    if (!global || !nm_global_dns_config_lookup_domain(global, "*")) {
++    if (!nm_global_dns_config_hides_connections(global)) {
+         const CList *head;
+ 
+         /* FIXME(ip-config-checksum): this relies on the fact that an IP
+@@ -1374,17 +1374,21 @@
+             .has_trust_ad = NM_TERNARY_DEFAULT,
+     };
+     gboolean has_global_dns_section = FALSE;
++    gboolean has_global_default     = FALSE;
+ 
+     priv = NM_DNS_MANAGER_GET_PRIVATE(self);
+ 
+     if (global_config) {
+         merge_global_dns_config(&rc, global_config);
+         has_global_dns_section = nm_global_dns_has_global_dns_section(global_config);
++        has_global_default     = !!nm_global_dns_config_lookup_domain(global_config, "*");
+     }
+ 
+     /* If global nameservers are defined, no DNS configs are used from connections at all,
+-     * including searches and options. */
+-    if (!global_config || !nm_global_dns_config_lookup_domain(global_config, "*")) {
++     * including searches and options. In resolve-mode "prefer" the connections still
++     * contribute their search domains, and never a nameserver: resolv.conf cannot say
++     * which domain a server is for, so one listed here would be asked for every name. */
++    if (!nm_global_dns_config_hides_connections(global_config)) {
+         nm_auto_str_buf NMStrBuf tmp_strbuf = NM_STR_BUF_INIT(0, FALSE);
+         int                      first_prio = 0;
+         const NMDnsConfigIPData *ip_data;
+@@ -1417,7 +1421,10 @@
+                   skip ? "<SKIP>" : "",
+                   get_nameserver_list(ip_data->addr_family, ip_data->l3cd, &tmp_strbuf));
+ 
+-            if (!skip) {
++            if (!skip && has_global_default) {
++                if (!has_global_dns_section)
++                    add_dns_domains(rc.searches, ip_data->addr_family, ip_data->l3cd, FALSE, TRUE);
++            } else if (!skip) {
+                 /* Merge the configs from connections. However, if there was a [global-dns]
+                  * it overwrites searches and options from the connections, thus we only
+                  * merge the nameservers. */
+--- a/src/core/nm-config-data.c
++++ b/src/core/nm-config-data.c
+@@ -981,6 +981,15 @@
+     return dns_config->resolve_mode;
+ }
+ 
++/* A "*" domain replaces the DNS configuration of every connection, except in
++ * resolve-mode "prefer", where the connections keep their own domains. */
++gboolean
++nm_global_dns_config_hides_connections(const NMGlobalDnsConfig *dns_config)
++{
++    return dns_config && nm_global_dns_config_lookup_domain(dns_config, "*")
++           && dns_config->resolve_mode != NM_DNS_RESOLVE_MODE_PREFER;
++}
++
+ guint
+ nm_global_dns_config_get_num_domains(const NMGlobalDnsConfig *dns_config)
+ {
+--- a/src/core/nm-config-data.h
++++ b/src/core/nm-config-data.h
+@@ -279,6 +279,7 @@
+ const char *const *nm_global_dns_config_get_options(const NMGlobalDnsConfig *dns_config);
+ const char *nm_global_dns_config_get_certification_authority(const NMGlobalDnsConfig *dns_config);
+ guint       nm_global_dns_config_get_resolve_mode(const NMGlobalDnsConfig *dns_config);
++gboolean    nm_global_dns_config_hides_connections(const NMGlobalDnsConfig *dns_config);
+ 
+ guint              nm_global_dns_config_get_num_domains(const NMGlobalDnsConfig *dns_config);
+ NMGlobalDnsDomain *nm_global_dns_config_get_domain(const NMGlobalDnsConfig *dns_config, guint i);

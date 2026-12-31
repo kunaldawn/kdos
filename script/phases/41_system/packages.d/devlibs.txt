@@ -64,6 +64,7 @@ jemalloc
 glog
 range-v3
 rinutils
+microsoft-gsl
 sfsexp
 
 libsass

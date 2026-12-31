@@ -34,7 +34,7 @@ when the kernel reports a device.
 | Port | Provides |
 |:--|:--|
 | [linux](#port-linux) | The kernel's DRM drivers, most of them as modules loaded when udev finds the device |
-| [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd), [firmware-nvidia](#port-firmware-nvidia) | The firmware the Intel, AMD and NVIDIA kernel drivers load when they start. The installation medium carries Intel's and AMD's; NVIDIA's is one `sudo kdos firmware sync` away. See [Microcode and firmware](microcode-and-firmware.md) |
+| [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd), [firmware-nvidia](#port-firmware-nvidia) | The firmware the Intel, AMD and NVIDIA kernel drivers load when they start. The installation medium carries Intel's and AMD's, and [firmware-nvidia-live](#port-firmware-nvidia-live), the part of NVIDIA's that covers the GeForce GTX 950 to the RTX 40; the whole of NVIDIA's is one `sudo kdos firmware sync` away. See [Microcode and firmware](microcode-and-firmware.md) |
 | [libdrm](#port-libdrm) | The user-space side of the kernel's DRM interface |
 | [mesa](#port-mesa) | The OpenGL, OpenGL ES, EGL, GBM and Vulkan drivers, the software renderers and a [VA-API]{.idx} driver |
 | [mesa-opencl](#port-mesa-opencl) | OpenCL (rusticl), not on the installation medium: `kdos update install mesa-opencl`, run with `sudo` |
@@ -74,13 +74,13 @@ in its own file and is loaded when it is needed. The kernel configuration,
 `ports/core/boot/linux/kdos.config`, builds the drivers for the GPUs of AMD, Intel and NVIDIA as
 modules, which udev loads when it finds the device:
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3440-3442 pin=36aa6a93a26c -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3445-3447 pin=36aa6a93a26c -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3454-3460 pin=695dbc122b85 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3459-3465 pin=695dbc122b85 -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3466-3468 pin=cdfdf4ee3873 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3471-3473 pin=cdfdf4ee3873 -->
 
-<!-- kfs:include ports/core/boot/linux/kdos.config lines=3492-3496 pin=108c9a793332 -->
+<!-- kfs:include ports/core/boot/linux/kdos.config lines=3497-3501 pin=108c9a793332 -->
 
 The next table shows, for each GPU, its kernel driver and the Mesa drivers for OpenGL and Vulkan:
 
@@ -281,20 +281,22 @@ Three tools show what the GPU is doing while programs run:
    it requires does not start, and the screen stays on the firmware's framebuffer. That is the
    plain display the machine's own start-up firmware (UEFI or BIOS) set up, not firmware for the
    GPU.
-3. Run `kdos doctor`. With `nouveau` bound and no [`/lib/firmware/nvidia`]{.idx}, it warns that
-   the GPU cannot initialise.
+3. Run `kdos doctor`. With `nouveau` bound and neither [`/lib/firmware/nvidia`]{.idx} nor
+   `/lib/firmware/updates/nvidia`, it warns that the GPU cannot initialise.
 4. Run `kdos firmware sync --dry-run`. It names the firmware port each GPU's driver needs and
    this machine has not got, as `firmware-nvidia module nouveau, pci 0000:01:00.0`;
    `sudo kdos firmware sync` installs it.
 
-**`kdos doctor` warns that nouveau is bound and `/lib/firmware/nvidia` is absent.** `nouveau`
+**`kdos doctor` warns that nouveau is bound and NVIDIA's firmware is absent.** `nouveau`
 needs two kinds of NVIDIA firmware:
 
 - NVIDIA's signed firmware, to accelerate a GPU from second-generation Maxwell (the GeForce
   GTX 950) on;
 - its GSP firmware, to initialise a Turing or later GPU at all.
 
-Both are the `firmware-nvidia` package, which the installation medium does not carry. Install it
+Both are the `firmware-nvidia` package. The installation medium carries the part of it that covers
+the GTX 950 to the RTX 40, as `firmware-nvidia-live`, in `/lib/firmware/updates/nvidia`, a
+directory the kernel looks in as well. An RTX 50 needs the whole package. Install it
 with `sudo kdos firmware sync`, which finds it from the GPU, or
 `sudo kdos update install firmware-nvidia`, then restart.
 
@@ -342,4 +344,4 @@ GPU is `[SKIP] switcheroo-control: fewer than two GPUs`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 428.* Previous: [427. Displays and scaling](displays-and-scaling.md) · [Contents](../README.md) · Next: [429. Power management](power-management.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Displays and scaling](displays-and-scaling.md) · [Contents](../README.md) · Next: [431. Power management](power-management.md)

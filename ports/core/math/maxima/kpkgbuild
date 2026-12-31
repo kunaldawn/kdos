@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = maxima
+version     = 5.50.0
+release     = 1
+source      = https://downloads.sourceforge.net/project/maxima/Maxima-source/$version-source/$name-$version.tar.gz
+sha256      = 0bc4b5e11fe153ef20b24a3a816b668ece5378cc738fa24ca426b62fd6d8fc37  maxima-5.50.0.tar.gz
+description = Computer algebra in the terminal — symbolic integrals, equations, matrices, series and plots
+homepage    = https://maxima.sourceforge.io/
+license     = GPL-2.0-or-later
+depends     = ecl gmp libffi bdwgc perl python3 texinfo
+runtime     = gnuplot tk

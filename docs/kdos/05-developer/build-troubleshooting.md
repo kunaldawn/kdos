@@ -869,8 +869,8 @@ names on that line every variable that passes through:
 
 - `TERM`.
 - `KDOS_REPLAY` and `KDOS_JOBS`.
-- The packaging knobs `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST` (also passed as
-  `KPKG_KEEP_CACHE`), `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP` and `KDOS_ISO_BLOCK`.
+- The packaging knobs `KDOS_ISO_SOURCES`, `KDOS_ISO_OFFLINE`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`
+  (also passed as `KPKG_KEEP_CACHE`), `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP` and `KDOS_ISO_BLOCK`.
 - The size gate's `KDOS_ISO_MAX`, `KDOS_ISO_GATE` and `KDOS_ISO_SOURCES_MAX`.
 - `KDOS_IMAGE`.
 - `KDOS_CCACHE`.
@@ -955,15 +955,17 @@ This entry covers a build that installs packages with a copy of `kpkg` compiled 
 sources than the ones in your checkout. [`kpkg`](../06-reference/glossary.md#kpkg) is the KDOS
 package manager.
 
-`kpkg` is not a port. `script/phases/10_bootstrap/120_kpkg.sh` compiles it straight into the
+`script/phases/10_bootstrap/120_kpkg.sh` compiles `kpkg` straight into the
 [target tree](../06-reference/glossary.md#target-tree) and records a hash of its sources in
-`build/mark/bootstrap/kpkg`. Whether it is recompiled depends on where the run starts:
+`build/mark/bootstrap/kpkg`. `41_system` compiles it again as the `kdos-kpkg` package. Whether it is
+recompiled depends on where the run starts:
 
 - A run that includes `10_bootstrap` recompiles it when that hash changes.
 - So does a retry with `R` in the failure panel of any later phase, which runs that script first.
   The failure panel is what the build screen opens when a step fails.
-- A run that starts later, such as `--continue-from 41_system`, never does, so every later install
-  and upgrade uses the older binary in the target tree.
+- A run that starts later, such as `--continue-from 41_system`, uses the older binary in the target
+  tree until `41_system` has built `kdos-kpkg`. One that starts after `41_system` uses it
+  throughout.
 
 An older binary can behave differently. The current `kpkg` keeps a file another installed package
 still lists (`Keeping <path>: <package> claims it`); an older one can remove it as an orphan

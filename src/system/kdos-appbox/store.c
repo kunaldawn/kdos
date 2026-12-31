@@ -1904,7 +1904,7 @@ static int deb_name(const char *spec, char *pkg, size_t pn, char *box,
  *                                   Frameworks 5 program takes qgtk3's
  *                                   route, as heaptrack does; one that also
  *                                   pulls a Frameworks 6 library through a
- *                                   helper, as KStars does, is still one)
+ *                                   helper is still one)
  *   KDE Frameworks 6       rt-kde
  *   Qt 5 or Qt 6 widgets   rt-qt
  *   GTK 3 or GTK 4         rt-gtk

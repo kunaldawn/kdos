@@ -59,7 +59,9 @@ separate strings.
   session's `kxkbrc` for German (no dead keys) into a temporary configuration directory,
   checks that a `KConfigWatcher` on `kxkbrc` hears the change notice for its `[Layout]` keys,
   reads a fixture `zone1970.tab`, tells the live medium from two fixture mounts tables, checks
-  that choosing a disk with no partitions turns to the erase plan, checks the words naming a
+  that choosing a disk with no partitions turns to the erase plan, shows the beside plan's free
+  space, its refusal and the way to shrink a Windows partition, walks the Repair page from a locked
+  disk to the answers it writes and back to the install's own, checks the words naming a
   disk and what an erase destroys (an LVM physical volume partition by its group, never
   `LVM2_member`), and builds the Applications tree from a fixture apps dump: its tri-state ticks,
   its filter, the programs the live system already holds, the locks, sizes and "+N packages" a
@@ -98,9 +100,15 @@ before this port builds: `10_bootstrap/130_kinstall.sh` cross-compiles it into e
 first bootable one, and the [kdos-installer](#port-kdos-installer) port that `41_system` builds
 from the same sources adopts that file.
 
+**The hardware list.** The Welcome page's "What works on this computer" is `kdos hardware --json`,
+run once as the session's user when the wizard starts. It is the one report that does not come
+from `kinstall`, because it decides nothing about the install: a failure leaves the list out and is
+never the wizard's error, which would hold Next back.
+
 **Which dumps run as root.** On the live medium (a root that is an overlay) the first probe, Look
-Again and the Summary's plan run `pkexec /usr/bin/kinstall --config - --dump probe|plan --json`
-under `io.kdos.installer.run`. Only a root probe activates the LVM groups the live boot leaves
+Again, the Summary's plan and the Repair page's `--dump repair` run `pkexec /usr/bin/kinstall
+--config - --dump probe|plan|repair --json` under `io.kdos.installer.run`. A repair's systems are
+found by mounting each root, which only root may. Only a root probe activates the LVM groups the live boot leaves
 inactive, and only a root plan sees an inactive volume group named kdos on another disk, which
 the install refuses. The Disk page's swap check runs the plan as the user, and Next waits for it.
 

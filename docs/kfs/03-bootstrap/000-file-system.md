@@ -239,19 +239,21 @@ removes the temporary directory.
 ## Running it on its own
 
 This step is how a change under `fs/` reaches `build/fs`, on a tree at any stage of the build. The
-narrow form runs it and then repacks the image:
+narrow form runs it, rebuilds the package that carries `fs/`, and repacks the image:
 
 ```sh
-make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"
+make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"
 ```
 
-The command runs two phases, `10_bootstrap` and `70_image`, and within the first it runs this
-step alone.
+The command runs three phases. Within `10_bootstrap` it runs this step alone. `41_system` rebuilds
+[kdos-base-files](#port-kdos-base-files), whose recipe hash follows `fs/`, and `70_image` makes the
+image.
 
 The step has no mark to consult, so naming it is enough. `KDOS_REPLAY`, the variable that tells a
 named step to ignore its mark, makes no difference to it.
 
-No later phase repeats this work, though `70_image` builds the home directories from the
+`kdos-base-files` in `41_system` takes ownership of what this step put under `/usr`, and ships the
+files of `/etc` as defaults for a machine it updates. No later phase copies `fs/` again, though `70_image` builds the home directories from the
 `/etc/skel` this step copies. See
 [Syncing fs/](../../kdos/05-developer/build-system.md#syncing-fs).
 

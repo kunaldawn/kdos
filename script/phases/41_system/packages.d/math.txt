@@ -30,6 +30,7 @@ libqalculate
 # PARI answers exact integer and number-theoretic questions; maxima answers
 # symbolic ones. Neither substitutes for the other.
 pari
+maxima
 
 # GMP is what makes the exact simplex exact; without it a mixed-integer answer
 # is optimal-looking and occasionally wrong at the last bit, silently.

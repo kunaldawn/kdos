@@ -14,8 +14,9 @@ library. Everything it uses is compiled from source into the one binary. Beside 
 libraries named below, the sources come from three places:
 
 - `kinstall-core` in `src/system/kinstall-core` is the work itself: the probe, the answers, the
-  install steps, the files that make the machine a KDOS Plasma desktop and the event stream. It
-  uses `libkbase` and `libkcolor` alone.
+  partition table beside another system, the install steps, the repair of an installed system, the
+  files that make the machine a KDOS Plasma desktop and the event stream. It uses `libkbase` and
+  `libkcolor` alone.
 - This port's own sources are the wizard, drawn with `libktui`.
 - `kdos-appbox`'s `catalogue.c` lets the installer read the application catalogue itself instead
   of calling a program that may not exist yet.
@@ -32,6 +33,9 @@ package owns, and this package adopts it (see
 
 ## Notes
 
+- **The Welcome page's HARDWARE list runs `kdos hardware`** and reads its text. `kdos` is found on
+  `PATH` when the page is first drawn and is not in `depends`: without it, or when it fails, the
+  list is left out and the install is unchanged.
 - **The two builds must compile the same sources.** Both take every `.c` file in this directory
   and in `kinstall-core` by glob, a pattern such as `*.c`, never by name, plus
   `appbox/catalogue.c`. A file added on one side is therefore on the other. Only the compiler

@@ -1,0 +1,36 @@
+Subject: use the share packages compiled into the package, and bytecode where there is no C compiler
+
+A share package written in Lisp is compiled on its first use, with gcc. Where the
+C library's headers are not installed that fails, and draw, the package behind
+most plots, does not load.
+
+diff --git a/src/init-cl.lisp b/src/init-cl.lisp
+index fcc2bbe..2caa11d 100644
+--- a/src/init-cl.lisp
++++ b/src/init-cl.lisp
+@@ -305,6 +305,11 @@ maxima [options] --batch-string='batch_answers_from_file:false; ...'
+     ;; On ECL the testbench fails mysteriously if this directory doesn't exist =>
+     ;; let's create it by hand as a workaround.
+     #+ecl (ensure-directories-exist (concatenate 'string *maxima-objdir* "/"))
++
++    ;; Without the C library's headers ECL cannot compile through C, so COMPILE
++    ;; makes bytecode instead of failing.
++    #+ecl (unless (probe-file "/usr/include/stdio.h")
++	    (ext:install-bytecodes-compiler))
+     
+     ; Assign initial values for Maxima shadow variables
+     (setq $maxima_userdir *maxima-userdir*)
+@@ -958,7 +963,12 @@ maxima [options] --batch-string='batch_answers_from_file:false; ...'
+ 
+ (defun maxima-objdir (&rest subdirs)
+   "Return a pathname string such that subdirs is a subdirectory of maxima_objdir"
+-  (apply #'combine-path *maxima-objdir* subdirs))
++  ;; A share package compiled when Maxima was built is beside the image, and is
++  ;; used from there: compiling it again needs a C compiler.
++  (let ((packaged (apply #'combine-path *maxima-imagesdir* subdirs)))
++    (if (probe-file (combine-path packaged ""))
++	packaged
++	(apply #'combine-path *maxima-objdir* subdirs))))
+ 
+ (defun maxima-objdir-base ()
+   "Return the Maxima object directory stripped of the subdirectories

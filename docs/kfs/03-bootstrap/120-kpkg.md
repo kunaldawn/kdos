@@ -8,7 +8,7 @@ This step puts kpkg into `build/fs`, the root file system the build is filling. 
 here because, from `20_selfhost` on, every package the build installs goes through a `kpkg install`
 run inside `build/fs`. kpkg must be in the root before the first of them.
 
-kpkg cannot be a port itself, because building a port needs kpkg. So `120_kpkg.sh` compiles it by
+The first kpkg cannot be built as a port, because building a port needs kpkg. So `120_kpkg.sh` compiles it by
 hand. It uses the cross compiler (the compiler of the
 [cross toolchain](../17-appendices/glossary.md#cross-toolchain)), works straight from the tree's
 own C sources, and installs the program into `build/fs` under its five names.
@@ -60,10 +60,10 @@ when the stored hash still matches and `KDOS_REPLAY` is not `1` (see
 
 <!-- kfs:include script/phases/10_bootstrap/120_kpkg.sh lines=39-47 pin=06f2d23891ca -->
 
-The reason is that kpkg is not a port, so no [recipe hash]{.idx} covers it and no later phase
-rebuilds it. (A [recipe hash](../17-appendices/glossary.md#recipe-hash) is what tells the build to
+The reason is that this copy is not built from a recipe, so no [recipe hash]{.idx} covers it. (A [recipe hash](../17-appendices/glossary.md#recipe-hash) is what tells the build to
 rebuild a port whose files changed.) Without this hash a tree whose kpkg predates a change to its
-sources would go on installing every later package with the old logic.
+sources would go on installing packages with the old logic up to `41_system`, which builds kpkg
+again as a package.
 
 The script is in the sum because its compile line sets the binary's flags.
 
@@ -152,11 +152,13 @@ links to kpkg)
 
 ## Built again later
 
-It is not. `src/system/kdos-kpkg` has no recipe, so no phase builds kpkg as a package and no
-package owns `/usr/bin/kpkg`. The kpkg on a finished KDOS image is the binary this step built.
+`41_system` builds the same sources as the [kdos-kpkg](#port-kdos-kpkg) package. The package adopts
+`/usr/bin/kpkg` and its four links, so the kpkg on a finished image is the package's, and an update
+can replace it. `/etc/kpkg.conf` stays this step's in a build. The package carries it as a default
+for machines it updates.
 
-A change to kpkg or to one of its three libraries reaches the tree through the mark's hash, by
-running this step again.
+A change to kpkg or to one of its three libraries needs both: this step runs again through the
+mark's hash, and `41_system` rebuilds the package.
 [Rebuilding one thing](../../kdos/05-developer/developing.md#rebuilding-one-thing) gives the
 command line.
 

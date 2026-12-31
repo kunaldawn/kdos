@@ -64,19 +64,17 @@ snapshot = 20261123T000000Z
 env rt-qt   QT_QPA_PLATFORMTHEME=gtk3
 env rt-qt   QT_STYLE_OVERRIDE=Fusion
 env rt-kde  QT_QPA_PLATFORMTHEME=kde
-# trixie's plasma-integration is Qt 6 only, and the three applications on
-# rt-kde (heaptrack-gui, Okteta and KStars) are Qt 5 and KDE Frameworks 5:
-# under `kde` they find no platform theme. Each takes rt-qt's pair instead,
+# trixie's plasma-integration is Qt 6 only, and the two applications on
+# rt-kde (heaptrack-gui and Okteta) are Qt 5 and KDE Frameworks 5: under
+# `kde` they find no platform theme. Each takes rt-qt's pair instead,
 # through the Qt 5 qgtk3 that rt-kde's parent rt-qt carries, which gives Qt 5
-# the Fusion style and no palette: Okteta and KStars apply the KDE colour
-# scheme themselves and heaptrack draws Qt's light one. An application's own
-# env line is exported after its runtime's and wins.
+# the Fusion style and no palette: Okteta applies the KDE colour scheme
+# itself and heaptrack draws Qt's light one. An application's own env line is
+# exported after its runtime's and wins.
 env app.heaptrack QT_QPA_PLATFORMTHEME=gtk3
 env app.heaptrack QT_STYLE_OVERRIDE=Fusion
 env app.okteta    QT_QPA_PLATFORMTHEME=gtk3
 env app.okteta    QT_STYLE_OVERRIDE=Fusion
-env app.kstars    QT_QPA_PLATFORMTHEME=gtk3
-env app.kstars    QT_STYLE_OVERRIDE=Fusion
 # A JACK client in a box reaches the host's PipeWire through pipewire-jack's
 # libjack, which Debian installs beside the real one and selects with pw-jack
 # — this is what pw-jack sets, for every program on the media runtime and
@@ -404,11 +402,6 @@ graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/hin.trainedda
 graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/chi_sim.traineddata  tessdata/chi_sim.traineddata
 graft    data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata/jpn.traineddata      tessdata/jpn.traineddata
 boxgraft data.tesseract-langs   usr/share/tesseract-ocr/5/tessdata  tessdata
-# Maxima's share library (draw, distrib and the rest that wxMaxima's menus
-# load) and the gnuplot every plot is drawn by are only recommended, and a
-# store build installs no recommends: without them nothing plots and no share
-# package loads.
-app app.maxima       rt-sci       maxima wxmaxima maxima-share gnuplot-x11
 # VSCodium is MIT, has no telemetry, and is not in Debian — it is published as
 # a .deb on its own releases page. `deb` fetches it; apt resolves what it needs.
 app app.vscodium     rt-electron  ca-certificates curl
@@ -538,7 +531,6 @@ app app.gromacs          rt-sci       gromacs lammps
 # and PyMOL is PyQt5, a Qt program, so it sits on rt-qt.
 app app.jmol             rt-gtk       jmol
 app app.pymol            rt-qt        pymol
-app app.kstars           rt-kde       kstars indi-bin
 app app.astrometry       rt-sci       astrometry.net
 app app.siril            rt-gtk       siril
 app app.ds9              rt-sci       saods9
@@ -620,7 +612,6 @@ app app.pcmanfm         rt-gtk       pcmanfm
 app app.pdfarranger     rt-gtk       pdfarranger
 app app.simple-scan     rt-gtk       simple-scan
 app app.xarchiver       rt-gtk       xarchiver p7zip-full
-app app.xournalpp       rt-gtk       xournalpp
 
 # Qt applications
 app app.sioyek          rt-qt        sioyek
@@ -751,11 +742,11 @@ entry app.jetbrains-toolbox jetbrains-toolbox|JetBrains Toolbox|bin/jetbrains-to
 #
 # A BOX ROW IS IN A GROUP ONLY WHERE NO NATIVE PROGRAM DOES ITS JOB. Zathura
 # and Sioyek read what Okular reads, HexChat chats where Konversation does,
-# Claws Mail mails where Thunderbird does, GRASS maps where QGIS does, KStars
-# charts the sky where Stellarium does, Disk Usage Analyzer, Document
-# Scanner, PCManFM and Xarchiver duplicate the base image's Filelight,
-# Skanpage, Dolphin and Ark, and Chess and Quadrapassel duplicate KDE's
-# games: each is offered alone, in no group and never featured.
+# Claws Mail mails where Thunderbird does, GRASS maps where QGIS does, Disk
+# Usage Analyzer, Document Scanner, PCManFM and Xarchiver duplicate the base
+# image's Filelight, Skanpage, Dolphin and Ark, and Chess and Quadrapassel
+# duplicate KDE's games: each is offered alone, in no group and never
+# featured.
 #
 # ONE LIST OF GROUPS FOR NATIVE AND BOXED SOFTWARE. A group id here that
 # ports/groups also has is the same group: its native ports come from there,
@@ -773,7 +764,7 @@ entry app.jetbrains-toolbox jetbrains-toolbox|JetBrains Toolbox|bin/jetbrains-to
 # desktop entry and every application has exactly one; a group is curated, and
 # most applications are in none. The store lists both.
 group office      Office and documents
-group office      app.xournalpp app.pdfarranger
+group office      app.pdfarranger
 
 group graphics    Graphics, photos and 3D
 group graphics    app.scribus app.hugin app.luminance-hdr app.gmic
@@ -787,7 +778,7 @@ group development app.vscodium app.meld app.okteta app.heaptrack
 group development app.arduino app.pulseview app.nanovna-saver
 
 group science     Science, maps and engineering
-group science     app.maxima app.scilab app.pspp app.scipy-stack
+group science     app.scilab app.pspp app.scipy-stack
 group science     app.paraview app.siril app.jmol app.pymol
 
 group gaming      Game tools, stores and launchers
@@ -893,13 +884,11 @@ meta app.imagej               ImageJ|Graphics|212652032|Image processing and ana
 meta app.jetbrains-toolbox    JetBrains Toolbox|Development|206554254|Install, update and open the JetBrains IDEs
 about app.jetbrains-toolbox   LicenseRef-proprietary|JetBrains|https://www.jetbrains.com/toolbox-app/|The JetBrains Toolbox installs, updates and opens JetBrains' IDEs, into its box. It is proprietary software, fetched from JetBrains when it is installed and used under JetBrains' terms; KDOS does not host or redistribute it.
 meta app.jmol                 Jmol|Development|237739008|Java molecular viewer for three-dimensional chemical structures
-meta app.kstars               KStars|Education|193717248|Desktop Planetarium
 meta app.logseq               Logseq|Office|538185677|An outliner for notes and knowledge, kept as plain files
 about app.logseq              AGPL-3.0-only|Logseq|https://logseq.com/|Logseq is an outliner for notes, journals and linked knowledge, kept as Markdown files on your disk. Its publisher's Linux release is fetched from GitHub when it is installed.
 meta app.luminance-hdr        Luminance HDR|Graphics|321761280|Merge bracketed exposures into one high dynamic range image and tone-map it
 meta app.lutris               Lutris|Game|350403051|Install and run Windows and emulated games, through Wine and more
 about app.lutris              GPL-3.0-or-later|Lutris|https://lutris.net/|Lutris installs and runs games from many sources, Windows games through Wine among them, from scripts its community writes. It runs on the catalogue's Wine runtime. Its publisher's .deb is fetched from GitHub when it is installed.
-meta app.maxima               wxMaxima|Education|505425920|A graphical user interface for Maxima, a powerful computer algebra system
 meta app.mesa-utils          mesa-utils|Development|11134976|glxgears, glxinfo and es2gears — what a GL problem is diagnosed with
 meta app.meld                 Meld|Development|36488192|Compare and merge your files
 meta app.meshlab              MeshLab|Graphics|41948160|View and process meshes
@@ -979,7 +968,6 @@ about app.sublime-text        LicenseRef-proprietary=https://www.sublimehq.com/e
 meta app.opera                Opera|Network|408041472|Web browser with a built-in VPN and sidebar messengers
 about app.opera               LicenseRef-proprietary=https://legal.opera.com/eula/computers/|Opera|https://www.opera.com/|Opera is a Chromium-based web browser. It is proprietary software, downloaded from Opera under its end-user licence.
 meta app.xarchiver            Xarchiver|Utility|8986624|Create, extract and modify archives
-meta app.xournalpp            Xournal++|Office|25592832|Take handwritten notes
 meta app.xtb                  xtb|Science|6637568|Semi-empirical extended tight-binding quantum chemistry
 meta app.zathura              Zathura|Office|27887616|A minimalistic document viewer
 meta app.zotero               Zotero|Office|258781172|Collect, organise and cite research sources

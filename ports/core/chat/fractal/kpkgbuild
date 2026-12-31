@@ -1,0 +1,22 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = fractal
+version     = 14.4
+release     = 1
+source      = $name-$version.tar.gz::https://gitlab.gnome.org/World/$name/-/archive/$version/$name-$version.tar.gz
+sha256      = 8acba3bb30849cc18654457a15e5f931bfbc608f07c6c30b018c162ff1650257  fractal-14.4.tar.gz
+sha256      = b56ee22aa1423f0c2c94682e433f2b4c83bbc6bfc7a1fe2f3a403595b24c0760  fractal-vendor-14.4.tar.xz
+description = Matrix chat client with end-to-end encryption (GTK 4, libadwaita)
+homepage    = https://gitlab.gnome.org/World/fractal
+license     = GPL-3.0-or-later
+depends     = meson ninja pkgconf rust clang cmake grass-sass blueprint-compiler gettext desktop-file-utils glib gtk4 libadwaita gtksourceview5 gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugin-gtk4 glycin libshumate libwebp sqlite pipewire xdg-desktop-portal
+runtime     = gst-plugin-gtk4 gst-plugins-good glycin xdg-desktop-portal
+vendoring   = rust

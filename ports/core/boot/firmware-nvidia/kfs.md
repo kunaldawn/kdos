@@ -7,9 +7,11 @@ files that device drivers load into the hardware they drive. It holds everything
 - the signed firmware, to accelerate a GPU from second-generation Maxwell (GM20x) on;
 - the GSP firmware, to initialise a Turing or later GPU at all.
 
-The port installs 507 files and links, 114,317,252 bytes. It is not on the installation medium.
-A live session on such a GPU draws with the software renderer, and `kdos firmware sync` installs
-this port. `kdos doctor` warns when `nouveau` is bound to a device without it.
+The port installs 507 files and links, 109,123,593 bytes, and is not on the installation medium. The
+medium carries [firmware-nvidia-live](#port-firmware-nvidia-live) instead, a part of these files
+that covers the GeForce GTX 950 to the RTX 40. An RTX 50 draws with the software renderer until
+`kdos firmware sync` has installed this port. `kdos doctor` warns when `nouveau` is bound to a
+device and neither port is there.
 
 ## Flags
 

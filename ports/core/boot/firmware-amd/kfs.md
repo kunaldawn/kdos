@@ -10,7 +10,7 @@ of [linux-firmware](#port-linux-firmware), the collection of such files. It hold
 - AMD's CPU microcode, the maker's updates to a processor's internal code, under `amd-ucode/`,
   which `090_initramfs.sh` puts into the early microcode archive.
 
-That is 1,047 files and links, 49,740,843 bytes. The installation medium carries this port, for
+That is 1,047 files and links, 45,247,577 bytes. The installation medium carries this port, for
 the GPU and for the microcode.
 
 ## Flags

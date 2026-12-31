@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libkeyfinder
+version     = 2.2.8
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/mixxxdj/libkeyfinder/archive/refs/tags/$version.tar.gz
+sha256      = a54fc6c5ff435bb4b447f175bc97f9081fb5abf0edd5d125e6f5215c8fff4d11  libkeyfinder-2.2.8.tar.gz
+description = Musical key detection library — finds the key a recording is in
+homepage    = https://mixxxdj.github.io/libkeyfinder/
+license     = GPL-3.0-or-later
+depends     = cmake ninja fftw

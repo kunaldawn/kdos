@@ -118,6 +118,7 @@
 #include "kdos-tools.h"
 #include "kpkg.h"
 #include "ksig.h"
+#include "medium.h"
 
 #ifndef RENAME_EXCHANGE
 #define RENAME_EXCHANGE (1 << 1)
@@ -1968,7 +1969,9 @@ static void binhost_other_line(const KpConf *c, const char *origin,
 	const char *by = conf ? UPDATE_CONF
 			      : binhost_explicit() ? "$KDOS_UPDATE_BINHOST"
 			      : base_is_medium(base) ? "the boot medium"
-						     : "this tree's release";
+			      : !strncmp(base, "file://", 7)
+				      ? "a stick or disk of this machine"
+				      : "this tree's release";
 	free(conf);
 	int rec = state_get("binhost", code, sizeof(code), det, sizeof(det)) &&
 		  binhost_rec_current(c);
@@ -2434,41 +2437,27 @@ static int tree_fetch(const KpConf *c, const char *from, int quiet)
 }
 
 /*
- * THE BOOT MEDIUM'S BINHOST. The full offline ISO (an image built with
- * KDOS_ISO_SOURCES=1) carries its release's binhost at
- * /mnt/iso/sources/binhost, its own kdos-update.idx beside the files, so
- * the live session, the installer and an installed machine with that
- * medium mounted at /mnt/iso install from it with no network. 1 with its
- * file:// URL in `out` when the index there names `version`, the release
- * the tree in place names; 0 otherwise. A medium of another release is
- * passed over rather than taken, since binhost_fetch() would refuse its
- * index for naming another version and leave nothing to install from. Only
- * the `version` line is read here; the fetch verifies the whole index
- * against the host keyring like any other.
+ * THE BINHOST ON THIS MACHINE'S OWN MEDIA (medium.c): the offline ISO's, at
+ * /mnt/iso/sources/binhost, or the same ISO or a set of application volumes
+ * on a mounted stick or disk, so the live session, the installer and an
+ * installed machine install from it with no network. 1 with its file:// URL
+ * in `out` when one is `version`'s, the release the tree in place names. A
+ * medium of another release is passed over rather than taken, since
+ * binhost_fetch() would refuse its index for naming another version and leave
+ * nothing to install from. A volume set with volumes left out is taken only
+ * on a machine with no default route: with one, the release's own binhost
+ * has every package. The fetch verifies the whole index against the host
+ * keyring like any other.
  */
-#define MEDIUM_BINHOST "/mnt/iso/sources/binhost"
 static int medium_binhost(const char *version, char *out, size_t cap)
 {
-	char dir[512], p[600], line[128];
-	int hit = 0;
+	char at[1100];
 
-	sys_path(MEDIUM_BINHOST, dir, sizeof(dir));
-	snprintf(p, sizeof(p), "%s/" KDT_RELIDX_FILE, dir);
-	FILE *f = fopen(p, "r");
-	if (!f)
+	if (km_find(sys_root(), version, kdt_have_route(), at, sizeof(at)) ==
+	    KM_NONE)
 		return 0;
-	/* The header and `version` lead the index; the entries follow. */
-	for (int i = 0; i < 4 && fgets(line, sizeof(line), f); i++) {
-		line[strcspn(line, "\r\n")] = 0;
-		if (!strncmp(line, "version ", 8)) {
-			hit = !strcmp(line + 8, version);
-			break;
-		}
-	}
-	fclose(f);
-	if (hit)
-		as_url(dir, out, cap);
-	return hit;
+	as_url(at, out, cap);
+	return 1;
 }
 
 /* 1 when `base` is the boot medium's binhost. */
@@ -2476,7 +2465,7 @@ static int base_is_medium(const char *base)
 {
 	char dir[512], url[600];
 
-	sys_path(MEDIUM_BINHOST, dir, sizeof(dir));
+	sys_path(KM_BOOT_BINHOST, dir, sizeof(dir));
 	as_url(dir, url, sizeof(url));
 	return !strcmp(base, url);
 }
@@ -2484,8 +2473,8 @@ static int base_is_medium(const char *base)
 /*
  * Where the release index of the tree in place is: `binhost =` in
  * update.conf, then $KDOS_UPDATE_BINHOST, then, for a tree whose TREE
- * names its release, the boot medium's binhost when it is that release's
- * (medium_binhost), else the release `<version>`, which carries
+ * names its release, the boot medium's binhost or a mounted stick's when it is
+ * that release's (medium_binhost), else the release `<version>`, which carries
  * kdos-update.idx beside the tree. 0 with the URL in `out`; -1 when nothing
  * names one, which is every tree that is not a published release's.
  */
@@ -4630,6 +4619,10 @@ static void runtime_set(const KpConf *c, const BhIndex *ix,
  * would lose them, since its upgrade deletes what it no longer ships. The
  * behind set is added to what the walk found, and the union is ordered here.
  *
+ * THE C LIBRARY AND THE PACKAGE MANAGER GO FIRST, then what fs/ ships: every
+ * later package is installed by the kpkg its own release was built with, and
+ * a kpkg linked against a newer musl must not land before that musl.
+ *
  * A PREBUILT APPLY CARRIES WHAT THE WORLD PACKAGES RUN WITH. With a binhost
  * index (ix, the binhost lane and the image lane's world step), the
  * dependencies the walk found are cut to what order_runtime_set reaches
@@ -4676,6 +4669,13 @@ static int worklist(Apply *ap, const BhIndex *ix, Behind **out)
 	char *st = kb_calloc((size_t)ns + 1, 1);
 	char **order = kb_calloc((size_t)ns + 1, sizeof(*order));
 	int no = 0;
+	static const char *const first[] = { "musl", "kdos-kpkg",
+					     "kdos-base-files", NULL };
+	for (int f = 0; first[f]; f++)
+		for (int i = 0; i < ns; i++)
+			if (!strcmp(set[i], first[f]))
+				wl_place(&ap->tconf, set, ns, st, i, order,
+					 &no);
 	for (int i = 0; i < ns; i++)
 		wl_place(&ap->tconf, set, ns, st, i, order, &no);
 
@@ -4940,13 +4940,16 @@ static int bh_fill(Apply *ap, int after_image);
  * follows the edges the world step installs (runtime_set, as the worklist
  * cuts them): a ports/buildonly port only where a package's `N:` line names
  * it or a package of origin `source` compiles against it. The names of the
- * first few not covered go in `list`; the count is returned.
+ * first few not covered go in `list`; the count is returned. *inst is what
+ * the walked packages the image does not hold take once installed, by their
+ * `I:` sizes; one with no such line is not counted.
  */
-static int world_uncovered(Apply *ap, char *list, size_t lcap)
+static int world_uncovered(Apply *ap, char *list, size_t lcap, long long *inst)
 {
 	int nw = 0;
 	char **world = world_load(&nw);
 	list[0] = 0;
+	*inst = 0;
 	if (!nw) {
 		kb_strv_free(world);
 		return 0;
@@ -4968,6 +4971,15 @@ static int world_uncovered(Apply *ap, char *list, size_t lcap)
 		if (!pd)
 			continue;
 		free(pd);
+		char entry[160];
+		snprintf(entry, sizeof(entry), "var/lib/kpkg/db/%s", nm);
+		int held = kdt_image_has(ap->img, entry);
+		for (int k = 0; have_ix && !held && k < ix.n; k++)
+			if (!ix.st[k].from[0] && !strcmp(ix.st[k].name, nm)) {
+				if (ix.st[k].isize > 0)
+					*inst += ix.st[k].isize;
+				break;
+			}
 		if (origin_of(nm) == ROUTE_SOURCE)
 			continue;
 		char w[96];
@@ -5170,7 +5182,8 @@ static int fill_image(Apply *ap)
 			      "place to download it from; `kdos update fetch` "
 			      "fetches it again", why);
 	char wlist[200];
-	int wbad = world_uncovered(ap, wlist, sizeof(wlist));
+	long long winst = 0, isize = 0, iavail = 0;
+	int wbad = world_uncovered(ap, wlist, sizeof(wlist), &winst);
 	if (wbad) {
 		kdt_relidx_free(rel);
 		return refuse(ap, "needs-source", "%d package%s of what was "
@@ -5191,6 +5204,20 @@ static int fill_image(Apply *ap)
 			      hbad == 1 ? "is" : "are", ap->version, wlist,
 			      hbad == 1 ? "it" : "them",
 			      hbad == 1 ? "its" : "their");
+	}
+	if (kdt_image_room(ap->img, ap->root, winst, &isize, &iavail, why,
+			   sizeof(why)) != 0) {
+		kdt_relidx_free(rel);
+		return refuse(ap, "no-space", "%s; nothing was written",
+			      why);
+	}
+	{
+		char a[32];
+		kb_strlcpy(a, kb_human_size((unsigned long long)isize),
+			   sizeof(a));
+		printf("%s==>%s the slot will hold %s of image; it has %s "
+		       "free, counting what the image replaces\n", A, O, a,
+		       kb_human_size((unsigned long long)iavail));
 	}
 	int nd = 0;
 	char **dropped = world_dropped(&ap->tconf, &nd);
@@ -8213,14 +8240,41 @@ static void order_build_set(const KpConf *c, const BhIndex *ix,
  * fetch that took an index bh_load cannot read sets neither, and the next
  * call finds the file and reports it again. Called
  * with the update lock held, or on a dry run.
+ *
+ * AN INDEX WHOSE PACKAGES ARE OUT OF REACH IS TAKEN AGAIN from where the
+ * release is now (index_moved): a machine installed from the offline ISO has
+ * that medium's index and no such medium, and one that fetched over the
+ * network has a stick in it and no network. A fetch that fails leaves the
+ * index in place, and the install says what it could not download.
  */
 static char index_refused_why[512];
+
+/* 1 when the index in place came from a file:// place that is gone, or the
+ * release is on this machine's own media now and the index is from elsewhere.
+ * A binhost update.conf or $KDOS_UPDATE_BINHOST names is the person's choice,
+ * which only a fetch changes. */
+static int index_moved(const KpConf *c)
+{
+	char origin[1024], base[1024];
+
+	if (binhost_explicit() ||
+	    !bh_origin_other(c, origin, sizeof(origin), base, sizeof(base)))
+		return 0;
+	return !kdt_relidx_place_there(origin) || !strncmp(base, "file://", 7);
+}
+
 static int install_index(const KpConf *c, int dry, BhIndex *ix, char *why,
 			 size_t wcap, int *refused)
 {
 	int have = bh_load(ix, why, wcap) == 0;
 
 	*refused = 0;
+	if (have && !dry && !index_fetch_refused && !index_absent &&
+	    index_moved(c)) {
+		bh_free(ix);
+		binhost_fetch(c, 0);
+		have = bh_load(ix, why, wcap) == 0;
+	}
 	if (!have && !dry) {
 		char ip[1024];
 		snprintf(ip, sizeof(ip), "%s/" BINHOST_INDEX, cache_dir());

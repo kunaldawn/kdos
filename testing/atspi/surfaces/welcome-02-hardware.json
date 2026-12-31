@@ -1,0 +1,15 @@
+{
+  "app": "plasma-welcome --pages 02-Hardware.qml",
+  "settle": 10,
+  "mask": [
+    {
+      "name": "\\b\\d+\\.\\d+(\\.\\d+)*\\b"
+    },
+    {
+      "name": "\\binput\\d+\\b",
+      "role": "list_item"
+    }
+  ],
+  "steps": [],
+  "allow_unnamed": []
+}

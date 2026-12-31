@@ -377,4 +377,4 @@ mode 0600, since the programs that open them (`bluetoothd`, an input remapper) r
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 423.* Previous: [422. Avahi and mDNS](avahi-and-mdns.md) · [Contents](../README.md) · Next: [424. Bluetooth](bluetooth.md)
+*Part XVI. System administration, chapter 425.* Previous: [424. Avahi and mDNS](avahi-and-mdns.md) · [Contents](../README.md) · Next: [426. Bluetooth](bluetooth.md)

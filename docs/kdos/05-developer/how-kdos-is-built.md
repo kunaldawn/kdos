@@ -237,12 +237,12 @@ manager makes it, and it is held to its own `sha256 =` line like any other sourc
 
 These ports carry one:
 
-- 169 recipes in `ports/core` declare one with a `vendoring =` key: 81 Rust, 39 Go, 43 Python,
+- 174 recipes in `ports/core` declare one with a `vendoring =` key: 86 Rust, 39 Go, 43 Python,
   4 Haskell and 2 Node.
 - Five more name a vendor bundle with no `vendoring =` key: `python3-lsp-ruff` through its
   `pypackages` line, and the hand-made bundles of `pdfium`, `libreoffice`, `librepcb` and
   `surfer`.
-- That makes 174 ports that carry one in all.
+- That makes 179 ports that carry one in all.
 
 KDE's Rust is vendored the same way. `cxx-rust-cssparser`, `kdeplasma-addons`, `akonadi-search`
 and `kdepim-addons` build their Rust parts with cargo, through CMake or Corrosion, and cargo finds
@@ -430,8 +430,8 @@ The rest of this section is detail about how those scripts behave.
 
 ### Hardening on `kpkg` and `kinstall`
 
-`kpkg` is never rebuilt by a later phase, and `kinstall` is every tree's installer until the
-`kdos-installer` package of `41_system` adopts its file. So these two compile lines carry the
+`kpkg` installs every package up to `41_system`, and `kinstall` is every tree's installer until
+then. There the `kdos-kpkg` and `kdos-installer` packages adopt their files. So these two compile lines carry the
 tree's hardening themselves: stack protector, stack-clash probes, `-z now`, packed relative
 relocations and a build ID. Hardening means compiler and linker options that make a program harder
 to attack. Every other step keeps the plain flags of `script/env/host.env`.
@@ -1007,13 +1007,14 @@ The phase has twenty-two scripts. They run inside the chroot in the order their 
 | `080_whatis.sh` | Builds the manual-page index `apropos` and `whatis` search |
 | `085_fontcache.sh` | Writes the fontconfig cache into `/usr/lib/fontconfig/cache` and checks that fontconfig accepts it |
 | `086_swcatalog.sh` | Writes `/usr/share/swcatalog/xml/kdos-ports.xml`, the AppStream catalogue of the installed ports that Discover lists, with `kdos-discover-catalog`, and stops the image when it lists no application; then `kdos-debian-exclude.xml`, which takes the Debian applications `debian-exclude` names out of the AppStream pool |
-| `087_gates.sh` | Checks the finished tree: reports the files no package owns (`testing/unowned.py`) and stops the build on one under `/usr/share/locale`, `man`, `doc` or `info`, and on an undeclared library owner, an interpreter that does not resolve or OpenSSL 3 and 4 in one process (`testing/linkcheck.py`), or on a dangling link, a dead `Exec=`, a missing icon or udev program (`testing/entrycheck.py`), or on an account or group no file of `fs/` and no port hook records, a system account with a login shell or an unlocked password (`testing/accountcheck.py`), or, on the base image, on a kept package whose recorded [run-time needs](../03-architecture/packaging.md#run-time-needs), a QML or Python import among them, only a dropped package provides (`script/lib/imageset.py --verify`) |
+| `087_gates.sh` | Checks the finished tree: reports the files no package owns (`testing/unowned.py`) and stops the build on one under `/usr/share/locale`, `man`, `doc` or `info`, and on an undeclared library owner, an interpreter that does not resolve or OpenSSL 3 and 4 in one process (`testing/linkcheck.py`), or on a dangling link, a dead `Exec=`, a missing icon or udev program (`testing/entrycheck.py`), or on an account or group no file of `fs/` and no port hook records, a system account with a login shell or an unlocked password (`testing/accountcheck.py`), or on a network driver whose firmware a port ships and the image lacks (`testing/firmwarecheck.py`), or, on the base image, on a kept package whose recorded [run-time needs](../03-architecture/packaging.md#run-time-needs), a QML or Python import among them, only a dropped package provides (`script/lib/imageset.py --verify`) |
 | `088_ledger.sh` | Writes the image ledger, `build/image-ledger`: every package the finished tree holds, largest first, with its bytes and the dependency path from a `ports/base` seed that put it there (`script/lib/imageset.py --ledger`), and prints its top twenty and total |
 | `090_initramfs.sh` | Builds the initramfs, `build/initramfs.cpio.gz` |
 | `100_packs.sh` | Creates the pack store's directories; with `KDOS_PACK_KDOS=1`, also packs the system as the base pack `kdos` |
 | `105_ports.sh` | Stages the recipe-only ports tree for `/ports` in `build/image-ports` with its `TREE` stamp (which names the release on a clean checkout of a tagged commit) and the release notes `RELEASE`, puts the release key's public half in `/etc/kdos/keys/tree` and the binhost and release keys in `/etc/kdos/keys`, and writes the source offer `/usr/share/kdos/SOURCES` |
 | `108_etc_pristine.sh` | Writes the image's own `/etc` release list, `/usr/share/kdos/etc-pristine/image`: every regular file under `/etc` with its SHA-256, less the account files, `fstab` and the files an update never carries. An update reads it to tell a default nobody edited from an edited file (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
-| `110_iso.sh` | Assembles the ISO tree; on a release build records `build/release/<tag>/image`'s signed manifest as the root's `/var/lib/kdos/image/MANIFEST` (`script/lib/imagerecord.sh`); appends the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso` (`kdos-full.iso` with `KDOS_ISO_SOURCES=1`), and fails a base ISO larger than 2,040 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
+| `110_iso.sh` | Assembles the ISO tree; on a release build records `build/release/<tag>/image`'s signed manifest as the root's `/var/lib/kdos/image/MANIFEST` (`script/lib/imagerecord.sh`); appends the staged ports tree to `system.sfs`, writes `build/iso-build/kdos.iso` (`kdos-sources.iso` with `KDOS_ISO_SOURCES=1`), and fails a base ISO larger than 2,040 MiB (`KDOS_ISO_MAX`), printing the ledger's top twenty, unless `KDOS_ISO_GATE=0` |
+| `112_offline.sh` | With `KDOS_ISO_OFFLINE=1`, writes the [offline media](../03-architecture/packaging.md#the-offline-media) from the finished `kdos.iso` and `build/binhost`: `build/iso-build/kdos-full.iso` and `build/iso-build/volumes/`. It stops when the two are not one build; otherwise does nothing |
 | `115_sdk.sh` | With `KDOS_SDK_IMAGE=1`, writes the KDOS SDK container image, `build/sdk/kdos-sdk-<tag>.tar.xz` and its `.sha256`: the closure of `ports/sdk`, the build's own tools and the vendoring toolchains, read from `build/fs` and written byte for byte the same by `script/lib/ociimage.py` (see [The SDK image](build-system.md#the-sdk-image)); otherwise does nothing |
 
 **Why the steps run in this order.** The order carries dependencies:
@@ -1089,9 +1090,10 @@ staged tree holds:
 - `ports/accounts` (every account a port makes, which the installer refuses as a user name);
 - `src/` at `/ports/src` for the programs of our own, whose sources no archive holds;
 - `docs/kdos`, `docs/screenshots` and `docs/kfs` under `/ports/docs`, and `script/book` at
-  `/ports/script/book`.
+  `/ports/script/book`;
+- `fs/` at `/ports/fs`.
 
-Those last are the sources of `kdos-doc` and `kdos-kfs`, which reach them through links in their
+Those last two are the sources of `kdos-doc`, `kdos-kfs` and `kdos-base-files`, which reach them through links in their
 port directories. A link left dangling would drop out of the port's recipe hash, and the machine
 would take the installed book for stale. `kdos-kfs` still builds only in a checkout, because its
 renderer reads `ports/core` and `script/phases`, and `/ports` has neither.
@@ -1198,7 +1200,8 @@ that wants it, and a set exported elsewhere can be imported as packs; see
 [Two lanes, one box](../03-architecture/packs-and-boxes.md#two-lanes-one-box).
 
 Two opt-in switches change what the medium carries: `KDOS_ISO_SOURCES=1` (the tree's sources under
-`/sources`) and `KDOS_PACK_KDOS=1` (the base pack). See
+`/sources`) and `KDOS_PACK_KDOS=1` (the base pack). A third, `KDOS_ISO_OFFLINE=1`, leaves the live
+ISO as it is and writes a second one, and volumes for a stick, with every package. See
 [The first build](developing.md#the-first-build). How the medium boots is in
 [Boot and init](../03-architecture/boot-and-init.md).
 

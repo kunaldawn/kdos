@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = microsoft-gsl
+version     = 5.0.1
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/microsoft/GSL/archive/refs/tags/v$version.tar.gz
+sha256      = 733a87a7eea56db075ee060735ba7616a27c1c55955f264d5473bf9e83294ad0  microsoft-gsl-5.0.1.tar.gz
+description = Microsoft's Guidelines Support Library — span, not_null and the other C++ Core Guidelines types, headers only
+homepage    = https://github.com/microsoft/GSL
+license     = MIT
+depends     = cmake ninja
