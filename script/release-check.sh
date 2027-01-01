@@ -57,7 +57,7 @@
 #               for byte, and the ISO was written after them: the record a
 #               machine installed from the ISO takes the next release's
 #               delta by (script/lib/imagerecord.sh, run by 110_iso.sh)
-#   update      testing/updatecompat.sh, the v0.2 client, takes the
+#   update      testing/updatecompat.sh, the v0.3 client, takes the
 #               candidate's three lanes (tree/, binhost/ and image/ under
 #               build/rc, which testing/rclanes.sh writes). A candidate
 #               directory that is absent fails here: updatecompat.sh passes
@@ -228,9 +228,9 @@ for l in tree binhost image; do
     [ -d "$CAND/$l" ] || lanes_missing="$lanes_missing $l/"
 done
 if [ ! -f testing/updatecompat.sh ]; then
-    bad update "testing/updatecompat.sh is not in the tree: the v0.2 client has not been run against this candidate"
+    bad update "testing/updatecompat.sh is not in the tree: the v0.3 client has not been run against this candidate"
 elif [ -n "$lanes_missing" ]; then
-    bad update "$CAND lacks$lanes_missing: testing/rclanes.sh $CAND writes the candidate the v0.2 client is run against"
+    bad update "$CAND lacks$lanes_missing: testing/rclanes.sh $CAND writes the candidate the v0.3 client is run against"
 elif ! bash testing/updatecompat.sh "$CAND" > "${TMPDIR:-/tmp}/kdos-relcheck-update.$$" 2>&1; then
     bad update "testing/updatecompat.sh $CAND failed:"
     tail -n 20 "${TMPDIR:-/tmp}/kdos-relcheck-update.$$" | sed 's/^/                       /'

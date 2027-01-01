@@ -5,7 +5,7 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   kdos-settingsd — what the three interfaces share: the bus and polkit
+ *   kdos-settingsd — what the four interfaces share: the bus and polkit
  * ---------------------------------
  */
 
@@ -28,9 +28,11 @@
 #define KS_HOSTNAME_PATH "/org/freedesktop/hostname1"
 #define KS_TIMEDATE_PATH "/org/freedesktop/timedate1"
 #define KS_LOCALE_PATH   "/org/freedesktop/locale1"
+#define KS_DNS_PATH      "/io/kdos/Dns1"
 #define KS_HOSTNAME_IF   "org.freedesktop.hostname1"
 #define KS_TIMEDATE_IF   "org.freedesktop.timedate1"
 #define KS_LOCALE_IF     "org.freedesktop.locale1"
+#define KS_DNS_IF        "io.kdos.Dns1"
 
 /*
  * ONE AUTHORISED CALL IN FLIGHT. A method checks its arguments, fills one of
@@ -77,6 +79,7 @@ int ks_run(const char *prog, const char *a1, const char *a2, const char *a3);
 int ks_hostname_add(sd_bus *bus);
 int ks_timedate_add(sd_bus *bus);
 int ks_locale_add(sd_bus *bus);
+int ks_dns_add(sd_bus *bus);
 
 /* At start: a kernel with no name gets the one hostname1 would give it. */
 void ks_hostname_init(void);

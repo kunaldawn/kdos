@@ -317,4 +317,4 @@ every program on KDOS speaks English; see [Known gaps](#known-gaps).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 395.* Previous: [394. Time and NTP](time-and-ntp.md) · [Contents](../README.md) · Next: [396. Users and groups](users-and-groups.md)
+*Part XVI. System administration, chapter 397.* Previous: [396. Time and NTP](time-and-ntp.md) · [Contents](../README.md) · Next: [398. Users and groups](users-and-groups.md)

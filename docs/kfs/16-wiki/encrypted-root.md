@@ -4,8 +4,8 @@ This page is for anyone who encrypted, or wants to encrypt, the disk of an insta
 
 An installed KDOS machine can keep its root filesystem, the one mounted at `/` that holds the
 system, inside a [LUKS]{.idx} [container]{.idx term="LUKS container"}. LUKS (Linux Unified Key
-Setup) is the standard Linux disk encryption format. Without the passphrase, nothing on the disk
-can be read.
+Setup) is the standard Linux disk encryption format. Without the passphrase, nothing in the
+container can be read.
 
 You open the container at every boot by typing the passphrase:
 
@@ -76,7 +76,7 @@ line is the list of options the bootloader passes to the kernel. The installer a
 `cryptdevice=` option that names the container, beside the `root=` option that names the
 filesystem inside it. The code is in `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4237-4255 pin=e0a09f9a5198 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4647-4665 pin=e0a09f9a5198 -->
 
 A UUID is a unique identifier stored on a partition or filesystem. The two UUIDs here are
 different:
@@ -93,7 +93,7 @@ and how to change a kernel option is on
 **The boot state**, `/boot/efi/EFI/kdos/bootstate`, records the container again as `crypt_a`, beside
 slot A's filesystem. The code is in the same file:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4556-4568 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4985-4998 pin=b1dc957c4373 -->
 
 A [root slot](../../kdos/06-reference/glossary.md#root-slot) is one of the two root filesystems, A
 and B, on an installed disk. On the A/B layout both root slots are volumes of one LVM group inside
@@ -109,7 +109,7 @@ named, by the chosen slot's `crypt_` entry or by `cryptdevice=`. The block comes
 `script/phases/70_image/090_initramfs.sh` (the `\$` is the escape of the heredoc the init is
 written from):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1059-1079 pin=758c5dbefd1e -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1076-1096 pin=758c5dbefd1e -->
 
 `unlock_root`, the function it calls, is walked through on
 [The initramfs init](../15-image/091-initramfs-init.md#the-unlock-function).
@@ -126,8 +126,8 @@ You choose encryption while installing. Three things to know before you start:
 
 - Encrypting a partition erases what is on it.
 - The installer does not encrypt an existing installation in place.
-- There is no recovery key. Choose the passphrase with care, because without it nothing on the
-  disk can be read again.
+- There is no recovery key. Choose the passphrase with care, because without it nothing KDOS
+  keeps on the disk can be read again.
 
 In the graphical installer:
 
@@ -145,8 +145,8 @@ are not touched.
 In the text installer:
 
 1. Start the installer from the live medium and go to the **Layout** page.
-2. Choose the erase plan and tick `Encrypt the root filesystem (LUKS2)`. The text installer
-   offers the box on the erase plan only.
+2. Choose the erase plan, or the beside plan, and tick `Encrypt the root filesystem (LUKS2)`. The
+   text installer offers the box on those two plans only.
 3. Type the passphrase in both fields. They must match.
 4. Optionally tick `Two system slots for safe updates (LVM)` as well. The volume group is then
    made inside the container, so one passphrase opens it; see [LVM and RAID](lvm-and-raid.md).
@@ -428,4 +428,4 @@ from the live medium as in
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 404.* Previous: [403. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [405. LVM and RAID](lvm-and-raid.md)
+*Part XVI. System administration, chapter 406.* Previous: [405. Storage and removable media](storage-and-removable-media.md) · [Contents](../README.md) · Next: [407. LVM and RAID](lvm-and-raid.md)

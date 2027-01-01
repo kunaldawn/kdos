@@ -588,7 +588,7 @@ if has_port linux-firmware && has_port firmware-map; then
     _fwd=" $(sed -n 's/^depends[[:blank:]]*=[[:blank:]]*//p' "${PDIR[linux-firmware]}/kpkgbuild" | head -1) "
     _fwbad=0
     _fwn=0
-    for _v in $(sed -n 's/.*) vendor=\([a-z]*\) ;;.*/\1/p' "${PDIR[firmware-map]}/build.sh"); do
+    for _v in $(sed -n 's/.*) vendor=\([a-z]*\) ;;.*/\1/p' "${PDIR[firmware-map]}/build.sh" | sort -u); do
         _p=firmware-$_v
         _fwn=$((_fwn + 1))
         if ! has_port "$_p"; then
@@ -2364,20 +2364,22 @@ def kconfig(path):
 def units():
     """Paths on stdin; a systemd unit or path is reported with its rule."""
     for line in sys.stdin:
-        p = line.strip().lstrip("./")
+        shown = p = line.strip().lstrip("./")
+        # A package's /etc default is judged as the /etc file it becomes.
+        p = re.sub(r"^usr/share/kdos/etc-default/[^/]+/(?=etc/)", "", p)
         if not p:
             continue
         doc = p.startswith("usr/share/doc/") or "/examples/" in "/" + p
         if re.match(r"(usr/)?lib/systemd/|etc/systemd/", p):
-            print("%s\tis a systemd path; KDOS runs no systemd units" % p)
+            print("%s\tis a systemd path; KDOS runs no systemd units" % shown)
         elif p.endswith((".service", ".socket")) and not doc and not p.startswith(
                 ("usr/share/dbus-1/", "usr/share/accounts/services/")):
             print("%s\tis a systemd unit; only a D-Bus service file under usr/share/dbus-1 "
-                  "or a libaccounts service under usr/share/accounts/services is a .service" % p)
+                  "or a libaccounts service under usr/share/accounts/services is a .service" % shown)
         elif p.endswith(".timer") and not doc and not p.startswith(
                 ("etc/kdos/timers.d/", "etc/kdos/user-services/timers.d/",
                  "etc/skel/.config/kdos/timers.d/")):
-            print("%s\tis a timer snooze never reads; KDOS timers live in etc/kdos/timers.d" % p)
+            print("%s\tis a timer snooze never reads; KDOS timers live in etc/kdos/timers.d" % shown)
 
 
 PLUGIN_JSON = re.compile(r'K_PLUGIN_(?:CLASS|FACTORY)_WITH_JSON\s*\([^,]*,\s*"([^"]+)"')
@@ -2978,6 +2980,18 @@ if [ -f fs/etc/passwd ]; then
     fi
 fi
 
+# ── the image's firmware gate reports what it is there for ──────────────
+#
+# 70_image runs firmwarecheck.py on the staged root, hours into a build. Its
+# self-test plants a missing file, an excused one, a driver that declares
+# none and a root with no map, so a gate that has stopped seeing any of them
+# fails here first. testing/firmware.allow is parsed by it too.
+if _fwc=$(python3 testing/firmwarecheck.py --self-test 2>&1); then
+    note "firmware gate" "${_fwc#firmwarecheck: self-test: }"
+else
+    bad "firmware gate" "$_fwc"
+fi
+
 # ── no system account can log in, and every useradd hook says so ─────────
 #
 # useradd's default shell is /bin/bash, so a port hook's `useradd -r` with no
@@ -3295,6 +3309,24 @@ if [ -d ports/core ] && git rev-parse --git-dir >/dev/null 2>&1; then
         bad script/kdos-get-full.sh "dash -n: $(dash -n script/kdos-get-full.sh 2>&1 | head -1)"; pa_scripts=
     fi
     [ -n "$pa_scripts" ] && note "srclib.sh, fetch, publish, pre-push, kdos-get-full.sh parse" "ok"
+
+    # The offline media name ports/noncommercial's packages in LICENCES.txt as
+    # what a sold copy must leave out: a line naming no recipe, or giving no
+    # reason, says nothing, and a package only known-gaps.md lists would be
+    # sold unwarned.
+    pa_nc=ok
+    pa_ncl=$(awk '/^[^#]/ { print $1 }' ports/noncommercial 2>/dev/null)
+    [ -n "$pa_ncl" ] || { bad ports/noncommercial "missing or empty"; pa_nc=; }
+    for p in $pa_ncl; do
+        [ -n "$(find ports/core src -mindepth 2 -maxdepth 3 -path "*/$p/kpkgbuild" -print -quit)" ] ||
+            { bad "$p" "in ports/noncommercial with no recipe"; pa_nc=; }
+        grep -q "^$p [^ ]" ports/noncommercial || { bad "$p" "in ports/noncommercial with no reason"; pa_nc=; }
+    done
+    pa_ncd=$(awk '/^### / { on = ($0 == "### Some packages may not go on sold media") }
+                  on && /^- `/ { split($0, w, "`"); print w[2] }' docs/kdos/06-reference/known-gaps.md)
+    pa_ncx=$(printf '%s\n' $pa_ncl $pa_ncd | LC_ALL=C sort | uniq -u | tr '\n' ' ')
+    [ -z "$pa_ncx" ] || { bad ports/noncommercial "and known-gaps.md do not both list: $pa_ncx"; pa_nc=; }
+    [ -n "$pa_nc" ] && note "ports/noncommercial matches the recipes and known-gaps.md" "ok"
 
     # ports/sources.idx is how fetch finds an archived file, and fetch reads
     # it only in format 2: a malformed line is a file nothing can locate, a

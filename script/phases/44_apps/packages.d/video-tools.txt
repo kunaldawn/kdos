@@ -32,3 +32,4 @@ mkvtoolnix
 kamoso
 
 plasma-camera
+subtitlecomposer

@@ -37,7 +37,8 @@ The C library and its programs are the whole package: every language binding is 
 - `--with-libusb` — Build the backends for USB-attached devices, linking [libusb](#port-libusb).
 - `--with-xml-support` — Build `rigmem` with XML support, through [libxml2](#port-libxml2), so it
   can save a radio's memory channels to a file and load them back. It is off by default.
-- `--without-indi` — Build no INDI rotator backend, because the INDI library is not a port. The
+- `--without-indi` — Build no INDI rotator backend, which would make hamlib depend on
+  [libindi](#port-libindi) for turning a telescope mount as if it were an aerial. The
   default is to detect it.
 - `--disable-html-matrix` — Do not generate the HTML feature matrix of the supported radios, which
   needs libgd.

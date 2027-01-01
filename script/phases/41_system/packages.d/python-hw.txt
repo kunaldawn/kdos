@@ -31,3 +31,7 @@ python3-pyarcus
 python3-pysavitar
 python3-pynest2d
 python3-pyuvula
+
+# How Solaar finds a receiver and presses a key.
+python3-pyudev
+python3-evdev

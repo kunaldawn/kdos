@@ -1,0 +1,7 @@
+{
+  "app": "kdos-migrate",
+  "settle": 5,
+  "steps": [],
+  "mask": [],
+  "allow_unnamed": []
+}

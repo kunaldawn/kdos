@@ -140,7 +140,7 @@ makes the image's last step copy the tree onto the medium beside the system imag
 a stamp, a small file named `SOURCES` that records the number of ports, the size of the copy and
 the time it was made. `kdos rebuild` prints the stamp before it starts:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=227-250 pin=0b3f5e742938 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=229-252 pin=0b3f5e742938 -->
 
 ## Usage
 
@@ -490,4 +490,4 @@ Every verdict is `reverted`, and the output warns about the noise floor
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 434.* Previous: [433. Updating](updating.md) · [Contents](../README.md) · Next: [435. Packs](packs.md)
+*Part XVI. System administration, chapter 436.* Previous: [435. Updating](updating.md) · [Contents](../README.md) · Next: [437. Packs](packs.md)

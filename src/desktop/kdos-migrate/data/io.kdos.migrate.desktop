@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Move from Windows
+GenericName=File and Bookmark Import
+Comment=Copy your files, bookmarks and Firefox profile from a Windows disk
+Exec=kdos-migrate
+Icon=document-import
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;System;
+Keywords=windows;migrate;import;transfer;ntfs;bitlocker;chrome;edge;bookmarks;

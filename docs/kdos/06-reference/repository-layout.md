@@ -89,13 +89,15 @@ kdos/
 │   │   └── <name>-<ver>.tar.* the upstream archive or vendor bundle — fetched, not tracked
 │   ├── shelves                the closed list of shelves, one `<id> <volume> <description>` per line
 │   ├── unbuilt                the recipes no phase builds on purpose, one name per line
-│   ├── removed-v0.3           the ports 0.3 drops from 0.2's tree, one `<name> <reason>` per line
+│   ├── removed-v0.4           the ports 0.4 drops from 0.3's tree, one `<name> <reason>` per line
 │   ├── holds-v0.3             the ports 0.3 keeps below their newest release, one
 │   │                          `<name> <version> <reason>` per line
-│   ├── kept-v0.3              the ports whose 0.2 build a one-slot machine keeps, at 0.2's
+│   ├── kept-v0.4              the ports whose 0.3 build a one-slot machine keeps, at 0.3's
 │   │                          version and release with a changed recipe, one
 │   │                          `<name> <reason>` per line
 │   ├── base                   the seeds of what the installation medium carries
+│   ├── noncommercial          the ports whose terms forbid selling them, one
+│   │                          `<name> <reason>` per line; LICENCES.txt on the offline media
 │   ├── accounts               the uid or gid every account of the image keeps, one
 │   │                          `user|group <name> <number>` per line
 │   ├── buildonly              ports the medium's closure does not follow a dependency into
@@ -139,8 +141,10 @@ kdos/
 │   │   ├── libkxdg/           desktop entries and the MIME cache
 │   │   └── selftest.c         the shared assertion program
 │   │
-│   ├── system/            the system layer — a port repository, 8 recipes
-│   │   ├── kdos-kpkg/         the package manager, under five names (no kpkgbuild)
+│   ├── system/            the system layer — a port repository, 10 recipes
+│   │   ├── kdos-kpkg/         the package manager, under five names; also built directly by
+│   │   │                      10_bootstrap
+│   │   ├── kdos-base-files/   fs/ as a package, through a link to it
 │   │   ├── kinstall-core/     the installer's backend, compiled into kinstall (no kpkgbuild)
 │   │   ├── kdos-installer/    kinstall, the terminal wizard over that backend; also built
 │   │   │                      directly by 10_bootstrap
@@ -181,6 +185,8 @@ kdos/
 │   │   ├── kio-library/       library:/, the offline library as a folder
 │   │   ├── ksystemstats-kdos/ the KDOS sensors, face and page of System Monitor
 │   │   ├── kdos-transcribe/   Transcribe in the file manager's menu
+│   │   ├── kdos-migrate/      Move from Windows, and the answer to a .exe
+│   │   ├── kdos-webapps/      Web Apps, over `kdos webapp`
 │   │   └── kdos-installer-gui/  the graphical installer over kinstall
 │   │
 │   ├── daemons/           system daemons — a port repository, 7 recipes
@@ -229,6 +235,8 @@ kdos/
 │   │                        the table, and a candidate's accounts against 0.2's
 │   ├── lib/ociimage.py      the SDK container image, written byte for byte the same with
 │   │                        no engine by 115_sdk.sh
+│   ├── lib/offline.sh       the checks and the licence notice of the offline media
+│   ├── app-volumes.sh       a binhost as archives a FAT stick holds
 │   ├── lib/imagerecord.sh   writes a release's signed slot image manifest into the image
 │   │                        root as its image record; run by 110_iso.sh
 │   ├── chroot/              exec.sh runs a step in the chroot; enter.sh opens a shell there
@@ -269,9 +277,9 @@ kdos/
 │   ├── passplan.sh           the make commands that carry the changes since a commit onto a
 │   │                         tree built from it
 │   ├── rclanes.sh            a built tree's tree, binhost and slot image, as a release candidate
-│   ├── updatecompat.sh       the published v0.2 update client against a release candidate,
+│   ├── updatecompat.sh       the published v0.3 update client against a release candidate,
 │   │                         each hold in ports/holds-v0.3 against its recipe, and the
-│   │                         builds a one-slot machine keeps against ports/kept-v0.3
+│   │                         builds a one-slot machine keeps against ports/kept-v0.4
 │   ├── recipemeta.py         every recipe's description, homepage and licence, and its catalogue row
 │   ├── optdeps.py            features a recipe switches off although a port provides them
 │   ├── visible-entries.allow the visible desktop entries preflight accepts though they read
@@ -285,6 +293,9 @@ kdos/
 │   ├── treescan.py           the built-tree reader those four checks share
 │   ├── accountcheck.py       the image's gate on accounts: none that the repository does not
 │   │                         record, no system account that can log in
+│   ├── firmwarecheck.py, firmware.allow
+│   │                         the image's gate on firmware: no network driver lacks a file a port
+│   │                         ships, and the files the medium does without on purpose
 │   ├── netnames.sh           the names a built tree's udev gives network interfaces, in a
 │   │                         container over a fake sysfs
 │   ├── hostcheck.sh          in a booted guest: is the binary each name resolves to the right one
@@ -300,7 +311,8 @@ kdos/
 │   ├── bios-boot.sh          boot with no UEFI firmware
 │   ├── bootcheck/            the boot path, driven over a serial console
 │   ├── flows/                the login paths end to end, one boot of the rig each: autologin,
-│   │                         the greeter, logout, lock, suspend, VT switching, no tty leak
+│   │                         the greeter, logout, lock, suspend, VT switching, no tty leak;
+│   │                         and a screen recording and a share, decoded
 │   ├── qemu-hw/              the containerised emulator with accelerated graphics
 │   ├── devdeps-image.sh      builds kdos-devdeps, where nothing in selftest skips: the
 │   │                         KDOS SDK with the tree's packages of testing/devdeps over it
@@ -468,10 +480,10 @@ package whose port it cannot find.
 Two directories under `src/system/` are built by `10_bootstrap` scripts, because that phase runs
 before the package manager exists:
 
-- `src/system/kdos-kpkg/` has no `kpkgbuild`. The package manager cannot be built by the package
-  manager, so `script/phases/10_bootstrap/120_kpkg.sh` compiles it directly. The script installs it
-  as `/usr/bin/kpkg` with four symlinks beside it: `kpkgadd`, `kpkgbuild`, `kpkgdel` and
-  `kpkgdepends`.
+- `src/system/kdos-kpkg/` has a recipe, which `41_system`'s list names. The first package manager
+  cannot be built by a package manager, so `script/phases/10_bootstrap/120_kpkg.sh` compiles the
+  same sources directly. It installs `/usr/bin/kpkg` with four symlinks beside it: `kpkgadd`,
+  `kpkgbuild`, `kpkgdel` and `kpkgdepends`. The package adopts them.
 - `src/system/kdos-installer/` has a recipe, which `41_system`'s list names. For the trees before
   that phase, `script/phases/10_bootstrap/130_kinstall.sh` compiles `kinstall` from the same
   directory first, taking every `.c` file by glob. The package adopts the file the step installed.
@@ -642,7 +654,8 @@ directories as the checkout's `ports/core/` and `src/system/`, seen from inside 
 mechanism is in [The build system](../05-developer/build-system.md).
 
 A build run with `KDOS_ISO_SOURCES=1` has `script/phases/70_image/110_iso.sh` copy the tree onto the
-ISO under `sources/`, beside the compressed system image rather than inside it. The step copies:
+ISO under `sources/`, beside the compressed system image rather than inside it, and write that image
+as `kdos-sources.iso`. The step copies:
 
 - `src/`, `script/`, `fs/`, the `Makefile` and the `Dockerfile` from `/kdos`;
 - every entry of `/ports` whose name does not start with a dot, so each fetched source travels

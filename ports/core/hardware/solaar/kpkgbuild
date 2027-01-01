@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = solaar
+version     = 1.1.20
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/pwr-Solaar/Solaar/archive/refs/tags/$version.tar.gz
+sha256      = faf3e1bf86a97766c1c0ad443cd4272bf23a77f5a2555c796e6d80e535cc7aeb  solaar-1.1.20.tar.gz
+description = Pairs Logitech wireless keyboards and mice, shows their battery and sets their buttons, scrolling and DPI
+homepage    = https://pwr-solaar.github.io/Solaar/
+license     = GPL-2.0-or-later
+depends     = python3 python3-setuptools python3-pip python3-pyudev python3-evdev python3-yaml python3-xlib python3-psutil python3-dbus python3-gobject python3-cairo python3-typing-extensions gtk3 libnotify libayatana-appindicator hicolor-icon-theme eudev

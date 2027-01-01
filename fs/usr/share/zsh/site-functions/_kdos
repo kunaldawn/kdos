@@ -19,6 +19,7 @@ _kdos_commands=(
   'doctor:check the machine for the faults KDOS is known to have'
   'explain:browse the recorded reasons behind the design'
   'firmware:install the vendor firmware this hardware asks for'
+  'hardware:each device, its driver, and whether it works'
   'help:the command list and the global shortcuts'
   'hey:ask KWin about windows, screens and boxes'
   'hostname:print or set the machine name'
@@ -54,6 +55,7 @@ _kdos_commands=(
   'trash:the desktop trash, from a prompt'
   'update:check for and apply system updates'
   'verify:check a file against its checksums and KDOS signature'
+  'webapp:web sites as applications'
   'version:release, build, kernel, C library, session and accent'
   'why:what provides a path or a port, and why'
 )
@@ -220,7 +222,15 @@ _kdos() {
       if (( CURRENT == 2 )); then compadd sync
       elif [[ $words[CURRENT-1] == --root ]]; then _files -/
       else compadd -- --dry-run --json --all --root; fi ;;
+    hardware) compadd -- --json --all ;;
     verify) compadd -- --notify; _files ;;
+    webapp)
+      if (( CURRENT == 2 )); then compadd list known add remove
+      else case ${words[2]} in
+        add) compadd -- --name --icon --category --no-fetch; _files ;;
+        remove) compadd -- ${(f)"$(kdos webapp list 2>/dev/null | cut -d' ' -f1)"} ;;
+        list|known) compadd -- --json ;;
+      esac; fi ;;
     why)
       (( CURRENT == 2 )) || return
       if [[ $PREFIX == /* ]]; then _files; else _kdos_installed; fi ;;

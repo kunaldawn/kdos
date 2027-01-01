@@ -139,4 +139,4 @@ When the step has finished, the image has:
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 373.* Previous: [372. The udev hardware database](060-udev-hwdb.md) · [Contents](../README.md) · Next: [374. The manual index](080-whatis.md)
+*Part XV. The image, chapter 374.* Previous: [373. The udev hardware database](060-udev-hwdb.md) · [Contents](../README.md) · Next: [375. The manual index](080-whatis.md)

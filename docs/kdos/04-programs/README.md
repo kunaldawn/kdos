@@ -49,7 +49,7 @@ levels down, in one of five directories chosen by what the program is:
 |---|---|---|
 | `src/desktop/` | KDOS's additions to the Plasma desktop: the System Settings pages, the tray applets, the KRunner runner, the notifier, the Discover backend, the KWin effects and scripts, the kded module, the System Monitor plugin, the `library:/` worker, the file-manager action, the welcome tour, the look-and-feel packages and the graphical installer | The `50_desktop` phase, the only phase whose [port search path](../05-developer/build-system.md#where-kpkg-looks-for-a-port) includes this directory, because these ports link KWin, libplasma or libdiscover, which that phase builds |
 | `src/daemons/` | The six root daemons, and `kdos-mdnsd`, which resolves `.local` names and runs as `nobody` | The `50_desktop` phase, the only other phase that searches here |
-| `src/system/` | The package manager, the `kdos` command and its services, the pack tool, the box manager, the box init and the per-box Wayland socket, the installer and its backend, and the two ports that render this book and *KDOS from Scratch* onto the image | The userland phases: `kdos-pack`, `kdos-boxinit`, `kdos-doc`, `kdos-kfs` and `kdos-installer` (`kinstall`) in `41_system`, `kdos-tools` and `kdos-boxsock` in `42_graphics`, `kdos-appbox` in `43_toolkits`. `kdos-kpkg` (`kpkg`) is compiled by the `120_kpkg.sh` step of `10_bootstrap` and appears in no package list; `130_kinstall.sh` compiles `kinstall` there too, for the trees before `41_system`, whose package then owns the file. `kinstall-core`, the installer's backend, is compiled into `kinstall`, which the graphical installer runs |
+| `src/system/` | The package manager, the `kdos` command and its services, the pack tool, the box manager, the box init and the per-box Wayland socket, the installer and its backend, and the two ports that render this book and *KDOS from Scratch* onto the image | The userland phases: `kdos-kpkg` (`kpkg`), `kdos-base-files` (the files of `fs/`), `kdos-pack`, `kdos-boxinit`, `kdos-doc`, `kdos-kfs` and `kdos-installer` (`kinstall`) in `41_system`, `kdos-tools` and `kdos-boxsock` in `42_graphics`, `kdos-appbox` in `43_toolkits`. `10_bootstrap`'s `120_kpkg.sh` and `130_kinstall.sh` compile `kpkg` and `kinstall` too, for the trees before `41_system`, whose packages then own the files. `kinstall-core`, the installer's backend, is compiled into `kinstall`, which the graphical installer runs |
 | `src/art/` | The identity generators, the icon themes, wallpapers and sounds, the boot splash, the login screen's theme, the curated add-ons and the demo | The `41_system` phase; `kdos-sounds`, whose build reaches Qt, in `43_toolkits`; `kdos-sddm-theme` and `kdos-addons`, which build on Plasma, in `50_desktop` |
 | `src/devtools/` | The build orchestrator `kdosbuild` and the upstream version checker `kdos-portup`, neither installed on the target | `kdosbuild` by `script/kdosbuild.sh`, on the build host, at the start of every `make build`; `kdos-portup` by `ports/update`, on the build host, on demand |
 
@@ -70,13 +70,13 @@ on the directory:
   `kdos-kfs` also render the two books at build time, with Python, and for *KDOS from Scratch*
   pandoc and typst.
 
-Two directories have no recipe files, the `kpkgbuild` and `build.sh`:
+`src/system/kdos-kpkg/` is compiled twice. The package manager has to exist before anything can be
+built with it, so `120_kpkg.sh` compiles it straight into the sysroot. The sysroot is `build/fs`,
+the root filesystem the build assembles, which the glossary calls the
+[target tree](../06-reference/glossary.md#target-tree). Its recipe then builds it as a package.
 
-- `src/system/kdos-kpkg/`. The package manager has to exist before anything can be built with it,
-  so `120_kpkg.sh` compiles it straight into the sysroot. The sysroot is `build/fs`, the root
-  filesystem the build assembles, which the glossary calls the
-  [target tree](../06-reference/glossary.md#target-tree).
-- `src/system/kinstall-core/`, whose sources `kinstall` compiles in.
+One directory has no recipe files, the `kpkgbuild` and `build.sh`: `src/system/kinstall-core/`,
+whose sources `kinstall` compiles in.
 
 How to write a new desktop component is in
 [Writing desktop software](../05-developer/writing-desktop-software.md).
@@ -113,8 +113,10 @@ says what each one adds and which chapter documents it.
 | `ksystemstats-kdos` | Sensors for boxes, energy, the slots and Phosphor mode; the KDOS Meters face and System Monitor's KDOS page | [The Plasma shell](plasma-shell.md#system-monitor) |
 | `kio-library` | `library:/`, the offline library as a folder, its Places entry and the menu's Library category | [The Plasma shell](plasma-shell.md#the-library-as-a-folder) |
 | `kdos-transcribe` | Transcribe in the file manager's menu, offline | [The Plasma shell](plasma-shell.md#transcribe) |
+| `kdos-migrate` | Move from Windows, and the window a double-clicked Windows program opens | [The Plasma shell](plasma-shell.md#move-from-windows) |
+| `kdos-webapps` | Web Apps, a site as an application | [The Plasma shell](plasma-shell.md#web-apps) |
 | `kcm-kdos-boxes` | The Boxes page | [KDOS settings pages](kdos-settings.md#boxes) |
-| `kcm-kdos-firewall` | The Firewall page, and `kdos-fwask`, which offers to let a blocked program in | [KDOS settings pages](kdos-settings.md#firewall) |
+| `kcm-kdos-firewall` | The Firewall and [Encrypted DNS](kdos-settings.md#encrypted-dns) pages, and `kdos-fwask`, which offers to let a blocked program in | [KDOS settings pages](kdos-settings.md#firewall) |
 | `kcm-kdos-health` | The Health page, and the KDOS rows of About this System | [KDOS settings pages](kdos-settings.md#health) |
 | `kcm-kdos-look` | The KDOS Look page: one accent everywhere, and Phosphor mode | [KDOS settings pages](kdos-settings.md#kdos-look) |
 | `kcm-kdos-system` | The System Versions page: the two root slots | [KDOS settings pages](kdos-settings.md#system-versions) |
@@ -153,7 +155,7 @@ messages.
 
 | Command | Started by | Owns |
 |---|---|---|
-| `kdos-settingsd` | `43_settingsd.sh` | `org.freedesktop.hostname1`, `timedate1` and `locale1` on the system bus: the machine's name, clock, time zone, language and keyboards, for KDE's pages. See also [KDOS settings pages](kdos-settings.md#kdos-settingsd) |
+| `kdos-settingsd` | `43_settingsd.sh` | `org.freedesktop.hostname1`, `timedate1` and `locale1` on the system bus: the machine's name, clock, time zone, language and keyboards, for KDE's pages; and `io.kdos.Dns1`, the encrypted DNS switch. See also [KDOS settings pages](kdos-settings.md#kdos-settingsd) |
 | `kdos-sysupdated` | `46_sysupdated.sh` | `org.freedesktop.sysupdate1` and `io.kdos.Slots1` on the system bus: system updates for Discover, the slots for System Versions, and confirming a booted slot. See also [Discover](discover.md#kdos-sysupdated) |
 | `kdos-powerd` | `55_powerd.sh` | The firewall's named services and the look of the machine before a login, on `/run/kdos-powerd.sock` and as `io.kdos.Power1` on the system bus; the bus face also starts Samba once an account can share folders |
 | `kdos-energyd` | `56_energyd.sh` | The CPU energy counter (RAPL), sampled and attributed per application and box, on `/run/kdos-energyd.sock` |
@@ -301,8 +303,8 @@ link to it.
 
 ### `kpkg` — 5 names
 
-All five are in `/usr/bin`. The source is `src/system/kdos-kpkg/`, compiled by
-`script/phases/10_bootstrap/120_kpkg.sh`.
+All five are in `/usr/bin`. The `kdos-kpkg` package installs them from
+`src/system/kdos-kpkg/`.
 
 | Name | Is |
 |---|---|

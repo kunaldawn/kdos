@@ -1,0 +1,28 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+LIBS="$PORT_SRC/../../libs"
+
+cmake -S "$PORT_SRC" -B build -G Ninja \
+	-D CMAKE_INSTALL_PREFIX=/usr \
+	-D KDE_INSTALL_LIBDIR=lib \
+	-D CMAKE_BUILD_TYPE=Release \
+	-D KDE_INSTALL_USE_QT_SYS_PATHS=ON \
+	-D BUILD_TESTING=OFF \
+	-D KDOS_MIGRATE_HELPER=/usr/libexec/kdos-migrate/kdos-migrate-helper \
+	-Wno-dev
+cmake --build build
+DESTDIR=$PKG cmake --install build
+
+gcc $CFLAGS -O2 -std=gnu11 -D_GNU_SOURCE -Wall -Wextra \
+	-I"$LIBS/libkbase" \
+	-o kdos-migrate-helper "$PORT_SRC"/helper/kdos-migrate-helper.c "$LIBS"/libkbase/*.c $LDFLAGS
+install -Dm755 kdos-migrate-helper "$PKG/usr/libexec/kdos-migrate/kdos-migrate-helper"

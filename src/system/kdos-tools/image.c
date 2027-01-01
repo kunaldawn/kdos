@@ -82,6 +82,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/wait.h>
 #include <sys/xattr.h>
 
@@ -2315,6 +2316,118 @@ static int is_running_root(const char *p)
 				    a.st_ino == b.st_ino);
 }
 
+/* The bytes under `rel` of the target that prune() takes away: every file the
+ * manifest has no file for, on the target's own filesystem. One with another
+ * link is not counted, since its blocks stay while the other name does. */
+static long long room_pruned(const KdtImage *m, const char *target,
+			     const char *rel, dev_t dev)
+{
+	char full[4200];
+	long long sum = 0;
+	int n = 0;
+
+	join(full, sizeof(full), target, rel);
+	char **names = kb_listdir(full, &n);
+	for (int i = 0; names && i < n; i++) {
+		char crel[4200], cfull[4200];
+		struct stat st;
+		if (!strcmp(rel, "."))
+			kb_strlcpy(crel, names[i], sizeof(crel));
+		else
+			snprintf(crel, sizeof(crel), "%s/%s", rel, names[i]);
+		join(cfull, sizeof(cfull), target, crel);
+		if (!strcmp(crel, "lost+found") || lstat(cfull, &st) != 0 ||
+		    st.st_dev != dev)
+			continue;
+		if (S_ISDIR(st.st_mode)) {
+			sum += room_pruned(m, target, crel, dev);
+			continue;
+		}
+		int k = map_get(m, &m->bypath, crel, 0);
+		if (S_ISREG(st.st_mode) && st.st_nlink == 1 &&
+		    !(k >= 0 && (m->ent[k].type == 'f' || m->ent[k].type == 'h')))
+			sum += (long long)st.st_blocks * 512;
+	}
+	kb_strv_free(names);
+	return sum;
+}
+
+/*
+ * WHETHER THE SLOT HAS ROOM FOR THE IMAGE, before the first byte of it is
+ * written: a slot that fills part way holds neither the version it had nor
+ * the one coming. The image takes the place of what the slot holds, so what
+ * it needs is what each file grows by over the one of its name there, less
+ * what is pruned first, plus one more copy of the largest file, since a file
+ * is written beside the one it replaces. `extra` is what goes in after it,
+ * the world set. IM_KEEP is left over, or the slot boots into a root nothing
+ * can write to. Free space is an ordinary user's (f_bavail), as root_room
+ * counts it.
+ *
+ * *size is the image's own size once written and *avail the free space the
+ * check saw, pruned files included. 0 fits or cannot be measured, -1 with
+ * the reason in `why`.
+ */
+#define IM_KEEP (128LL << 20)
+int kdt_image_room(const KdtImage *m, const char *target, long long extra,
+		   long long *size, long long *avail, char *why, size_t wcap)
+{
+	struct stat ts;
+	struct statvfs sv;
+	long long grow = 0, big = 0;
+
+	why[0] = 0;
+	*size = *avail = 0;
+	for (int i = 0; i < m->nent; i++)
+		if (m->ent[i].type == 'f')
+			*size += (m->ent[i].size + 4095) & ~4095LL;
+	if (lstat(target, &ts) != 0 || statvfs(target, &sv) != 0)
+		return 0;
+	for (int i = 0; i < m->nent; i++) {
+		const ImEnt *e = &m->ent[i];
+		char full[4200];
+		struct stat st;
+		long long want = (e->size + 4095) & ~4095LL, have = 0;
+		if (e->type != 'f')
+			continue;
+		join(full, sizeof(full), target, e->path);
+		if (lstat(full, &st) == 0 && S_ISREG(st.st_mode) &&
+		    st.st_dev == ts.st_dev && st.st_nlink == 1)
+			have = ((long long)st.st_size + 4095) & ~4095LL;
+		if (want > have)
+			grow += want - have;
+		if (want > big)
+			big = want;
+	}
+	*avail = (long long)((unsigned long long)sv.f_bavail * sv.f_frsize) +
+		 room_pruned(m, target, ".", ts.st_dev);
+	/* A slot that already holds the image writes nothing. */
+	long long need = grow || extra > 0
+			 ? grow + big + (extra > 0 ? extra : 0) + IM_KEEP : 0;
+	if (need <= *avail)
+		return 0;
+	char a[32], b[32], c[32], d[32];
+	kb_strlcpy(a, kb_human_size((unsigned long long)*size), sizeof(a));
+	kb_strlcpy(b, kb_human_size((unsigned long long)need), sizeof(b));
+	kb_strlcpy(c, kb_human_size((unsigned long long)*avail), sizeof(c));
+	kb_strlcpy(d, kb_human_size((unsigned long long)(extra > 0 ? extra : 0)),
+		   sizeof(d));
+	if (extra > 0)
+		snprintf(why, wcap, "the image takes %s and what was installed "
+			 "on purpose %s more; writing them needs %s free and "
+			 "%s has %s", a, d, b, target, c);
+	else
+		snprintf(why, wcap, "the image takes %s; writing it needs %s "
+			 "free and %s has %s", a, b, target, c);
+	return -1;
+}
+
+/* 1 when the image holds a file at `rel`. */
+int kdt_image_has(const KdtImage *m, const char *rel)
+{
+	int k = map_get(m, &m->bypath, rel, 0);
+	return k >= 0 && m->ent[k].type == 'f';
+}
+
 int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
 		   const char *seed, KdtImageTick cb, void *cbd,
 		   volatile sig_atomic_t *stop, char *why, size_t wcap)
@@ -2456,6 +2569,9 @@ out:
  *               absolute mount point it names is then made in the slot
  *               (0755, root) where the slot has none, since an image root
  *               holds only the directories its manifest names
+ *
+ * What is absent carries in one place alone, /etc/service.disabled
+ * (kdt_services_carry).
  *
  * A few files are the slot's own and are never carried: its release
  * record, and caches regenerated from what the slot holds.
@@ -2613,14 +2729,17 @@ static void pristine_load(Pristine *p, const char *db)
 }
 
 /* Every release list `root` carries: each line `<sha256>  etc/<path>`, `#`
- * lines and anything else skipped. */
-static void pristine_lists(Pristine *p, const char *root)
+ * lines and anything else skipped. With `earlier`, only the lists of earlier
+ * releases, `v<version>`. */
+static void pristine_read(Pristine *p, const char *root, int earlier)
 {
 	char dir[4200];
 	int n = 0;
 	join(dir, sizeof(dir), root, ETC_PRISTINE);
 	char **names = kb_listdir(dir, &n);
 	for (int i = 0; names && i < n; i++) {
+		if (earlier && names[i][0] != 'v')
+			continue;
 		char *fp = kb_path_join(dir, names[i]);
 		char *d = kb_read_all(fp, NULL);
 		free(fp);
@@ -2642,6 +2761,11 @@ static void pristine_lists(Pristine *p, const char *root)
 		free(d);
 	}
 	kb_strv_free(names);
+}
+
+static void pristine_lists(Pristine *p, const char *root)
+{
+	pristine_read(p, root, 0);
 }
 
 static void pristine_free(Pristine *p)
@@ -3142,6 +3266,76 @@ static char **carry_extra(const char *run, int *n)
 }
 
 /*
+ * A SERVICE SWITCHED ON STAYS ON. `service enable` deletes the marker
+ * /etc/service.disabled/<name>, and the carry copies files: a marker the
+ * image ships (sshd's) would switch the server off again in every slot. So a
+ * marker the slot holds and the running root does not is deleted from the
+ * slot, when a release list of the running root names it, or an earlier
+ * release's list in the slot. One only the slot's own release names is a
+ * service that release added switched off, and stays.
+ *
+ * Done once per slot, recorded in it as SERVICES_DONE: a service the slot's
+ * owner switches off later must not come back on. Returns how many markers
+ * went, -1 when one could not be deleted (and nothing is recorded).
+ */
+#define SERVICES_OFF "etc/service.disabled"
+#define SERVICES_DONE "var/lib/kdos/services-carried"
+
+int kdt_services_done(const char *slot)
+{
+	char p[4200];
+	struct stat st;
+
+	join(p, sizeof(p), slot, SERVICES_DONE);
+	return lstat(p, &st) == 0;
+}
+
+int kdt_services_carry(const char *run, const char *slot)
+{
+	Pristine p;
+	char dir[4200], done[4200];
+	struct stat st;
+	int n = 0, gone = 0, rc = 0;
+
+	/* A root with no such directory is not one whose services were
+	 * chosen, and would switch every one of them on. */
+	join(dir, sizeof(dir), run, SERVICES_OFF);
+	if (lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
+		return 0;
+	join(dir, sizeof(dir), slot, SERVICES_OFF);
+	memset(&p, 0, sizeof(p));
+	pristine_read(&p, run, 0);
+	pristine_read(&p, slot, 1);
+	char **names = lstat(dir, &st) == 0 && S_ISDIR(st.st_mode)
+		       ? kb_listdir(dir, &n) : NULL;
+	for (int i = 0; names && i < n; i++) {
+		char rel[4200], rp[4300], sp[4300];
+		int listed = 0;
+		snprintf(rel, sizeof(rel), SERVICES_OFF "/%s", names[i]);
+		join(rp, sizeof(rp), run, rel);
+		join(sp, sizeof(sp), slot, rel);
+		if (lstat(rp, &st) == 0 || lstat(sp, &st) != 0 ||
+		    !S_ISREG(st.st_mode))
+			continue;
+		for (int k = 0; k < p.n && !listed; k++)
+			listed = !strcmp(p.path[k], rel);
+		if (!listed)
+			continue;
+		if (unlink(sp) == 0)
+			gone++;
+		else
+			rc = -1;
+	}
+	kb_strv_free(names);
+	pristine_free(&p);
+	if (rc)
+		return -1;
+	join(done, sizeof(done), slot, SERVICES_DONE);
+	kdt_mkparent(done);
+	return kb_write_file_atomic(done, "") == 0 ? gone : -1;
+}
+
+/*
  * The running root's configuration and state into `slot`. `db` is the
  * running root's package database directory; `root_dev` the slot's own fstab
  * root device (`UUID=…`), or NULL to keep the one its fstab names. 0 done;
@@ -3205,6 +3399,11 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		}
 	}
 	kb_strv_free(extra);
+	if (kdt_services_carry(run, slot) < 0 && !rc) {
+		snprintf(why, wcap, "the services switched on here could not "
+			 "be switched on in %s", slot);
+		rc = -1;
+	}
 	if (fstab_mountpoints(slot) != 0 && !rc) {
 		snprintf(why, wcap, "a mount point the fstab names could not be "
 			 "made in %s", slot);

@@ -27,7 +27,8 @@
 # files:
 #   - each package's database entries, so `kpkg list` inside is truthful;
 #   - /usr/bin/kpkg, its four links and /etc/kpkg.conf, which
-#     10_bootstrap/120_kpkg.sh installs and no package owns;
+#     10_bootstrap/120_kpkg.sh installs: kdos-kpkg, which owns the first
+#     five, is not in the closure;
 #   - the fs/ files a shell and a build read (passwd, group, os-release,
 #     profile, hosts, nsswitch.conf, shells, the loader's path);
 #   - the top-level links and the empty directories of the root, and

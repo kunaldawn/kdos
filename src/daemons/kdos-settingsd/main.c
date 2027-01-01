@@ -5,7 +5,7 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   kdos-settingsd — hostname1, timedate1 and locale1 on the system bus
+ *   kdos-settingsd — hostname1, timedate1, locale1 and Dns1 on the system bus
  *
  * KDE changes the machine's name, clock, time zone, locale and keyboard by
  * calling three interfaces systemd defined: org.freedesktop.hostname1,
@@ -14,7 +14,8 @@
  * all three; the login screen's compositor runs `kwin_wayland --locale1` and
  * takes its keyboard layout from locale1; startplasma copies that layout into
  * the session. There is no systemd here, so this daemon serves the three over
- * the files KDOS already keeps (store.c says which).
+ * the files KDOS already keeps (store.c says which). A fourth, io.kdos.Dns1,
+ * is KDOS's own: the encrypted DNS switch of System Settings (dns.c).
  *
  * FOUR RULES, each a way a daemon like this is got wrong:
  *
@@ -238,15 +239,17 @@ static void usage(FILE *f)
 	fprintf(f,
 		"usage: kdos-settingsd [--version]\n"
 		"\n"
-		"Serves org.freedesktop.hostname1, org.freedesktop.timedate1 and\n"
-		"org.freedesktop.locale1 on the system bus. Started at boot by\n"
-		"/etc/init.d/43_settingsd.sh; it takes no options.\n");
+		"Serves org.freedesktop.hostname1, org.freedesktop.timedate1,\n"
+		"org.freedesktop.locale1, and io.kdos.Dns1 for encrypted DNS, on\n"
+		"the system bus. Started at boot by /etc/init.d/43_settingsd.sh;\n"
+		"it takes no options.\n");
 }
 
 int main(int argc, char **argv)
 {
 	static const char *const NAMES[] = {
-		KS_HOSTNAME_IF, KS_TIMEDATE_IF, KS_LOCALE_IF, NULL
+		KS_HOSTNAME_IF, KS_TIMEDATE_IF, KS_LOCALE_IF,
+		KS_DNS_IF, NULL
 	};
 	sd_bus *bus = NULL;
 	sigset_t mask;
@@ -308,7 +311,7 @@ int main(int argc, char **argv)
 	g_bus = bus;
 
 	if ((r = ks_hostname_add(bus)) < 0 || (r = ks_timedate_add(bus)) < 0 ||
-	    (r = ks_locale_add(bus)) < 0)
+	    (r = ks_locale_add(bus)) < 0 || (r = ks_dns_add(bus)) < 0)
 		goto fail;
 	ks_hostname_init();
 

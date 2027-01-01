@@ -1,0 +1,21 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = grass-sass
+version     = 0.13.4
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/connorskees/grass/archive/refs/tags/$version.tar.gz
+sha256      = 577858cce48440d161c6036d83dbfb3c173058f9df297977b13b8646f88a4906  grass-sass-0.13.4.tar.gz
+sha256      = ddf9f3c1ddc9aec91dd7b0abadb5dcbe034e3ac63ddfba5d093092e1ec390030  grass-sass-vendor-0.13.4.tar.xz
+description = Sass compiler command line, written in Rust
+homepage    = https://github.com/connorskees/grass
+license     = MIT
+depends     = rust
+vendoring   = rust

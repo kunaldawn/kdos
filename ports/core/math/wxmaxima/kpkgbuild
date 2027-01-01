@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = wxmaxima
+version     = 26.12.2
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/wxMaxima-developers/wxmaxima/archive/refs/tags/Version-$version.tar.gz
+sha256      = 2d5d0b9b2dfe04c144a90cbd5cc873fdab3b6d69ae503e6152f83343111892f9  wxmaxima-26.12.2.tar.gz
+description = Worksheets for the Maxima computer algebra system — formulas, plots and text in one document
+homepage    = https://wxmaxima-developers.github.io/wxmaxima/
+license     = GPL-2.0-or-later
+depends     = cmake ninja pkgconf gettext wxwidgets gtk3 glib fribidi maxima gnuplot shared-mime-info

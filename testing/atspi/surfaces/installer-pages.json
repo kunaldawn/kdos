@@ -3,6 +3,10 @@
   "settle": 40,
   "mask": [
     {
+      "name": "^Processor: .*\\(\\d+ threads?\\)",
+      "role": "label"
+    },
+    {
       "name": "\\b\\d+([.,]\\d+)? ?([KMGT]i?B|%)\\b"
     },
     {

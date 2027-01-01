@@ -279,7 +279,7 @@ cases:
 
 | You changed | Run |
 |---|---|
-| a file under `fs/` | `--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh` |
+| a file under `fs/` | `--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh` |
 | one port | `--phases <phase>,70_image --rebuild <port>`, where `<phase>` is the one whose list names the port |
 | one program of the desktop | `--phases 50_desktop --rebuild <port>` |
 | only the image | `--phases 70_image` |

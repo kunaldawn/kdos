@@ -33,8 +33,8 @@ one piece of software as this repository builds it.
 | [util-linux](#port-util-linux) | `dmesg`, [`lsblk`]{.idx}, `findmnt` |
 | [fastfetch](#port-fastfetch) | A one-screen summary of the machine, which the login banner also uses |
 
-`kpkg check` is part of `kpkg` itself, which is not a port. The bootstrap step that builds `kpkg`
-is described in [kpkg](../03-bootstrap/120-kpkg.md), and the command in [kpkg](kpkg.md).
+`kpkg check` is part of `kpkg` itself, the [kdos-kpkg](#port-kdos-kpkg) package. The command is
+described in [kpkg](kpkg.md).
 
 Every port above is on the installation image except btop, bottom, procs, iotop, nvtop and
 strace. To add one of those, run `sudo kdos update install <port>` (see
@@ -57,7 +57,7 @@ System Monitor report.
 [kdos-tools](#port-kdos-tools) port installs it, with the vulnerability database, from
 `src/system/kdos-tools/build.sh`:
 
-<!-- kfs:include src/system/kdos-tools/build.sh lines=53-57 pin=9fb84a77f3e2 -->
+<!-- kfs:include src/system/kdos-tools/build.sh lines=55-59 pin=9fb84a77f3e2 -->
 
 Each document begins with a header. One from `src/system/kdos-tools/reasons/`:
 
@@ -397,4 +397,4 @@ Those columns are filled for root only. Run `sudo lsblk -f`.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 447.* Previous: [446. Portals and screen sharing](portals-and-screen-sharing.md) · [Contents](../README.md) · Next: [448. Desktop troubleshooting](desktop-troubleshooting.md)
+*Part XVI. System administration, chapter 449.* Previous: [448. Portals and screen sharing](portals-and-screen-sharing.md) · [Contents](../README.md) · Next: [450. Desktop troubleshooting](desktop-troubleshooting.md)

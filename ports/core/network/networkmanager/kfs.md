@@ -25,12 +25,14 @@ image installs.
   [Networking](../../../../docs/kdos/02-user-guide/administration.md#networking)
   describes the result.
 - `20-kdos-connectivity.conf` names KDE's check, `http://networkcheck.kde.org/`, which answers
-  `OK`, every 300 seconds, with `enabled=false`. Nothing is fetched until a person turns the check
-  on, on the Welcome tour's Privacy page. That page sets NetworkManager's D-Bus property
+  `OK`, every 300 seconds, with `enabled=false`. On an installed system nothing is fetched until a
+  person turns the check on, on the Welcome tour's Privacy page. On the live medium
+  `/etc/init.d/04_live-root.sh` turns it on, with `/run/NetworkManager/conf.d/30-kdos-live.conf`.
+  The Welcome page sets NetworkManager's D-Bus property
   `ConnectivityCheckEnabled`, which polkit's
   `org.freedesktop.NetworkManager.enable-disable-connectivity-check` allows the active session to
   do. NetworkManager keeps the choice in `/var/lib/NetworkManager/NetworkManager-intern.conf`,
-  which outranks this file. With the check on, a network that answers with a sign-in page is
+  which outranks both files. With the check on, a network that answers with a sign-in page is
   reported as a captive portal and Plasma's network applet offers to open it.
 - `nmtui.desktop` gives `nmtui` a menu entry under its own name, described as *Network connections
   in a terminal* and run in one. Its categories are `Network;ConsoleOnly;` and not `Settings`. It
@@ -104,7 +106,7 @@ image installs.
 - `-Dconcheck=true` — Build connectivity checking, which fetches a known URL over
   [curl](#port-curl) to tell a working link from a captive portal. It runs only when a
   `[connectivity]` section names a `uri` and the check is enabled. `20-kdos-connectivity.conf`
-  names the uri and leaves the check off.
+  names the uri and leaves the check off, and a live boot turns it on.
 - `-Dnm_cloud_setup=false` — Build no `nm-cloud-setup`, the tool that configures networking from
   a cloud provider's metadata service.
 - `-Dfirewalld_zone=false` — Install no firewalld zone for shared connections. firewalld is not in
@@ -157,6 +159,17 @@ image installs.
   logging domain.
 
 ## Notes
+
+A wired card whose cable message was lost connects up to six seconds late, and the log then has
+`carrier: the kernel has a link that no event reported`. `testing/netcheck.sh carrier` loses the
+message on purpose; without `carrier-resync.patch` the card stays *unavailable*.
+
+[Encrypted DNS](../../../../docs/kdos/02-user-guide/administration.md#encrypted-dns) is built on
+`dnsmasq-prefer-global.patch`. Without it a global `*` server replaces every connection's DNS, a
+VPN's own domains included. A network's own domains are kept only when they have no public suffix,
+because a network could otherwise claim `com` and read what encrypted DNS is there to hide.
+`testing/netcheck.sh dns` asks for each kind of name.
+
 `dhcpcd` and NetworkManager must not both run, because two DHCP clients on one link would each
 take a lease. `/etc/init.d/30_network.sh` (see
 [Services](../../../../docs/kfs/16-wiki/services.md)) stands down when

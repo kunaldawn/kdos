@@ -27,9 +27,9 @@ KDOS ships no test binaries. Its checks fall into four families:
     machine.
   - `docscheck.sh`, `anchorcheck.py` and `booknav.py` check this book and *KDOS from Scratch*.
     `kfscheck.py` checks the second book against the recipes it is generated from.
-  - `updatecompat.sh` checks `ports/holds-v0.3` against the recipes, checks every port at v0.2's
-    version and release with another recipe against `ports/kept-v0.3`, and reads a built release
-    candidate with the update client of the published v0.2.
+  - `updatecompat.sh` checks `ports/holds-v0.3` against the recipes, checks every port at v0.3's
+    version and release with another recipe against `ports/kept-v0.4`, and reads a built release
+    candidate with the update client of the published v0.3.
 - **The Qt suite**, `plasmatest.sh`. It builds KDOS's Qt code (its System Settings pages, widgets,
   KWin plugins, Discover backend and installer) with its QtTest suites, loads its plugins,
   installs its Plasma packages and lints its QML. No bare host has what it needs, so it runs in
@@ -64,7 +64,7 @@ down the page.
 | `testing/defaultscheck.py`, `testing/xdgcheck.sh` | That every default KDOS gives a KDE program reads back as intended through the configuration cascade, and that those defaults stay out of `/etc/xdg` | That the program honours the key | Seconds |
 | `testing/vnc-shot.py` | That a real session does a thing, photographed | Anything the renderer in use cannot show | Minutes per boot |
 | `testing/plasma-probe.sh` | That the booted session is whole: its processes, its bus names, logind's view of it, its desk and its windows | That anything in it is usable | One boot |
-| `testing/flows/` | That the login paths work end to end: autologin, the greeter, logout, the lock screen, VT switching, that suspend is refused on the rig's display and leaves the session up and lit, and that no key typed into Plasma reaches a tty | How the greeter and the lock screen look; a resume from suspend, which no rig display survives | One boot per flow |
+| `testing/flows/` | That the login paths work end to end: autologin, the greeter, logout, the lock screen, VT switching, that suspend is refused on the rig's display and leaves the session up and lit, and that no key typed into Plasma reaches a tty; and that a screen recording and a screen share hold a moving picture | How the greeter and the lock screen look; a resume from suspend, which no rig display survives | One boot per flow |
 | `testing/session-cost.sh` | How long the boot takes to reach the panel, and what the session costs in memory at idle | Anything about hardware other than the rig's | One boot |
 | AT-SPI goldens | That a KDOS surface's accessibility tree has not changed, and that every visible control in it has a name a screen reader can say | That it is laid out well | One boot for the gate; a minute per surface headless |
 | `testing/quick.sh` | That a changed component behaves in a booted session, without repacking the ISO | Anything about the shipped image | A few minutes |
@@ -76,7 +76,7 @@ down the page.
 | `testing/clicheck.py` | That `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` answer help and usage errors by one convention, that every bash and zsh completion offers exactly the verbs its program has and each `kdos update` verb and `kinstall` the options its source parses, and that the `kdos` subcommand table in the book names exactly the subcommands | That a verb does what its usage says, or that a completion's later words (a box name, a file) are right | Under a minute, most of it compiling |
 | `.github/workflows/checks.yml` | That every push and pull request passes the checks above that need no built tree, on a clean machine that is not the author's | Anything those checks cannot | Several minutes a run, on GitHub |
 | `make fetch-check` | That every source a recipe names is on disk and matches its hash | That the sources build | About a minute, offline |
-| `testing/updatecompat.sh` | That the update client of the published v0.2 takes a release candidate's tree, binhost and slot image, covers a world set of every v0.2 package, writes a slot its own `kpkg check` passes, finds every v0.2 port still there, finds no v0.2 build a one-slot machine keeps linking a soname the release drops or binding a moved Qt's private API, and leaves no file of a v0.2 package, no directory another package lists and no program v0.2's `fs/` runs to the in-place update of a one-slot machine; that the slot's `/etc` holds the candidate's defaults once its initramfs has settled what v0.2's carry kept; that every account keeps v0.2's number, so v0.2's carry leaves each file of the slot to the account the image gave it to; that neither v0.2's carry nor the candidate's gives a machine back the live account `kdos` its installer renamed or dropped, and the candidate's no other account it removed, and that after either the new root's settle gives the groups the slot brings to the machine's owner; that every hold in `ports/holds-v0.3` is its recipe's version; that no port under `src/`, and no other port `ports/kept-v0.3` does not name, is at v0.2's version and release with another recipe | That the slot boots, that the menu parses under the ESP's Limine 12.9.0, and anything the network adds | A few minutes and several GiB of scratch per candidate; seconds when there is none |
+| `testing/updatecompat.sh` | That the update client of the published v0.3 takes a release candidate's tree, binhost and slot image, covers a world set of every v0.3 package, writes a slot its own `kpkg check` passes, finds every v0.3 port still there, finds no v0.3 build a one-slot machine keeps linking a soname the release drops or binding a moved Qt's private API, and leaves no file of a v0.3 package, no directory another package lists and no program v0.3's `fs/` runs to the in-place update of a one-slot machine; that the slot's `/etc` holds the candidate's defaults once its initramfs has settled what v0.3's carry kept; that every account keeps v0.3's number, so v0.3's carry leaves each file of the slot to the account the image gave it to; that neither v0.3's carry nor the candidate's gives a machine back the live account `kdos` its installer renamed or dropped, and the candidate's no other account it removed, and that after either the new root's settle gives the groups the slot brings to the machine's owner; that every hold in `ports/holds-v0.3` is its recipe's version; that no port under `src/`, and no other port `ports/kept-v0.4` does not name, is at v0.3's version and release with another recipe | That the slot boots, that the menu parses under the ESP's Limine 12.9.0, and anything the network adds | A few minutes and several GiB of scratch per candidate; seconds when there is none |
 | `testing/catcheck.py` | That every catalogue row resolves at the pinned Debian snapshot layer by layer with what its programs only recommend and cannot work without, ships the commands and launcher it names, reaches every vendor source it names, and sits on the runtime its toolkit needs | That the image builds or the application runs, which is `appsweep.sh`'s store lane | A few minutes, networked |
 | `testing/packlane.sh` | The pack lane (installing boxed applications from packs; see [Packs and boxes](../03-architecture/packs-and-boxes.md#two-lanes-one-box)) end to end on a booted machine | Anything without application packs to install | Minutes |
 | `testing/install-to-disk.sh` | That the installer installs, and what it wrote | That the installed system boots, which is the second half of the run | Minutes, and host space for the whole payload |
@@ -99,8 +99,9 @@ relative to the root of the repository.
 | A default KDOS gives a KDE program, under `fs/usr/share/kdos/xdg` or `fs/etc/xdg` | `make defaultscheck xdgcheck`, then the row in `testing/fixtures/defaultscheck/defaults.tsv` if the change is intended |
 | A shortcut, a window rule or the default-applications list | `testing/preflight.sh`, which runs `chordcheck.py` and `mimecheck.py` |
 | A KDOS surface's controls or labels | `testing/atspi/headless.sh <surface>` in the development image, then `make atspi` on a real ISO, and `ATSPI_ARGS=--update` once the change is intended |
+| NetworkManager's or `dnsmasq`'s patches, their configuration, or encrypted DNS | `testing/netcheck.sh`, after `testing/devdeps-image.sh` has taken in the rebuilt ports |
 | A recipe's `sha256 =` line or its sources | `make fetch-check` |
-| The build flags in `script/env`, `kp_hash.c`, a port's name or area, `kpkg`'s verbs, the image or index formats, `kdos-bootctl`'s menu, or anything else an installed v0.2 machine reads from the next release | `testing/rclanes.sh build/rc` after the build, then `make updatecompat` |
+| The build flags in `script/env`, `kp_hash.c`, a port's name or area, `kpkg`'s verbs, the image or index formats, `kdos-bootctl`'s menu, or anything else an installed v0.3 machine reads from the next release | `testing/rclanes.sh build/rc` after the build, then `make updatecompat` |
 | Something only a running session shows | `testing/quick.sh`, then the rig on a real ISO |
 | The session itself: login, startup, a session daemon | `make session-probe` on a real ISO |
 | A page of either book | `bash testing/docscheck.sh`, `python3 testing/anchorcheck.py` and `python3 testing/booknav.py` |
@@ -196,6 +197,7 @@ semicolons.
 | The session | No systemd unit ships: a `.service` is a D-Bus service file under `usr/share/dbus-1` or a libaccounts service description under `usr/share/accounts/services` and nowhere else, no `.socket` ships, and a `.timer` lives only in the tables KDOS hands to `snooze` (`etc/kdos/timers.d`, `etc/kdos/user-services/timers.d` and skel's `.config/kdos/timers.d`); `startkderc` tells `startplasma-wayland` there is no systemd; SDDM's greeter runs on Wayland and nothing configures an X server, with `fs/etc/X11` absent; every program the About page's `kcm-about-distrorc` runs prints a label and a value (see `aboutcheck.sh` below); no `profile.d` script exports `XCURSOR_THEME`, which KWin would prefer over the Cursors page; "Get New…" is off for every application through `[KDE Action Restrictions] ghns=false`; every program `fs/etc/inittab` names is on the image; every program a `supervise` line in `fs/etc/init.d` runs, the daemon and whatever runs it, is on the image; every filesystem the installer offers, the initramfs can mount; the driver of every disk controller a hypervisor or a PC offers by default is in the initramfs and built by `kdos.config`; the ISO step builds every boot path (BIOS and UEFI, disc and written stick); the built `kinstall` is the installer in this tree |
 | Plasma packages | Every KDOS plasmoid, KCM and look-and-feel carries a `metadata.json` that parses and has what Plasma keys on (an `org.kdos.*` id, `X-Plasma-API-Minimum-Version` 6 for a plasmoid); the shipped `kglobalshortcutsrc` and `kwinrulesrc` parse, every chord has one owner and every `[services]` group names a desktop entry some port installs (by `testing/chordcheck.py`), and `kwinrulesrc`'s count and rule list agree with its groups; every desk's `layout.js` parses (with `node`; skipped without it); every desktop id `/usr/share/kdos/xdg/kde-mimeapps.list` names is installed (by `testing/mimecheck.py`); every command a KRunner route in `menu.conf` names exists |
 | Permissions and accounts | `/etc/shadow` on the built tree is mode 600 or 640 and the file-system step narrows it; the polkit and udev rule directories and files are owned by root; no udev rule sets `GROUP=`, `MODE=` or `OWNER=` on a device class that has no node, and every group a rule grants is one the desktop user is in; every account a shipped daemon drops to exists in `fs/etc/passwd`; no system account in `fs/` has a login shell or an unlocked hash, and every `useradd` in a port's `postinstall.sh` passes `-s /sbin/nologin` (by [accountcheck.py](#accountcheckpy)); the desktop user is in the groups its pages need (`lpadmin` for the Printers page); `ports/accounts` names no account and no number twice and agrees with `fs/etc/passwd` and `fs/etc/group` (`script/lib/accounts.py check`); the `accounts` fixtures' 0.3 build numbers fail `accounts.py compare` against 0.2's and `accounts.py carried` against the files 0.2's carry made from them, and pass `compare` once `accounts.py apply` has renumbered them, and under `fakeroot` `apply` re-owns two accounts that swap numbers, a hard link and a setgid file to the table's numbers (see [Account numbers](build-system.md#account-numbers)); `fs/usr/share/kdos/accounts-pristine/v0.2` is `accounts.py names` of the 0.2 fixture, `accounts.py slot` with it leaves the renumbered 0.3 build every account but `kdos` and refuses a list that names nothing, the result passes `compare` with the table, and `accounts.py gained` passes a carry that added nothing and fails one that brings back `kdos` beside the account it was renamed to (see [Account lists](../03-architecture/packaging.md#account-lists)) |
+| The firmware gate | `testing/firmwarecheck.py --self-test` reports each fault planted in a fixture root, and `testing/firmware.allow` parses (see [firmwarecheck.py](#firmwarecheckpy)) |
 | Shell | All shipped and build shell is syntactically valid; every file a build script, a `phase.env` or a shared environment file sources exists, and a step sources its own phase's `phase.env`; a script a recipe ships inside a `KDOS_SH` heredoc parses too, and every program it names as the first word of a line is one the image carries; no build script names a command inside double quotes and runs it; every helper the Makefile runs is on disk |
 | Consistency | The build tree's root carries nothing but a root filesystem; KDOS's code links only the toolkit its area allows (see below); KDOS's desktop code takes every colour from a role, never a literal; every daemon an init script starts is installed by a port; every script under `fs/etc/init.d` but `service_helper` is executable in the work tree and recorded as `100755` in git; the root filesystem carries no script whose interpreter is gone; nothing points at a removed file or invokes a retired tool; every `port:`, `path:`, `see:` and `cite:` a recorded reason names still resolves; no chroot step reads the ports tree through `/kdos/ports`; the compiler cache sets no `base_dir`, checks the compiler by a string rather than a modification time, has its `KDOS_CCACHE` switch both passed by the `Makefile` and named by `script/chroot/exec.sh`, and puts no masquerade directory on a `PATH`; the package store's `KDOS_PKG_STORE` and `KDOS_PKG_STORE_MAX` are passed by the `Makefile`, `exec.sh` names those two and `KPKG_STORE`, `KPKG_STORE_CHECK` and `KPKG_STORE_SALT`, and `make cleanbuild` keeps `build/pkgstore`; the catalogue's rows match the tree, and no `app` row carries a package that is a host port's name (bar the libraries and firmware the lint allows, `zstd`, which a `bin` row's build runs to unpack a `.tar.zst`, and `bubblewrap`, which Steam's container runtime runs in its box), a check that first proves itself on a clean fixture row and a `kcalc` row it must flag; the application catalogue is installed by a port; a frame a terminal tool draws that opens the synchronized-output bracket closes it on every path; in the terminal tools, a literal colour is set at the render boundary and nowhere else |
 | Shipped data | Every release's `/etc` list under `fs/usr/share/kdos/etc-pristine/` is what `script/etc-pristine.sh` writes from its tag and its measured part (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)); `mc`'s shipped rows name programs that exist; every `kdos-*` handler in the shipped `mimeapps` lists is on the image; the generated `aerc` styleset is one `aerc` will load; every `kdos-*` command on the built tree has a manual page |
@@ -493,10 +495,16 @@ tests.
    - The files `kinstall-core` writes for a Plasma machine (SDDM's autologin, starting locked
      where asked, the global theme, the desk, Orca on for the login screen and the account when
      the live session had it on) and its A/B layout, with its 11 GiB slot floor.
+   - The install beside another system, planned, written, undone and retried on GPT disk images, with
+     every sector of the image compared before and after, and refused on each kind of disk it must
+     refuse (`testing/fixtures/kinstall/beside.py`).
+   - What a repair believes of a disk's boot state and menu, which slot it takes and which
+     partition the loader goes back to (`testing/fixtures/kinstall/repair.sh`).
    - The shipped polkit rules answering as the security model says.
    - `kdos-powerd` letting the wheel group change the firewall, the accent and the splash and
      asking polkit for anyone else.
-   - `kdos-settingsd` keeping `hostname1`, `timedate1` and `locale1` in the files KDOS reads.
+   - `kdos-settingsd` keeping `hostname1`, `timedate1`, `locale1` and encrypted DNS in the files
+     KDOS reads.
    - `kdos-energyd` attributing energy to applications.
    - The ports helper and the ports builder refusing bad usage, unsafe names and an unprivileged
      caller, the builder taking `--build-deps` only before the name.
@@ -528,6 +536,8 @@ tests.
    - The firewall prompt.
    - The KRunner plugin's answers.
    - `kdos firmware sync` naming the firmware ports the hardware asks for.
+   - `kdos hardware` calling a device working only on a measured state (`testing/hwcheck.py`).
+   - `kdos webapp` quoting what a page says, and choosing whose icon a site that sends on gets.
    - `kdos-notice` saying each change once and confirming only a session that stays up.
    - The About page's rows.
    - The key card placing every shortcut KDOS ships.
@@ -822,7 +832,7 @@ and what that makes testable.
 | `portup` | Recorded upstream responses; under `ports/`, the recipes seven ports were recorded at; under `root/`, a four-package database with run-time needs records, one package unmeasured | Every discovery adapter and filter in `kdos-portup --selftest`, offline and unaffected by bumps to the live recipes, and the `--revdeps` consumer counts |
 | `recent` | A recently-used list | The recent-files reader |
 | `polkit` | A rule harness, a stub of polkit's JavaScript environment and the upstream defaults, run under `duk` | What the shipped polkit rules grant an active local session, an inactive one and a wheel member, and what they must not |
-| `settingsd` | A configuration tree, a keyboard layout list and a polkit stub | `kdos-settingsd`'s three services against the files KDOS keeps, on a private bus |
+| `settingsd` | A configuration tree, a keyboard layout list and a stub of polkit and NetworkManager | `kdos-settingsd`'s four services against the files KDOS keeps, on a private bus |
 | `sysupdated` | Fixture slots, a client and a polkit stub, a diff of its interface against Discover's, and `clockstep.c`, a preload that steps the daemon's wall clock back | `kdos-sysupdated` answering Discover's `sysupdate1` calls, member for member, and confirming a trial across a clock step |
 | `kinstall` | A stand-in install target and `harness.c` | The files `kinstall-core` writes for a Plasma machine |
 | `kdos-command` | A fake `kwriteconfig6`, a fake Plasma session bus with `timedate1`, `hostname1` and `locale1`, a fake compositor offering only the window list, a fake mpd, a fake `pw-dump` and a backup configuration | The `kdos` command's session verbs, without a session |
@@ -1045,12 +1055,18 @@ installed disk shows the greeter. The gate is polled in the guest over the seria
 | `--until` | The gate waits for |
 |---|---|
 | `plasma` (the default) | `org.kde.plasmashell` owned on the user's session bus, `/run/user/<uid>/bus`, and KSplash at its last stage or gone |
-| `greeter` | `sddm-greeter` and its KWin running as the `sddm` account, for a disk with no autologin |
+| `greeter` | `sddm-greeter` and its KWin running as the `sddm` account, then a lit screen, for a disk with no autologin |
 | `shell` | Nothing past the serial root shell, for a run whose root script is the test; `--no-session` is the same |
 
-A gate not passed within `--gate-timeout` seconds (300) fails the run. The rig then prints the
-processes, SDDM's log and the session log, instead of photographing a black screen. Once the
-gate has passed, `--wait` seconds (4) let the splash fade and the panel finish laying out.
+The greeter runs for several seconds before it draws, and a password typed at the black screen in
+between is lost. The password field has the focus from the first frame, so a run that has passed the
+`greeter` gate can log in with `--type`. `--wait-lit` waits for the same lit screen later in a run,
+after a logout for example. What counts as lit is in [The login flows](#the-login-flows).
+
+A gate not passed within `--gate-timeout` seconds (300) fails the run instead of photographing a
+black screen. When a process is what is missing, the rig prints the processes, SDDM's log and the
+session log. Once the gate has passed, `--wait` seconds (4) let the splash fade and the panel
+finish laying out.
 
 The first login opens Welcome Center with the desk picker over the desktop, so a run's first
 `--shot` photographs the picker rather than what you asked for. `--dismiss-picker` closes it once
@@ -1173,6 +1189,7 @@ are given.
 | `--press X,Y[,BTN]`, `--release [X,Y]` | A drag held open across later steps, so a `--shot` between two `--press`es photographs it in progress. A button stays down only while its VNC connection is open, so the whole gesture uses one connection, which is why this is two flags and not a longer `--drag` |
 | `--sweep X1,Y1,X2,Y2[,N[,MS[,BTN]]]` | A drag at a real mouse's report rate: `N` interpolated motions `MS` milliseconds apart (default 120, 2 and button 1). `--drag` and `--press` space events 150 ms apart, so a defect that needs a fast hand needs this |
 | `--sleep <s>` | Wait this many seconds before the next step |
+| `--wait-lit [s]` | Wait up to `s` seconds (60) for a lit graphical screen, neither black nor a text console. A screen still unlit fails the run, with status 3, once every step has run |
 | `--dismiss-picker [s]` | Close the first-run Welcome Center window once it opens, waiting up to `s` seconds (30) |
 | `--until plasma\|greeter\|shell`, `--no-session` | What the readiness gate waits for; see [The readiness gate](#the-readiness-gate) |
 | `--gate-timeout <s>` | Seconds from the serial shell to a passed gate before the run fails (default 300) |
@@ -1190,6 +1207,8 @@ are given.
 | `--cpu <model>` | The guest's CPU model, as QEMU's `-cpu` takes it (default `host`) |
 | `--seabios` | Boot on QEMU's own SeaBIOS rather than OVMF, the path a machine with no UEFI firmware takes. The ISO is still a CD; `bios-boot.sh` is the USB stick |
 | `--spice` | Also serve the display over SPICE on `--spice-port` (default 5930, loopback, no ticket), with a `virtio-serial` port named `com.redhat.spice.0` on a `spicevmc` channel, which is the device the guest's `spice-vdagent` opens. Needs the rig image's SPICE module; a QEMU without one is refused before the boot |
+| `--no-net` | Give the guest no network card at all, for what a machine with no connection does: the live session, an install, and installing applications from the [offline media](../03-architecture/packaging.md#the-offline-media) |
+| `--nic MODEL` | The network card the guest sees: `virtio-net-pci` (the default), `e1000`, `e1000e`, `igb`, `rtl8139`, `vmxnet3` or `usb-net`. Each is driven by another kernel module |
 | `--print-qemu` | Print the QEMU command line the other options make and exit, booting nothing |
 | `--gl` | `virtio-vga-gl` on a headless EGL display, so KWin composites with OpenGL on the host GPU through virgl and Phosphor mode can load. Needs `/dev/dri` passed into the container. No Vulkan |
 | `--venus` | With `--gl`, also publish a Vulkan capability set. Does not work on an NVIDIA host; see below |
@@ -1306,21 +1325,20 @@ A *login flow* is a script that boots the rig once, drives one way of getting in
 session, and asserts every state it reaches. Run the flows when you change anything on the login
 path: the greeter, the lock screen, logout, suspend or switching between virtual terminals.
 
-`testing/flows/` holds seven of them, with `run.sh` to run them, `probe.sh` for the checks and
-`lib.sh` for what they share. Their state is:
+`testing/flows/` holds seven of them and one flow for [screen capture](#the-screen-capture-flow),
+with `run.sh` to run them, `probe.sh` and `cast.sh` for the checks and `lib.sh` for what they
+share. Their state is:
 
 - Flows 01, 04, 05, 06 and 07 have run on the rig against the live ISO and pass.
 - Flow 05 asserts that the rig's virtio-gpu display is refused suspend (see
   [Known gaps](../06-reference/known-gaps.md#a-virtio-gpu-machine-is-offered-no-suspend)).
-- Flows 02 and 03 need an installed disk. Their probes pass when run in their order on one boot
-  of an installed disk, `testing/install-to-disk.sh` with `INSTALL_LVM=0` on an NVMe target,
-  followed by a second password login from the greeter the logout returned to; the two scripts
-  have not run as they stand. A password typed while the greeter after a logout is still a black
-  screen is lost, so a step that logs in again waits for the greeter to draw first.
+- Flows 02 and 03 need an installed disk and pass on one that `testing/install-to-disk.sh` made
+  with its default answers and two slots.
+- Flow 08 passes against the ISO on plain and on virgl graphics.
 - Every flow is syntax-checked (`bash -n` in preflight, and ShellCheck).
 
 ```sh
-testing/flows/run.sh                 # all seven, one boot after another
+testing/flows/run.sh                 # all eight, one boot after another
 testing/flows/run.sh 04 06           # the lock and the VT flows
 testing/flows/04-lock-unlock.sh      # one flow
 ```
@@ -1329,11 +1347,12 @@ testing/flows/04-lock-unlock.sh      # one flow
 |---|---|---|---|
 | `01-live-autologin.sh` | the ISO | nothing | the session was opened by the `sddm-autologin` PAM service, is Active, Wayland and class `user` on seat0, and `plasma-probe.sh` passes |
 | `02-greeter-password.sh` | the installed disk | the password typed at the greeter | the greeter is the active session with no session of the account; then a session opened by the `sddm` PAM service, and `plasma-probe.sh` passes |
-| `03-logout-greeter.sh` | the installed disk | a password login, then `org.kde.Shutdown logout` | plasmashell exits and the greeter is the active session again |
+| `03-logout-greeter.sh` | the installed disk | a password login, then `org.kde.Shutdown logout` | plasmashell exits, the greeter is the active session again and its screen is lit |
 | `04-lock-unlock.sh` | the ISO | Meta+L, then Shift and the password | `org.freedesktop.ScreenSaver` `GetActive`, logind's `LockedHint` and `kscreenlocker_greet` agree the screen is locked, then that it is not |
 | `05-suspend-resume.sh` | the ISO | `loginctl suspend` on the rig's virtio-vga, where `40_elogind.sh` turns suspend off | a virtio-gpu device is bound, logind's `CanSuspend` answers `no`, `loginctl suspend` leaves `suspend_stats/success` unchanged, the session is still up and unlocked, `plasma-probe.sh` passes, and `flow_lit` finds the shot lit |
 | `06-vt-switch.sh` | the ISO | Ctrl+Alt+F2, then Ctrl+Alt+F1 | tty2 is in front with its getty and the session inactive; then the session's VT is in front and the session Active |
 | `07-no-tty-leak.sh` | the ISO | `touch /root/kdos-flow-leak` and Return, typed with no window focused | the file does not exist, the session VT's keyboard is in `K_OFF` mode and its tty holds no unread input |
+| `08-screen-capture.sh` | the ISO | `spectacle -R s`, a click on the screen, and a second start of Spectacle; then a ScreenCast portal client and a click on the monitor in its chooser | KWin's stream is linked to each reader, both files hold a moving picture, and a GL call on a thread with no context returns |
 
 **How a flow checks.** Each flow is one `vnc-shot.py` run whose steps alternate input with
 `--root-script testing/flows/probe.sh CHECK`, so a check sees the state the step before it left.
@@ -1354,8 +1373,9 @@ also has those shots read by `flow_lit` in `testing/flows/lib.sh` once every pro
   more than 98% of its points. The flow then fails with status 4 naming it.
 - QEMU's *Display output is not active* frame and a black screen are unlit. The lock screen and
   the desktop hold about a hundred colours.
-- Only flow 05 sets it, on the shot taken after the refused suspend. A text console is unlit by
-  this measure.
+- Flow 05 sets it on the shot taken after the refused suspend, and flow 08 on both of its shots.
+- `--wait-lit` and the `greeter` gate of `vnc-shot.py` use the same measure while the run goes on.
+- A text console is unlit by this measure.
 
 The other shots, in `build/shots/flows/<flow>/` with the serial log, are for the person reading a
 failure.
@@ -1379,6 +1399,32 @@ by KRunner and tell nothing about a tty.
 **The suspend flow.** It needs a virtio-gpu device bound, so that `40_elogind.sh` turns suspend
 off. The probe's `suspend` check, which needs QEMU's S3 and `mem` in `/sys/power/state`, is run
 by no flow.
+
+### The screen capture flow
+
+A recorder writes a valid, playable file even when no picture ever reached it, so the existence of
+a file proves nothing. `08-screen-capture.sh` keeps a terminal printing so that the screen moves,
+records it, and has `testing/flows/cast.sh recorded` decode the file inside the guest.
+
+- The file fails with fewer than ten frames, with more than one blank frame, or when fewer than
+  five frames differ from the one before.
+- A frame is blank when all its greys lie within 64 levels, so the noise a codec adds to black
+  does not pass for a picture. `testing/selftest.sh` holds this test on black, noisy, frozen and
+  moving frames.
+- Spectacle and the portal's chooser wait for a click and announce on no bus that they are ready.
+  The flow clicks eight times over forty seconds, and a click neither wants does nothing.
+- The portal client is a short Python program `cast.sh client` writes into the guest. It takes the
+  same road as a browser's screen share and records with GStreamer.
+- The `no-context` check makes the GL call Firefox ends a share with. It is there because that
+  call takes the whole browser down when libglvnd has no table for the thread.
+
+`KDOS_FLOW_GL=1` runs it on virgl, which hands the capture over as graphics-card buffers rather
+than as memory. Run both when you change KWin, KPipeWire, PipeWire, WirePlumber, Mesa or libglvnd:
+
+```sh
+testing/flows/run.sh 08
+KDOS_FLOW_GL=1 KDOS_FLOW_DEV="--device /dev/dri" testing/flows/run.sh 08
+```
 
 ### Time to the panel, and memory at idle
 
@@ -1734,6 +1780,7 @@ The goldens are in `testing/atspi/goldens`. They cover:
 - the two widgets of `kdos-addons`, each in `plasmawindowed`, the window Plasma gives one widget
   outside a panel;
 - the key card;
+- Move from Windows, Windows Program and Web Apps, each on its first page;
 - the KWin pages KDOS configures.
 
 Each surface is described by a file in `testing/atspi/surfaces`. The file's name says what it
@@ -1746,6 +1793,8 @@ opens:
 | `installer.json` | The installer on its Welcome page |
 | `installer-pages.json` | The installer, then Next four times, to the Account page |
 | `plasmoid-focustimer.json`, `plasmoid-phosphorclock.json` | The widget in `plasmawindowed`, which shows its full view |
+| `kdos-migrate.json`, `kdos-webapps.json` | Move from Windows with no Windows disk attached, and Web Apps with no web app added |
+| `kdos-windows-program.json` | What a double-clicked `SpotifySetup.exe` gets: the program to use instead |
 | `keycard.json` | The key card, attached to `kwin_wayland` and opened through kglobalaccel's `invokeShortcut` |
 
 The harness reads a tree the way Orca reads it, over AT-SPI2, the interface a Linux desktop offers
@@ -1777,9 +1826,12 @@ are written as JSON strings. The parts follow these rules:
   between two identical runs, so they are dropped.
 - **A masked name.** A surface file may mask a name that changes by itself, such as a clock or a
   size. The dump then writes it as `"<masked>"`. The installer's two surfaces mask sizes and
-  percentages, every time of day (`13:42`, `9:05 PM`) and the release (`KDOS 0.3+<commit>`): the
-  Welcome page names the zone's local time, which would fail the golden a minute later, and the
-  release it installs, which would fail it on the next build.
+  percentages, every time of day (`13:42`, `9:05 PM`), the release (`KDOS 0.4+<commit>`) and the
+  processor: the Welcome page names the zone's local time, which would fail the golden a minute
+  later, the release it installs, which would fail it on the next build, and the host's processor,
+  which would fail it on another machine. The Welcome Center's hardware page masks the rows that
+  name an `input<N>`, a number the kernel gives out in the order devices answer. Its other rows
+  name the rig's virtual devices, so a different `vnc-shot.py` machine changes them.
 - **Steps.** A surface file may give `steps` (clicks, typing, waits) that reach a page behind a
   button. That page then has its own golden.
 
@@ -1865,9 +1917,7 @@ booted ISO, and it refuses a dump that fails the gate.
 Read `git diff testing/atspi/goldens` before you commit. Every changed line is a control a person
 meets differently.
 
-A dump with no golden fails, `no golden`, with the command that writes it. The goldens directory is
-empty until an image has been through `make atspi ATSPI_ARGS=--update`, so until then `make atspi`
-fails every surface that way.
+A dump with no golden fails, `no golden`, with the command that writes it.
 
 A new surface file needs no golden to be committed. `make atspi-selftest` checks only that it
 loads. Its golden is written by the next `--update` on an image, or, for that surface alone, by
@@ -2231,13 +2281,13 @@ still what stops a push before it leaves a clone.
 
 ## updatecompat.sh
 
-This check tells you, before a release goes out, whether the update client of the published v0.2
+This check tells you, before a release goes out, whether the update client of the published v0.3
 can read it. It starts no emulator, so it does not prove that the updated machine boots.
 
 An installed machine reads the next release with the update code it already runs: `kdos update`,
 its `kpkg`, its `zstd`, its keys and, on the [ESP](../06-reference/glossary.md#esp), its Limine
 (the boot loader). No release can change any of them before they have read it.
-`testing/updatecompat.sh [CANDIDATE]` puts the oldest of those clients, v0.2's, in front of a
+`testing/updatecompat.sh [CANDIDATE]` puts the oldest of those clients, v0.3's, in front of a
 release candidate. It runs on the host, in minutes, with no emulator and no network.
 
 The candidate is the directory `testing/rclanes.sh` writes, `build/rc` by default. It holds the
@@ -2258,36 +2308,36 @@ one `<port> <version> <reason>` line each. A line fails, named by its number, un
 - it carries a reason;
 - it is the port's only line.
 
-It then holds the checkout's recipes to v0.2's published `PACKAGES`, found as below. A machine
+It then holds the checkout's recipes to v0.3's published `PACKAGES`, found as below. A machine
 with one slot updates in place and takes a package only when its version or release moved, so a
-port at v0.2's version and release whose recipe hash is not its stanza's `E:` leaves that machine
-v0.2's build. Such a port fails when it is under `src/`, KDOS's own code, or when
-`ports/kept-v0.3` gives no `<port> <reason>` line saying why its v0.2 build still serves; a line
+port at v0.3's version and release whose recipe hash is not its stanza's `E:` leaves that machine
+v0.3's build. Such a port fails when it is under `src/`, KDOS's own code, or when
+`ports/kept-v0.4` gives no `<port> <reason>` line saying why its v0.3 build still serves; a line
 there for a port not in that state fails too. With no published `PACKAGES` found the check says so
 on a `--` line.
 
 How the check starts depends on what you give it:
 
-- With no candidate named and no `build/rc`, the check then prints that the v0.2 update client was
+- With no candidate named and no `build/rc`, the check then prints that the v0.3 update client was
   not run and exits 0, or 1 when a hold or a kept build failed. This is how `make check` runs it
   on every machine. That exit 0 covers the holds and the kept builds only and says nothing about
-  whether the v0.2 client takes the release, so the evidence for a release is a run that names
+  whether the v0.3 client takes the release, so the evidence for a release is a run that names
   its candidate.
 - A candidate named that is not a directory is a usage error, exit 2.
 - A path given on the command line or in an environment variable is read from the directory the
   check was started in.
 
-The v0.2 side is built for each run under `--work` (`$KDOS_UPDATECOMPAT_WORK`, default
+The v0.3 side is built for each run under `--work` (`$KDOS_UPDATECOMPAT_WORK`, default
 `build/updatecompat`, emptied first). It has two parts:
 
 - **The client.** `kdos-tools` and `kpkg` are compiled with the host's compiler from
-  `git archive v0.2 src`, so the tag must be in the checkout.
+  `git archive v0.3 src`, so the tag must be in the checkout.
 - **The machine.** It is unpacked from the published ISO's `system.sfs` with `unsquashfs`: `/etc`
   with its keys and `chroot.env`, `/ports`, the package database and the root's own `zstd`, `xz`
   and `limine`, run through the root's own loader. Its world set (`/var/lib/kdos/world`, the list
-  of packages installed on purpose) names every package in v0.2's `PACKAGES`. Both files, the ISO
+  of packages installed on purpose) names every package in v0.3's `PACKAGES`. Both files, the ISO
   and `PACKAGES`, are taken only when their SHA-256 is the published one. They come from `--ref`
-  (`$KDOS_V02_REF`, default `~/.cache/kdos-portwork/v0.3/v0.2-artefacts`), else
+  (`$KDOS_V03_REF`, default `~/.cache/kdos-portwork/v0.3-artefacts`), else
   `build/iso-build/kdos.iso` and `build/binhost/PACKAGES`.
 
 Three things about how the client runs are useful to know:
@@ -2300,55 +2350,57 @@ Three things about how the client runs are useful to know:
   program believe it is root without giving it root's powers, unless the check is run as root.
   You do not need sudo: nothing the check does needs more than the user's own files.
 
-Each FAIL line names what a v0.2 machine would meet. In the table, the slot is the
+Each FAIL line names what a v0.3 machine would meet. In the table, the slot is the
 [root slot](../06-reference/glossary.md#root-slot) the update is written into, and the
 [pack store](../06-reference/glossary.md#pack-store) is the directory that holds installed packs:
 
 | Checked | Fails when |
 |---|---|
-| The build-config hash | Any `B:` of the candidate's `PACKAGES`, or the hash the slot's `/etc/kdos/chroot.env` makes, is not v0.2's `af1015679c7c…`: every v0.2 machine with an app installed is refused the image lane after Discover offers it |
-| Signatures | A `.sig` line is by a key other than `ccb53bac7fdba3cd` or `68d153e8bd271d30`, the tree carries none by `ccb53bac7fdba3cd`, or a file does not verify against the v0.2 root's rings |
+| The build-config hash | The candidate's `PACKAGES` names more than one `B:`, a stanza's differs from the header's, or the slot's `/etc/kdos/chroot.env` makes another. v0.3's client judges a package by the hash the index's own header names, so a release may change its build flags but must carry one value |
+| Signatures | A `.sig` line is by a key other than `ccb53bac7fdba3cd` or `68d153e8bd271d30`, the tree carries none by `ccb53bac7fdba3cd`, or a file does not verify against the v0.3 root's rings |
 | Names and sizes | An index line breaks `relidx.c`'s limits (release 47 characters, asset 255, its alphabet, sorted paths), a file reaches 2 GiB, an image part passes 1,900 MiB, the image lane 1,000 files, or two assets are one name on GitHub |
 | Release notes | The tree's `RELEASE` is over 16 KiB |
 | Holds | A line of `ports/holds-v0.3` names no port of the checkout or more than one, a version other than its recipe's `version =`, no reason, or a port an earlier line holds; checked with no candidate too |
-| Builds a one-slot machine keeps | A port of the checkout is at the version and release v0.2's `PACKAGES` gives its package, and its recipe hash (`kp_recipe_hash`, computed by `script/book/kfsgen.py`) is not that stanza's `E:`, and the port is under `src/` or not named in `ports/kept-v0.3`. v0.2's client takes a package only when its version or release moved, so a one-slot machine keeps v0.2's build; the port's `release` is raised, or a port outside `src/` whose v0.2 build still serves gets a `<port> <reason>` line. A line of `ports/kept-v0.3` for a port not in that state, for a port under `src/`, with no reason or naming a port twice fails too. Checked with no candidate too; with no published `PACKAGES` at `<ref>` or `build/binhost` it is a `--` line |
-| Port continuity | A v0.2 package is no port in the tree's `core/` or `src/{system,art,desktop,daemons}` and has no `<port> <reason>` line in `ports/removed-v0.3`; that file names a `firmware-*` port or a port with no reason; a port of the tree has no stanza in the candidate's `PACKAGES` |
-| One-slot continuity | A package is at the same version and release in v0.2's `PACKAGES` and the candidate's, and an ELF file of its v0.2 build (from `<ref>/binhost` or `binhost-superseded`) names a `DT_NEEDED` soname that neither the package itself nor the candidate's root holds. A machine with one slot updates from the binhost package by package and keeps that build, so the program stops loading; the consumer's `release` is raised. An ELF file of that build that binds Qt's private API (a `Qt_6_PRIVATE_API` version reference) fails too when the candidate's `qt6-qtbase` is at another version than v0.2's. The root is `build/fs`, where every port is installed, or `KDOS_UPDATECOMPAT_ROOT`; with no root or no v0.2 package files the row fails |
+| Builds a one-slot machine keeps | A port of the checkout is at the version and release v0.3's `PACKAGES` gives its package, and its recipe hash (`kp_recipe_hash`, computed by `script/book/kfsgen.py`) is not that stanza's `E:`, and the port is under `src/` or not named in `ports/kept-v0.4`. v0.3's client takes a package only when its version or release moved, so a one-slot machine keeps v0.3's build; the port's `release` is raised, or a port outside `src/` whose v0.3 build still serves gets a `<port> <reason>` line. A line of `ports/kept-v0.4` for a port not in that state, for a port under `src/`, with no reason or naming a port twice fails too. Checked with no candidate too; with no published `PACKAGES` at `<ref>` or `build/binhost` it is a `--` line |
+| Port continuity | A v0.3 package is no port in the tree's `core/` or `src/{system,art,desktop,daemons}` and has no `<port> <reason>` line in `ports/removed-v0.4`; that file names a `firmware-*` port or a port with no reason; a port of the tree has no stanza in the candidate's `PACKAGES` |
+| One-slot continuity | A package is at the same version and release in v0.3's `PACKAGES` and the candidate's, and an ELF file of its v0.3 build (from `<ref>/binhost` or `binhost-superseded`) names a `DT_NEEDED` soname that neither the package itself nor the candidate's root holds. A machine with one slot updates from the binhost package by package and keeps that build, so the program stops loading; the consumer's `release` is raised. An ELF file of that build that binds Qt's private API (a `Qt_6_PRIVATE_API` version reference) fails too when the candidate's `qt6-qtbase` is at another version than v0.3's. The root is `build/fs`, where every port is installed, or `KDOS_UPDATECOMPAT_ROOT`; with no root or no v0.3 package files the row fails |
 | `kdos update fetch` | It refuses the candidate, or the sysroot's `/ports` does not then hold the candidate's commit, or the binhost index or the image manifest was not taken |
-| The image | `kdos image verify` refuses it, or a bundle does not decode with the v0.2 root's `zstd -d --memory=2048MB` to a `kdos-objects 1` stream; the tree does not decode with its `xz` |
-| The offer | `kdos update check --json` does not say `"lane":"image"`, or `kdos update apply --dry-run --image` refuses: a world package or a dependency of one is not covered by the candidate's binhost under v0.2's `B:` and v0.2's recipe hash |
-| The slot | `kdos image unpack` cannot write it, or v0.2's `kpkg check --all --brief --log --root` fails on it, with the v0.2 root's pack store in place of the slot's as the acquire binds it |
-| The candidate's `kpkg` | Run from the slot through the slot's loader, it refuses one of the argument vectors v0.2's `update.c` gives it: `fetch --size P` with a `<file> <bytes>` line per source, naming the archive as the recipe's `sha256` line does and its size, `fetch P`, `binhost --root R <cache> P`, `remove P`, and `install -f`, which is checked only as far as its parsing because a build needs the slot's chroot: the output must name the port asked for, and never `-f` as an unknown option or a port. P is `which` (`KDOS_UPDATECOMPAT_PORT`), its source served from `ports/.srccache` (`KDOS_SRCCACHE`) as an archive disk |
-| The boot menu | The candidate's `kdos-bootctl`, on a fixture ESP taken through `set-slot`, `deploy`, `try`, `theme` and `splash`, writes an option name or a line form that v0.2's `kdos-bootctl` does not write on the same ESP |
-| Files that change package | A file a v0.2 package P shipped is shipped in the candidate by another package Q, and Q is neither in the v0.2 ISO's package database nor in P's v0.2 dependency closure over the edges a prebuilt install follows. v0.2's client updates a one-slot root in place and installs no dependency a package gained, so P's upgrade deletes the file and nothing installs Q. One line per P and Q, with the count and the first file. Every package file of both binhosts is listed, v0.2's from `<ref>/binhost`, `binhost-superseded` or beside `PACKAGES`, each at its stanza's size; a file missing there fails the row. A file the candidate ships in no package passes. A directory P's v0.2 package lists and its candidate package does not, that another package Q lists, fails too unless a file of a package other than P keeps it filled on every v0.2 root holding P and Q: v0.2's `kpkg`, which a one-slot machine keeps (it is no package), removes an emptied directory an upgrade drops without asking who else lists it, and `kpkg check` then fails on Q. One line per P and Q, with the count and the first directory |
-| Programs v0.2's `fs/` runs | A program a v0.2 package shipped under a `bin`, `sbin` or `libexec` directory, that no candidate package ships, is named by a line of v0.2's `fs/` that is not a comment, by its path or as a word of its own. A machine with one slot keeps v0.2's `fs/`, its service scripts among it, so the update removes the program from under the script that runs it; the candidate's package keeps the old name, as a link if need be. One line per program, with the first file and line that names it. It reads the package files the row above lists, and fails when they are not all there |
-| `/etc` | The candidate's slot has no `/usr/share/kdos/etc-pristine/v0.2`, or a line of it gives other bytes than the published ISO's `/etc` holds (hashed before the check writes the root); or, after v0.2's `kdos image carry` from the unedited v0.2 root into a copy of the slot's `/etc` and the candidate's own `kdos-bootctl settle` over it, a `.kdos-new` is left beside a file that holds v0.2's bytes, or `/etc/os-release` is not the candidate's. See [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc) |
-| Account numbers | `script/lib/accounts.py compare`: an account the published ISO's `/etc/passwd` or `/etc/group` names has another uid, gid or primary group in the slot's, or an account only the slot has takes a number the ISO gives to another. Then `accounts.py carried`, after v0.2's carry above: a uid or gid names two accounts in the merged files, or an owner or group other than root in the candidate's image manifest names another account under the merged files than under the slot's own. The carry keeps the machine's numbers and the slot's files keep the image's, so either hands files to another account. Both read the slot's accounts from its files and, for the 0.2 accounts those leave out, from the slot's `/ports/accounts` (`--table`). See [Account numbers](build-system.md#account-numbers) |
-| Removed accounts | The slot has no `/usr/share/kdos/accounts-pristine/v0.2`, or its names are not the ISO's; the slot's account files hold a person's account of 0.2's image (a uid or gid from 1000 to 60000: `kdos` and its group), or lack a system account of the ISO the slot's `/ports/accounts` still numbers, which a `postinstall.sh` run in the slot looks for; the unedited v0.2 machine has no `kdos` after v0.2's carry; or, on three machines made from the ISO's `/etc` as the installer and an owner leave them (`kdos` renamed `ada`; `kdos` dropped and `ada` made at 1000 as on an OEM install; renamed, and `mosquitto` removed), v0.2's carry gives back an account the slot's files leave out, or the candidate's own (run from the slot through its loader, from a root made as one installed from the candidate, with its account lists) gives back any account the machine removed, either brings an account the machine lacks with a hash that is not locked (`accounts.py gained`), or names a uid or gid twice; or, after the candidate's `kdos-bootctl settle` over either carry, a group only the slot brought names `kdos` on a machine without it, or leaves out `ada` where `ada` is numbered 1000. See [Account lists](../03-architecture/packaging.md#account-lists) |
+| The image | `kdos image verify` refuses it, or a bundle does not decode with the v0.3 root's `zstd -d --memory=2048MB` to a `kdos-objects 1` stream; the tree does not decode with its `xz` |
+| The offer | `kdos update check --json` does not say `"lane":"image"`, or `kdos update apply --dry-run --image` refuses: a world package or a dependency of one is not covered by the candidate's binhost under the candidate's `B:` and v0.3's recipe hash |
+| The slot | `kdos image unpack` cannot write it, or v0.3's `kpkg check --all --brief --log --root` fails on it, with the v0.3 root's pack store in place of the slot's as the acquire binds it |
+| The candidate's `kpkg` | Run from the slot through the slot's loader, it refuses one of the argument vectors v0.3's `update.c` gives it: `fetch --size P` with a `<file> <bytes>` line per source, naming the archive as the recipe's `sha256` line does and its size, `fetch P`, `binhost --root R <cache> P`, `remove P`, and `install -f`, which is checked only as far as its parsing because a build needs the slot's chroot: the output must name the port asked for, and never `-f` as an unknown option or a port. P is `which` (`KDOS_UPDATECOMPAT_PORT`), its source served from `ports/.srccache` (`KDOS_SRCCACHE`) as an archive disk |
+| The boot menu | The candidate's `kdos-bootctl`, on a fixture ESP taken through `set-slot`, `deploy`, `try`, `theme` and `splash`, writes an option name or a line form that v0.3's `kdos-bootctl` does not write on the same ESP |
+| Files that change package | A file a v0.3 package P shipped is shipped in the candidate by another package Q, and Q is in none of these: the v0.3 ISO's package database, P's v0.3 dependency closure, and, when P's version or release moved, P's closure in the candidate, over the edges a prebuilt install follows. v0.3's client installs a dependency only with a package it replaces, so otherwise P's upgrade deletes the file and nothing installs Q. It also fails when P's upgrade brings in Q first and Q's recipe does not name P in `replaces =`, since v0.3's `kpkg` refuses a file another package owns. One line per P and Q, with the count and the first file. Every package file of both binhosts is listed, v0.3's from `<ref>/binhost`, `binhost-superseded` or beside `PACKAGES`, each at its stanza's size; a file missing there fails the row. A file the candidate ships in no package passes. A directory P's v0.3 package lists and its candidate package does not, that another package Q lists, fails too unless a file of a package other than P keeps it filled on every v0.3 root holding P and Q: v0.3's `kpkg`, which installs until the update replaces it, removes an emptied directory an upgrade drops without asking who else lists it, and `kpkg check` then fails on Q. One line per P and Q, with the count and the first directory |
+| Programs v0.3's `fs/` runs | The candidate has no `kdos-base-files`, and a program a v0.3 package shipped under a `bin`, `sbin` or `libexec` directory, that no candidate package ships, is named by a line of v0.3's `fs/` that is not a comment, by its path or as a word of its own. With `kdos-base-files` the update replaces v0.3's copy of every such file but one its owner edited, so each program is a `--` line with the first file and line that names it. The row reads the package files the row above lists, and fails when they are not all there |
+| `/etc` | The published ISO's `/usr/share/kdos/etc-pristine/image` gives other bytes than its `/etc` holds (hashed before the check writes the root); or, after v0.3's `kdos image carry` from the unedited v0.3 root into a copy of the slot's `/etc` and the candidate's own `kdos-bootctl settle` over it, a `.kdos-new` is left beside a file that holds v0.3's bytes, or `/etc/os-release` is not the candidate's. See [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc) |
+| The SSH server | On a v0.3 machine whose `/etc/service.disabled/sshd` was deleted, v0.3's carry leaves the marker in the slot, and the candidate's `kdos-bootctl carry-services`, run as `rcS` runs it on the slot's trial boot, does not delete it. `mount` and `umount` are stand-ins, so only a boot proves the mount. See [Services switched on](../03-architecture/boot-and-init.md#services-switched-on) |
+| `/etc` with one slot | v0.3's `kpkg` cannot install the candidate's `kdos-kpkg` and `kdos-base-files` into a copy of the v0.3 root's `/etc` and package database; or, after it does, a file that held v0.3's default does not hold the candidate's, an edited one lost its edit or has no new default beside it, an SSH server switched on is off, or `os-release` is not the candidate's. It fails too when no package whose version or release moved depends on both, since v0.3's client would then never install them. See [Files KDOS ships from `fs/`](../03-architecture/packaging.md#files-kdos-ships-from-fs) |
+| Account numbers | `script/lib/accounts.py compare`: an account the published ISO's `/etc/passwd` or `/etc/group` names has another uid, gid or primary group in the slot's, or an account only the slot has takes a number the ISO gives to another. Then `accounts.py carried`, after v0.3's carry above: a uid or gid names two accounts in the merged files, or an owner or group other than root in the candidate's image manifest names another account under the merged files than under the slot's own. The carry keeps the machine's numbers and the slot's files keep the image's, so either hands files to another account. Both read the slot's accounts from its files and, for the 0.3 accounts those leave out, from the slot's `/ports/accounts` (`--table`). See [Account numbers](build-system.md#account-numbers) |
+| Removed accounts | The published ISO's `/usr/share/kdos/accounts-pristine/image` does not name exactly the ISO's accounts; the slot's account files hold a person's account of 0.3's image (a uid or gid from 1000 to 60000: `kdos` and its group), or lack a system account of the ISO the slot's `/ports/accounts` still numbers, which a `postinstall.sh` run in the slot looks for; a machine that kept the live account has no `kdos` after v0.3's carry; or, on three machines made from the ISO's `/etc` as the installer and an owner leave them (`kdos` renamed `ada`; `kdos` dropped and `ada` made at 1000 as on an OEM install; renamed, and `mosquitto` removed), v0.3's carry gives back an account the slot's files leave out, or the candidate's own (run from the slot through its loader, from a root made as one installed from the candidate, with its account lists) gives back any account the machine removed, either brings an account the machine lacks with a hash that is not locked (`accounts.py gained`), or names a uid or gid twice; or, after the candidate's `kdos-bootctl settle` over either carry, a group only the slot brought names `kdos` on a machine without it, or leaves out `ada` where `ada` is numbered 1000. See [Account lists](../03-architecture/packaging.md#account-lists) |
 
 A line that starts with `--` is a note from the check, not a failure. Three of them mark the limits
 of what it proves:
 
-- **The boot menu itself.** Limine 12.9.0, which stays on every v0.2 machine's ESP, has no command
-  that parses a `limine.conf`. The check says so on a `--` line, and only a boot of a v0.2 disk
+- **The boot menu itself.** Limine 12.9.0, which stays on every v0.3 machine's ESP, has no command
+  that parses a `limine.conf`. The check says so on a `--` line, and only a boot of a v0.3 disk
   proves the menu itself.
 - **Files only root can read.** When the check runs as another user than root, such a file is
   reported `changed` by `kpkg check`. One example is `dbus-daemon-launch-helper` at mode 4110.
   Those lines alone are set aside, by name, and counted on a `--` line.
-- **Dependencies a package gained.** A candidate package whose recipe names a dependency, over
-  the edges a prebuilt install follows, that a v0.2 root holding the package may lack is named on
-  a `--` line with that dependency. v0.2's in-place update installs the package without it (see
-  [Known gaps](../06-reference/known-gaps.md#a-one-slot-v02-machines-update-leaves-out-the-dependencies-a-package-gained)).
+- **Dependencies a package gained.** v0.3's client installs a gained dependency with the package it
+  replaces. A candidate package at v0.3's own version and release that names a dependency a v0.3
+  root holding it may lack is not replaced, so the dependency is not installed either; it is named
+  on a `--` line.
 
-Two options exist for proving the check itself on artefacts that are not a v0.2 successor:
+Two options exist for proving the check itself on artefacts that are not a v0.3 successor:
 
-- `--root-time T` takes `T` as the v0.2 root's `TREE_TIME`, since a machine is offered only an
+- `--root-time T` takes `T` as the v0.3 root's `TREE_TIME`, since a machine is offered only an
   image newer than its own release.
-- `--trust DIR` adds the `.pub` keys in `DIR` to the v0.2 root's rings, the sets of public keys
+- `--trust DIR` adds the `.pub` keys in `DIR` to the v0.3 root's rings, the sets of public keys
   it trusts. Lanes that `rclanes.sh` signed with a test key are then read through, and every
-  signature check still fails, because no v0.2 machine holds such a key.
+  signature check still fails, because no v0.3 machine holds such a key.
 
-Neither can make a candidate pass that a v0.2 machine would refuse on its keys.
+Neither can make a candidate pass that a v0.3 machine would refuse on its keys.
 
 ## Measuring frame rate
 
@@ -2565,6 +2617,10 @@ Run both against a medium or a store that you have put those packs into.
 | `catcheck.py` | On the host, needs the network and `gpg`; no container | Checks every catalogue row against what its build would meet: see [catcheck.py](#catcheckpy) |
 | `catsizes.py` | On the host, needs podman or Docker (`--engine`) and the network | Measures what each catalogue `app` and `data` row adds over its parent. Run it after a snapshot or a row's packages change, since the store's room check and Discover's size read the figures. **How it measures.** It works in a container of the image the catalogue's `base` row is built from (its `image base` row), pinned to the catalogue's snapshot. The figure is the summed `Installed-Size` of every package `apt-get install -s --no-install-recommends` installs for the row's chain and not for its parent's. A `deb` row's package is fetched as the store fetches it (a `github` row's through the `releases/latest` redirect or the release feed, a `url` row's by its URL) and counted with it. A `repo` row's repository is added under its pinned key first. A package with no `Installed-Size` in its index (Spotify's, Brave's keyring) is downloaded and unpacked, and the `du` of its files is counted instead. **Output.** It prints each row's `meta` figure beside the measured one. `--write` rewrites the `meta` bytes of the measured rows, and `--rows ID,…` limits it. **What it skips.** Base and runtime rows are measured with `du` of a built image: the script never measures them, and `--rows` ignores their ids. A row with a `bin` row is not measured, since most of its bytes are its publisher's unpacked archive. Neither is a row whose chain names a `release` suite, which the simulation does not add. The figure of each row of those two kinds is its built image's size over its parent's, and `--write` leaves it. A row with a package that cannot be sized from its index or its unpacked files is reported, and `--write` leaves its figure too |
 | `appreport.sh` | On the host, needs ImageMagick | Reads what the sweep wrote to the scratch disk and renders each lane whose table it holds (`results.tsv`, `store.tsv`) as a table and a contact sheet (`pack-contact.png`, `store-contact.png`). It flags windows that mapped but painted nothing. For the store lane it also prints each window's probe columns. Usage `appreport.sh <scratch.img> [outdir]` |
+| `hwcheck.py` | Host | Writes one machine per case (an interface up, down, switched off or absent, a controller with an address or none, a card with streams or without, firmware missing with the kernel log readable or not, a device behind a bridge, a name that holds an escape) and compares each verdict of `kdos hardware`. `selftest.sh` runs it; by hand it is `python3 testing/hwcheck.py <kdos-tools binary> <scratch directory>` |
+| `netcheck.sh` | In the development image, on virtual links | Runs NetworkManager and its `dnsmasq` for real: a wired card whose cable event is lost must connect, the captive-portal check must be off as shipped and on after a live boot's `04_live-root.sh`, and with encrypted DNS on each name must reach the right server. `--nm` and `--dnsmasq` test a binary built elsewhere. The image must hold the `networkmanager` and `dnsmasq` ports under test, so it is not part of `make check` |
+| `wifi-hwsim.sh` | In a booted guest, through `vnc-shot.py --root-script` | Makes two simulated radios with `mac80211_hwsim`, one of them an access point run by `hostapd` in a network namespace, and joins a WPA2, a WPA3 and a WPA2-Enterprise (PEAP) network with `nmcli`. Each must lease an address and answer a ping, and a wrong password must be refused. `hostapd` is not on the medium: `--data-disk` takes its package, uncompressed |
+| `volumetest.sh` | On the host | Builds a small signed binhost, writes it as application volumes and installs from them with the `kdos` it is given, in a tree of its own. It checks what the writer refuses, what `ports/publish --volumes` refuses, which medium is taken first, a set with a volume missing, and that a changed byte, an edited index, a stranger's key, a volume cut short and a symbolic link are each refused for that reason. `selftest.sh` runs it; by hand it is `testing/volumetest.sh <directory with selftest's binaries>`. The fetches need root or a user namespace, and are named as skipped where there is neither |
 | `hostcheck.sh` | In the guest | Checks that the shipped binary a caller resolves by name is the one that can do the job. For example, it asks which `blkid` answers first on the search path, against a real LUKS container (an encrypted disk volume) |
 | `oomd-fire.sh` | In the guest | Puts the machine under real memory pressure and reads `kdos-oomd`'s own status for the kill count and victim. It then repeats the test after a stall with memory still plentiful, and checks the kernel's own OOM (out of memory) count did not rise. Victim *selection* is tested offline by `kdos-oomd --fixture`; this harness proves the daemon wakes |
 | `aboutcheck.sh` | In the guest, as any user; or `--root DIR` in a chroot | Checks that every program the About page runs prints two lines, fast, in every condition a real machine meets; see [The desktop's defaults](#the-desktops-defaults) |
@@ -2659,7 +2715,7 @@ run fetches about 120 MB of indexes and takes a few minutes, most of it spent on
 |---|---|
 | `structure` | A row's first word is no kind the catalogue knows, a keyword row names no pack row, a `meta` row stands above its pack row, an `app` or `data` row has no `meta` row, a chain does not close in 16 rows, a group member or `needs` row is not a row, an `app` row has no source of packages, a `bin` row stands beside a `deb` or `repo` row, a `repo` row's key URL is not `https` or a fingerprint is not 40 hex digits, or a `data` row has more `graft` or `boxgraft` rows than a pack's metadata keeps (`KPK_GRAFT_MAX`, read out of `kpack.h`), past which the rest never land |
 | `chain` | The row's packages, resolved layer by layer up its chain as `apt-get install --no-install-recommends` resolves them, meet a name with no package, a virtual package with several providers, or a Depends or Pre-Depends with no alternative whose candidate version fits. The resolver reads `trixie`, `trixie-updates` and `trixie-security`, i386 where a row of the chain names `:i386`, the `release` suite as `-t` for its row and every row above it, a `repo` row's packages from the vendor's own index, and a `deb` row's control file out of the first MiB of the vendor's `.deb`. It upgrades what apt upgrades (a package named again, the other architecture of a Multi-Arch: same package, a package another one Breaks) and reports a Multi-Arch: same package left at two versions and a Conflicts or Breaks that a package the layer installs declares and that stays standing |
-| `recommends` | A row names a package that the `NEEDED` table lists, and neither names nor pulls each package listed with it: what the program only recommends, or runs without declaring, and cannot work without (borg for Vorta, Maxima's share library and gnuplot, the `dpkg-architecture` of dpkg-dev that Scilab's start script asks for its library directory), which a store build, installing no recommends, leaves out |
+| `recommends` | A row names a package that the `NEEDED` table lists, and neither names nor pulls each package listed with it: what the program only recommends, or runs without declaring, and cannot work without (borg for Vorta, the `dpkg-architecture` of dpkg-dev that Scilab's start script asks for its library directory), which a store build, installing no recommends, leaves out |
 | `ships` | A `cmd` or `args` program is under no `bin` directory of a package in the chain, a `graft` or `boxgraft` source is neither a file nor a directory holding something of the data row's packages, or an `app` row with no `cmd` row ships no desktop entry in the packages its own layer adds and names no package whose entry the launcher generator writes itself (the `ENTRIES` table, read out of `launchers.c`: `surf`). It reads Debian's Contents index, so a vendor's files are not checked |
 | `vendor` | A `deb github` row's release (the `releases/latest` redirect, or the release feed for a tag prefix) or its asset, a `deb url` or `bin` download, a `bin` row's `<tail>` answer, a `sig` row's `.asc` or key, an `entry` icon URL, or an `image` tag on Docker Hub does not answer; a `repo` row's key lacks a pinned fingerprint, or its `InRelease` carries no good signature by a pinned key, which apt refuses |
 | `toolkit` | The row's own packages, resolved over the base, pull KDE Frameworks 6 with no `rt-kde` in the chain, Frameworks 5 or Qt widgets with no `rt-qt`, or Frameworks 5 on `rt-kde` without the row's own `env <id> QT_QPA_PLATFORMTHEME=gtk3`: the rule the store applies to a Debian-lane package, without which the program takes no platform theme. The line names the row's packages that pull the toolkit. A row reached only through `cmd` gets a WARN instead |
@@ -3066,6 +3122,37 @@ Exit status is 1 when a `FAIL` line was printed. `testing/preflight.sh` runs it 
 self-test runs `--self-test`, which builds a fixture tree with each fault planted and fails unless
 every fault is reported and no clean entry is.
 
+### firmwarecheck.py
+
+`testing/firmwarecheck.py` fails a root whose network drivers request a firmware file that a
+`firmware-*` port ships and the root does not hold. Firmware is the code a device needs loaded into
+it before it works. A live session whose only link is such a card cannot fetch the file.
+
+```sh
+python3 testing/firmwarecheck.py --root build/fs   # --list prints each file found; --self-test
+```
+
+It reads every module under `drivers/net`, `drivers/bluetooth`, `net/` and `updates/` of
+`/lib/modules` with `modinfo -F firmware`, and the root's `/usr/share/kdos/firmware-map` for the
+port that ships each file.
+
+| Line | Means |
+|---|---|
+| `FAIL missing` | A port ships the file and the root has it in neither `/lib/firmware` nor `/lib/firmware/updates`. Add the port to `ports/base`, move the file in the firmware ports' `fw_vendor` rule to a port the base holds, or excuse it with an `absent` line |
+| `FAIL no …` | The root has no firmware map, or no module names a file. Nothing was compared |
+| `-- no port ships …` | A file `linux-firmware` does not hold. A report, never a failure: a driver names every firmware version it accepts, and a kernel bump adds names |
+| `-- the allow line …` | A line of the allow file that covers nothing any more. Remove it |
+
+`testing/firmware.allow` holds the exceptions, one to a line, each with its reason: `absent <glob>
+<reason>` for a shipped file the medium does without, `unshipped <glob> <reason>` for one
+upstream does not hold, and `request <module> <path>` for a file a driver requests without
+declaring it.
+
+Exit status is 1 when a `FAIL` line was printed. `70_image` runs it in `087_gates.sh` on the image
+stage, where a finding stops the image. Preflight runs `--self-test`, which plants each fault in a
+fixture root and parses the allow file. It does not show that a card works: only a boot on the
+hardware does.
+
 ## What is not tested
 
 This section lists what the harnesses above do not cover. Read it before you take a green run as
@@ -3091,7 +3178,7 @@ are driven by the [login flows](#the-login-flows). Their state is:
 
 - Autologin, the lock screen, the refused suspend, VT switching and the tty-leak check have run on
   the rig against the live ISO and pass.
-- The greeter and logout flows need an installed disk and have not run.
+- The greeter and logout flows have run on the rig against an installed disk and pass.
 - A resume from suspend is tested by nothing. Every rig display is virtio-gpu, where KDOS refuses
   suspend until a resume is measured on the kernel's driver (see
   [Known gaps](../06-reference/known-gaps.md#a-virtio-gpu-machine-is-offered-no-suspend)), and no

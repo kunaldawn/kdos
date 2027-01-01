@@ -1,0 +1,53 @@
+Subject: ctypes.util: find a library in musl's directories without a compiler
+
+find_library() asks ldconfig, a C compiler and ld in turn. musl's ldconfig
+keeps no cache, so on a system with no compiler it returns None for every
+name, and each module that loads a C library through it fails to import. The
+last step added here looks for lib<name>.so* in the directories musl's loader
+searches and answers with the name that loader takes.
+
+To offer upstream: python/cpython.
+
+--- a/Lib/ctypes/util.py
++++ b/Lib/ctypes/util.py
+@@ -435,10 +435,39 @@
+                 pass  # result will be None
+             return result
+ 
++        def _findLib_musl(name):
++            # musl's loader reads its directories from this file, and uses
++            # the three below when there is none.
++            dirs = os.environ.get('LD_LIBRARY_PATH', '').split(':')
++            try:
++                with open(f'/etc/ld-musl-{os.uname().machine}.path') as f:
++                    dirs += re.split(r'[:\n]', f.read())
++            except OSError:
++                dirs += ['/lib', '/usr/local/lib', '/usr/lib']
++            pattern = re.compile(r'lib%s\.so(?:\.(\d+(?:\.\d+)*))?'
++                                 % re.escape(name))
++            for d in filter(None, dirs):
++                try:
++                    files = os.listdir(d)
++                except OSError:
++                    continue
++                found = []
++                for file in files:
++                    m = pattern.fullmatch(file)
++                    if m and _is_elf(os.path.join(d, file)):
++                        v = [int(n) for n in (m[1] or '').split('.') if n]
++                        # The highest major version, by its shortest name:
++                        # libfoo.so.1 rather than libfoo.so.1.2 or libfoo.so.
++                        found.append((v[:1], -len(v), v, file))
++                if found:
++                    return max(found)[3]
++            return None
++
+         def find_library(name):
+             # See issue #9998
+             return _findSoname_ldconfig(name) or \
+-                   _get_soname(_findLib_gcc(name)) or _get_soname(_findLib_ld(name))
++                   _get_soname(_findLib_gcc(name)) or \
++                   _get_soname(_findLib_ld(name)) or _findLib_musl(name)
+ 
+ 
+ # On platforms which provide dl_iterate_phdr(), dllist() is implemented

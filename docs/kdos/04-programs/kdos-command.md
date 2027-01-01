@@ -107,6 +107,7 @@ its section.
 | [`doctor`](#kdos-doctor) | Check the machine for the faults KDOS is known to have |
 | [`explain`](#kdos-why-and-kdos-explain) | Browse the recorded reasons behind the system's design |
 | [`firmware`](#kdos-firmware) | Install the vendor firmware this machine's hardware asks for |
+| [`hardware`](#kdos-hardware) | Each device of this machine, its driver, and whether it works |
 | [`help`](#kdos-help) | The command list and the global shortcuts |
 | [`hey`](#kdos-hey) | Ask KWin about windows, screens and boxes |
 | [`hostname`](#kdos-timezone-hostname-locale-keymap-and-in-vm) | Print or set the machine's name |
@@ -143,6 +144,7 @@ its section.
 | [`update`](#kdos-update) | Check for and apply system updates across the A/B slots |
 | [`verify`](#kdos-verify) | Check a file against its checksum files and its KDOS signature |
 | [`version`](#kdos-version) | Release and build, kernel, C library, userland, session and accent; also `--version` and `-V` |
+| [`webapp`](#kdos-webapp) | Web sites as applications: list, add, remove |
 | [`why`](#kdos-why-and-kdos-explain) | What provides a path or a port, and why it is that way |
 
 The other names on the binary (the service supervisor, the boot-slot tool, the screenshot tool
@@ -151,7 +153,7 @@ and the rest) are covered in [The other names on this binary](#the-other-names-o
 ### Tab completion
 
 Tab completion saves typing and shows what a command accepts. Press `Tab` after `kdos` in bash
-or zsh and it offers the 47 subcommands in the table above. The completion files are
+or zsh and it offers the 48 subcommands in the table above. The completion files are
 `/usr/share/bash-completion/completions/kdos` and `/usr/share/zsh/site-functions/_kdos`. After
 the first word they complete what each subcommand takes:
 
@@ -171,6 +173,7 @@ the first word they complete what each subcommand takes:
   - `--dry-run` or an installed package after `remove`;
   - `--dry-run` after `prune`;
   - `--json` after `removable`, `groups` and `notes`;
+- `--json` and `--all` after `hardware`;
 - `--out` and `--root`, each then a path, after `report`;
 - `--ports`, `--groups` and `--apps` after `search`;
 - `list`, `search`, `info`, `groups`, `install`, `launch`, `remove`, `update`, `export`, `import`
@@ -1102,6 +1105,7 @@ map:
 | `notifications` | `kcm_notifications` |
 | `accessibility` | `kcm_access` |
 | `firewall` | `kcm_kdos_firewall` |
+| `dns` | `kcm_kdos_dns` |
 | `boxes` | `kcm_kdos_boxes` |
 | `health`, `about` | `kcm_kdos_health` |
 | `system`, `updates` | `kcm_kdos_system` |
@@ -1405,12 +1409,12 @@ installs it:
 $ kdos search postscript interpreter
 PORTS                      sudo kdos update install <port>
   ghostscript        10.08.0    installed PostScript and PDF interpreter
-$ kdos search handwritten notes
+$ kdos search molecular dynamics
 BOXED APPLICATIONS         kdos app install <id>
-  app.xournalpp      Office     available Take handwritten notes
+  app.gromacs        Science    available Molecular dynamics simulation
 $ kdos search --groups office
 GROUPS OF PORTS            sudo kdos update install <group>
-  office             Office and documents (3 ports)
+  office             Office and documents (4 ports)
 ```
 
 Each row is the name, then the version or category and whether it is installed, then the whole
@@ -1483,7 +1487,7 @@ Each verb does one job:
 
 | Verb | Does |
 |---|---|
-| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). An installed application whose image the catalogue would build differently today shows the state `update` (from `kdos-appbox catalogue --updates`). `--all` lists the whole catalogue: 100 entries, the 98 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it. The `METHOD` column is the label Discover gives each row, `Box app`, or `Box app · Proprietary` for a row its vendor's licence governs |
+| `list` | What is installed: the catalogue's installed rows, then each `deb.<package>` box Discover's Debian lane built (category `Debian`, from `kdos-box list --json`; a box described and not yet created is left out). An installed application whose image the catalogue would build differently today shows the state `update` (from `kdos-appbox catalogue --updates`). `--all` lists the whole catalogue: 97 entries, the 95 applications and 2 datasets, which would bury the handful you have, and the Debian boxes after it. The `METHOD` column is the label Discover gives each row, `Box app`, or `Box app · Proprietary` for a row its vendor's licence governs |
 | `search` | Entries whose id, name, category or tagline contain the text, ignoring case; exit 1 when none do, with the line ``a port by that name: `kdos update install --dry-run <text>` shows what installing it takes``, because a native program is a port and not in this catalogue |
 | `info` | One entry: name, category, method (`Box app` or `Box app · Proprietary`, as Discover labels it), state, the row it is built on, and its size labelled an estimate. For an application not installed, the size also gives the total with the base and runtime rows its install would build first, and names them: `8.6M (an estimate), 595M with rt-gtk and base, which this computer has not built`. An unknown id gets the same port line as `search` |
 | `groups` | The catalogue's named groups, which `install`, `remove` and `export` accept in place of an id. Each is the boxed half of the native group of the same id, which `kdos update install <group>` installs ([Groups](../02-user-guide/applications.md#groups)) |
@@ -1547,6 +1551,48 @@ same name as one in `/usr/share/applications` would take the shipped entry off t
 
 `tui` writes only in your own data directory and needs neither `kdos-packd` nor membership of
 `wheel`.
+
+### kdos webapp
+
+`kdos webapp` makes a web site an application with its own window, icon and menu entry. The
+[Web Apps](plasma-shell.md#web-apps) window is a front end over it.
+
+```sh
+kdos webapp                                    # the web apps there are
+kdos webapp known                              # the sites it suggests
+kdos webapp add WhatsApp                       # one of those, by name
+kdos webapp add --name Tickets https://help.example.com/
+kdos webapp remove whatsapp
+```
+
+| Subcommand | What it does |
+|---|---|
+| `list` | Each web app's id, name and address. The default |
+| `known` | The suggested sites, from `/usr/share/kdos/webapps.tsv` |
+| `add URL\|NAME` | Read the page for its name and icon, then write the web app. Prints the new id on standard output |
+| `remove ID` | Delete the menu entry, the profile and with it the logins. Refused while its window is open |
+
+| Option of `add` | What it does |
+|---|---|
+| `--name NAME` | The name in the menu, instead of the page's own |
+| `--icon FILE` | A PNG, SVG, JPEG, WebP or ICO file, instead of the page's own icon |
+| `--category CATEGORY` | The menu category |
+| `--no-fetch` | Do not read the page: the name is the address's, unless `--name` gives one |
+
+The page is asked for as a browser asks for an address typed into it, because some sites refuse
+anything else. A site that sends on to another site to sign in, as Gmail does, gives its own
+`/favicon.ico` before that page's icon. If it has none, as Google Calendar and Google Keep do not,
+the sign-in page's icon is used. A site that has moved to a new address gives the icon of the new
+one. A site with no icon gets a plain globe.
+
+`list` and `known` take `--json`. An address without a scheme is taken as `https://`; anything but
+`http` and `https` is refused. The page is somebody else's text, so its title is cleaned of control
+characters before it becomes a name, and an icon is taken only if it is an image. A page or icon over
+4 MiB, or over 32 MiB once unpacked, is not read, and the web app is added without it.
+
+A web app is a directory, `~/.local/share/kdos/webapps/<id>/`, with a Firefox profile in it, and the
+entry `io.kdos.webapp.<id>.desktop`. The entry runs `firefox-esr` in its Taskbar Tabs mode on that
+profile. `kdos webapp` exits 0 on success, 1 on a failure and 2 for a wrong argument or address.
 
 ### kdos sandbox
 
@@ -1673,8 +1719,8 @@ Given an absolute path (one that starts with `/`), it prints two things:
 1. The owning package and version, from the package database's own file list, and the recipe it
    was built from. A path no package owns is reported as `none — provided by fs/ or 10_bootstrap,
    or not installed`. That is a common answer, for two reasons: files from the base filesystem
-   tree are copied into the image rather than installed by a package, and `10_bootstrap` compiles
-   `kpkg` (with its four other names and `/etc/kpkg.conf`) and `kinstall` straight into the root.
+   tree under `/etc` are placed by an install hook, which keeps a file you edited, and
+   `10_bootstrap` writes a few straight into the root.
 2. In full, every reason whose `path:` names the path or a directory above it, or whose `port:`
    names the port.
 
@@ -1943,6 +1989,101 @@ component's name:
 | 1 | At least one package is behind a recorded fix |
 | 2 | No database at the expected path, a second port name, or an unknown option |
 
+### kdos hardware
+
+```sh
+kdos hardware [--json] [--all]
+sudo kdos hardware
+```
+
+`kdos hardware` lists the devices of this machine, each with its driver and whether it works. Run
+it in a live session to see whether KDOS suits a computer before you install, or when a part of
+an installed machine does nothing.
+
+```text
+  [ ok ] Wi-Fi: Intel Wi-Fi 6 AX200, driver iwlwifi
+         wlan0 is on.
+  [skip] Sound: AMD Audio Coprocessor
+         It carries no sound of its own here; another device does.
+```
+
+It only reads. It asks nothing over the network and sends nothing.
+
+**What counts as working.** A loaded driver proves nothing: a driver takes a device that it then
+fails to start. So a device is said to work only when the kernel shows what it makes once the
+device answers:
+
+| Device | Works when |
+|---|---|
+| Wi-Fi | It has a wireless interface that is up and not switched off |
+| Bluetooth | The controller has given its address, which it does only once its firmware is loaded |
+| Ethernet | It has a network interface; the row says whether a cable is connected |
+| Graphics | It has a render node, the file programs draw through. In a virtual machine with `virtio-gpu`, the host must also offer 3D |
+| Sound | It has a card with a stream to play or record, or a MIDI port |
+| Camera | A USB camera has a video node |
+| Touchpad, touchscreen, keyboard, mouse | It has an input device |
+| Storage | A drive is behind the controller |
+| Battery | Its charge can be read; the row adds how much of its first capacity is left |
+
+Everything else is not checked, and the row says so:
+
+- a camera on the processor's own bus, which makes video nodes whether or not a picture can come
+  from them;
+- a mobile-broadband modem, which needs a SIM card;
+- a VMware or VirtualBox VMSVGA virtual machine's graphics, whose driver does not say whether the
+  host offers 3D;
+- a fingerprint reader, which `libfprint` drives and not the kernel. The row says whether
+  `libfprint` supports it.
+
+**The verdicts.** Each is drawn at one of four levels, `doctor`'s three and `note`:
+
+| Verdict | Level | Means |
+|---|---|---|
+| `works` | `ok` | Measured, as in the table above |
+| `limited` | `note` | It works in part: a graphics card with a screen and no render node, or a virtual machine without 3D, where the processor draws |
+| `off` | `note` | The radio is switched off, by software or by a key |
+| `firmware` | `warn` | Its firmware is not installed; the row names the package |
+| `no-driver` | `warn` | No driver runs it. The row says whether the kernel has none, or has one that is blocked or failed to start |
+| `fault` | `warn` | Its driver is loaded and the device did not start |
+| `unchecked` | `skip` | Nothing measured says either way |
+
+**Missing firmware** is named only beside other evidence, because a driver lists the files of every
+chip it supports. Either the kernel log says a load for this device failed, or the device does not
+work and its driver lists files of a package that is not installed. The last line of the report
+then says how to get it. With a network it is
+[`sudo kdos firmware sync`](#kdos-firmware). With none it says to connect an Ethernet cable, or a
+phone by its USB cable with USB tethering turned on, first.
+
+**With and without root.** `kernel.dmesg_restrict` keeps the kernel log from a user, so without
+`sudo` a failed load is not seen. The command says so on standard error, and a graphics card whose
+driver may need a missing package is then not checked rather than working. The installation medium's
+NVIDIA firmware (`firmware-nvidia-live`) counts as that package there.
+
+PCI bridges, sensors, security keys and other parts with nothing to measure are left out; `--all`
+lists them too. A device's own name is printed with any control character or invalid byte as `?`.
+
+`--json` prints `{"devices":[…],"kernel_log":bool,"network":bool,"advice":text or null}`. Each
+device has `kind`, `label`, `bus`, `id`, `ids`, `name`, `driver`, `verdict`, `level`, `detail` and
+`port`; `ids`, `driver` and `port` are null when there is none. Four places read it:
+
+- the Health page of System Settings, as its Devices section
+  ([KDOS settings](kdos-settings.md#health));
+- the This Computer page of the live medium's [welcome tour](plasma-shell.md#the-welcome-tour);
+- the graphical installer's Welcome page ([kinstall](kinstall.md));
+- [`kdos report`](#kdos-report).
+
+| Exit | Means |
+|---|---|
+| 0 | A report, whatever it says |
+| 1 | No device could be read |
+| 2 | An unknown option |
+
+A fault does not change the exit status: Welcome Center gives a page a failed command's error and
+not its output, so the page would lose the report. A script reads `level` instead.
+
+`$KDOS_FIRMWARE_SYSROOT` and `$KDOS_FIRMWARE_KVER` stand in for the machine in the self-test, as
+for [`kdos firmware`](#kdos-firmware); here the first moves every path the command reads.
+
 ### kdos report
 
 ```sh
@@ -1963,7 +2104,7 @@ to attach to a bug report.
 
 Each part of the file is under a `==== <title> ====` line. The parts are:
 
-- `/etc/os-release`, `kdos version` and `kdos doctor --json`;
+- `/etc/os-release`, `kdos version`, `kdos doctor --json` and `kdos hardware --json`;
 - `kinstall --dump probe`, `kdos-bootctl status --json` and `/run/kdos/slot.json`;
 - the kernel command line, `lspci -nnk` and `lsusb`;
 - the last 400 lines of `dmesg` and of `/var/log/messages`, the last 200 of `/var/log/sddm.log`
@@ -2634,9 +2775,10 @@ first of these that applies:
 
 1. `binhost =` in `/etc/kdos/update.conf`;
 2. `$KDOS_UPDATE_BINHOST`;
-3. for a tree whose `/ports/TREE` names its release with a `version <tag>` line, the boot medium's
-   `/mnt/iso/sources/binhost` when its `kdos-update.idx` names that same `<tag>` (the
-   [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) carries one);
+3. for a tree whose `/ports/TREE` names its release with a `version <tag>` line, the
+   [offline media](../03-architecture/packaging.md#the-offline-media) when a `kdos-update.idx`
+   there names that same `<tag>`: the boot medium's `/mnt/iso/sources/binhost`, then a mounted
+   stick's or disk's `sources/binhost` or application volumes;
 4. for such a tree otherwise, `https://github.com/kunaldawn/kdos/releases/download/<tag>`.
 
 An image built from a clean checkout of a tagged commit names its release that way, and so does
@@ -2690,11 +2832,11 @@ cached index, so what it offers is exactly what `apply` will take.
    while the index in place came from another base.
 4. The slot image's `image-no-key`, `image-no-network`, `image-fetch-failed` or
    `image-unverified`.
-5. The last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed`, `build-failed` or
-   `slot-check-failed`. A package file that did not download is `fetch-failed`, and one whose hash
-   is not the one the signed indexes name is `unverified`. A filled slot that failed its `kpkg
-   check` is `slot-check-failed`, whose sentence names the slot and the packages the check found
-   damaged. None of the three is `build-failed`.
+5. The last apply's `needs-source`, `no-space`, `unverified`, `no-network`, `fetch-failed`,
+   `build-failed` or `slot-check-failed`. An image the slot has no room for is `no-space`. A
+   package file that did not download is `fetch-failed`, and one whose hash is not the one the
+   signed indexes name is `unverified`. A filled slot that failed its `kpkg check` is `slot-check-failed`, whose sentence names the slot and the packages the check found
+   damaged. None of the four is `build-failed`.
 6. Last, the fetch's `fetch-failed` that refused the published tree as older than this machine's.
    That refusal is no cut-off: the machine is ahead of the release, so it ranks below every other
    problem and never hides a binary-host one.
@@ -2708,7 +2850,8 @@ The document is kept fresh without anyone asking:
 
 - The nightly timer (`/etc/kdos/timers.d/10-update-check.timer`) runs `kdos update check --out
   /var/lib/kdos/update.json`, which reads only what is already on the machine and fetches nothing.
-- `kdos-sysupdated`'s `CheckNew` fetches at most once an hour.
+- `kdos-sysupdated`'s `CheckNew` fetches at most once an hour, and the binhost index again when a
+  stick was mounted or taken out.
 - `fetch` and `apply` rewrite the document when they finish.
 
 #### Applying
@@ -2818,8 +2961,13 @@ A [chroot](../06-reference/glossary.md#chroot) runs a command with a chosen dire
 directory. Here that directory is the slot, so the packages are installed and built inside the new
 system and not the running one.
 
-*The image lane in detail.* Four further points apply to the image lane:
+*The image lane in detail.* Five further points apply to the image lane:
 
+- **The slot must have room.** Before anything is written, `apply` adds up what the
+  image and the packages that follow it need, less what they replace in the slot. It prints `the
+  slot will hold N of image; it has M free, counting what the image replaces`. When that does not
+  fit with 128 MiB to spare, it is refused as `no-space`, with both sizes and `nothing was
+  written`.
 - **What the binary host must cover.** Before the slot is written every world package and its
   dependencies are walked, under the release's build configuration (the `B:` of the signed index's
   header, which the slot's own `chroot.env` holds once the image is written). One by the prebuilt
@@ -2932,6 +3080,13 @@ running root with part of the package that was in flight.
 In both cases `<version>` is the version the slot records, the name System Versions and
 `kdos-bootctl status` show (`0.3+<commit>-dirty` for a slot of the running root's own unnamed
 tree), while the progress line and `update.state` keep the tree's version.
+
+**A slot that holds an older release is behind.** `apply` compares the tree with the slot it
+fills, not with the running root. So on a machine whose running root is current,
+`kdos update apply --mount` brings the other slot up to the same release, and the older system
+that slot held is gone: `kdos-bootctl try` then has only the current release to go back to. Run
+`kdos update check` first, which reads the running root, and leave `apply` alone when it says
+nothing is behind and you want to keep the older system.
 
 A fetched slot image the run does not take is named on the way to the binhost lane: `the fetched
 image <version> (tree <commit>) is not newer than this machine's tree <commit>, so apply looks for
@@ -3079,15 +3234,16 @@ overlay and is gone at the next restart. The groups the tree names are:
 | `kde-artwork` | The KDE wallpaper collection, Oxygen |
 | `kde-extras` | Krusader, Kid3, KPhotoAlbum |
 | `everyday` | LibreOffice, Thunderbird |
-| `office` | LibreOffice, calibre, TeXstudio |
+| `office` | LibreOffice, calibre, TeXstudio, Xournal++ |
 | `graphics` | GIMP, gimp-help, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client, Fractal |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph, Mixxx, Subtitle Composer |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD with its free sound and music, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom, Luanti, ScummVM, RetroArch, RetroArch's assets and libretro-database |
-| `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, GDB, Valgrind, strace, LLDB, podman-compose |
+| `science` | Octave, QGIS, Stellarium, KStars, FreeCAD, KiCad, OpenSCAD, wxMaxima |
+| `development` | Rust, Go, Node.js, Zig, GDB, Valgrind, strace, LLDB, podman-compose, Cutter with Ghidra's decompiler, Godot |
 | `windows` | Wine |
-| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks, Wine and Moonlight |
+| `hardware` | Solaar, for Logitech keyboards and mice |
 | `build-tools` | GCC, binutils, make, CMake, Meson, Ninja, pkgconf, autoconf, automake, libtool, bison, flex, fortify-headers |
 | `lang-zh`, `lang-ja`, `lang-ko` | fcitx5's Chinese addons, Anthy or Hangul, with fcitx5-gtk and Noto CJK |
 | `lang-in` | fcitx5's Indic and other tables and Sinhala Sayura, with fcitx5-gtk; the m17n engine is on the base |
@@ -3328,8 +3484,10 @@ it before it works.
 Upstream's `linux-firmware` is split into eight packages by vendor. The installation medium carries
 Intel's, AMD's, MediaTek's, Realtek's, Qualcomm's and Broadcom's, the last two for the Wi-Fi and
 Bluetooth of most laptops (see
-[The base image](../03-architecture/packaging.md#the-base-image)). This command is how the rest
-reach a machine that needs them.
+[The base image](../03-architecture/packaging.md#the-base-image)), and `firmware-nvidia-live`, a
+part of NVIDIA's. This command is how the rest reach a machine that needs them. `nouveau` lists the
+files of every card it drives, so the command names `firmware-nvidia` on any NVIDIA card,
+whether or not the medium's part covers it.
 
 **Where it looks.** It looks in two places for the firmware files the hardware wants:
 
@@ -3664,8 +3822,9 @@ in four steps:
 
 1. On a build machine, in a checkout of the repository, run `make fetch` and then
    `make build KDOS_ISO_SOURCES=1`.
-2. Write the ISO it makes, `build/iso-build/kdos-full.iso`, to a USB stick and boot it. A release's
-   [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) is such a medium.
+2. Write the ISO it makes, `build/iso-build/kdos-sources.iso`, to a USB stick and boot it. A
+   release's [full offline ISO](../03-architecture/packaging.md#the-offline-media) carries packages
+   and no sources, so it is not such a medium.
 3. Mount a real disk with at least 25 GB free (not tmpfs and not an overlay), for example at
    `/mnt/disk`.
 4. Run `sudo kdos rebuild /mnt/disk/work`.

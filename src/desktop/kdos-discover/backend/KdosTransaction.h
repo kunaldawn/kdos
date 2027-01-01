@@ -79,6 +79,10 @@ public:
 
     // Whether a reachability refuses a step that downloads.
     static bool offline(QNetworkInformation::Reachability reachability);
+    // Why a downloading step is refused offline. A prebuilt port has a way
+    // round the network, the offline ISO or a stick with the release's
+    // application volumes, and its sentence names it.
+    static QString offlineReason(Lane lane);
 
 private:
     void runStep();

@@ -1,8 +1,8 @@
 # The ports catalogue
 
 This chapter lists every port KDOS can build. A port is the set of instructions for building one
-piece of software. The list covers each of the 2,442 recipes under `ports/core` and the 44 recipes
-KDOS writes itself under `src/`, 2,486 in all, and each one appears here exactly once.
+piece of software. The list covers each of the 2,471 recipes under `ports/core` and the 48 recipes
+KDOS writes itself under `src/`, 2,519 in all, and each one appears here exactly once.
 
 Use this chapter when you need to know whether a piece of software is in the tree, which version it
 is at, where its recipe lives, and which phase of the build installs it.
@@ -160,18 +160,18 @@ explaining:
 | `20_selfhost` | Self-Hosting Bootstrap | `packages.txt` | 9 | 15 |
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
-| `40_lang` | Languages | `packages.d/`, 13 files | 190 | 190 |
-| `41_system` | System | `packages.d/`, 98 files | 1,065 | 1,065 |
-| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 196 | 196 |
-| `43_toolkits` | Toolkits | `packages.d/`, 55 files | 345 | 345 |
-| `44_apps` | Applications | `packages.d/`, 61 files | 425 | 425 |
-| `50_desktop` | Desktop | `packages.txt` | 99 | 99 |
+| `40_lang` | Languages | `packages.d/`, 13 files | 191 | 191 |
+| `41_system` | System | `packages.d/`, 98 files | 1,080 | 1,080 |
+| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 197 | 197 |
+| `43_toolkits` | Toolkits | `packages.d/`, 55 files | 350 | 350 |
+| `44_apps` | Applications | `packages.d/`, 62 files | 434 | 434 |
+| `50_desktop` | Desktop | `packages.txt` | 101 | 101 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
-| Total | | | 2,491 | 2,486 |
+| Total | | | 2,524 | 2,519 |
 
-The two totals count different things. The lists hold 2,491 lines naming 2,482 distinct ports; 9 of
-those ports are named by more than one phase. Following `depends =` from the lists reaches 2,486
+The two totals count different things. The lists hold 2,524 lines naming 2,515 distinct ports; 9 of
+those ports are named by more than one phase. Following `depends =` from the lists reaches 2,519
 ports, every recipe in the tree.
 
 `ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
@@ -220,8 +220,9 @@ The table shows which ports' sources each step uses.
 Two of KDOS's own programs are built here from `src/system`, because nothing can read a recipe
 before `kpkg` exists:
 
-- `120_kpkg.sh` compiles the package manager from `src/system/kdos-kpkg`, which has no recipe and
-  is not catalogued.
+- `120_kpkg.sh` compiles the package manager from the sources of the `kdos-kpkg` port, which
+  `41_system`'s list names. The package adopts `/usr/bin/kpkg` and its links, and is catalogued
+  under [src/system](#srcsystem).
 - `130_kinstall.sh` compiles the installer from the sources of the `kdos-installer` port, which
   `41_system`'s list names. The package that phase builds adopts the `/usr/bin/kinstall` the step
   left unowned, and it is catalogued under [src/system](#srcsystem).
@@ -236,15 +237,15 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`base`](#base) | 33 |
 | [`base-libs`](#base-libs) | 17 |
 | [`auth`](#auth) | 29 |
-| [`boot`](#boot) | 25 |
+| [`boot`](#boot) | 26 |
 | [`toolchain`](#toolchain) | 39 |
-| [`buildtools`](#buildtools) | 23 |
-| [`lang`](#lang) | 28 |
-| [`devtools`](#devtools) | 47 |
+| [`buildtools`](#buildtools) | 24 |
+| [`lang`](#lang) | 29 |
+| [`devtools`](#devtools) | 49 |
 | [`vcs`](#vcs) | 11 |
 | [`editors`](#editors) | 16 |
 | [`doctools`](#doctools) | 28 |
-| [`devlibs`](#devlibs) | 36 |
+| [`devlibs`](#devlibs) | 37 |
 | [`formats`](#formats) | 35 |
 | [`database`](#database) | 15 |
 | [`archiver`](#archiver) | 31 |
@@ -252,7 +253,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`cli`](#cli) | 20 |
 | [`files`](#files) | 15 |
 | [`sysmon`](#sysmon) | 12 |
-| [`hardware`](#hardware) | 32 |
+| [`hardware`](#hardware) | 33 |
 | [`input`](#input) | 31 |
 | [`mobile`](#mobile) | 15 |
 | [`disk`](#disk) | 34 |
@@ -261,21 +262,21 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`crypto`](#crypto) | 32 |
 | [`security`](#security) | 32 |
 | [`containers`](#containers) | 19 |
-| [`virt`](#virt) | 29 |
-| [`net-libs`](#net-libs) | 39 |
-| [`network`](#network) | 32 |
+| [`virt`](#virt) | 30 |
+| [`net-libs`](#net-libs) | 40 |
+| [`network`](#network) | 35 |
 | [`net-diag`](#net-diag) | 16 |
 | [`servers`](#servers) | 10 |
 | [`transfer`](#transfer) | 21 |
 | [`mail`](#mail) | 32 |
-| [`chat`](#chat) | 14 |
+| [`chat`](#chat) | 15 |
 | [`browsers`](#browsers) | 12 |
 | [`web-engines`](#web-engines) | 14 |
 | [`x11`](#x11) | 45 |
 | [`wl`](#wl) | 10 |
 | [`gpu`](#gpu) | 31 |
 | [`graphics-libs`](#graphics-libs) | 27 |
-| [`image-libs`](#image-libs) | 48 |
+| [`image-libs`](#image-libs) | 49 |
 | [`graphics`](#graphics) | 30 |
 | [`3d`](#3d) | 17 |
 | [`cad`](#cad) | 17 |
@@ -286,7 +287,7 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`accessibility`](#accessibility) | 10 |
 | [`i18n`](#i18n) | 20 |
 | [`spelling`](#spelling) | 10 |
-| [`gtk`](#gtk) | 28 |
+| [`gtk`](#gtk) | 29 |
 | [`qt6`](#qt6) | 32 |
 | [`qt5`](#qt5) | 11 |
 | [`qt-extra`](#qt-extra) | 31 |
@@ -295,15 +296,15 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`toolkits`](#toolkits) | 4 |
 | [`audio-io`](#audio-io) | 18 |
 | [`audio-codecs`](#audio-codecs) | 28 |
-| [`audio-dsp`](#audio-dsp) | 29 |
+| [`audio-dsp`](#audio-dsp) | 31 |
 | [`music-libs`](#music-libs) | 18 |
-| [`studio`](#studio) | 13 |
+| [`studio`](#studio) | 14 |
 | [`music-players`](#music-players) | 14 |
 | [`video-libs`](#video-libs) | 23 |
-| [`media-frameworks`](#media-frameworks) | 18 |
+| [`media-frameworks`](#media-frameworks) | 19 |
 | [`video-players`](#video-players) | 11 |
-| [`video-tools`](#video-tools) | 10 |
-| [`game-libs`](#game-libs) | 20 |
+| [`video-tools`](#video-tools) | 11 |
+| [`game-libs`](#game-libs) | 21 |
 | [`games-action`](#games-action) | 13 |
 | [`games-shooter`](#games-shooter) | 11 |
 | [`games-strategy`](#games-strategy) | 13 |
@@ -313,12 +314,12 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`libretro`](#libretro) | 12 |
 | [`education`](#education) | 28 |
 | [`office`](#office) | 27 |
-| [`documents`](#documents) | 23 |
+| [`documents`](#documents) | 24 |
 | [`pim`](#pim) | 47 |
 | [`printing`](#printing) | 29 |
-| [`math`](#math) | 31 |
+| [`math`](#math) | 33 |
 | [`sci-libs`](#sci-libs) | 22 |
-| [`astronomy`](#astronomy) | 14 |
+| [`astronomy`](#astronomy) | 17 |
 | [`bioscience`](#bioscience) | 12 |
 | [`gis`](#gis) | 27 |
 | [`eda`](#eda) | 29 |
@@ -333,13 +334,13 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`python-sci`](#python-sci) | 13 |
 | [`python-gui`](#python-gui) | 17 |
 | [`python-dev`](#python-dev) | 14 |
-| [`python-hw`](#python-hw) | 12 |
+| [`python-hw`](#python-hw) | 14 |
 | [`perl-cpan`](#perl-cpan) | 20 |
-| [`src/system`](#srcsystem) | 8 |
+| [`src/system`](#srcsystem) | 10 |
 | [`src/art`](#srcart) | 8 |
-| [`src/desktop`](#srcdesktop) | 21 |
+| [`src/desktop`](#srcdesktop) | 23 |
 | [`src/daemons`](#srcdaemons) | 7 |
-| Total | 2,486 |
+| Total | 2,519 |
 
 ## The shelves
 
@@ -500,7 +501,7 @@ Notes:
 ### boot
 
 Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI
-tooling; and perf, built from the kernel's source. 25 ports, under `ports/core/boot/`.
+tooling; and perf, built from the kernel's source. 26 ports, under `ports/core/boot/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -512,9 +513,10 @@ tooling; and perf, built from the kernel's source. 25 ports, under `ports/core/b
 | `firmware-broadcom` | 20261124 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
 | `firmware-intel` | 20261124 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
 | `firmware-map` | 20261124 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
-| `firmware-mediatek` | 20261124 | MediaTek and Ralink device firmware from linux-firmware — mt76 Wi-Fi and Bluetooth, the Wi-Fi of most AMD laptops | `41_system` |
-| `firmware-misc` | 20261124 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, older Wi-Fi | `41_system` |
+| `firmware-mediatek` | 20261124 | MediaTek, Ralink, Marvell and TI device firmware from linux-firmware — mt76 and mwifiex Wi-Fi and Bluetooth, and the smaller network cards | `41_system` |
+| `firmware-misc` | 20261124 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, USB serial adapters | `41_system` |
 | `firmware-nvidia` | 20261124 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
+| `firmware-nvidia-live` | 20261124 | The part of NVIDIA's firmware the installation medium has room for — GeForce GTX 950 to RTX 40, for nouveau | `41_system` |
 | `firmware-qualcomm` | 20261124 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
 | `firmware-realtek` | 20261124 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
 | `fwupd` | 2.1.10 | Daemon and client for updating device firmware | `42_graphics` |
@@ -544,6 +546,9 @@ Notes:
 - `intel-ucode`: the build walks the bundle record by record and fails unless the last record ends
   on its last byte. The kernel loads nothing from a bundle with one stray file in it, and says
   nothing.
+- `linux`: two modules come from outside the kernel tree, v4l2loopback and Broadcom's `wl`, whose
+  core is a binary object. `wl` carries no alias, and a udev rule loads it for the BCM4360,
+  BCM4352 and BCM43142 alone; with the alias it would bind every wireless PCI card.
 - `memtest86plus`: `make` takes no variables. The Makefile assigns its own `CFLAGS`, and one given
   on the command line drops `-DARCH_BITS=64` with it and fails the build.
 - `perf`: the source is the linux port's tarball, so the two versions move together. `prefix`
@@ -652,7 +657,7 @@ Notes:
 
 ### buildtools
 
-Build systems and build helpers. 23 ports, under `ports/core/buildtools/`.
+Build systems and build helpers. 24 ports, under `ports/core/buildtools/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -666,6 +671,7 @@ Build systems and build helpers. 23 ports, under `ports/core/buildtools/`.
 | `cmake` | 4.5.1 | Cross-platform build-system generator | `30_foundation` |
 | `corrosion` | 0.6.1 | The CMake bridge that builds a cargo crate as a CMake target | `40_lang` |
 | `gn` | 0.2616 | Chromium's meta-build system, which writes ninja files from BUILD.gn | `40_lang` |
+| `grass-sass` | 0.13.4 | Sass compiler command line, written in Rust | `40_lang` |
 | `intltool` | 0.51.0 | An internationalization tool used for extracting translatable strings from source files | `30_foundation` |
 | `itstool` | 2.0.7 | Translates XML documents with PO files | `30_foundation` |
 | `kbuild` | 0.1.9998.3660 | kBuild, the makefile framework and its make, kmk, that VirtualBox builds with | `40_lang` |
@@ -699,11 +705,12 @@ Notes:
 
 ### lang
 
-Language implementations, plus the modules of any language that has no module shelf of its own. 28
+Language implementations, plus the modules of any language that has no module shelf of its own. 29
 ports, under `ports/core/lang/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
+| `ecl` | 26.5.5 | Embeddable Common Lisp — a Common Lisp that compiles through C, as a program and a library | `41_system` |
 | `R` | 4.6.2 | Language and environment for statistics, with the recommended packages | `42_graphics` |
 | `bwidget` | 1.10.1 | High-level Tk widgets written in pure Tcl: trees, notebooks, combo boxes, dialogs | `42_graphics` |
 | `cabal-install` | 3.18.2.0 | The cabal command — builds and installs Haskell packages | `31_compilers` |
@@ -774,7 +781,7 @@ Notes:
 
 ### devtools
 
-Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 47
+Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 49
 ports, under `ports/core/devtools/`.
 
 | Port | Version | Description | Phase |
@@ -787,6 +794,7 @@ ports, under `ports/core/devtools/`.
 | `capstone` | 5.0.9 | Disassembly engine library (rizin disassembles with it) | `40_lang` |
 | `castxml` | 0.8.0 | C++ declarations as XML, read by Clang — the parser behind pygccxml | `40_lang` |
 | `cppcheck` | 2.22.0 | Static analyser for C and C++ that looks for undefined behaviour and bugs the compiler does not report | `41_system` |
+| `cutter` | 2.5.0 | Reverse engineering in a window — disassembly, control-flow graphs, hex and debugging over rizin | `43_toolkits` |
 | `delta` | 0.23.0 | A syntax-highlighting pager for git, diff, and grep output | `41_system` |
 | `difftastic` | 0.72.0 | Syntax-aware structural diff | `40_lang` |
 | `dwarves` | 1.32 | pahole and the DWARF tools — encodes the kernel's BTF type information | `60_kernel` |
@@ -813,6 +821,7 @@ ports, under `ports/core/devtools/`.
 | `rizin` | 0.9.1 | Reverse-engineering framework — disassembler and binary analysis in the terminal | `41_system` |
 | `ruff` | 0.17.6 | The Python linter and formatter, as the ruff command and the Python module that runs it | `40_lang` |
 | `rust-analyzer` | 2026.11.30 | The Rust language server | `40_lang` |
+| `rz-ghidra` | 0.9.0 | Ghidra's decompiler for rizin and Cutter — turns machine code of many processors back into C | `44_apps` |
 | `selenium-webdriver-at-spi` | 0.git20261013 | KDE's WebDriver over AT-SPI2: drives and reads Qt applications through their accessibility tree | `44_apps` |
 | `shellcheck` | 0.11.0 | Static analysis for sh and bash scripts — quoting, word splitting and portability | `41_system` |
 | `shfmt` | 3.14.1 | Shell parser, formatter and linter | `40_lang` |
@@ -1011,7 +1020,7 @@ Notes:
 
 ### devlibs
 
-General-purpose C and C++ utility libraries with no domain. 36 ports, under `ports/core/devlibs/`.
+General-purpose C and C++ utility libraries with no domain. 37 ports, under `ports/core/devlibs/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1034,6 +1043,7 @@ General-purpose C and C++ utility libraries with no domain. 36 ports, under `por
 | `libtommath` | 1.3.0 | Multiple-precision integers — tcl bundles a renamed copy and yosys needs the real one | `41_system` |
 | `liburcu` | 0.15.7 | Userspace RCU — required by xfsprogs, no --disable option exists | `41_system` |
 | `marisa` | 0.3.1 | MARISA, a static and space-efficient trie: compact string dictionaries with prefix, predictive and reverse lookup | `41_system` |
+| `microsoft-gsl` | 5.0.1 | Microsoft's Guidelines Support Library — span, not_null and the other C++ Core Guidelines types, headers only | `41_system` |
 | `mustache` | 4.1 | Kainjow Mustache, a header-only Mustache template engine for C++11 | `41_system` |
 | `onetbb` | 2023.2.0 | oneAPI Threading Building Blocks: task-parallel C++ runtime | `42_graphics` |
 | `pcre2` | 10.49 | Perl Compatible Regular Expressions library, version 2 | `30_foundation` |
@@ -1406,7 +1416,7 @@ Notes:
 
 ### hardware
 
-Device access, bus and sensor tools, power management, and Bluetooth. 32 ports, under
+Device access, bus and sensor tools, power management, and Bluetooth. 33 ports, under
 `ports/core/hardware/`.
 
 | Port | Version | Description | Phase |
@@ -1437,6 +1447,7 @@ Device access, bus and sensor tools, power management, and Bluetooth. 32 ports, 
 | `plasma-thunderbolt` | 6.8.4 | Thunderbolt page of System Settings and the new-device notifier, over boltd | `50_desktop` |
 | `powerman` | 2.4.4 | Controls remote power distribution units and BMCs over telnet, serial, HTTP, Redfish and SNMP | `41_system` |
 | `powertop` | 2.16.1 | Power consumption diagnosis and tuning tool | `41_system` |
+| `solaar` | 1.1.20 | Pairs Logitech wireless keyboards and mice, shows their battery and sets their buttons, scrolling and DPI | `44_apps` |
 | `switcheroo-control` | 3.0 | D-Bus service that tells launchers which GPU is discrete, so an application can be started on it | `42_graphics` |
 | `thermald` | 2.5.13 | Intel thermal daemon — keeps a laptop off its throttle point under load | `41_system` |
 | `tlp` | 1.11.0 | Laptop power saving — pure shell over /sys, no daemon | `41_system` |
@@ -1906,7 +1917,7 @@ Notes:
 
 ### virt
 
-Virtual machines, their tooling, and remote-desktop and VNC protocols. 29 ports, under
+Virtual machines, their tooling, and remote-desktop and VNC protocols. 30 ports, under
 `ports/core/virt/`.
 
 | Port | Version | Description | Phase |
@@ -1924,6 +1935,7 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 29 ports,
 | `libvirt` | 12.9.0 | Virtualisation API and the libvirtd daemon, driving QEMU/KVM guests, networks and storage; virsh | `43_toolkits` |
 | `libvirt-glib` | 5.0.0 | GLib, GObject and GConfig wrappers of the libvirt API, with introspection data and Vala bindings | `43_toolkits` |
 | `libvncserver` | 0.9.15 | VNC server and client libraries | `41_system` |
+| `moonlight-qt` | 6.2.0 | Moonlight — plays the games of another PC over the network, streamed by Sunshine or NVIDIA GameStream | `44_apps` |
 | `nbdkit` | 1.48.1 | NBD server toolkit with pluggable plugins and filters; serves disks to libvirt and QEMU | `41_system` |
 | `open-vm-tools` | 13.1.0 | Open VMware Tools — time sync, guest information, shared folders and display resizing for a VMware guest | `42_graphics` |
 | `osinfo-db` | 20260812 | The osinfo database: every operating system, installer and virtual device libosinfo knows | `41_system` |
@@ -1984,7 +1996,7 @@ Notes:
 
 ### net-libs
 
-Networking and protocol libraries. 39 ports, under `ports/core/net-libs/`.
+Networking and protocol libraries. 40 ports, under `ports/core/net-libs/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1994,6 +2006,7 @@ Networking and protocol libraries. 39 ports, under `ports/core/net-libs/`.
 | `cppzmq` | 4.11.0 | Header-only C++ binding for ZeroMQ — Horizon EDA's pool updater and GNU Radio's gr-zeromq blocks | `41_system` |
 | `curl` | 8.24.0 | Utility and a library used for transferring files | `30_foundation` |
 | `glib-networking` | 2.90.1 | GIO modules for TLS and proxy resolution (the TLS backend every GIO and libsoup https connection needs) | `41_system` |
+| `libev` | 4.33 | Event loop library over epoll, with timers, signals and child watchers | `41_system` |
 | `libevent` | 2.1.13 | Asynchronous event notification software library | `41_system` |
 | `libidn` | 1.44 | Implementation of the Stringprep, Punycode and IDNA specifications | `41_system` |
 | `libidn2` | 2.3.8 | Free software implementation of IDNA2008, Punycode and TR46 | `30_foundation` |
@@ -2051,7 +2064,7 @@ Notes:
 ### network
 
 Host network configuration and connection management: links, Wi-Fi, DHCP, DNS forwarding, time,
-modems, firewall and VPN. 32 ports, under `ports/core/network/`.
+modems, firewall and VPN. 35 ports, under `ports/core/network/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2060,6 +2073,7 @@ modems, firewall and VPN. 32 ports, under `ports/core/network/`.
 | `can-utils` | 2025.01 | candump, cansend, cangen and the rest of the SocketCAN command set | `41_system` |
 | `chrony` | 4.9 | NTP client and server (the clock TLS depends on) | `41_system` |
 | `dhcpcd` | 10.5.3 | An implementation of the DHCP client specified in RFC2131 | `41_system` |
+| `dnscrypt-proxy` | 2.1.22 | Local DNS proxy that asks its servers over HTTPS or DNSCrypt | `41_system` |
 | `dnsmasq` | 2.93 | DNS forwarder, DHCP server and TFTP server (NetworkManager hotspot mode) | `41_system` |
 | `ethtool` | 7.2 | Network interface settings — link state, ring sizes, offloads | `41_system` |
 | `hostapd` | 2.12.2 | Wireless access point daemon | `41_system` |
@@ -2083,6 +2097,8 @@ modems, firewall and VPN. 32 ports, under `ports/core/network/`.
 | `openvpn` | 2.7.10 | SSL/TLS VPN daemon | `41_system` |
 | `ppp` | 2.5.4 | Point-to-Point Protocol daemon (PPPoE and serial modems for NetworkManager) | `41_system` |
 | `tor` | 0.4.9.18 | The Tor onion router: an anonymising SOCKS proxy, off until it is given a torrc | `41_system` |
+| `usb-modeswitch-data` | 20261111 | The switching messages of each known USB modem, and the udev rule that starts usb_modeswitch | `41_system` |
+| `usb_modeswitch` | 2.6.3 | Switches a USB modem that first appears as a storage device into a modem | `41_system` |
 | `vpnc` | 0.5.3.git20261102 | Client for Cisco IPsec (EasyVPN) concentrators | `41_system` |
 | `vpnc-script` | 20240208 | Routing and DNS script openconnect runs when a tunnel connects | `41_system` |
 | `wireguard-tools` | 1.0.20260223 | WireGuard VPN userspace tools — wg and wg-quick | `41_system` |
@@ -2317,12 +2333,13 @@ Notes:
 ### chat
 
 Instant messaging, IRC, XMPP, Matrix, fediverse and voice clients, with their protocol and E2E
-libraries. 14 ports, under `ports/core/chat/`.
+libraries. 15 ports, under `ports/core/chat/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `baresip` | 4.13.0 | SIP softphone for voice calls | `44_apps` |
 | `dino` | 0.5.1 | XMPP chat (GTK 4, libadwaita) with OMEMO and OpenPGP encryption, file transfer, and voice and video calls | `44_apps` |
+| `fractal` | 14.4 | Matrix chat client with end-to-end encryption (GTK 4, libadwaita) | `44_apps` |
 | `iamb` | 0.13.1 | Terminal Matrix client with vim key bindings | `41_system` |
 | `ii` | 2.0 | An IRC client that is a directory of FIFOs and text files | `41_system` |
 | `konversation` | 26.12.0 | IRC client (Qt 6, KDE Frameworks) with TLS, DCC transfers and Blowfish-encrypted channels | `44_apps` |
@@ -2624,7 +2641,7 @@ Notes:
 
 ### image-libs
 
-Raster image formats, codecs, metadata, processing, barcodes, and terminal image output. 48 ports,
+Raster image formats, codecs, metadata, processing, barcodes, and terminal image output. 49 ports,
 under `ports/core/image-libs/`.
 
 | Port | Version | Description | Phase |
@@ -2637,6 +2654,7 @@ under `ports/core/image-libs/`.
 | `farbfeld` | 4 | Lossless image format designed for piping, and its converters | `41_system` |
 | `gexiv2` | 0.14.7 | GObject wrapper around exiv2 image metadata, the 0.14 API GIMP links | `42_graphics` |
 | `giflib` | 6.1.3 | Libraries for reading and writing GIFs as well as programs for converting and working with GIF files | `41_system` |
+| `glycin` | 2.2.6 | Image loading library that decodes each picture in a sandboxed process | `43_toolkits` |
 | `graphicsmagick` | 1.3.49 | Image processing and Magick++, behind Octave's imread and imwrite | `41_system` |
 | `imagemagick` | 7.1.2.36 | Converts, edits and composes raster images (provides `convert`) | `43_toolkits` |
 | `imath` | 3.2.3 | C++ and python library of 2D and 3D vector, matrix, and math operations for computer graphics | `41_system` |
@@ -3175,7 +3193,7 @@ Notes:
 ### gtk
 
 The GLib and GTK platform and GNOME/Xfce desktop-platform libraries: widgets, settings, bindings,
-GIO plug-ins. 28 ports, under `ports/core/gtk/`.
+GIO plug-ins. 29 ports, under `ports/core/gtk/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3201,6 +3219,7 @@ GIO plug-ins. 28 ports, under `ports/core/gtk/`.
 | `libgudev` | 238 | GObject bindings for libudev (used by upower and NetworkManager) | `41_system` |
 | `libhandy` | 1.8.3 | Adaptive widgets for GTK 3 applications | `43_toolkits` |
 | `libpeas` | 1.38.1 | GObject plugin engine, 1.x API — Rhythmbox's plugin loader | `43_toolkits` |
+| `libshumate` | 1.7.1 | Map widget for GTK 4, drawing raster and vector tiles | `43_toolkits` |
 | `libsigc++2` | 2.12.1 | Typesafe callback framework for C++, the 2.x API (sigc++-2.0) that gtkmm 3 builds on | `41_system` |
 | `libsigc++3` | 3.6.0 | Typesafe callback framework for C++, the 3.x API (sigc++-3.0) that gtkmm 4 builds on | `41_system` |
 | `libxfce4ui` | 4.20.2 | Xfce widget library, with its X11 and Wayland paths | `43_toolkits` |
@@ -3724,7 +3743,7 @@ Notes:
 ### audio-dsp
 
 Audio DSP, resampling, analysis, spatial audio, and the LV2/LADSPA/Vamp plug-in APIs with their RDF
-libraries. 29 ports, under `ports/core/audio-dsp/`.
+libraries. 31 ports, under `ports/core/audio-dsp/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3733,7 +3752,9 @@ libraries. 29 ports, under `ports/core/audio-dsp/`.
 | `iir1` | 1.11.1 | Realtime C++ IIR filter library (Butterworth, Chebyshev, RBJ) | `41_system` |
 | `ladspa` | 1.17 | LADSPA audio plugin API header, example plugins and the analyseplugin, applyplugin and listplugins tools | `41_system` |
 | `libbs2b` | 3.1.0 | Bauer stereophonic-to-binaural crossfeed library, with the bs2bconvert and bs2bstream commands | `41_system` |
+| `libdjinterop` | 0.27.1 | Reads and writes the music library databases of Denon and Numark Engine DJ players | `41_system` |
 | `libebur128` | 1.2.6 | EBU R 128 loudness measurement library | `41_system` |
+| `libkeyfinder` | 2.2.8 | Musical key detection library — finds the key a recording is in | `41_system` |
 | `libmysofa` | 1.3.5 | Reader for AES SOFA files — head-related transfer functions for spatial audio | `41_system` |
 | `libsamplerate` | 0.2.2 | Secret Rabbit Code — audio sample rate converter library | `41_system` |
 | `libsbsms` | 2.3.0 | Subband sinusoidal modeling time stretch and pitch shift library | `41_system` |
@@ -3815,7 +3836,7 @@ Notes:
 
 ### studio
 
-Music production: DAWs, audio editors, trackers, drum machines and notation. 13 ports, under
+Music production: DAWs, audio editors, trackers, drum machines and notation. 14 ports, under
 `ports/core/studio/`.
 
 | Port | Version | Description | Phase |
@@ -3829,6 +3850,7 @@ Music production: DAWs, audio editors, trackers, drum machines and notation. 13 
 | `kwave` | 26.12.0 | KDE sound editor — record, cut, filter and convert WAV, FLAC, MP3, Ogg Vorbis and Opus | `44_apps` |
 | `lmms` | 1.2.2 | Pattern-based music production: sequencer, synthesizers, samples and LADSPA effects (Qt 5) | `44_apps` |
 | `milkytracker` | 1.06 | Fast Tracker II–style music tracker for XM and MOD files, on SDL2 | `44_apps` |
+| `mixxx` | 2.6.1 | DJ mixing — decks with beat sync, key detection, effects, controllers, recording and live broadcast | `44_apps` |
 | `musescore` | 4.7.7 | MuseScore Studio — music notation: write, play back, print and export scores, with the MS Basic soundfont | `44_apps` |
 | `pt2-clone` | 1.94 | ProTracker 2 clone — the Amiga MOD tracker, pixel for pixel, on SDL2 | `44_apps` |
 | `schismtracker` | 20261102 | Impulse Tracker clone — compose and play IT, S3M, XM and MOD music, on SDL3 | `44_apps` |
@@ -3941,13 +3963,14 @@ Notes:
 
 ### media-frameworks
 
-Multimedia frameworks, capture, and media inspection. 18 ports, under
+Multimedia frameworks, capture, and media inspection. 19 ports, under
 `ports/core/media-frameworks/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `ffmpeg` | 9.1 | Record, convert and stream audio and video | `42_graphics` |
 | `gst-libav` | 1.28.9 | GStreamer FFmpeg-based codec plugins | `42_graphics` |
+| `gst-plugin-gtk4` | 0.15.2 | GStreamer video sink that draws into a GTK 4 widget | `43_toolkits` |
 | `gst-plugins-bad` | 1.28.9 | GStreamer "bad" plugin set (less mature plugins) | `43_toolkits` |
 | `gst-plugins-base` | 1.28.9 | GStreamer base plugin set (provides gstreamer-pbutils, audio/video conversion, file I/O) | `42_graphics` |
 | `gst-plugins-good` | 1.28.9 | GStreamer "good" plugin set (well-maintained LGPL plugins) | `43_toolkits` |
@@ -4026,7 +4049,7 @@ Notes:
 
 ### video-tools
 
-Video editing, transcoding, muxing, recording, streaming and webcam apps. 10 ports, under
+Video editing, transcoding, muxing, recording, streaming and webcam apps. 11 ports, under
 `ports/core/video-tools/`.
 
 | Port | Version | Description | Phase |
@@ -4040,6 +4063,7 @@ Video editing, transcoding, muxing, recording, streaming and webcam apps. 10 por
 | `obs-studio` | 33.0.3 | OBS Studio: screen recording and live streaming, with PipeWire screen capture on Wayland | `44_apps` |
 | `plasma-camera` | 26.12.0 | Camera app — photos and video from libcamera devices such as laptop webcams | `44_apps` |
 | `shotcut` | 26.11.15 | Shotcut: a Qt 6 video editor on MLT, with no KDE Frameworks | `44_apps` |
+| `subtitlecomposer` | 0.8.2 | Subtitle editor with a video preview, a waveform to time lines against, and error checks | `44_apps` |
 | `yt-dlp` | 2026.12.06 | Download video and audio from YouTube and thousands of other sites | `41_system` |
 
 Notes:
@@ -4060,7 +4084,7 @@ Notes:
 
 ### game-libs
 
-Game engines and game-development libraries, SDL in all versions, and shared game libraries. 20
+Game engines and game-development libraries, SDL in all versions, and shared game libraries. 21
 ports, under `ports/core/game-libs/`.
 
 | Port | Version | Description | Phase |
@@ -4068,6 +4092,7 @@ ports, under `ports/core/game-libs/`.
 | `enet` | 1.3.18 | Reliable UDP networking for games | `41_system` |
 | `gamemode` | 1.8.2 | Feral GameMode — a per-user daemon that sets the CPU governor and I/O priority while a game runs | `41_system` |
 | `glm` | 1.0.3 | OpenGL Mathematics: header-only C++ vectors and matrices in GLSL's terms | `41_system` |
+| `godot` | 4.8 | Godot — makes 2D and 3D games: an engine and its editor, with the templates a finished game is exported with | `42_graphics` |
 | `libkdegames` | 26.12.0 | Common code, card decks and sound for the KDE games | `43_toolkits` |
 | `libkmahjongg` | 26.12.0 | Tile sets, backgrounds and the rendering code shared by the KDE Mahjongg games | `43_toolkits` |
 | `love` | 11.5 | Lua 2D game framework, and the runtime that opens a .love game | `42_graphics` |
@@ -4505,7 +4530,7 @@ Notes:
 
 ### documents
 
-PDF, PostScript, DjVu, EPUB, CHM and DOCX viewers, libraries and tools, and ebook managers. 23
+PDF, PostScript, DjVu, EPUB, CHM and DOCX viewers, libraries and tools, and ebook managers. 24
 ports, under `ports/core/documents/`.
 
 | Port | Version | Description | Phase |
@@ -4533,6 +4558,7 @@ ports, under `ports/core/documents/`.
 | `poppler` | 26.11.0 | PDF rendering library, and pdftotext with the other poppler utilities | `43_toolkits` |
 | `poppler-data` | 0.4.12 | CMaps and encoding tables poppler needs to render CJK and Cyrillic PDFs | `41_system` |
 | `qpdf` | 12.4.2 | Restructure a PDF — split, merge, decrypt, repair | `41_system` |
+| `xournalpp` | 1.3.8 | Handwritten notes and PDF annotation with a pen, a mouse or a touchscreen | `44_apps` |
 
 Notes:
 
@@ -4722,12 +4748,12 @@ Notes:
 ### math
 
 Mathematics applications and libraries: computer algebra, arbitrary precision, solvers, calculators,
-statistics and plotting apps. 31 ports, under `ports/core/math/`.
+statistics and plotting apps. 33 ports, under `ports/core/math/`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `analitza` | 26.12.0 | KDE mathematical expression library — the parser, evaluator and 2D/3D plotter behind KAlgebra | `43_toolkits` |
-| `cantor` | 26.12.0 | Worksheet front end for Python, R, Octave, Lua, Qalculate and KAlgebra | `43_toolkits` |
+| `cantor` | 26.12.0 | Worksheet front end for Python, R, Octave, Maxima, Lua, Qalculate and KAlgebra | `43_toolkits` |
 | `ceres-solver` | 2.2.0.git20251109 | Ceres Solver: non-linear least squares — Blender's camera and motion tracker | `41_system` |
 | `coolprop` | 8.1.0 | Thermophysical properties for 122 fluids, IAPWS-95 water/steam and humid air | `41_system` |
 | `cudd` | 3.0.0 | CUDD, the Colorado decision-diagram package — BDDs, ADDs and ZDDs for yices2's bit-vector reasoning | `41_system` |
@@ -4743,6 +4769,7 @@ statistics and plotting apps. 31 ports, under `ports/core/math/`.
 | `labplot` | 2.12.1 | Data visualisation and analysis: plots, fits, FFT, spreadsheets and live data | `44_apps` |
 | `libpoly` | 0.2.1 | Polynomial arithmetic and real algebraic numbers — the library yices2's MCSAT solver reasons with | `41_system` |
 | `libqalculate` | 5.13.2 | Calculator library with unit and expression parsing | `41_system` |
+| `maxima` | 5.50.0 | Computer algebra in the terminal — symbolic integrals, equations, matrices, series and plots | `41_system` |
 | `mpc` | 1.4.1 | A library for the arithmetic of complex numbers with arbitrarily high precision | `20_selfhost` (as a dependency) |
 | `mpdecimal` | 4.0.1 | Correctly rounded arbitrary precision decimal floating point arithmetic — the library behind Python's decimal module | `30_foundation` |
 | `mpfr` | 4.2.2 | Functions for multiple precision math | `20_selfhost` (as a dependency) |
@@ -4755,6 +4782,7 @@ statistics and plotting apps. 31 ports, under `ports/core/math/`.
 | `sympy` | 1.14.0 | Symbolic mathematics for Python | `41_system` |
 | `units` | 2.27 | Unit conversion program and its units database | `41_system` |
 | `veusz` | 4.2.1 | Publication-quality 2D and 3D scientific plots, in Python and PyQt6 | `44_apps` |
+| `wxmaxima` | 26.12.2 | Worksheets for the Maxima computer algebra system — formulas, plots and text in one document | `44_apps` |
 | `yices2` | 2.8.0 | The SMT solver SymbiYosys proves properties with | `41_system` |
 | `z3` | 5.4.1 | Microsoft Research's SMT solver and theorem prover — libz3, the z3 command and its Python bindings | `41_system` |
 
@@ -4836,7 +4864,7 @@ Notes:
 
 ### astronomy
 
-Astronomy, planetaria, ephemerides, FITS and satellite prediction. 14 ports, under
+Astronomy, planetaria, ephemerides, FITS and satellite prediction. 17 ports, under
 `ports/core/astronomy/`.
 
 | Port | Version | Description | Phase |
@@ -4849,11 +4877,14 @@ Astronomy, planetaria, ephemerides, FITS and satellite prediction. 14 ports, und
 | `erfa` | 2.0.1 | Essential Routines for Fundamental Astronomy — the IAU standard, relicensed | `41_system` |
 | `gnuastro` | 0.24 | The GNU astronomy toolset — arithmetic, cropping, photometry, on FITS | `41_system` |
 | `gpredict` | 2.7 | Real-time satellite tracking and pass prediction with radio and rotator control | `44_apps` |
+| `kstars` | 3.8.6 | Desktop planetarium and observatory control: sky map, observing tools and telescope automation (Ekos) | `44_apps` |
+| `libindi` | 2.2.6.1 | INDI: telescope, camera and focuser control over a network protocol, with its server, drivers and simulators | `41_system` |
 | `libnova` | 0.15.0 | Celestial mechanics and astronomical calculation library — sun and moon rise, set and phase for Viking | `41_system` |
 | `predict` | 3.0.3 | Curses satellite tracker — passes, doppler and footprints from a TLE | `41_system` |
 | `sgp4` | 3.0 | C++ library for satellite orbit propagation from two-line element sets | `41_system` |
 | `skyfield` | 1.55 | Planet, moon and satellite positions from JPL kernels | `41_system` |
 | `stellarium` | 26.3 | Planetarium — a realistic sky in 3D, as seen with the eye, binoculars or a telescope | `44_apps` |
+| `stellarsolver` | 2.9 | Star extractor and plate solver library, built on SExtractor's and astrometry.net's code | `43_toolkits` |
 | `wcslib` | 8.10 | The FITS World Coordinate System — pixel to sky, and back | `41_system` |
 
 Notes:
@@ -5654,7 +5685,7 @@ Notes:
 
 ### python-hw
 
-python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 12 ports, under
+python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 14 ports, under
 `ports/core/python-hw/`.
 
 | Port | Version | Description | Phase |
@@ -5662,11 +5693,13 @@ python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 12
 | `python3-adafruit-nrfutil` | 0.5.3.post16 | Serial DFU flasher for nRF52 boards; rnodeconf flashes RAK4631, T-Echo and Heltec T114 RNodes with it | `40_lang` |
 | `python3-cantools` | 45.2.0 | Decode a live candump into named signals, and generate the MCU-side C | `42_graphics` |
 | `python3-esptool` | 5.7.0 | Talk to the ESP8266 and ESP32 ROM bootloader over serial | `40_lang` |
+| `python3-evdev` | 2.0.0 | Linux input events from python — reads keyboards and mice and creates virtual ones through uinput | `41_system` |
 | `python3-obd` | 0.7.3 | Reads and clears engine fault codes over an ELM327 OBD-II adapter | `40_lang` |
 | `python3-pyarcus` | 5.12.0 | Python bindings for the Arcus socket Cura talks to CuraEngine through | `41_system` |
 | `python3-pynest2d` | 5.11.0.alpha0 | Python bindings for libnest2d, the build-plate arranger in Cura | `41_system` |
 | `python3-pysavitar` | 5.12.0 | Python bindings for Savitar, Cura's 3MF reader and writer | `41_system` |
 | `python3-pyserial` | 3.5 | Serial port access from Python | `40_lang` |
+| `python3-pyudev` | 0.24.5 | libudev from python — lists devices and watches them come and go | `41_system` |
 | `python3-pyusb` | 1.3.1 | USB access from python through libusb — what pyvisa-py opens a USB instrument with | `41_system` |
 | `python3-pyuvula` | 1.1.0 | UV unwrapping and projection for Cura's paint tool, with its Python module | `41_system` |
 | `python3-pyvisa` | 1.16.2 | VISA instrument-automation API for Python, with no NI-VISA dependency | `40_lang` |
@@ -5738,9 +5771,8 @@ that installs it.
 These ports are not on a shelf. They are filed under `src/`, in the [area](glossary.md#area) for
 the part of the system they belong to, and each area has its own section below.
 
-Four directories under `src/` have no recipe, so the catalogue does not list them:
+Three directories under `src/` have no recipe, so the catalogue does not list them:
 
-- `src/system/kdos-kpkg` is the package manager. `10_bootstrap` compiles it by script.
 - `src/system/kinstall-core` is the installer's backend. The recipe of `kdos-installer` compiles it
   into `kinstall`.
 - `src/devtools/kdosbuild` is the build orchestrator, the program that runs the phases.
@@ -5754,6 +5786,7 @@ The last two run on the build host, the machine that does the building, and are 
 
 The system layer. It holds:
 
+- the package manager, and the files KDOS ships from `fs/`;
 - the `kdos` command and its services;
 - [packs](glossary.md#pack) and [boxes](glossary.md#box), and the box socket;
 - the installer;
@@ -5761,16 +5794,18 @@ The system layer. It holds:
   `sudo kdos update install kdos-kfs`.
 
 This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. `PORT_REPO` is the
-list of port directories a phase's build searches. 8 ports.
+list of port directories a phase's build searches. 10 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `kdos-appbox` | 1.3.0 | KDOS alien app runtime and appbox manager | `43_toolkits` |
+| `kdos-base-files` | 0.4.0 | The files KDOS ships from fs/ — the boot scripts, /etc's defaults and the desktop's | `41_system` |
 | `kdos-boxinit` | 0.1.0 | pid 1 inside a pack box, in place of distrobox-init | `41_system` |
 | `kdos-boxsock` | 0.2.0 | Per-launcher tagged Wayland socket in a box's private runtime directory — the security-context-v1 engine | `42_graphics` |
 | `kdos-doc` | 1.0.0 | The KDOS book as HTML, kdos(7), kdos-doc and a manual page per kdos-* command | `41_system` |
 | `kdos-installer` | 5.0 | KDOS installer — the terminal wizard and the headless backend, C with no libraries | `41_system` |
 | `kdos-kfs` | 1.0.0 | KDOS from Scratch, the build book, as HTML and one PDF | `41_system` |
+| `kdos-kpkg` | 1.0.0 | kpkg, the KDOS package manager, and what puts a package's /etc defaults in place | `41_system` |
 | `kdos-pack` | 0.1.0 | Build, sign, index and delta packs | `41_system` |
 | `kdos-tools` | 1.3.0 | KDOS system tools — kdos, services, getty, slots, fetch | `42_graphics` |
 
@@ -5779,6 +5814,9 @@ Notes:
 - `kdos-appbox`: the `xdg-open` link to it is installed by this package in `/usr/local/bin`, ahead
   of xdg-utils' `/usr/bin/xdg-open` on `PATH`; a link under `fs/` would outlive the binary it names.
   The box catalogue ships with the program, at `/usr/share/kdos/appstore/catalogue`.
+- `kdos-base-files`: its `fs` is a link to the repository's `fs/`, which the recipe hash follows. The
+  files of `fs/etc` ship under `/usr/share/kdos/etc-default`, and its install hook places them
+  without replacing an edited one.
 - `kdos-boxinit`: links statically; it runs inside a box whose `/usr` is a glibc pack, where a
   dynamically linked musl binary finds no loader.
 - `kdos-boxsock`: generates the `security-context-v1` client code from wayland-protocols at build
@@ -5791,6 +5829,8 @@ Notes:
   reaches the hash through `docs/kfs/data/recipes.stamp`. The full file list on a package's page
   comes from the package database, so it names only what was installed before this port.
   `usr/share/doc/kfs` is in the prune's `DOC_KEEP`, or the HTML and the PDF would be stripped.
+- `kdos-kpkg`: `120_kpkg.sh` compiles the same sources in `10_bootstrap`, and this package adopts
+  what that step installed.
 - `kdos-tools`: `/usr/bin/kdos-bootctl` is a symlink to `/usr/sbin/ksvc`, the path
   `090_initramfs.sh` copies it from into the initramfs.
 
@@ -5845,12 +5885,12 @@ KDOS's own parts of the [Plasma](glossary.md#plasma) desktop. It holds:
 - the graphical installer.
 
 This area is on the `PORT_REPO` of `50_desktop` only. Its ports build against KWin, libplasma and
-Discover, and `50_desktop` is the phase that installs those. 21 ports.
+Discover, and `50_desktop` is the phase that installs those. 23 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `kcm-kdos-boxes` | 1.0.0 | System Settings page for boxes — per-box permissions, grants, colour and lifecycle over kdos-box | `50_desktop` |
-| `kcm-kdos-firewall` | 1.0.0 | System Settings Firewall page — named services through kdos-powerd, and the prompt that offers to let a blocked program in | `50_desktop` |
+| `kcm-kdos-firewall` | 1.0.0 | System Settings Firewall and Encrypted DNS pages, and the prompt that offers to let a blocked program in | `50_desktop` |
 | `kcm-kdos-health` | 1.0.0 | Health page of Info Center and System Settings, and the KDOS rows of About this System | `50_desktop` |
 | `kcm-kdos-look` | 1.0.0 | System Settings KDOS Look page — one accent everywhere, and Phosphor mode | `50_desktop` |
 | `kcm-kdos-system` | 1.0.0 | System Settings page for the A/B system slots — which version starts, its trial, and where updates come from | `50_desktop` |
@@ -5858,11 +5898,13 @@ Discover, and `50_desktop` is the phase that installs those. 21 ports.
 | `kdos-discover` | 0.1.0 | Discover backend for packs, boxes and ports, and the A/B update tray notifier | `50_desktop` |
 | `kdos-installer-gui` | 1.0.0 | Install KDOS — the graphical installer, a Kirigami front end over kinstall | `50_desktop` |
 | `kdos-kwin-motion` | 1.0.0 | KDOS CRT motion for KWin — windows unfold and fold, the splash powers on, logout powers down | `50_desktop` |
+| `kdos-migrate` | 1.0.0 | Move from Windows — files, bookmarks and Firefox profiles, and an answer to a Windows program | `50_desktop` |
 | `kdos-notice` | 0.1.0 | The system's notices in Plasma: restarts after an update, CVEs, the trial slot, a rollback, memory kills, missing firmware; confirms a booted slot | `50_desktop` |
 | `kdos-plasma-look` | 1.0.0 | KDOS Modern for Plasma — eight global themes, the kdos Plasma style, the desks, KSplash | `50_desktop` |
 | `kdos-runner` | 0.1.0 | KDOS in KRunner: kdos verbs, favourites, routes, packs on the boot medium, shortcuts, the offline library and the local model | `50_desktop` |
 | `kdos-transcribe` | 1.0.0 | Transcribe in the file manager's menu for audio and video, offline, while a speech model is installed | `50_desktop` |
-| `kdos-welcome` | 1.0.0 | The KDOS tour in Welcome Center — accessibility, accent, Phosphor mode, desk, system, help and program-group pages | `50_desktop` |
+| `kdos-webapps` | 1.0.0 | Web Apps — a web site as an application, with its own window and menu entry | `50_desktop` |
+| `kdos-welcome` | 1.0.0 | The KDOS tour in Welcome Center — accessibility, accent, Phosphor mode, desk, hardware, system, help and program-group pages | `50_desktop` |
 | `kio-library` | 1.0.0 | library:/, the offline library as a folder, its Places entry and the menu's Library category | `50_desktop` |
 | `ksystemstats-kdos` | 1.0.0 | KDOS sensors for System Monitor: boxes, energy by application, the A/B slots; the KDOS Meters face and page | `50_desktop` |
 | `kwin-effect-kdos-keys` | 1.0.0 | KDOS key card for KWin — every global shortcut on one searchable card, on Meta+F1 and Meta+/ | `50_desktop` |
@@ -5900,7 +5942,7 @@ This area is on the `PORT_REPO` of `50_desktop` only. 7 ports.
 | `kdos-oomd` | 0.2.0 | PSI-triggered memory-pressure killer that spares the desktop | `50_desktop` |
 | `kdos-packd` | 0.1.0 | Mounts packs, composes box root filesystems, verifies signatures | `50_desktop` |
 | `kdos-powerd` | 0.2.0 | The firewall's named services and the look of the machine before a login, for a desktop that is not root | `50_desktop` |
-| `kdos-settingsd` | 0.1.0 | hostname1, timedate1 and locale1 on the system bus, over the files KDOS keeps | `50_desktop` |
+| `kdos-settingsd` | 0.1.0 | hostname1, timedate1, locale1 and encrypted DNS on the system bus, over the files KDOS keeps | `50_desktop` |
 | `kdos-sysupdated` | 0.1.0 | org.freedesktop.sysupdate1 and io.kdos.Slots1 over the A/B root slots, for Discover | `50_desktop` |
 
 Notes:

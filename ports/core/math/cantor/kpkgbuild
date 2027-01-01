@@ -10,10 +10,10 @@
 
 name        = cantor
 version     = 26.12.0
-release     = 1
+release     = 2
 source      = https://download.kde.org/stable/release-service/$version/src/cantor-$version.tar.xz
 sha256      = e35d573ee74a3d9a80cb22603cf85a277287659f56ce2d274d56b3dc6df909f7  cantor-26.12.0.tar.xz
-description = Worksheet front end for Python, R, Octave, Lua, Qalculate and KAlgebra
+description = Worksheet front end for Python, R, Octave, Maxima, Lua, Qalculate and KAlgebra
 homepage    = https://apps.kde.org/cantor/
 license     = GPL-2.0-or-later
 depends     = cmake ninja extra-cmake-modules shared-mime-info qt6-qtbase qt6-qtsvg qt6-qttools qt6-qtwebengine karchive kcompletion kconfig kcoreaddons kcrash kdoctools ki18n kiconthemes kio knewstuff kparts ktexteditor ktextwidgets kxmlgui syntax-highlighting libxml2 libxslt poppler analitza libqalculate R python3 luajit

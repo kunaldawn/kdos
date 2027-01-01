@@ -5,6 +5,6 @@
     "kdos-backend://port/obs-studio",
     "kdos-backend://port/endless-sky",
     "kdos-backend://catalogue/app.vscodium",
-    "kdos-backend://catalogue/app.xournalpp",
-    "kdos-backend://catalogue/app.kstars"
+    "kdos-backend://catalogue/app.meld",
+    "kdos-backend://catalogue/app.siril"
 ]

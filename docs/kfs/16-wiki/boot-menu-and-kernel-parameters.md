@@ -58,7 +58,7 @@ The live [medium](../../kdos/06-reference/glossary.md#medium) is the USB stick o
 boots from. Its menu is a heredoc, a block of text held inside a shell script, in the ISO step.
 The step writes it into the ISO tree and never into the root filesystem:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=359-439 pin=327b291417b4 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=361-441 pin=327b291417b4 -->
 
 The build fills in the three variables at the head of that text:
 
@@ -69,7 +69,7 @@ The build fills in the three variables at the head of that text:
 
 The memory test entry is appended after it:
 
-<!-- kfs:include script/phases/70_image/110_iso.sh lines=453-467 pin=7b1027ac2506 -->
+<!-- kfs:include script/phases/70_image/110_iso.sh lines=455-469 pin=7b1027ac2506 -->
 
 The medium is ISO9660, the filesystem of optical discs, and it is read-only. You therefore cannot
 edit this file on a written stick. To change something for one boot, use Limine's editor (see
@@ -82,7 +82,7 @@ edit this file on a written stick. To change something for one boot, use Limine'
 `cmdline:` line, the two `%s` between `kdos_slot=a` and `root=` become `bootstate=UUID=<esp>` and,
 on an encrypted install, `cryptdevice=UUID=<luks>:kdosroot`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4480-4512 pin=d3c3c16c8cf7 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4909-4941 pin=625e4ed2e4a0 -->
 
 The other gaps are filled like this:
 
@@ -127,7 +127,7 @@ update stopped writing therefore cannot be picked by hand until the update finis
 `kdos-bootctl` builds every `/KDOS` command line from the **first** `/KDOS` entry's, less the
 words it sets per entry:
 
-<!-- kfs:include src/system/kdos-tools/bootctl.c lines=967-1022 pin=c32ce6375367 -->
+<!-- kfs:include src/system/kdos-tools/bootctl.c lines=974-1029 pin=c32ce6375367 -->
 
 Every other word carries over. This has two consequences:
 
@@ -381,4 +381,4 @@ anything is mounted there.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 397.* Previous: [396. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [398. The initramfs and the rescue shell](initramfs-and-rescue.md)
+*Part XVI. System administration, chapter 399.* Previous: [398. Users and groups](users-and-groups.md) · [Contents](../README.md) · Next: [400. The initramfs and the rescue shell](initramfs-and-rescue.md)

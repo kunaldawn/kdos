@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = cutter
+version     = 2.5.0
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/rizinorg/cutter/releases/download/v$version/Cutter-v$version-src.tar.gz
+sha256      = b524208f2b09fa5edb6720db007f2f8013089d64bebd87aabd147f79bf5f40b9  cutter-2.5.0.tar.gz
+description = Reverse engineering in a window — disassembly, control-flow graphs, hex and debugging over rizin
+homepage    = https://cutter.re/
+license     = GPL-3.0-only
+depends     = cmake ninja pkgconf rizin qt6-qtbase qt6-qtsvg qt6-qt5compat qt6-qttools syntax-highlighting graphviz python3 python3-pyside6

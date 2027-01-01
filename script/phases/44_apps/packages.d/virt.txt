@@ -23,6 +23,7 @@
 
 remmina
 virt-manager
+moonlight-qt
 
 krdc
 krfb

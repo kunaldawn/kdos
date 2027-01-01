@@ -146,6 +146,8 @@ var EXPECT = [
     ["org.freedesktop.hostname1.get-hardware-serial",           "KKKKKK"],
     ["org.freedesktop.locale1.set-locale",                      "KKKKKK"],
     ["org.freedesktop.locale1.set-keyboard",                    "KKKKKK"],
+    /* …and who sees the machine's name lookups. */
+    ["io.kdos.dns.set",                                         "KKKKKK"],
     /* kdos-sysupdated: anyone at the machine checks; installing an update
      * or a chosen version, trying the other slot, changing channel and the
      * install route are an administrator's; the session that came up
@@ -189,6 +191,8 @@ var EXPECT = [
     ["org.kde.kpmcore.externalcommand.init",                    "KnnKnn"],
     ["org.kde.kinfocenter.dmidecode.memoryinformation",         "ynnynn"],
     ["org.kde.kinfocenter.dmidecode.systeminformation",         "yynyyn"],
+    /* Move from Windows: opens one Windows volume for reading. */
+    ["io.kdos.migrate.open",                                    "KnnKnn"],
     /* kdos-powerd's changes. Samba's start is the person at the machine's
      * whoever they are: it serves only shares that already exist. */
     ["io.kdos.firewall.set",                                    "KnnKnn"],

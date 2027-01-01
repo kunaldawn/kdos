@@ -1,0 +1,70 @@
+Subject: open on Wayland by default in a Wayland session, with X11 as the fallback
+
+"default" is the first display driver registered, and upstream registers X11
+first, so the editor and every game open through Xwayland. Where
+WAYLAND_DISPLAY is set, Wayland is registered first instead. The editor
+setting run/platforms/linuxbsd/prefer_wayland is on by default, and turning
+it off asks for X11 by name. Without WAYLAND_DISPLAY the order is upstream's.
+A game that names a driver in its project settings still gets that one.
+
+diff --git a/editor/settings/editor_settings.cpp b/editor/settings/editor_settings.cpp
+--- a/editor/settings/editor_settings.cpp
++++ b/editor/settings/editor_settings.cpp
+@@ -1155,7 +1155,7 @@ void EditorSettings::_load_defaults(Ref<ConfigFile> p_extra_config) {
+ 	EDITOR_SETTING(Variant::INT, PROPERTY_HINT_RANGE, "run/output/max_lines", 10000, "100,100000,1")
+ 
+ 	// Platform
+-	_initial_set("run/platforms/linuxbsd/prefer_wayland", false, true);
++	_initial_set("run/platforms/linuxbsd/prefer_wayland", true, true);
+ 	set_restart_if_changed("run/platforms/linuxbsd/prefer_wayland", true);
+ 
+ 	/* Network */
+diff --git a/main/main.cpp b/main/main.cpp
+--- a/main/main.cpp
++++ b/main/main.cpp
+@@ -3171,7 +3171,8 @@ Error Main::setup2(bool p_show_boot_logo) {
+ 					String screen_property;
+ 
+ 					bool prefer_wayland_found = false;
+-					bool prefer_wayland = false;
++					// The setting is written to the file only when it differs from its default, which is on.
++					bool prefer_wayland = !OS::get_singleton()->get_environment("WAYLAND_DISPLAY").is_empty();
+ 
+ 					bool tablet_found = false;
+ 
+@@ -3241,7 +3242,7 @@ Error Main::setup2(bool p_show_boot_logo) {
+ 						if (prefer_wayland) {
+ 							display_driver = "wayland";
+ 						} else {
+-							display_driver = "default";
++							display_driver = "x11";
+ 						}
+ 					}
+ 				}
+diff --git a/platform/linuxbsd/os_linuxbsd.cpp b/platform/linuxbsd/os_linuxbsd.cpp
+--- a/platform/linuxbsd/os_linuxbsd.cpp
++++ b/platform/linuxbsd/os_linuxbsd.cpp
+@@ -1324,12 +1324,22 @@ OS_LinuxBSD::OS_LinuxBSD() {
+ 	AudioDriverManager::add_driver(&driver_alsa);
+ #endif
+ 
++	// The first driver registered is what "default" means, and the rest are its fallbacks.
++#ifdef WAYLAND_ENABLED
++	const bool wayland_session = has_environment("WAYLAND_DISPLAY");
++	if (wayland_session) {
++		DisplayServerWayland::register_wayland_driver();
++	}
++#endif
++
+ #ifdef X11_ENABLED
+ 	DisplayServerX11::register_x11_driver();
+ #endif
+ 
+ #ifdef WAYLAND_ENABLED
+-	DisplayServerWayland::register_wayland_driver();
++	if (!wayland_session) {
++		DisplayServerWayland::register_wayland_driver();
++	}
+ #endif
+ 
+ #ifdef FONTCONFIG_ENABLED

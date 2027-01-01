@@ -233,19 +233,20 @@ build uses the tools earlier phases put there and nothing from the build contain
 exception is the end of `70_image` under `KDOS_IMAGE=base`, where `/` is an overlay over
 `build/fs`, as the `KDOS_IMAGE=full` row below says.
 
-Eleven variables change what the build produces. The `Makefile` passes each one, and
+Twelve variables change what the build produces. The `Makefile` passes each one, and
 `script/chroot/exec.sh` forwards it into the chroot:
 
 | Variable | Effect |
 |---|---|
 | `KDOS_IMAGE=full` | Makes the ISO carry every package `build/fs` holds instead of the [base](../03-architecture/packaging.md#the-base-image), which is the default, `KDOS_IMAGE=base`. A full image is the medium for a machine that installs with no network, and for the rig when it needs an application the base leaves out. Under `base` the `70_image` steps from `017_stage.sh` on run in an overlay over `build/fs` that `017_stage.sh` trims to the closure of `ports/base` (see [The image stage](build-system.md#the-image-stage)). Any value but `base` or `full` stops `make build` |
-| `KDOS_ISO_SOURCES=1` | Copies the tree onto the ISO under `/sources`, beside `system.sfs` rather than inside it. The copy holds `src/`, `script/`, `fs/`, the `Makefile`, the `Dockerfile`, and `ports/` with every recipe and fetched source but without its dot-directories (the source cache and the compiled helpers). A `SOURCES` stamp gives the port count, the size and the build time. A binhost this build wrote with `KDOS_MAKE_BINHOST=1` goes beside them as `/sources/binhost`, which `kdos update` installs from when it names the medium's release. The image is written as `build/iso-build/kdos-full.iso`, never over `kdos.iso`, and is many times the size of the live ISO. Built from a release tag it is the release's [full offline ISO](#the-full-offline-iso) |
+| `KDOS_ISO_SOURCES=1` | Copies the tree onto the ISO under `/sources`, beside `system.sfs` rather than inside it. The copy holds `src/`, `script/`, `fs/`, the `Makefile`, the `Dockerfile`, and `ports/` with every recipe and fetched source but without its dot-directories (the source cache and the compiled helpers). A `SOURCES` stamp gives the port count, the size and the build time. A binhost this build wrote with `KDOS_MAKE_BINHOST=1` goes beside them as `/sources/binhost`, which `kdos update` installs from when it names the medium's release. The image is written as `build/iso-build/kdos-sources.iso`, never over `kdos.iso`, and is many times the size of the live ISO. It is a developer stick and no part of a release |
+| `KDOS_ISO_OFFLINE=1` | Writes the [offline media](#the-offline-media) from the finished live ISO and `build/binhost`: `build/iso-build/kdos-full.iso`, the live ISO with every prebuilt package on it, and `build/iso-build/volumes/`, the same packages in archives a FAT32 stick holds. `iso` or `volumes` writes one of them, and the default `0` neither. Needs a binhost of the same build. Any other value stops `make build`, and so does `KDOS_ISO_SOURCES=1` with it, since that run writes no live ISO |
 | `KDOS_PACK_KDOS=1` | Also packs the root filesystem as the base pack `kdos`, in `build/kdos-base/kdos.kpack`, and puts it on the ISO under `/packs`. `kdos-box create ports base=pack:kdos` then gives a running KDOS a clean KDOS to build ports in. `build/kdos-base` is deleted at the start of every `100_packs.sh` run, so the only pack there is one this run made. With the flag set and `mkfs.erofs` or `kdos-pack` missing, the step prints a note and makes no pack |
 | `KDOS_ISO_COMP=zstd:3` | Compresses `system.sfs` with zstd at level 3 instead of the default level 19. That gives a faster `70_image` and a larger image, which suits the rig and never a release. `xz`, `xz-bcj` (xz with the x86 branch filter) and `zstd:1` to `zstd:22` are accepted; any other value stops `110_iso.sh`. The measured sizes and read speeds are in [The codec](build-system.md#the-codec) |
 | `KDOS_ISO_BLOCK=128K` | The squashfs block size of `system.sfs`, `4K` to `1M` in powers of two; empty is `1M`. Any other value stops `110_iso.sh` |
 | `KDOS_ISO_GATE=0` | Lets a base ISO larger than `KDOS_ISO_MAX` through, as a developer image. The default `1` fails `110_iso.sh` on such an ISO and prints the [image ledger](build-system.md#the-image-ledger-and-the-size-gate)'s top twenty. A `KDOS_IMAGE=full` ISO is never held to `KDOS_ISO_MAX`. Any value but `0` or `1` stops `make build` |
 | `KDOS_ISO_MAX=BYTES` | The release limit the gate enforces, default `2139095040` (2,040 MiB: one GitHub release asset, with 8 MiB to spare under GitHub's 2 GiB). Anything but a positive number stops `make build` |
-| `KDOS_ISO_SOURCES_MAX=BYTES` | The limit on a `KDOS_ISO_SOURCES=1` image, which `KDOS_ISO_MAX` does not gate because it is published in parts. The default `0` sets none; any other limit applies to a base and a full image alike, unless `KDOS_ISO_GATE=0`. Anything but `0` or a positive number stops `make build` |
+| `KDOS_ISO_SOURCES_MAX=BYTES` | The limit on a `KDOS_ISO_SOURCES=1` image, which `KDOS_ISO_MAX` does not gate because it is never published. The default `0` sets none; any other limit applies to a base and a full image alike, unless `KDOS_ISO_GATE=0`. Anything but `0` or a positive number stops `make build` |
 | `KDOS_MAKE_BINHOST=1` | Keeps every package the build makes and writes them into a signed binhost in `build/binhost/`, which `kpkg binhost` and `kdos update install` install from. It is the release's package repository: every package the base ISO leaves out is installed from it. Each run adds what it built, so a complete binhost needs one `--fresh` build with the flag set. `70_image` fails a run that leaves a port of the tree without its current package there or with one other than the build installed. On a `release/*` branch, or with a release tag on `HEAD`, `make build` refuses to run without it |
 | `KDOS_SDK_IMAGE=1` | Ends `70_image` with `115_sdk.sh`, which writes the KDOS SDK container image to `build/sdk/kdos-sdk-<tag>.tar.xz` with its `.sha256`. The image is the closure of `ports/sdk` read from `build/fs`. `xz -dc` it into `docker load` or `podman load` and it is `localhost/kdos-sdk:<tag>`. About 650 MB, and two and a half minutes more. See [The SDK image](build-system.md#the-sdk-image) |
 | `KDOS_GIT_TAG=<tag>` | The release the image names, empty by default. Empty takes the one release tag on `HEAD`, a tag named `v<digit>…` (`git tag --points-at HEAD --list 'v[0-9]*'`), lightweight or annotated. An archive tag (`sources-N`, `src-*`, `packs-*`) never names a release, a `HEAD` with several release tags needs this variable to pick one, and `none` builds a tagged commit as an unreleased one. On a clean checkout, untracked files included, `70_image/105_ports.sh` writes the tag into `/ports/TREE` as `version <tag>`, which is how a machine installed from the image finds the release's binhost. `make build` stops before the container starts in three cases: when `HEAD` has several release tags and none is picked, when the tag is not a release tag on `HEAD`, or when it is outside the names `ports/publish --release` accepts. The messages are in [The release tag](build-system.md#the-release-tag) |
@@ -374,8 +375,9 @@ targets take.
 | `freeze` | Attach `sources.sha256` for `TAG` to that system release | Network, the archive token |
 | `release-image` | Write the slot image of `TAG`, a release tag on `HEAD`, into `build/release/TAG/image`: `script/release-image.sh` over the image stage, as root in the builder image `build` runs in, with no `--prev` | Docker or Podman, the engine that built `build/fs`; a finished build, `build/keys/kdos-release.key` |
 | `release-check` | Check that the tree and `build/` are release `TAG`, printing each item that is not; see [Cutting a release](#cutting-a-release) | A C compiler, a finished build |
-| `release` | Create or update `TAG`'s system release as a draft: the ISO, `SHA256SUMS`, its signature, `sources.sha256` and the binhost and slot image lanes, and with `PUBLISH_ARGS="--full-iso <path>"` the [full offline ISO](#the-full-offline-iso) in parts; it refuses a missing lane or a binhost that is not the tag's | Network, the archive token, a finished build |
+| `release` | Create or update `TAG`'s system release as a draft: the ISO, `SHA256SUMS`, its signature, `sources.sha256` and the binhost and slot image lanes, and with `PUBLISH_ARGS="--volumes <dir> --full-iso <path>"` the [offline media](#the-offline-media); it refuses a missing lane or a binhost that is not the tag's | Network, the archive token, a finished build |
 | `release-publish` | Make `TAG`'s release public and Latest, then check Latest and every release's title and tag | Network, the archive token |
+| `audit-release` | Check that published release `TAG` is Latest, sits at its tag and downloads; see [Auditing a published release](#auditing-a-published-release) | Network, no token |
 | `snapshots` | List the phase snapshots, compiling `build/.kdosbuild` with your machine's compiler when your compiler did not build it | A C compiler |
 | `run` | Boot the ISO in a virtual machine, with `build/kdos.qcow2` attached as a disk. A missing disk is created as a sparse qcow2 of `KDOS_DISK`, 192 GB by default. That is above the install `kinstall` checks the disk against and the least the two A/B slots need, about 30.5 GiB with the default 4 GiB swap and 26.5 GiB with none, so an install to it gets both, with room in each slot for native groups | QEMU, OVMF |
 | `rundisk` | Boot `build/kdos.qcow2` instead of the ISO | QEMU, OVMF, an existing disk image |
@@ -393,7 +395,7 @@ targets take.
 | `clicheck` | Prove the command-line check can fail, then hold `kpkg`, `ksvc`, `kdos-pack`, `kdos-appbox`, `kdos-boxsock` and `kdos search` to one convention (help on standard output and exit 0, a usage error on standard error and exit 2), each `kdos update` verb's and `kinstall`'s bash completion to the options its source parses, every bash and zsh completion to the verbs its program has, and the `kdos` subcommands to [The kdos command](../04-programs/kdos-command.md#finding-a-subcommand)'s table. See [Testing](testing.md#clicheckpy) | A C compiler, Python 3; `pkg-config` with `wayland-client` and `wayland-protocols` for `kdos-boxsock` |
 | `defaultscheck`, `xdgcheck` | Read every KDOS default for a KDE program back through the XDG configuration cascade against `testing/fixtures/defaultscheck/defaults.tsv`; check that KDOS's defaults stay in `/usr/share/kdos/xdg` and out of `/etc/xdg`. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
 | `lnfcheck`, `aboutcheck` | Hold the KDOS global themes and desks to what Plasma reads, and prove each of that check's verdicts can fail; prove each verdict of the About-page check can fail, the check itself needing a booted tree. See [Testing](testing.md#the-desktops-defaults) | Python 3; bash |
-| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, and every port at v0.2's version and release with another recipe against `ports/kept-v0.3`, then run the published v0.2 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes. With none it passes when those hold and says the client was not run, so that pass is no evidence about the v0.2 client (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.2 ISO and `PACKAGES` |
+| `updatecompat` | Check every hold in `ports/holds-v0.3` against its recipe's version, and every port at v0.3's version and release with another recipe against `ports/kept-v0.4`, then run the published v0.3 update client against the release candidate in `build/rc` that `testing/rclanes.sh` writes. With none it passes when those hold and says the client was not run, so that pass is no evidence about the v0.3 client (`UPDATECOMPAT_ARGS` reaches it). See [Testing](testing.md#updatecompatsh) | A C compiler, `fakeroot` or root, `xorriso`, `unsquashfs`, Python 3, the published v0.3 ISO and `PACKAGES` |
 | `plasmatest` | The Qt half of the checks: build every KDOS Qt port with its QtTest suites, load its plugins, install its Plasma packages into a scratch root and lint its QML (`PLASMATEST_ARGS` reaches it, e.g. `--selftest`). Not part of `check`; it refuses on a host without the tools. See [Testing](testing.md#plasmatestsh) | The development image: `testing/devdeps-image.sh plasmatest` |
 | `anchorcheck`, `booknav`, `kfscheck` | Check every `#fragment` link in both books and the port notes; every chapter footer and *KDOS from Scratch*'s contents; that book's port notes, includes, patch headers, kernel option table and recipe stamp against the tree, and that its whole source generates without a warning (`KFSCHECK_ARGS` reaches it, e.g. `--strict`). See [Testing](testing.md#kfscheckpy) | Python 3 |
 | `booknav-write` | Rewrite every chapter footer of both books, and *KDOS from Scratch*'s contents | Python 3 |
@@ -983,7 +985,7 @@ build listed in [The phases](#the-phases). Find what you changed in this table:
 
 | Changed | Run |
 |---|---|
-| Something under `fs/` | `make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"` |
+| Something under `fs/` | `make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"` |
 | One port's recipe | `make build BUILD_ARGS="--phases <its phase>,70_image --rebuild <port>"`, for example `--phases 41_system,70_image --rebuild pv` |
 | A Plasma module, or a KDOS desktop component (`src/desktop`, `src/daemons`, or `src/art`'s login theme and add-ons) | `make build BUILD_ARGS="--phases 50_desktop,70_image --rebuild <port>"`; leave `70_image` out to look at it with `testing/quick.sh` instead |
 | A KDE Frameworks, Plasma or Gear release | Every recipe of that family in one change, then `make build BUILD_ARGS="--continue-from 41_system"` for Frameworks or `--continue-from 43_toolkits` for Plasma or Gear; see below |
@@ -1318,8 +1320,9 @@ PYTHONHOME=$PWD/build/fs/usr build/fs/usr/lib/libc.so --library-path build/fs/us
 a changed hash does not rebuild them:
 
 - The orchestrator is recompiled at the start of every build.
-- The package manager `kpkg` is compiled by the `10_bootstrap` step `120_kpkg.sh`. That step
-  recompiles whenever its sources' hash differs from the one it recorded.
+- The package manager `kpkg` is compiled by the `10_bootstrap` step `120_kpkg.sh`, which recompiles
+  whenever its sources' hash differs from the one it recorded. The `kdos-kpkg` recipe compiles it
+  again in `41_system`.
 - The installer `kinstall` is compiled by the `10_bootstrap` step `130_kinstall.sh`. That step
   exits at once when its completion marker under `build/mark/` exists, unless the
   [build plan](build-system.md#build-plans) names it. That section also explains what a plan
@@ -1386,7 +1389,7 @@ tree, untracked files included. It builds nothing and reads nothing under `build
 $ testing/passplan.sh 4dd4a1091
 # passplan: 1 paths changed since 4dd4a1091865
 # 10_bootstrap:120_kpkg.sh  (src/libs/libkpkg/kp_vercmp.c)
-# 41_system: 10 port(s) — kdos-bb kdos-boxinit kdos-doc kdos-icons kdos-installer kdos-kfs kdos-pack kdos-splash …
+# 41_system: 11 port(s) — kdos-bb kdos-boxinit kdos-doc kdos-icons kdos-installer kdos-kfs kdos-kpkg kdos-pack …
 # 42_graphics: 2 port(s) — kdos-boxsock kdos-tools
 # 43_toolkits: 2 port(s) — kdos-appbox kdos-sounds
 # 50_desktop: 30 port(s) — kcm-kdos-boxes kcm-kdos-firewall kcm-kdos-health kcm-kdos-look kcm-kdos-system kded-kdos kdos-addons kdos-discover …
@@ -1403,14 +1406,15 @@ Run the commands in the order printed, from a terminal. Each changed path counts
 | `src/libs/` | Every port under `src/`, whose hash covers the whole of `src/libs` |
 | A directory a port links to | That port: the hash follows the link. `docs/kdos` and `docs/screenshots` are `kdos-doc`'s, `docs/kfs` and `script/book` `kdos-kfs`'s |
 | `src/system/kinstall-core`, or `kdos-appbox`'s `catalogue.c` or its header | `kdos-installer`, whose hash follows the links to them in its own directory; the planner names it for `--rebuild` only when no hash of its moved |
+| `fs/` | `kdos-base-files`, whose hash follows its link to it, beside the step below |
 | `docs/kdos`, `docs/screenshots`, `docs/kfs`, `script/book` | `kdos-doc` and `kdos-kfs`; `--rebuild` names whichever of the two the hash does not reach |
 | A recipe file or a `kfs.md` of any port, `ports/shelves`, `ports/sources.idx`, `script/phases/`, `testing/optdeps.py`, `fs/etc/os-release` | `kdos-kfs`, forced: its generator renders a page from each of them |
 | `src/art/kdos-splash` | `kdos-plasma-look` as well, forced: its build reads the splash's sources |
 | A manual page named `kdos-*.1` to `kdos-*.8` anywhere under `src/` | `kdos-doc`, forced: the book leaves that command's page to the program that ships it |
-| `src/system/kdos-kpkg`, or a `.c` or `.h` of `libkbase`, `libkpkg` or `libksig` | The `10_bootstrap` step `120_kpkg.sh`, which compiles `/usr/bin/kpkg` from exactly those |
+| `src/system/kdos-kpkg`, or a `.c` or `.h` of `libkbase`, `libkpkg` or `libksig` | The `10_bootstrap` step `120_kpkg.sh`, which compiles `/usr/bin/kpkg` from exactly those, and `kdos-kpkg`, forced after it: the step writes over the file that port's package owns |
 | `src/system/kdos-installer`, `kinstall-core`, `kdos-appbox`'s `catalogue.c` and headers, or a `.c` or `.h` of `libkbase`, `libktui` or `libkcolor` | The step `130_kinstall.sh`, which compiles `/usr/bin/kinstall` from exactly those, and `kdos-installer`, forced after it: the step writes over the file that port's package owns, and an image whose `kinstall` its package does not record fails every `kpkg check` |
 | `fs/`, `LICENSE` | The step `000_file_system.sh` |
-| `testing/entrycheck.py`, `linkcheck.py`, `unowned.py`, `accountcheck.py` | `70_image`, whose gates run them |
+| `testing/entrycheck.py`, `linkcheck.py`, `unowned.py`, `accountcheck.py`, `firmwarecheck.py` and its `firmware.allow` | `70_image`, whose gates run them |
 | `script/phases/<phase>/` | That phase |
 
 **Where the ports are rebuilt.** The ports are rebuilt where the phase lists install them:
@@ -1425,9 +1429,9 @@ of the ports needs and runs to the end, so `70_image` always comes last. A chang
 a `10_bootstrap` step still ends in `70_image`, because the image carries `kpkg`, `kinstall` and
 `fs/`.
 
-The `10_bootstrap` steps run first and in a run of their own. `kpkg` and `kinstall` are compiled
-by those steps, not packaged, so a `--continue-from` past `10_bootstrap` never reaches them, and
-naming a step with `--steps` runs it even when its mark says it is done.
+The `10_bootstrap` steps run first and in a run of their own. The build uses the `kpkg` its step
+compiled until `41_system` replaces it. A `--continue-from` past `10_bootstrap` never reaches the
+steps, and naming a step with `--steps` runs it even when its mark says it is done.
 
 **Options.** The planner takes three:
 
@@ -1666,14 +1670,14 @@ make release-image TAG=<tag>                    # the slot image, build/release/
 make build KDOS_MAKE_BINHOST=1 BUILD_ARGS="--phases 70_image --steps 70_image:110_iso.sh"
                                                # the ISO again, recording that image's signed manifest
 testing/rclanes.sh build/rc                     # as root: the build's three update lanes, as a candidate
-make updatecompat                               # the v0.2 update client against build/rc
+make updatecompat                               # the v0.3 update client against build/rc
 make release-check TAG=<tag>                    # every item below, each failure named; uploads nothing
 make release TAG=<tag> PUBLISH_ARGS=--dry-run   # the plan and build/release/<tag>/notes.md: no network, no token
 make release TAG=<tag>                          # a DRAFT release with every asset
 make release-publish TAG=<tag>                  # make it public and Latest, then check both
 ```
 
-A release that carries the [full offline ISO](#the-full-offline-iso) builds it and adds it to the
+A release that carries the [offline media](#the-offline-media) builds them and adds them to the
 draft before `make release-publish`.
 
 In this section an update lane is one set of update files an installed machine reads: the recipe
@@ -1696,7 +1700,7 @@ uploads nothing and writes only scratch: the recipe reader it compiles and
 | `secdb` | `src/system/kdos-tools/secdb/secdb.txt` was generated less than 120 days ago |
 | `ISO` | `build/iso-build/kdos.iso` is at most `KDOS_ISO_MAX` bytes |
 | `record` | The image stage's `/var/lib/kdos/image/MANIFEST` and `.sig` are `build/release/<tag>/image`'s `kdos-image.manifest` and its signature, byte for byte, and the ISO is newer than them |
-| `update` | `testing/updatecompat.sh` is in the tree, `build/rc` holds the candidate's `tree/`, `binhost/` and `image/` lanes that `testing/rclanes.sh build/rc` writes, and the v0.2 client takes them. An absent candidate fails the item, since `updatecompat.sh` passes with nothing to read |
+| `update` | `testing/updatecompat.sh` is in the tree, `build/rc` holds the candidate's `tree/`, `binhost/` and `image/` lanes that `testing/rclanes.sh build/rc` writes, and the v0.3 client takes them. An absent candidate fails the item, since `updatecompat.sh` passes with nothing to read |
 
 `KDOS_BUILD_DIR` points it at a build directory other than `build/`, and
 `KDOS_RELEASE_CANDIDATE` at a candidate other than `<build>/rc`.
@@ -1771,7 +1775,7 @@ Six conditions make the build a release:
 
    The build root takes the file from `fs/` in `10_bootstrap`'s `000_file_system.sh`. A tree built
    before the bump therefore needs that step run again
-   (`--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh`).
+   (`--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh`).
 
 **Every build of a release keeps its packages.** On a `release/*` branch, or with a release tag on
 `HEAD`, `make build` refuses to start without `KDOS_MAKE_BINHOST=1`. That covers the whole build,
@@ -1879,8 +1883,9 @@ that link each offered library (see
      download. Only a developer image built past the gate is cut.
    - The parts are deleted when the run ends and cut again on the next.
    - Sources keep the part size as their threshold (`ports/srclib.sh`).
-   - With `--full-iso <path>` the [full offline ISO](#the-full-offline-iso) goes up the same way,
-     always in parts: `kdos-full-<tag>.iso.part01` onwards, with the tag's
+   - With `--volumes <dir>` the [application volumes](#the-offline-media) go up as they are.
+   - With `--full-iso <path>` the [full offline ISO](#the-offline-media) goes up in parts whatever
+     its size, each cut just before its upload: `kdos-full-<tag>.iso.part01` onwards, with the tag's
      `script/kdos-get-full.sh` as `kdos-get-full.sh`.
 4. **Checks the ISO and the tag against each other**, before anything is hashed or sent. It reads
    the ISO's `/ports/TREE`, `/ports/RELEASE` and `/etc/os-release` from `system.sfs` in place, with
@@ -1942,6 +1947,7 @@ that link each offered library (see
 7. **Writes the checksum list**, `build/release/<tag>/SHA256SUMS`, in `sha256sum` format. A
    checksum is a short fingerprint of a file, which changes when the file does. The list names:
    - the whole ISO, even when only its parts are uploaded, and each part;
+   - each application volume;
    - the whole full offline ISO, each of its parts and `kdos-get-full.sh`;
    - the SDK;
    - `sources.sha256`;
@@ -1986,14 +1992,15 @@ that link each offered library (see
    - Links to the tag's Getting started and Installation guides.
    - The check: the `sha256sum -c` command for the download.
    - The signature check with OpenSSL 3, below.
-   - With `--full-iso`, a section on the full offline ISO: its size and parts,
-     `sh kdos-get-full.sh <tag>` and the join by hand.
+   - With `--volumes` or `--full-iso`, a section `With no network`: what to do with the volumes, the
+     full offline ISO's size and parts, `sh kdos-get-full.sh <tag>`, the join by hand on Linux,
+     macOS and Windows, and what `LICENCES.txt` says.
 
    When `ports/RELEASE` has a `What it needs` section of its own, that section is the release's
    requirements and names the live account. The machine sentence, the disk sentence and the live
    account clause are then left out, and only the medium line stays, under Download.
-10. **Uploads the assets.** These are the ISO or its parts, the full offline ISO's parts and
-    `kdos-get-full.sh`, the SDK, `sources.sha256`, `kdos-ports.tar.xz` and its `.sig`,
+10. **Uploads the assets.** These are the ISO or its parts, the application volumes, the full
+    offline ISO's parts and `kdos-get-full.sh`, the SDK, `sources.sha256`, `kdos-ports.tar.xz` and its `.sig`,
     `kdos-update.idx` and its `.sig`, `SHA256SUMS`, `SHA256SUMS.sig` and `kdos-release.pub`. Each
     is hashed again immediately before its upload.
     - An asset already there with the same bytes is kept, so an interrupted run is resumed by
@@ -2001,12 +2008,12 @@ that link each offered library (see
     - An asset already there with other bytes stops the run with exit 2. Delete it by hand, and
       only while the release is still a draft.
     - `SHA256SUMS` and `SHA256SUMS.sig` are the exception while the release is a draft. They list
-      this run's files, so a run that adds `--full-iso` to a draft an earlier run filled replaces
+      this run's files, so a run that adds `--full-iso` or `--volumes` to a draft an earlier run filled replaces
       them.
     - A public release whose `SHA256SUMS` differs from this run's is refused with exit 2 before
-      anything is uploaded. So is a run without `--full-iso` on a release that holds the full
-      ISO's parts.
-11. **With `--publish`, makes the release public and Latest.** It then checks two things, and
+      anything is uploaded. So is a run without `--full-iso` or `--volumes` on a release that
+      holds the files it adds.
+11. **With `--publish`, makes the release public and Latest.** It then checks three things, and
     exits 1 with a `FAILED` line for each that fails.
     - Latest is read the way a visitor's browser reads it: the `Location` an anonymous `HEAD` of
       `https://github.com/kunaldawn/kdos/releases/latest` answers must end in
@@ -2017,6 +2024,9 @@ that link each offered library (see
       a second release titled `KDOS <tag>`. A detached draft titled for any other release is
       printed as a `WARNING` and does not change the exit status, because the release this run
       published is already public and Latest; delete it on the releases page.
+    - Last, `SHA256SUMS` and `kdos-update.idx` are downloaded from the tag's address with no token
+      and compared with the files the run uploaded.
+      [Auditing a published release](#auditing-a-published-release) runs these checks on their own.
 
 The draft is visible only to the repository's writers, so the assets go out together when you
 publish it. Once it is Latest, an installed machine takes its tree the next time someone asks for
@@ -2095,7 +2105,7 @@ of `build/release/<tag>/` are cleared on each run, while `image/` is kept, as th
 **The candidate, and the client that reads it.** An installed machine reads the next release with
 the update code it already runs, and nothing the release ships changes that code before it has
 been read. So before anything is published, a build is turned into a candidate and read by the
-oldest client in use, v0.2's.
+client the last release installed, v0.3's.
 
 `testing/rclanes.sh build/rc`, run as root after a build with `KDOS_MAKE_BINHOST=1`, writes the
 candidate's three lanes. Each goes in the directory a machine's `update.conf` names with `tree =`,
@@ -2127,23 +2137,25 @@ docker run --pull=never --rm --privileged --network none -v "$PWD:/workspace" -w
     touch /root/kpkg && KPKG_BIN=/root/kpkg bash testing/rclanes.sh build/rc; chown -R "$OWNER" build/rc'
 ```
 
-`make updatecompat` then runs v0.2's own client, compiled from the `v0.2` tag, against `build/rc`
-on a sysroot (a directory holding a system's files) unpacked from the published v0.2 ISO. It fails
-on anything a v0.2 machine would refuse or break on:
+`make updatecompat` then runs v0.3's own client, compiled from the `v0.3` tag, against `build/rc`
+on a sysroot (a directory holding a system's files) unpacked from the published v0.3 ISO. It fails
+on anything a v0.3 machine would refuse or break on:
 
-- another build-config hash;
+- more than one build-config hash;
 - a signature by another key;
 - an asset past a limit;
 - a `RELEASE` over 16 KiB;
 - a world package the binhost does not cover;
-- a slot v0.2's `kpkg check` fails;
-- an argument vector of v0.2's `update.c` the candidate's `kpkg` refuses;
-- a boot menu line v0.2's `kdos-bootctl` never writes;
-- a v0.2 port missing from the tree without a line in `ports/removed-v0.3`;
-- a port at v0.2's version and release with another recipe, under `src/` or not named in
-  `ports/kept-v0.3`, whose v0.2 build a one-slot machine would keep;
-- a kept v0.2 build that links a soname the candidate lacks or binds a moved Qt's private API;
-- an upgrade that empties a directory another package lists, which v0.2's `kpkg` removes.
+- a slot v0.3's `kpkg check` fails;
+- an argument vector of v0.3's `update.c` the candidate's `kpkg` refuses;
+- a boot menu line v0.3's `kdos-bootctl` never writes;
+- a v0.3 port missing from the tree without a line in `ports/removed-v0.4`;
+- a port at v0.3's version and release with another recipe, under `src/` or not named in
+  `ports/kept-v0.4`, whose v0.3 build a one-slot machine would keep;
+- a slot where an SSH server switched on is off, or an in-place update that loses an edited `/etc`
+  file or leaves one nobody edited at v0.3's default;
+- a kept v0.3 build that links a soname the candidate lacks or binds a moved Qt's private API;
+- an upgrade that empties a directory another package lists, which v0.3's `kpkg` removes.
 
 See [updatecompat.sh](testing.md#updatecompatsh).
 
@@ -2213,49 +2225,65 @@ Leave GitHub's immutable releases **off** on `kunaldawn/kdos`. The source archiv
 volumes live in the same repository, and the setting applies to all of them. It would freeze each
 volume at its first publication, after which no new source could be added to it.
 
-### The full offline ISO
+### The offline media
 
-The full offline ISO is for a machine with no network. A release can carry it as a second image,
-`kdos-full-<tag>.iso`. It is the live system with the tree, every fetched source and the release's
-binhost on the medium under `/sources`. The live session, the installer and an installed system
-with the medium mounted at `/mnt/iso` install from `/sources/binhost` (see
-[The full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)).
+A release can carry its prebuilt packages for a machine with no network, as application volumes for
+any stick and as a full offline ISO.
+[The offline media](../03-architecture/packaging.md#the-offline-media) says what each is and how a
+machine finds it.
 
-It is built from the same tag after the live ISO, by the ISO step alone. It is written beside the
-live ISO as `build/iso-build/kdos-full.iso`, so the live ISO is kept. The first command below
-builds it, the next three run the publishing steps with it, and the last two mirror it:
+Both are made from the same tag after the live ISO, by one step. The first command below makes them,
+and the next three run the publishing steps with them:
 
 ```sh
-make build KDOS_MAKE_BINHOST=1 KDOS_ISO_SOURCES=1 BUILD_ARGS="--phases 70_image --steps 70_image:110_iso.sh"
-make release TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso --dry-run"
-make release TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"   # before release-publish
-make release-publish TAG=<tag> PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"
+make build KDOS_MAKE_BINHOST=1 KDOS_ISO_OFFLINE=1 BUILD_ARGS="--phases 70_image --steps 70_image:112_offline.sh"
+make release TAG=<tag> PUBLISH_ARGS="--volumes build/iso-build/volumes --full-iso build/iso-build/kdos-full.iso --dry-run"
+make release TAG=<tag> PUBLISH_ARGS="--volumes build/iso-build/volumes --full-iso build/iso-build/kdos-full.iso"   # before release-publish
+make release-publish TAG=<tag> PUBLISH_ARGS="--volumes build/iso-build/volumes --full-iso build/iso-build/kdos-full.iso"
 ```
 
-**Size and disk.** `KDOS_ISO_MAX` does not gate it; `KDOS_ISO_SOURCES_MAX` does, and is unset by
-default. Its size is the tree's sources and the binhost on top of the live ISO.
-`build/release/<tag>/` holds a copy of it as parts while `ports/publish` runs, so the disk needs
-about twice its size free.
+`script/app-volumes.sh <binhost dir> <output dir>` writes the volumes alone, on any machine with
+bash, GNU tar and awk, and needs no build container.
 
-**Publishing it.** `ports/publish --release <tag> --full-iso <path>` checks it as it checks the
-live ISO (its `/ports/TREE`, `/ports/RELEASE` and `/etc/os-release` name the tag). It also checks:
+**What the step checks.** `112_offline.sh` stops, with a `FATAL:` line, unless:
 
-- that it carries `/sources/SOURCES`;
-- that its `/sources/binhost/kdos-update.idx` names `version <tag>` and, when the binhost lane goes
-  up in the same run, is that lane's index byte for byte;
+- the live ISO is there;
+- `build/binhost`'s index is a build's own and signed by this build's key;
+- every file the index names has its SHA-256, and no other file but a public key lies there;
+- every package the live ISO was installed from is in that index;
+- the live ISO's `/ports/TREE` and the index name the same release, or the tree names none and the
+  build is of no tag;
+- the written ISO boots by the tests of `110_iso.sh`, carries the live ISO's `system.sfs` byte for
+  byte, and holds every file of the binhost at its size.
+
+**Size and disk.** `KDOS_ISO_MAX` does not gate either. The ISO is the live ISO and the binhost
+together, and the volumes are the binhost again, so the two take a little over twice the binhost
+beside it. `ports/publish` hashes the parts where they lie and cuts them one at a time, so an
+upload needs 1,900 MiB more and no second copy.
+
+**Publishing them.** `ports/publish --release <tag> --full-iso <path>` checks the ISO as it checks
+the live one (its `/ports/TREE`, `/ports/RELEASE` and `/etc/os-release` name the tag). It also
+checks:
+
+- that its `/sources/binhost/kdos-update.idx` is a medium's index, names `version <tag>` and, when
+  the binhost lane goes up in the same run, is that lane's index byte for byte;
 - that the tag has `script/kdos-get-full.sh`;
 - that the script's `KEYID` is the key `SHA256SUMS` is signed with.
 
-Each failure is a `FAILED` line. The command always uploads the image in parts of
-`$KDOS_PART_SIZE` bytes, at most 99, which `SHA256SUMS` lists with the whole image.
+`--volumes <dir>` checks that the directory holds the whole set of volumes of the tag, that each is
+smaller than one asset and opens with the same index and signature as the binhost lane, and that
+together they hold each package the index names once, with the SHA-256 it gives.
+
+Each failure is a `FAILED` line. The ISO always goes up in parts of `$KDOS_PART_SIZE` bytes, at most
+99, which `SHA256SUMS` lists with the whole image. The volumes go up as they are.
 
 Run it while the release is a draft. Once the release is public its `SHA256SUMS` is never
 replaced, and the run is refused. Every later run for the tag, `make release-publish` among them,
-passes the same `--full-iso`. A run without it on a release that holds the parts is refused, since
-its `SHA256SUMS` and notes would leave them out.
+passes the same `--full-iso` and `--volumes`. A run without one on a release that holds its files is
+refused, since its `SHA256SUMS` and notes would leave them out.
 
-**Downloading it.** `kdos-get-full.sh`, published in the release, is how a person gets the image.
-`sh kdos-get-full.sh
+**Downloading the ISO.** `kdos-get-full.sh`, published in the release, is how a person on Linux gets
+the image. `sh kdos-get-full.sh
 <tag>` does this:
 
 1. It downloads `SHA256SUMS`, its signature and the key.
@@ -2268,6 +2296,22 @@ its `SHA256SUMS` and notes would leave them out.
 It needs a POSIX shell, curl or wget, OpenSSL 3 and `xxd`. `-d DIR` names the directory,
 `-k KEYID` another key, and `--remove-parts` deletes the parts once the image is checked.
 `KDOS_GET_GITHUB` replaces the download root for a test.
+
+### Auditing a published release
+
+`make audit-release TAG=<tag>` checks a published release the way a visitor reaches it, with no
+token. It runs `ports/publish --audit <tag>`, changes nothing, and exits 1 with a `FAILED` line for
+each of these that is not so:
+
+- GitHub's Latest is the tag's release.
+- `SHA256SUMS` and `kdos-update.idx` download from `releases/download/<tag>/`. An installed machine
+  and the download page both read that address, and a release GitHub has moved to an
+  `untagged-<hex>` tag answers 404 there while its own page still opens.
+- No public release sits on an `untagged-<hex>` tag under the tag's title.
+
+`--release <tag> --publish` runs the same checks after it makes a release public, and compares the
+two downloads with the files it uploaded. Each download is tried three times, `KDOS_LINK_WAIT`
+seconds apart, since GitHub can take a moment to serve a release it has just published.
 
 ### Withdrawing a release
 

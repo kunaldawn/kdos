@@ -501,10 +501,10 @@ build time needs a *vendor bundle*: a reproducible tarball of those dependencies
 `make fetch` and then held in the archive like any other source. A build with network access would
 fetch these dependencies itself.
 
-A recipe asks for a bundle with `vendoring =`, and 169 recipes in `ports/core` do: 81 Rust, 39 Go,
+A recipe asks for a bundle with `vendoring =`, and 174 recipes in `ports/core` do: 86 Rust, 39 Go,
 43 Python, 4 Haskell and 2 Node. `python3-lsp-ruff` gets a Python bundle from its `pypackages` line
 alone, and four more (`pdfium`, `libreoffice`, `librepcb` and `surfer`) carry bundles no tool
-writes, assembled by hand, so 174 ports carry a vendor bundle in all. See
+writes, assembled by hand, so 179 ports carry a vendor bundle in all. See
 [Writing ports](../05-developer/writing-ports.md#vendoring) and
 [A bundle no tool writes](../05-developer/writing-ports.md#a-bundle-no-tool-writes).
 
@@ -538,6 +538,10 @@ The two exceptions reach the network without being asked:
 - **The location a program asks for.** GeoClue looks it up from the Wi-Fi networks around the
   machine at beaconDB, upstream's lookup service, without asking first
   ([Known gaps](../06-reference/known-gaps.md#a-boxed-application-is-given-your-location-without-being-asked)).
+
+The live session makes one more request of its own: NetworkManager's captive-portal check fetches
+`http://networkcheck.kde.org/`, so a network that wants a sign-in is noticed. On an installed machine
+the check is off until somebody turns it on.
 
 The network is used when the person at the machine asks for it:
 

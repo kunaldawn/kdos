@@ -504,10 +504,17 @@ static void check_elf(const char *path, const char *rel, const char *cpath,
 	if (f == MAP_FAILED)
 		return;
 
-	if ((has_word(f, n, "/usr/etc") || has_word(f, n, "/usr/var")) &&
+	/* The two names put together here: kpkg is an ELF file of the package
+	 * kdos-kpkg, and one that held them whole would fail this check in
+	 * every kpkg that builds it, an older release's included. */
+	char uetc[16], uvar[16];
+	snprintf(uetc, sizeof(uetc), "/usr/%s", "etc");
+	snprintf(uvar, sizeof(uvar), "/usr/%s", "var");
+	if ((has_word(f, n, uetc) || has_word(f, n, uvar)) &&
 	    !matches(ALLOW_USR_ETC, cpath))
-		fail("%s: names /usr/etc or /usr/var (build with "
-		     "--sysconfdir=/etc --localstatedir=/var)", rel);
+		fail("%s: names %s or %s (build with "
+		     "--sysconfdir=/etc --localstatedir=/var)", rel, uetc,
+		     uvar);
 
 	const Elf64_Ehdr *e = (const Elf64_Ehdr *)f;
 	if (f[EI_CLASS] != ELFCLASS64 || f[EI_DATA] != ELFDATA2LSB ||

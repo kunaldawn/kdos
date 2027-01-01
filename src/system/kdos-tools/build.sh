@@ -44,6 +44,8 @@ done
 
 install -d "$PKG/usr/bin"
 ln -s /usr/sbin/ksvc "$PKG/usr/bin/kdos-bootctl"
+install -Dm755 "$PORT_SRC/elogind/90-kdos-hibernate" \
+	"$PKG/usr/lib/elogind/system-sleep/90-kdos-hibernate"
 
 install -Dm644 "$PORT_SRC/servicemenus/kdos-share.desktop" \
 	"$PKG/usr/share/kio/servicemenus/kdos-share.desktop"
@@ -55,6 +57,8 @@ install -m644 "$PORT_SRC"/reasons/*.txt "$PKG/usr/share/kdos/reasons/"
 
 install -Dm644 "$PORT_SRC/secdb/secdb.txt" "$PKG/usr/share/kdos/secdb.txt"
 install -Dm644 "$PORT_SRC/secdb/bundled.txt" "$PKG/usr/share/kdos/bundled.txt"
+
+install -Dm644 "$PORT_SRC/webapps.tsv" "$PKG/usr/share/kdos/webapps.tsv"
 
 install -d "$PKG/usr/share/applications"
 cat > "$PKG/usr/share/applications/kdos-help.desktop" <<'EOF'

@@ -28,7 +28,8 @@
  * Center's kded module and the live medium's launcher entry pass, the one
  * 35-Persist.qml reads.
  *
- * CAPTIVE-PORTAL DETECTION IS OFFERED HERE AND OFF UNTIL TURNED ON. The
+ * CAPTIVE-PORTAL DETECTION IS OFFERED HERE AND OFF UNTIL TURNED ON, except
+ * on the live medium, where 04_live-root.sh turns it on for that boot. The
  * networkmanager port's 20-kdos-connectivity.conf names KDE's check URL with
  * the check disabled, so a hotel's sign-in page is never noticed and nothing
  * is fetched. The point reads NetworkManager's ConnectivityCheckAvailable and
@@ -55,7 +56,12 @@ Welcome.ScrollablePage {
     id: page
 
     heading: i18ndc("kdos-welcome", "@title:window", "Privacy and Network")
-    description: i18ndc("kdos-welcome", "@info:usagetip", "KDOS itself phones home for nothing: updates, firmware and add-ons are fetched only when you ask, and nothing listens on the network until you allow it. Firefox keeps its own security data current from Mozilla and Google: its Safe Browsing and tracking-protection lists, certificate revocations and blocklists, and updates for its add-ons. It also keeps a connection open to Mozilla for site notifications. None of these sends the pages you visit.")
+    // The first sentence is about this machine as it is now: with the
+    // sign-in check on, KDE's server is asked every five minutes.
+    description: (page.portalCheck
+        ? i18ndc("kdos-welcome", "@info:usagetip", "Apart from the check for sign-in pages below, which is on, KDOS itself phones home for nothing: updates, firmware and add-ons are fetched only when you ask, and nothing listens on the network until you allow it.")
+        : i18ndc("kdos-welcome", "@info:usagetip", "KDOS itself phones home for nothing: updates, firmware and add-ons are fetched only when you ask, and nothing listens on the network until you allow it."))
+        + " " + i18ndc("kdos-welcome", "@info:usagetip", "Firefox keeps its own security data current from Mozilla and Google: its Safe Browsing and tracking-protection lists, certificate revocations and blocklists, and updates for its add-ons. It also keeps a connection open to Mozilla for site notifications. None of these sends the pages you visit.")
 
     Kdos.Run {
         id: run

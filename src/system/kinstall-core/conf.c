@@ -176,14 +176,37 @@ void ki_part_name(const char *disk, int n, char *out, size_t cap)
 	snprintf(out, cap, "%s%s%d", disk, digit ? "p" : "", n);
 }
 
+int ki_own_layout(void)
+{
+	return cfg.plan == PLAN_WIPE || cfg.plan == PLAN_BESIDE;
+}
+
+/* The beside plan's k-th new partition: the k-th free entry of the disk's
+ * table, 0 when the disk was not probed or has none. */
+static int gap_num(int k)
+{
+	const Disk *d = disk_by_path(cfg.disk);
+
+	return d ? d->gap_num[k] : 0;
+}
+
+int ki_wipe_part_esp(void)
+{
+	return cfg.plan == PLAN_BESIDE ? gap_num(0) : KI_PART_ESP;
+}
+
 int ki_wipe_part_swap(void)
 {
-	return cfg.swap == SWAP_PART && cfg.swap_mb > 0 && !ki_ab() ? 3 : 0;
+	if (cfg.swap != SWAP_PART || cfg.swap_mb <= 0 || ki_ab())
+		return 0;
+	return cfg.plan == PLAN_BESIDE ? gap_num(1) : 3;
 }
 
 int ki_wipe_part_root(void)
 {
-	return ki_wipe_part_swap() ? 4 : 3;
+	int swap = ki_wipe_part_swap() != 0;
+
+	return cfg.plan == PLAN_BESIDE ? gap_num(1 + swap) : 3 + swap;
 }
 
 int ki_bios_boot_part(void)
@@ -192,6 +215,8 @@ int ki_bios_boot_part(void)
 
 	if (cfg.plan == PLAN_WIPE)
 		return KI_PART_BIOS_BOOT;
+	if (cfg.plan == PLAN_BESIDE)
+		return -1;
 	d = disk_by_path(cfg.disk);
 	if (!d)
 		return -1;
@@ -201,18 +226,28 @@ int ki_bios_boot_part(void)
 	return !strcmp(d->table, "dos") ? 0 : -1;
 }
 
-/* The whole disk less the ESP and the BIOS boot partition: what the root
- * partition holds when nothing else is carved out of the disk. */
+/* What the install's own layout is made in: the whole disk, or on the beside
+ * plan its largest free space. */
+static unsigned long long layout_bytes(const Disk *d)
+{
+	return cfg.plan == PLAN_BESIDE ? d->gap_sectors * 512ULL
+				       : ki_disk_bytes(d);
+}
+
+/* That space less the ESP and the BIOS boot partition, which the beside plan
+ * does not make: what the root partition holds when nothing else is carved
+ * out of it. */
 static unsigned long long wipe_rest_bytes(void)
 {
 	Disk *d = disk_by_path(cfg.disk);
-	unsigned long long total;
-	unsigned long long used = (unsigned long long)(KI_ESP_MB + KI_BIOS_BOOT_MB)
-				  << 20;
+	unsigned long long total, used = KI_ESP_MB;
 
 	if (!d)
 		return 0;
-	total = ki_disk_bytes(d);
+	if (cfg.plan != PLAN_BESIDE)
+		used += KI_BIOS_BOOT_MB;
+	used <<= 20;
+	total = layout_bytes(d);
 	return total > used ? total - used : 0;
 }
 
@@ -292,7 +327,7 @@ unsigned long long ki_ab_need_mb(void)
 
 int ki_ab(void)
 {
-	if (cfg.plan != PLAN_WIPE || !cfg.lvm)
+	if (!ki_own_layout() || !cfg.lvm)
 		return 0;
 	return (wipe_rest_bytes() >> 20) >= ki_ab_need_mb();
 }
@@ -532,7 +567,14 @@ static int set_kv(const char *k, const char *v)
 	}
 	else if (!strcmp(k, "plan"))
 		cfg.plan = !strcmp(v, "reuse") ? PLAN_REUSE
-			 : !strcmp(v, "manual") ? PLAN_MANUAL : PLAN_WIPE;
+			 : !strcmp(v, "beside") ? PLAN_BESIDE
+			 : !strcmp(v, "repair") ? PLAN_REPAIR
+			 : !strcmp(v, "manual") ? PLAN_MANUAL
+			 : !*v || !strcmp(v, "wipe") ? PLAN_WIPE : PLAN_NONE;
+	else if (!strcmp(k, "repair"))
+		cfg.repair = (strstr(v, "boot") ? KI_REPAIR_BOOT : 0) |
+			     (strstr(v, "check") ? KI_REPAIR_CHECK : 0) |
+			     (strstr(v, "password") ? KI_REPAIR_PASSWORD : 0);
 	else if (!strcmp(k, "esp"))
 		kb_strlcpy(cfg.part_esp, v, sizeof(cfg.part_esp));
 	else if (!strcmp(k, "root"))
@@ -764,6 +806,9 @@ int conf_save(const char *path)
 		 cfg.tz_label,
 		 cfg.disk,
 		 cfg.plan == PLAN_REUSE ? "reuse"
+		 : cfg.plan == PLAN_BESIDE ? "beside"
+		 : cfg.plan == PLAN_REPAIR ? "repair"
+		 : cfg.plan == PLAN_NONE ? "none"
 					: cfg.plan == PLAN_MANUAL ? "manual" : "wipe",
 		 cfg.part_esp, cfg.part_root, cfg.format_esp, cfg.fstype,
 		 cfg.swap == SWAP_FILE ? "file"
@@ -859,6 +904,10 @@ int ki_length_check(int which, char *err, size_t n)
 	if (which & KI_LONG_DISK && cfg.luks &&
 	    (too_long(err, n, "the passphrase", cfg.luks_pass, KI_SECRET_MAX) ||
 	     too_long(err, n, "the passphrase", cfg.luks_pass2, KI_SECRET_MAX)))
+		return 1;
+	if (which & KI_LONG_PASSWORD &&
+	    (too_long(err, n, "the password", cfg.userpass, KI_SECRET_MAX) ||
+	     too_long(err, n, "the password", cfg.userpass2, KI_SECRET_MAX)))
 		return 1;
 	if (!(which & KI_LONG_ACCOUNT))
 		return 0;
@@ -1003,6 +1052,13 @@ int ki_name_reserved(const char *s)
 
 int ki_answers_check(char *err, size_t n)
 {
+	if (cfg.plan == PLAN_REPAIR)
+		return ki_repair_check(err, n);
+	if (cfg.plan == PLAN_NONE) {
+		snprintf(err, n, "the plan is none of wipe, beside, reuse, "
+				 "manual and repair");
+		return 1;
+	}
 	if (!cfg.disk[0]) {
 		snprintf(err, n, "no target disk was named");
 		return 1;
@@ -1077,7 +1133,7 @@ int ki_answers_check(char *err, size_t n)
 			return 1;
 		}
 	}
-	if (cfg.plan != PLAN_WIPE && (!cfg.part_root[0] || !cfg.part_esp[0])) {
+	if (!ki_own_layout() && (!cfg.part_root[0] || !cfg.part_esp[0])) {
 		snprintf(err, n, "the reuse plan names no %s",
 			 cfg.part_root[0] ? "ESP" : "root");
 		return 1;
@@ -1320,9 +1376,9 @@ static int reuse_check(char *err, size_t n)
  */
 static int swap_fit_check(const Disk *d, char *err, size_t n)
 {
-	unsigned long long disk = ki_disk_bytes(d), swp, need, room;
+	unsigned long long disk = layout_bytes(d), swp, need, room;
 
-	if (cfg.plan != PLAN_WIPE || ki_ab() || cfg.swap == SWAP_NONE ||
+	if (!ki_own_layout() || ki_ab() || cfg.swap == SWAP_NONE ||
 	    cfg.swap_mb <= 0)
 		return 0;
 	swp = (unsigned long long)cfg.swap_mb << 20;
@@ -1349,7 +1405,7 @@ long long ki_root_free_bytes(void)
 	const Part *rp;
 	const Lv *l;
 
-	if (cfg.plan == PLAN_WIPE) {
+	if (ki_own_layout()) {
 		if (ki_ab() || !disk_by_path(cfg.disk))
 			return -1;
 		size = ki_wipe_root_bytes();
@@ -1367,6 +1423,33 @@ long long ki_root_free_bytes(void)
 	if (cfg.swap == SWAP_FILE && cfg.swap_mb > 0)
 		take += (unsigned long long)cfg.swap_mb << 20;
 	return size > take ? (long long)(size - take) : 0;
+}
+
+/* The part of the target the beside plan adds its own rules to. The room is
+ * asked last, so a disk that could not take KDOS at any size says that
+ * rather than sending the person to shrink something first. */
+int ki_beside_check(const Disk *d, char *err, size_t n)
+{
+	unsigned long long need = ki_disk_need_bytes();
+
+	if (!ki_sys.uefi) {
+		snprintf(err, n, "this machine started in legacy BIOS mode, and "
+				 "KDOS is added beside another system only on "
+				 "UEFI — start the medium in UEFI mode");
+		return 1;
+	}
+	if (d->gap_why[0]) {
+		snprintf(err, n, "%s %s", d->path, d->gap_why);
+		return 1;
+	}
+	if (d->gap_sectors * 512ULL < need) {
+		snprintf(err, n, "the largest unallocated space on %s is %llu "
+				 "MiB; the install needs at least %llu MiB",
+			 d->path, d->gap_sectors >> 11,
+			 (need + (1ULL << 20) - 1) >> 20);
+		return 1;
+	}
+	return 0;
 }
 
 int ki_swap_check(char *err, size_t n)
@@ -1392,7 +1475,9 @@ int ki_target_check(char *err, size_t n)
 	 * secret a program held among it, stays on the disk unencrypted. On
 	 * the A/B layout the swap is a volume inside the container, and a
 	 * swap file sits in the encrypted root. */
-	if (cfg.plan == PLAN_WIPE && cfg.luks && ki_wipe_part_swap()) {
+	if (cfg.plan == PLAN_BESIDE && ki_beside_check(d, err, n))
+		return 1;
+	if (ki_own_layout() && cfg.luks && ki_wipe_part_swap()) {
 		snprintf(err, n, "an encrypted root cannot have a swap partition "
 				 "outside it, where memory is written unencrypted "
 				 "— choose a swap file, or none");
@@ -1407,7 +1492,7 @@ int ki_target_check(char *err, size_t n)
 		return reuse_check(err, n);
 	if (swap_fit_check(d, err, n))
 		return 1;
-	if (cfg.plan == PLAN_WIPE && cfg.lvm) {
+	if (ki_own_layout() && cfg.lvm) {
 		if (!kb_have_prog("lvm")) {
 			snprintf(err, n, "this image has no lvm — it cannot put "
 					 "the root on LVM");
@@ -1419,7 +1504,14 @@ int ki_target_check(char *err, size_t n)
 		 * Unticking Two system slots turns LVM off, which ends the
 		 * clash on any disk; a disk too small for a second slot still
 		 * shows the box, and there the remedy does not promise one. */
-		if (ki_vg_off_disk(KI_VG, d->name)) {
+		if (cfg.plan == PLAN_BESIDE && ki_vg_off_disk(KI_VG, "")) {
+			snprintf(err, n, "a volume group named " KI_VG " is "
+					 "already on this machine, from "
+					 "another KDOS — rename it with "
+					 "vgrename, or untick Two system slots");
+			return 1;
+		}
+		if (cfg.plan == PLAN_WIPE && ki_vg_off_disk(KI_VG, d->name)) {
 			snprintf(err, n, "a volume group named " KI_VG " is "
 					 "already on another disk — rename it "
 					 "with vgrename, or untick Two system "

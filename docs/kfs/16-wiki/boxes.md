@@ -90,13 +90,13 @@ that the base is built on:
 
 <!-- kfs:include src/system/kdos-appbox/catalogue lines=34-46 pin=6095bbf66842 -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=223-225 pin=cd25091603ba -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=221-223 pin=cd25091603ba -->
 
 An application row and its description, as an example:
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=573-573 pin=d92f7d53bf6d -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=565-565 pin=d92f7d53bf6d -->
 
-<!-- kfs:include src/system/kdos-appbox/catalogue lines=889-889 pin=27d64783c680 -->
+<!-- kfs:include src/system/kdos-appbox/catalogue lines=880-880 pin=27d64783c680 -->
 
 The format of every line kind is in
 [The catalogue file](../../kdos/04-programs/kdos-appbox.md#the-catalogue-file).
@@ -643,8 +643,8 @@ consequences are:
 
 ## Tips
 
-- `render` chooses who draws. `auto` uses the card when a `/dev/dri/renderD*` node opens for you,
-  and `software` forces `LIBGL_ALWAYS_SOFTWARE=1`. Under QEMU (a virtual machine program)
+- `render` chooses who draws. `auto` uses the card when a `/dev/dri/renderD*` node with 3D behind it
+  opens for you, and `software` forces `LIBGL_ALWAYS_SOFTWARE=1`. Under QEMU (a virtual machine program)
   without virgl (its 3D acceleration), `auto` resolves to software.
 - `touch ~/.config/kdos/a11y` turns accessibility on in every box. `KDOS_A11Y=1` does it for one
   launch.
@@ -760,4 +760,4 @@ A profile change has no effect
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 436.* Previous: [435. Packs](packs.md) · [Contents](../README.md) · Next: [437. Containers](containers.md)
+*Part XVI. System administration, chapter 438.* Previous: [437. Packs](packs.md) · [Contents](../README.md) · Next: [439. Containers](containers.md)

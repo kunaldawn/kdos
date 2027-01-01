@@ -112,4 +112,4 @@ command as root for an exact total.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 378.* Previous: [377. The image gates](087-gates.md) · [Contents](../README.md) · Next: [379. The initramfs](090-initramfs.md)
+*Part XV. The image, chapter 379.* Previous: [378. The image gates](087-gates.md) · [Contents](../README.md) · Next: [380. The initramfs](090-initramfs.md)

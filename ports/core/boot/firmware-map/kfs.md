@@ -6,7 +6,7 @@ load into the hardware they drive. A vendor port is one of the ports that split 
 by maker, such as [firmware-intel](#port-firmware-intel) and [firmware-amd](#port-firmware-amd).
 
 The table is one file, `/usr/share/kdos/firmware-map`. It has one `<port> <path>` line per file
-and link, 7,196 lines and 370,067 bytes.
+and link, 7,196 lines and 356,915 bytes.
 [`kdos firmware sync`](../../../../docs/kdos/04-programs/kdos-command.md#kdos-firmware) reads it
 to turn a firmware file a driver asks for into the port to install.
 

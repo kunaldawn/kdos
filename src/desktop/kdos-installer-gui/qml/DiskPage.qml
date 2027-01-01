@@ -9,10 +9,15 @@
  *
  * Guided: the whole disk erased and laid out by kinstall (the ESP, the BIOS
  * boot partition, and with the two system slots the A/B volume group).
+ * Beside what is there: the same layout, less the BIOS boot partition, added
+ * in the disk's unallocated space; kinstall says whether it fits (`free` in
+ * its probe), and where it does not the page says how Windows makes room,
+ * and what BitLocker asks for. Nothing here shrinks a partition.
  * Existing partitions: an ESP and a root chosen from what is there. Manual:
  * Partition Manager makes the partitions; when it closes the disks are
  * probed again, and the page turns to the existing-partitions choice if the
- * chosen disk then holds partitions, and keeps erasing it if it holds none.
+ * chosen disk then holds partitions, unless the unallocated space was chosen,
+ * and keeps erasing it if it holds none.
  *
  * Each disk's row names what it holds, so two disks of one size are told
  * apart before one is erased: its partitions, or for a disk with none the
@@ -150,9 +155,20 @@ WizardPage {
                                 p.path, Backend.formatSize(p.sectors * 512), fs)) + kind;
     }
     readonly property var parts: disk ? disk.partitions : []
-    /* The erase plan's A/B layout, ki_ab()'s answer for this disk, which
-     * makes the swap a volume in the group whatever kind was asked for. */
-    readonly property bool twoSlots: answers.plan === "wipe" && answers.lvm && disk !== null && disk.ab_fits === true
+    /* The plans that make the partitions themselves, on the whole disk or
+     * in its unallocated space: the slots, the swap kinds and the swap's
+     * check are theirs. */
+    readonly property bool beside: answers.plan === "beside"
+    readonly property bool ownLayout: answers.plan === "wipe" || beside
+    /* kinstall's word on the unallocated space: bytes, fits, ab_fits and
+     * the problem. */
+    readonly property var free: disk !== null && disk.free ? disk.free : ({})
+    readonly property bool slotsFit: beside ? free.ab_fits === true : disk !== null && disk.ab_fits === true
+    /* That layout's two slots, ki_ab()'s answer for this disk, which make
+     * the swap a volume in the group whatever kind was asked for. */
+    readonly property bool twoSlots: ownLayout && answers.lvm && slotsFit
+    readonly property string besideProblem: !beside || disk === null || free.fits === true ? ""
+        : sentence(free.problem || i18n("the unallocated space is not known; look again"))
     /* An ESP is a partition typed as one or holding FAT; never the BIOS
      * boot partition, which holds Limine's raw stage, nor a partition whose
      * node points at another device (Ventoy's), which no tool can write. */
@@ -191,7 +207,7 @@ WizardPage {
     readonly property var espPart: find(esps, answers.esp)
     readonly property var rootPart: find(roots, answers.root)
     readonly property string reuseProblem: {
-        if (answers.plan === "wipe") {
+        if (answers.plan !== "reuse") {
             return "";
         }
         if (esps.length === 0) {
@@ -223,14 +239,17 @@ WizardPage {
                                       && plan.swap === answers.swap
                                       && plan.swap_mb === (answers.swap === "none" ? 0 : answers.swapMb)
                                       && (plan.lvm !== null && plan.lvm !== undefined) === answers.lvm
-    readonly property string swapProblem: answers.plan === "wipe" && planFresh ? (plan.swap_problem || "") : ""
-    /* The erase plan's swap is checked only by that plan: Next waits for
-     * the one made for these answers, or a swap that does not fit passes
+    /* Free space that is refused leaves no room for any swap, and the
+     * advice to choose none would not make the disk fit. */
+    readonly property string swapProblem: ownLayout && besideProblem.length === 0 && planFresh ? (plan.swap_problem || "") : ""
+    /* That layout's swap is checked only by its plan: Next waits for the
+     * one made for these answers, or a swap that does not fit passes
      * this page in the pause before it arrives. */
-    readonly property bool swapChecking: answers.plan === "wipe" && answers.swap !== "none" && !planFresh
+    readonly property bool swapChecking: ownLayout && besideProblem.length === 0 && answers.swap !== "none" && !planFresh
 
     complete: disk !== null && usable(disk)
               && reuseProblem.length === 0
+              && besideProblem.length === 0
               && (answers.swap === "none" || answers.swapMb > 0)
               && !swapChecking
               && swapProblem.length === 0
@@ -240,6 +259,7 @@ WizardPage {
            : disk === null ? i18n("Choose the disk to install on.")
            : !usable(disk) ? i18n("%1 cannot take the install: %2.", disk.path, why(disk))
            : Backend.partitionManagerRunning ? i18n("Close Partition Manager to go on.")
+           : besideProblem.length > 0 ? besideProblem
            : swapProblem.length > 0 ? sentence(swapProblem)
            : swapChecking ? i18n("Checking that the swap fits…")
            : reuseProblem
@@ -335,13 +355,13 @@ WizardPage {
     }
 
     /* The plan after a pause, so a spin box's steps make one dump; only
-     * while this page is shown and the erase plan, the one with a swap
-     * rule, is chosen on a disk that can take the install. */
+     * while this page is shown and a plan with a swap rule is chosen on a
+     * disk that can take the install. */
     Timer {
         id: planTimer
         interval: 400
         onTriggered: {
-            if (page.visible && page.answers.plan === "wipe" && page.disk !== null && page.usable(page.disk)) {
+            if (page.visible && page.ownLayout && page.disk !== null && page.usable(page.disk)) {
                 Backend.checkPlan();
             }
         }
@@ -374,7 +394,9 @@ WizardPage {
             for (let i = 0; i < ds.length; i++) {
                 if (ds[i].path === page.answers.disk) {
                     if ((ds[i].partitions || []).length > 0) {
-                        page.useReuse();
+                        if (!page.beside) {
+                            page.useReuse();
+                        }
                     } else {
                         page.answers.plan = "wipe";
                     }
@@ -494,6 +516,13 @@ WizardPage {
             onToggled: page.answers.plan = "wipe"
         }
         QQC2.RadioButton {
+            objectName: "besideRadio"
+            text: i18nc("@option:radio", "Install beside what is there, in free space")
+            checked: page.beside
+            enabled: page.parts.length > 0
+            onToggled: page.answers.plan = "beside"
+        }
+        QQC2.RadioButton {
             text: i18nc("@option:radio", "Use partitions that already exist")
             checked: page.answers.plan === "reuse"
             enabled: page.parts.length > 0
@@ -510,26 +539,55 @@ WizardPage {
             onClicked: Backend.openPartitionManager()
         }
 
+        Kirigami.InlineMessage {
+            objectName: "besideNote"
+            visible: page.beside && page.disk !== null
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.noteWidth
+            type: page.besideProblem.length > 0 ? Kirigami.MessageType.Error : Kirigami.MessageType.Information
+            text: page.besideProblem.length > 0 ? page.besideProblem
+                : i18n("KDOS takes the %1 of unallocated space on this disk, with an EFI system partition of its own. Every partition already there is kept.",
+                       Backend.formatSize(page.free.bytes || 0))
+        }
+        /* Windows alone can move what its mounted volume holds, so making
+         * room is its job. */
+        QQC2.Label {
+            objectName: "shrinkAdvice"
+            visible: page.beside && page.besideProblem.length > 0 && page.disk !== null && page.disk.windows === true
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.noteWidth
+            wrapMode: Text.Wrap
+            text: i18n("To make room, start Windows and open Disk Management. Right-click C:, choose Shrink Volume, and leave the new space unallocated. Then hold Shift while choosing Shut down, so Windows closes its disks, and start this medium again.")
+        }
+        Kirigami.InlineMessage {
+            objectName: "bitlockerNote"
+            visible: page.beside && page.disk !== null && page.disk.bitlocker === true
+            Layout.fillWidth: true
+            Layout.maximumWidth: page.noteWidth
+            type: Kirigami.MessageType.Warning
+            text: i18n("This disk is encrypted with BitLocker, which can stay on. Save its recovery key first: Windows can ask for it once the way the computer starts has changed.")
+        }
+
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
-            visible: page.answers.plan === "wipe"
+            visible: page.ownLayout
         }
         QQC2.CheckBox {
             Kirigami.FormData.label: i18nc("@label", "Updates:")
-            visible: page.answers.plan === "wipe"
+            visible: page.ownLayout
             text: i18nc("@option:check", "Two system slots, so an update can be undone")
             checked: page.answers.lvm
             onToggled: page.answers.lvm = checked
         }
         QQC2.Label {
-            visible: page.answers.plan === "wipe" && page.answers.lvm && page.disk !== null && page.disk.ab_fits === true
+            visible: page.twoSlots
             Layout.fillWidth: true
             Layout.maximumWidth: page.noteWidth
             wrapMode: Text.Wrap
             text: i18n("An update is written into the slot not running and can be rolled back. Both slots share /home and the swap.")
         }
         QQC2.Label {
-            visible: page.answers.plan === "wipe" && page.answers.lvm && page.disk !== null && page.disk.ab_fits === true
+            visible: page.twoSlots
             Layout.fillWidth: true
             Layout.maximumWidth: page.noteWidth
             wrapMode: Text.Wrap
@@ -554,7 +612,7 @@ WizardPage {
                 : i18n("This disk is an LVM physical volume; erasing it destroys the volumes of its group.")
         }
         Kirigami.InlineMessage {
-            visible: page.answers.plan === "wipe" && page.answers.lvm && page.disk !== null && page.disk.ab_fits !== true
+            visible: page.ownLayout && page.answers.lvm && page.disk !== null && !page.slotsFit && page.besideProblem.length === 0
             Layout.fillWidth: true
             Layout.maximumWidth: page.noteWidth
             type: Kirigami.MessageType.Warning
@@ -656,7 +714,7 @@ WizardPage {
             onActivated: index => page.answers.fstype = model[index]
         }
         /* Each list names the swap its layout makes. A swap partition is
-         * made by the erase plan alone, so the reuse plan has a list of its
+         * made only where the install makes the partitions, so the reuse plan has a list of its
          * own with none or a file; two slots make the swap a volume in the
          * group whatever kind was asked for, so their list is none or a
          * volume, and any swap answer shows as the volume. Several lists

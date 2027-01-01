@@ -46,7 +46,9 @@ The `depends` line is mostly programs the binary runs rather than libraries it l
 - [curl](#port-curl) and [zstd](#port-zstd), for `kdos update` and `kdos image`, which download
   over HTTPS and read and write zstd streams through the two programs rather than linking either;
 - `wl-copy` and `wl-paste` from [wl-clipboard](#port-wl-clipboard), for the clipboard of
-  `kdos-shot` and `kdos-share`.
+  `kdos-shot` and `kdos-share`;
+- the PCI and USB name lists of [hwdata](#port-hwdata), files that `kdos hardware` reads for a
+  device's vendor and product.
 
 [kdos-pack](#port-kdos-pack) is there for the `kdos app` verbs. They reach it through
 `kdos-appbox` when they build, export or import a box.
@@ -89,6 +91,10 @@ that needs one finds it on `PATH` when it runs and says so when it is missing.
   `-Wextra` turn on the compiler's common and extra warnings.
 
 ## Notes
+`kdos firmware sync` and `kdos hardware` read the firmware map, the kernel log and a module's
+aliases through one set of functions, `firmware.h`. The two must agree on which package a file
+belongs to, or the report would name a package that the sync does not install.
+
 The table in `main.c` and the links `build.sh` installs have to agree. A name in the table with no
 link is a tool nothing can start. A link with no name in the table makes the binary print the
 names it knows and exit with status 1.
@@ -105,6 +111,11 @@ See
 libbasu provides the sd-bus API, the set of functions a program calls to use a bus. A
 development host has the same API in libsystemd, which `bus.c` opens when there is no libbasu.
 The self-test can therefore drive the Plasma-facing verbs against a private bus on any host.
+
+`elogind/90-kdos-hibernate` is a script elogind runs around every sleep, installed in
+`/usr/lib/elogind/system-sleep`. It hands a hibernation to `kdos-bootctl hibernate` and ignores a
+suspend. elogind ignores its exit status, so a refusal is made through the kernel; see
+[Hibernation](../../../docs/kdos/03-architecture/boot-and-init.md#hibernation).
 
 `kdos hey` and `kdos appid` read KWin's window list over the Wayland wire protocol. `windows.c`
 speaks that protocol itself, with a registry, one bind and a request per window. It does not use a

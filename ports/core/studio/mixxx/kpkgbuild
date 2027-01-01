@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = mixxx
+version     = 2.6.1
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/mixxxdj/mixxx/archive/refs/tags/$version.tar.gz
+sha256      = 79390879b2984edd833e633813c047c6fa0ea7db091a5096ae33faa35b018839  mixxx-2.6.1.tar.gz
+description = DJ mixing — decks with beat sync, key detection, effects, controllers, recording and live broadcast
+homepage    = https://mixxx.org/
+license     = GPL-2.0-or-later
+depends     = cmake ninja pkgconf python3 desktop-file-utils gtest qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qt5compat qt6-qtshadertools qt6-qttools qtkeychain mesa libX11 glib upower eudev libusb hidapi portaudio portmidi microsoft-gsl libkeyfinder libdjinterop chromaprint libebur128 ffmpeg fftw flac lame libid3tag libmad libmodplug libogg libvorbis opus opusfile libsndfile lilv rubberband soundtouch taglib wavpack protobuf sqlite openssl

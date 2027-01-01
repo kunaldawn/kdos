@@ -175,9 +175,10 @@ read. It lives in `/run`, a tmpfs (a filesystem held in memory), and is gone aft
 | `40_dbus` | The system message bus. On its first start it generates `/var/lib/dbus/machine-id` and links `/etc/machine-id` to it |
 | `40_elogind` | elogind, the login and seat manager: every login registers with it, KWin takes the screen and the input devices through it, polkit asks it who is at the machine, and Plasma's Shut Down, Restart and Sleep are its calls. It supervises nothing; see [Boot and init](../03-architecture/boot-and-init.md) |
 | `41_polkitd` | polkit, the privilege broker. It starts before NetworkManager, which asks it on its first privileged call |
+| `41_encrypted-dns` | `dnscrypt-proxy` on `127.0.0.54`, which asks a DNS service over HTTPS. It starts only while [encrypted DNS](#encrypted-dns) is on |
 | `42_modemmanager` | ModemManager: mobile broadband modems, for NetworkManager and `mmcli`. Started at boot rather than on demand for the same reason as polkit |
 | `42_networkmanager` | NetworkManager |
-| `43_settingsd` | `kdos-settingsd`: the machine's name, clock, time zone, locale and keyboard layouts, for System Settings' Date & Time and Region pages, the first-start wizard and the login screen, which takes its keyboard layout from it |
+| `43_settingsd` | `kdos-settingsd`: the machine's name, clock, time zone, locale and keyboard layouts, for System Settings' Date & Time and Region pages, the first-start wizard and the login screen, which takes its keyboard layout from it; and the switch of the Encrypted DNS page |
 | `43_boltd` *(bolt)* | Thunderbolt. Only when `/sys/bus/thunderbolt/devices` is non-empty, it calls `org.freedesktop.bolt` so the bus starts `boltd`. A device plugged in later is handled by the `bolt` package's udev rule |
 | `44_accounts` | AccountsService: the accounts as System Settings' Users page, the first-start wizard and the login screen see them, with each account's picture |
 | `44_switcheroo-control` *(switcheroo-control)* | `net.hadess.SwitcherooControl` on the system bus, which tells a launcher which GPU is discrete and what environment starts a program on it; KIO's "run on the discrete GPU" and `switcherooctl launch` read it. Skipped when the machine has fewer than two GPUs |
@@ -398,7 +399,7 @@ No shipped job reaches the network. A newer release's signed indexes are fetched
 ways, and neither downloads a package:
 
 - When Discover opens or someone presses **Refresh** on its Updates page, at most once an hour
-  (sooner after a check that found no network).
+  (sooner after a check that found no network, or once a USB stick was opened or taken out).
 - With `kdos update fetch` at a prompt.
 
 The firmware metadata comes with each release (see
@@ -798,9 +799,12 @@ passphrase. The passphrase is kept in the connection profile, or in your KWallet
 connection is yours alone.
 
 **Sign-in pages (captive portals).** A hotel, café or airport network often wants you to sign in
-on a web page first. KDOS does not show that page by itself. The check that would notice it is
-off, because it fetches a web address on every connection and every five minutes.
+on a web page first. An installed KDOS does not show that page by itself. The check that would
+notice it is off, because it fetches a web address on every connection and every five minutes. In
+the live session the check is on, so a machine started from the stick is offered the page.
 
+- **With [encrypted DNS](#encrypted-dns) on,** turn it off first. The sign-in page's name is known
+  to the network's own DNS server only.
 - **While the check is off,** open any `http://` page in the browser to reach the sign-in page.
 - **To turn the check on or off,** use the Welcome tour's **Privacy and Network** page.
   NetworkManager keeps the choice across restarts.
@@ -833,6 +837,49 @@ DNS is split by domain:
 so none of them overwrites another's entries. After each change, `resolvconf` runs
 `service restart nscd` when `service status nscd` reports it running. A `dnsmasq`, `named` or
 `unbound` subscriber turned on in `/etc/resolvconf.conf` restarts its own service the same way.
+
+### Encrypted DNS
+
+Before a program opens a site it asks a DNS server for the site's address. That question normally
+travels in the clear, so the network you are on can read the name of every site you open. Encrypted
+DNS sends the question over HTTPS to a service you choose. That service then sees the names
+instead, and the network sees only that you use it. It is off until an administrator turns it on.
+
+To turn it on, open System Settings → Wi-Fi & Internet → Encrypted DNS, choose a service and press
+Apply. It asks for an administrator's password, because the choice covers every account:
+
+| Choice | Who answers |
+|---|---|
+| Off | The servers of the network you are on |
+| Automatic | Whichever of the services below answers fastest |
+| Quad9 | The Quad9 Foundation, Switzerland. Refuses names known to be malicious |
+| Cloudflare | Cloudflare, United States |
+| DNS4EU | DNS4EU, run for the European Union by Whalebone, Czechia |
+
+Some names still go elsewhere, because only the network or the VPN can answer them:
+
+- `.local` names go to Avahi, as before.
+- A network's private domains go to its own servers: the ones it announces over DHCP that have no
+  public suffix, such as `lan` and `home.arpa`, and the reverse names of its own addresses. A
+  `.lan` name on a network that announces no domain goes to the service, which does not know it.
+- A NetworkManager VPN's own domains go to the VPN. A VPN that carries all traffic answers every
+  name while it is connected.
+- While `wg-quick` holds a tunnel with a `DNS=` line, the tunnel's servers answer everything.
+
+**It never falls back.** When the service cannot be reached, names do not resolve. A quiet return
+to the network's servers would leave the setting reading on while the names went out in the
+clear. So a network that blocks the service, or one with a sign-in page, needs Off for as long as
+you use it, or until you have signed in. For the same reason turn it off on the page and not with
+`service stop` or `service disable`, which stop the proxy and leave every lookup pointed at it.
+
+A program that carries its own encrypted DNS, as browsers can, is not affected by this page.
+
+Underneath, `dnscrypt-proxy` listens on `127.0.0.54` and the local `dnsmasq` asks it. The two files
+that hold the setting are in
+[Configuration](../06-reference/configuration.md#shell-environment), and
+`service status encrypted-dns` says whether the proxy runs.
+
+### VPNs and web sign-ins
 
 **VPNs.** A VPN is an encrypted tunnel to another network. Three kinds work through
 NetworkManager:
@@ -876,6 +923,11 @@ WWAN card or a USB modem (MBIM, QMI, QRTR or AT). You connect it in one of two w
 - With `nmtui`'s mobile broadband entry, which offers carriers from
   `mobile-broadband-provider-info`.
 
+Some USB sticks first show up as a small read-only disk with the maker's Windows software.
+`usb_modeswitch` switches such a stick into a modem when you plug it in, for the models it knows.
+Give it about ten seconds; the disk goes and the modem appears. `/etc/usb_modeswitch.conf` turns
+the switching off (`DisableSwitching=1`) and its log on (`EnableLogging=1`).
+
 Plasma's network agent asks for a SIM PIN. `mmcli -m any` shows the modem as ModemManager sees it.
 Members of `wheel` can unlock and enable a modem and read its text messages there without `sudo`.
 
@@ -883,9 +935,23 @@ Members of `wheel` can unlock and enable a modem and read its text messages ther
 
 | Connection | Command |
 |---|---|
+| A phone's USB tethering, Android or iPhone | None: it is a wired connection that comes up by itself (see below) |
 | PPPoE (DSL), carried by `pppd` | `nmcli connection add type pppoe ifname ppp0 pppoe.parent <ethernet> username <user> password <password>` |
 | A phone's Bluetooth tethering | `nmcli connection add type bluetooth bt-type panu bluetooth.bdaddr <phone>`, after pairing the phone in System Settings → Bluetooth |
 | A phone that offers only dial-up over Bluetooth | The same with `bt-type dun`, plus an APN |
+
+**To use a phone's connection over its USB cable**, in the live session or on an installed
+machine:
+
+- *Android.* Plug the phone in, then turn on *USB tethering* in its settings, under the hotspot
+  or tethering page.
+- *iPhone or iPad.* Turn on *Personal Hotspot* and *Allow Others to Join*, plug the device in,
+  unlock it, tap *Trust* and enter its passcode. `usbmuxd` does the pairing. If nothing appears,
+  unplug it and plug it in again.
+
+The phone then appears as an Ethernet card, and NetworkManager connects through it within a few
+seconds. `nmcli device` shows it. This is a way to reach the network on a machine whose own
+Wi-Fi needs firmware or a driver first.
 
 ### An access point with hostapd
 
@@ -1164,11 +1230,17 @@ the vendor's binary. Only firmware for hardware this kernel cannot drive is left
 [ports catalogue](../06-reference/ports-catalogue.md#boot)).
 
 The installation medium, and so a new installation, carries Intel's, AMD's, MediaTek's, Realtek's,
-Qualcomm's and Broadcom's, which are the graphics, Wi-Fi and Bluetooth of most machines. The other
-two are prebuilt packages. `linux-firmware` is the meta that installs all eight; a meta is a
-package that holds nothing itself and installs others. A laptop whose speakers are driven by a
-Cirrus Logic or TI amplifier plays nothing through them until `firmware-misc` is installed;
-headphones work.
+Qualcomm's and Broadcom's, which are the graphics, Wi-Fi and Bluetooth of most machines.
+`firmware-mediatek` also holds the firmware of the Marvell and Texas Instruments Wi-Fi chips and
+of the small network cards. The other two are prebuilt packages. The medium has a part of one of
+them, as `firmware-nvidia-live`: enough for a GeForce GTX 950 to an RTX 40, not for an RTX 50.
+
+`linux-firmware` is the meta that installs all eight; a meta is a package that holds nothing itself
+and installs others. A laptop whose speakers are driven by a Cirrus Logic or TI amplifier plays
+nothing through them until `firmware-misc` is installed; headphones work.
+
+`kdos hardware` lists each device and whether it works, and names the firmware package of one that
+lacks it.
 
 `kdos firmware sync` installs what this machine's hardware asks for and has not got. Installing
 needs `sudo`; the dry run only reports:
@@ -1192,11 +1264,11 @@ Two things run it, or offer to, without your asking:
   (`su -c 'kdos firmware sync'`, with root's password, for an account outside `wheel`).
 - **The installer** runs it into the new disk when it has a network.
 
-Some hardware has firmware that is not on the medium: an NVIDIA GPU from second-generation Maxwell
-(the GeForce GTX 950) on, an older Atheros USB Wi-Fi stick, a server network card. A live session
-on such hardware lacks that device, or for the GPU draws in software, until the command has run.
+Some hardware has firmware that is not on the medium: an NVIDIA RTX 50, a laptop's Cirrus Logic
+or TI speaker amplifier, a server network card. A live session on such hardware lacks that
+device, or for the GPU draws in software, until the command has run.
 The session needs another way onto a network to run it (see
-[Known gaps](../06-reference/known-gaps.md#the-installation-medium-leaves-nvidias-and-the-less-common-firmware-out)).
+[Known gaps](../06-reference/known-gaps.md#the-installation-medium-leaves-rtx-50-and-the-less-common-firmware-out)).
 
 **Sound firmware.** `sof-firmware` is separate and is needed for audio on Intel Tiger Lake and
 newer. It carries both the DSP firmware and the topology files. Firmware without its topology
@@ -1844,10 +1916,8 @@ lane, arming carries this machine's own state into the slot:
   [Known gaps](../06-reference/known-gaps.md#data-under-varlib-stays-in-the-slot-it-was-written-in)),
   until the next update written from a release image into that slot erases them. A `carry =` line
   brings a path along.
-- **A deleted file comes back.** The carry copies files and not deletions, so a service you enabled
-  by deleting its marker in `/etc/service.disabled/` is disabled again. The SSH server is the one
-  that ships disabled: after an update it is off while the firewall still opens `ssh`, and
-  `sudo service enable sshd` and `sudo service start sshd` turn it back on.
+- **A deleted file comes back.** The carry copies files and not deletions. Services are the
+  exception: one you switched on, such as the SSH server, which ships switched off, stays on.
 
 The new slot's own `fstab` keeps its own root. The pack store and every home are on the shared
 volume and are not in either slot. The record of which data packs are grafted is on the shared
@@ -2063,7 +2133,9 @@ kdos cve           # known vulnerabilities (kdos doctor --cve runs the same repo
 ```
 
 Run `kdos doctor` first when something is wrong. System Settings' Health page, also in Info
-Center, shows the same report and runs it again on **Check Again**.
+Center, shows the same report and runs it again on **Check Again**. Under it the page lists every
+device and whether it works, which is [`kdos hardware`](../04-programs/kdos-command.md#kdos-hardware)
+in a terminal.
 
 Each line of the report is `ok`, `warn`, or `skip` with a reason. The `skip` exists because much
 of what it checks cannot be answered in a virtual machine, and reporting those as `ok` would claim
@@ -2231,8 +2303,7 @@ It accepts a tree that has `script/kdosbuild.sh`, `ports/core`, `fs/etc` and
 
 **A stick that carries the sources.** A stick built with `make build KDOS_ISO_SOURCES=1` carries a
 copy under `/mnt/iso/sources`: the ports tree with every fetched source beside its recipe, `src/`,
-`script/` and the `fs/` overlay of system files. The `Makefile` and the `Dockerfile` are not
-copied.
+`script/`, the `fs/` overlay of system files, the `Makefile` and the `Dockerfile`.
 
 `kdos rebuild` copies the tree to the work directory and runs the build there. `KDOS_WORKSPACE`
 names the copy, so that the host phases read `fs/` from it rather than from `/workspace`.

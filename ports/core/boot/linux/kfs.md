@@ -45,6 +45,16 @@ the module at boot. OBS Studio's virtual camera loads it through `pkexec modprob
 load it by hand is in
 [Media, colour and time](../../../../docs/kdos/02-user-guide/administration.md#media-colour-and-time).
 
+It carries a second module from outside the tree as well: `wl`, [Broadcom's Wi-Fi driver]{.idx},
+from the recipe's third source. Three families of Broadcom chip have no working driver in the
+kernel: BCM4360 (many MacBooks from 2013 on), BCM4352 and BCM43142. `wl` runs them. It
+is Broadcom's last release, 6.30.223.271 of 2015: C sources around a binary object,
+`wlc_hybrid.o_shipped`, that Broadcom publishes without its source. Broadcom's licence lets it be
+passed on unmodified, for use with a Broadcom chip; it is installed as
+`/usr/share/licenses/linux/broadcom-wl/LICENSE.txt`. The module is
+`/lib/modules/<version>/updates/wl.ko.zst`. Only the udev rule `70-kdos-broadcom-wl.rules`, which
+this package installs, loads it; see the Notes.
+
 Several of the build dependencies are there for one configuration option each:
 
 - `rust`, `bindgen` and `clang` are what `CONFIG_RUST` needs, and with it the QR-code panic
@@ -109,6 +119,9 @@ Several of the build dependencies are there for one configuration option each:
   names. The install takes the same `INSTALL_MOD_PATH`, `INSTALL_MOD_STRIP` and `DEPMOD` as the
   kernel's own modules. An external module goes under `updates/`, which `depmod` searches ahead
   of the kernel's own directories.
+- `M="$wl"` — Builds and installs `wl` the same way, in the directory `build.sh` moves the third
+  tarball's files into. That tarball has no directory of its own at the top, so its `Makefile`,
+  `lib/` and `src/` land in `$SRC_ROOT` itself.
 - `INSTALL_HDR_PATH=$PKG/usr` — Where `make headers_install` writes the sanitised API headers:
   `$PKG/usr/include`.
 
@@ -165,5 +178,29 @@ Several of the build dependencies are there for one configuration option each:
   `testing/preflight.sh` then fails until this helper and its checksum follow. Every kernel
   release can break an out-of-tree module's build, and this one fails the kernel's build when it
   does.
+- **`wl` loads by the rule and by nothing else.** Broadcom's device table matches every wireless
+  PCI card of any vendor. An alias made from it would have udev load `wl` on every laptop, beside
+  the driver that runs its card, so the patch removes the table's export and `modinfo wl` shows
+  no `alias:` line; `build.sh` fails when it does. `70-kdos-broadcom-wl.rules` names the device numbers of the three families
+  instead. For such a card it sets the kernel's `driver_override` to `wl` and loads `wl`. The
+  override lets no other driver take the card. Without it [bcma]{.idx} does: bcma is the kernel's driver
+  for the bus inside Broadcom chips, and it claims several of these numbers although no driver
+  behind it can run their radio. `80-drivers.rules` may still load bcma for the card, which then
+  binds nothing. The rule cannot prevent that, because eudev refuses to set `MODALIAS`.
+- **A kernel bump can stop `wl` from compiling.** `wl-linux-7.patch` brings the 2015 sources to
+  Linux 7.4. When a kernel changes cfg80211, its Wi-Fi interface, the patch needs the next of
+  Arch Linux's `broadcom-wl-dkms` patches added.
+- **`wl` escapes the kernel's own checks of its code.** `objtool`, which the kernel build runs
+  over every object to enforce its rules for return thunks, indirect branches and stack traces,
+  refuses the binary object, so the patch turns it off for `wl.o`. The binary object therefore has
+  none of those defences, and the kernel says so once when `wl` loads: `WARNING: … __warn_thunk`
+  in the log, with `Unpatched return thunk in use`. Loading `wl` also marks the kernel tainted. A
+  machine without one of the three chips never loads it.
+- **`wl` refuses to load under [indirect branch tracking]{.idx}.** IBT is a defence of Intel's
+  11th generation and later: an indirect call must land on an `endbr64` instruction. The binary
+  object has none, so a call into it would be a kernel BUG, and the task it stopped would keep the
+  locks it held, which can take the wired network down too. The module therefore checks first,
+  logs `wl: not loaded` and gives up. `ibt=off` on the kernel command line turns the defence off
+  for the whole kernel, and `wl` then loads.
 - **The package is not byte-identical between builds.** An ECDSA signature uses a fresh random
   number each time, so every module's appended signature differs even with the same key.

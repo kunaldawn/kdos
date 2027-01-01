@@ -1,0 +1,17 @@
+Subject: link whichever hidapi library is installed
+
+The build asks for hidapi::libusb, one of two libraries hidapi can install,
+and stops where only the hidraw one is. hidapi::hidapi names the installed
+one, and the drivers use only the interface both have.
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -194,7 +194,7 @@
+ if(INDI_SYSTEM_HIDAPILIB)
+     find_package(hidapi REQUIRED)
+     set(SYSTEM_HIDAPILIB 1)
+-    set(HIDAPILIB hidapi::libusb)
++    set(HIDAPILIB hidapi::hidapi)
+     add_definitions(-D_USE_SYSTEM_HIDAPILIB)
+     message(STATUS "Using system provided hidapilib version ${hidapi_VERSION_STR}")
+ else()

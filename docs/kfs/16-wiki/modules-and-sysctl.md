@@ -90,7 +90,7 @@ their own:
 
 The installer writes its file from the time zone's country:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3521-3529 pin=3184ffec99de -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3894-3902 pin=3184ffec99de -->
 
 kdos-settingsd writes the same `options cfg80211` line when the zone changes. For a zone with no
 country, such as `UTC`, it removes the file. What the country changes is on
@@ -350,4 +350,4 @@ changes, as `12_zram.sh` does for `vm.page-cluster`, wins over the file.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 391.* Previous: [390. Logs](logs.md) · [Contents](../README.md) · Next: [392. zram and swap](zram-and-swap.md)
+*Part XVI. System administration, chapter 393.* Previous: [392. Logs](logs.md) · [Contents](../README.md) · Next: [394. zram and swap](zram-and-swap.md)

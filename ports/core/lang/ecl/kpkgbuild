@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = ecl
+version     = 26.5.5
+release     = 1
+source      = https://ecl.common-lisp.dev/static/files/release/$name-$version.tgz
+sha256      = a01a5bcda8c5b73e59dda3494fd13e5fec5db6aa1dad782c3cc3bb57f1633435  ecl-26.5.5.tar.gz
+description = Embeddable Common Lisp — a Common Lisp that compiles through C, as a program and a library
+homepage    = https://ecl.common-lisp.dev/
+license     = LGPL-2.1-or-later
+depends     = gmp libffi bdwgc pkgconf texinfo

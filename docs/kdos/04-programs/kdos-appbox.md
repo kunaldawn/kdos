@@ -389,7 +389,7 @@ does, so it runs in a build container. `testing/selftest.sh` runs it against
 
 The shipped catalogue carries:
 
-- 98 `app` rows and 2 `data` rows;
+- 95 `app` rows and 2 `data` rows;
 - 2 base rows (`alpine` and `base`) that they are built on;
 - 8 runtimes (`rt-gtk`, `rt-qt`, `rt-kde`, `rt-media`, `rt-sci`, `rt-electron`, `rt-gaming`,
   `rt-wine`);
@@ -495,7 +495,7 @@ lists what it would install and installs nothing. The install reads the `Inst` l
 
 | The package pulls in | Built on | Why |
 |---|---|---|
-| a KDE Frameworks 5 library (`libkf5…`) | `rt-qt` | `plasma-integration` is Qt 6 only; a Frameworks 5 program, KStars among them, takes the `gtk3` platform theme. One that also pulls a Frameworks 6 library through a helper is still one |
+| a KDE Frameworks 5 library (`libkf5…`) | `rt-qt` | `plasma-integration` is Qt 6 only; a Frameworks 5 program, Okteta among them, takes the `gtk3` platform theme. One that also pulls a Frameworks 6 library through a helper is still one |
 | a KDE Frameworks 6 library (`libkf6…`) | `rt-kde` | Breeze and the `kde` platform theme |
 | Qt 5 or Qt 6 widgets | `rt-qt` | The `gtk3` platform theme and the Breeze GTK theme it reads. A Qt 6 program takes its palette from them; a Qt 5 program takes none and draws Qt's light palette, unless it applies the KDE colour scheme itself (see [Known gaps](../06-reference/known-gaps.md#a-boxed-qt-5-program-draws-qts-light-palette)) |
 | GTK 3 or GTK 4 | `rt-gtk` | The Breeze GTK theme the session names |
@@ -1724,10 +1724,10 @@ The shipped rows are these:
 
 - `rt-qt` sets `QT_QPA_PLATFORMTHEME=gtk3` and `QT_STYLE_OVERRIDE=Fusion`.
 - `rt-kde` sets `QT_QPA_PLATFORMTHEME=kde`.
-- `app.heaptrack`, `app.okteta` and `app.kstars` set the `rt-qt` pair again. They are the Qt 5
+- `app.heaptrack` and `app.okteta` set the `rt-qt` pair again. They are the Qt 5
   programs on `rt-kde`, whose Qt 6 `plasma-integration` they cannot load. The pair gives a Qt 5
-  program the Fusion style and no palette: Okteta and KStars apply the KDE colour scheme
-  themselves, and heaptrack draws Qt's light one (see
+  program the Fusion style and no palette: Okteta applies the KDE colour scheme
+  itself, and heaptrack draws Qt's light one (see
   [Known gaps](../06-reference/known-gaps.md#a-boxed-qt-5-program-draws-qts-light-palette)).
   `base` carries the Breeze GTK theme the `gtk3` platform theme reads; without it a Qt 6 program
   falls back to a light palette.
@@ -2434,14 +2434,15 @@ llvmpipe, Mesa's software renderer, on a machine with a working card would be pa
 
 | Value | Resolves to |
 |---|---|
-| `auto` (and an absent key) | The card if a `/dev/dri/renderD*` node opens for you, otherwise software |
+| `auto` (and an absent key) | The card if a `/dev/dri/renderD*` node with 3D behind it opens for you, otherwise software |
 | `gpu` | The same as `auto`: a request, not a guarantee |
 | `software` (also `pixman`, `no`, `off`, `0`, `false`) | Software, whatever is plugged in |
 
 **How the card is found.** The node is *opened*, not only looked for. It is owned by the `render`
 group, and a node you cannot open is the same dead end as no card. Under QEMU, the emulator that
-`make run` boots KDOS in, virtio-gpu publishes a render node only with virgl, QEMU's GL
-passthrough, so `make run` resolves to software.
+`make run` boots KDOS in, virtio-gpu publishes a render node even when the host draws nothing for
+it. A node whose virtio device lacks feature bit 0, which is virgl, QEMU's GL passthrough, is
+therefore passed over, so `make run` resolves to software.
 
 **What the answer sets.** The software answer becomes `LIBGL_ALWAYS_SOFTWARE=1` in the launch
 environment. Nothing is set for the hardware answer, because Mesa already loads the right driver
@@ -2468,7 +2469,7 @@ render      = auto        LIBGL_ALWAYS_SOFTWARE=1 (advisory) — <why>
 - `no /dev/dri inside this box` for a box with `devices = private` and `gpu = no`, whatever
   `render` says;
 - otherwise `the profile refuses the card` when a render node opens but `render` is `software`;
-- and `no render node on this machine` when none opens.
+- and `no 3D graphics on this machine` when no node with 3D behind it opens.
 
 ### Memory and grants
 

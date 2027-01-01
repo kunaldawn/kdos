@@ -84,7 +84,7 @@ failure: once you know the last step that completed, you know which program to l
 | 8 | Filesystem modules: `loop`, `isofs`, `squashfs`, `overlay` | The initramfs `init` |
 | 9 | A/B slot selection, when the command line names `bootstate=` | `kdos-bootctl select` |
 | 10 | Volume-group activation, then the encrypted-root unlock, then activation again | `lvm`, `cryptsetup` |
-| 11 | Find, check and mount the root and settle its `/etc` (installed), or find the medium and build the overlay (live) | The initramfs `init`; `kdos-bootctl settle` |
+| 11 | Wake a hibernated session when there is one, which ends this boot; else find, check and mount the root and settle its `/etc` (installed), or find the medium and build the overlay (live) | The initramfs `init`; `kdos-bootctl settle` |
 | 12 | `switch_root` | util-linux's `switch_root` |
 | 13 | `/etc/init.d/rcS` | init (sysvinit), as its `sysinit` entry |
 | 14 | The numbered service scripts ([boot order](../02-user-guide/administration.md#services)) | `rcS` |
@@ -132,6 +132,7 @@ The initramfs stages come first, in this order:
 4. `BOOT SLOT`
 5. `VOLUME GROUPS`
 6. `UNLOCKING`
+7. `HIBERNATED SESSION`
 
 The stages after those depend on what is booting:
 
@@ -417,6 +418,7 @@ editor (`E` on an entry).
 | `kdos_slot=a` or `b` | `kdos-bootctl select` and `mark-good` | The slot whose ESP directory this kernel came from. Every installed-machine entry carries one. |
 | `kdos_menu=trial` | `kdos-bootctl select` | The entry is one of the confirmed slot's in a `BootNext` trial's menu, so picking it sets the candidate aside (`abandoned`) rather than recording it as `failed`. Only `EFI/kdos/trial/limine.conf` writes it. |
 | `kdos.splash=phosphor`, `kdos.splash=snow` | `kdos-splash` | The splash's CRT motion, or Modern with snow for the holiday look; absent, or any other value, is the flat Modern one. `kdos-bootctl splash` writes it on every KDOS entry (see [The splash](#the-splash)). |
+| `noresume` | `kdos-bootctl hibernate` | Drop a hibernated session instead of waking it, and offer no hibernation in this boot. `single` and `emergency` drop one too. |
 | `nopersist` | The initramfs, live medium only | Ignore the persistence store; this session is not saved. |
 | `kdos.medium=<id>` | The initramfs, live medium only | Carried by every live entry of the medium's `limine.conf`: the medium scan takes only a medium whose `kdos-medium.id` holds this id, the first 16 hexadecimal digits of its `system.sfs`'s sha256. Absent, the first medium found is taken. |
 | `panic=10` | The kernel | Added to the candidate's entry during a UEFI update trial, unless the command line already sets `panic=`. The kernel is built with `CONFIG_PANIC_TIMEOUT=0`, so without it a panicking kernel waits for the reset button. |
@@ -1394,6 +1396,20 @@ hand drops out of it on the next boot. The initramfs mounts the root read-write,
 cannot write keeps every pair and boots as it is; the next boot settles it. Without `kdos-bootctl`
 in the initramfs (see [kdos-bootctl and libpng](#kdos-bootctl-and-libpng)) the step does not run.
 
+#### Services switched on
+
+A service you switch on is a deleted marker under `/etc/service.disabled/`, and the update that
+arms a slot deletes the marker there too (see
+[What the arm carries into the slot](packaging.md#what-the-arm-carries-into-the-slot)). KDOS 0.3's
+client copies files only, so a slot it arms holds the image's `sshd` marker again.
+
+`rcS` therefore runs `kdos-bootctl carry-services` after the filesystems are mounted and before it
+starts any service. The command acts only on a slot's trial boot, and only when the slot has no
+`/var/lib/kdos/services-carried`. It mounts the other slot read-only at `/run/kdos/other-slot`,
+deletes the markers by the rule the arm follows, writes `services-carried` and unmounts the slot.
+A slot in a LUKS container of its own is not open at that point. The command then says that the
+other slot cannot be read, and the services stay as the image ships them.
+
 #### How the initramfs reads the state file
 
 When the command line names `bootstate=UUID=`, the init in the initramfs takes these steps:
@@ -1429,7 +1445,9 @@ of its names. Its verbs:
 | `kdos-bootctl deploy <root> [<a\|b>]` | Put that root's kernel and initramfs in its slot's directory on the ESP, with the root's version as its `release` record; a deploy into the `unfilled` slot clears the mark and rewrites the menu, which brings the slot's entry back |
 | `kdos-bootctl select [<a\|b>]` | Decide which root to boot and spend an attempt (run by the initramfs); the argument is the entry's `kdos_slot=` |
 | `kdos-bootctl settle <root>` | Put the new default in place of every `/etc` file of that root that holds a release's default with the new one beside it as `.kdos-new`, and list the other pairs in its `/var/lib/kdos/etc-kept`; on a root with no account `kdos`, give each group membership of `kdos` to the account numbered 1000 (run by the initramfs on every boot from a disk; see [Settling a slot's `/etc`](#settling-a-slots-etc)). It reads and writes no boot state, and exits 1 when a file could not be replaced, the list not written or an account file not written |
+| `kdos-bootctl carry-services` | On a slot's trial boot, switch on the services that are switched on in the other slot, once per slot (run by `rcS`; see [Services switched on](#services-switched-on)). It does nothing on any other boot, and exits 1 when the other slot cannot be read or a marker cannot be deleted |
 | `kdos-bootctl mark-good` | Confirm that this boot worked (run by `kdos-sysupdated` once both boot marks exist; see [Counting and confirming](#counting-and-confirming)), and at a root's first confirmed boot search for the other systems' loaders, printing `<n> other systems in the boot menu` when the menu changed. It exits 1 when the command line names `bootstate=` and the state file cannot be read |
+| `kdos-bootctl hibernate [status]` | Say whether this machine offers hibernation and, when it does not, the first reason why; exit status 1 then. Root only. The verb's other words (`refresh`, `pre`, `post`, `claim`, `forget`, `resume`, `drop`) are run by `40_elogind.sh`, elogind's sleep hook and the initramfs; see [Hibernation](#hibernation) |
 | `kdos-bootctl theme <accent>` | Repaint the boot menu and the text consoles in that scheme |
 | `kdos-bootctl theme --print [<accent>]` | Print the menu's theme block to standard output |
 | `kdos-bootctl palette [<accent>]` | Print that scheme's `setvtrgb` table to standard output |
@@ -2084,6 +2102,95 @@ The init reads the file while the ESP is mounted for the [boot slot](#ab-slot-se
 standard input, never as an argument. `/proc/<pid>/cmdline`, which holds a process's arguments, is
 readable by every process for the life of the process.
 
+## Hibernation
+
+Hibernation writes the contents of memory to a swap area on the disk and powers the machine off.
+The next start puts them back, and the session goes on where it was. Two programs make it safe:
+`kdos-bootctl hibernate` decides whether the machine may do it, and the initramfs decides whether a
+saved session may be woken.
+
+### When it is offered
+
+`/etc/elogind/sleep.conf.d/50-kdos.conf` turns hibernation off. `kdos-bootctl hibernate refresh`
+turns it on by writing `/run/elogind/sleep.conf.d/55-kdos-hibernate.conf`, only when all of this
+holds:
+
+- The largest swap area that is not zram holds at least as much as `MemTotal` in `/proc/meminfo`.
+  zram is memory and is empty after a power-off, so it is never counted and never chosen.
+- That area is inside encryption when the root is. Otherwise the disk key, which is in memory, would
+  be written to the disk in the clear.
+- The next start, left alone, boots the slot that is running, on the kernel version that is
+  running. An update that is armed, or not yet confirmed, turns hibernation off.
+- The initramfs that started this machine knows how to wake a session. It says so by making
+  `/dev/.kdos-hibernate`. An update installed in place renews `kdos-bootctl` and keeps the
+  initramfs, so the two are not assumed to match.
+- There is no software RAID array, and no LVM volume that is more than plain or striped extents: no
+  RAID or mirror volume, thin pool, cache or snapshot. The initramfs starts every one it finds, and
+  starting one writes to it.
+- The display is not virtio-gpu, and the command line has no `noresume`.
+
+`40_elogind.sh` runs `refresh` at boot, and every `kdos-bootctl` verb that changes the boot state
+runs it again. In every other case elogind answers `CanHibernate` with `no`, and no Hibernate
+button is drawn. `sudo kdos-bootctl hibernate` prints the answer and the reason,
+such as "hibernation is not offered: /dev/dm-2 holds 4095 MiB and memory is 7920 MiB".
+
+A desktop reads the answer when the session starts, so a button appears or goes at the next login.
+`refresh` also writes the area to `/sys/power/resume` and `/sys/power/resume_offset`. With those
+unset the kernel saves into the first swap area it has, which is zram.
+
+### Going down
+
+elogind runs `/usr/lib/elogind/system-sleep/90-kdos-hibernate`, which runs
+`kdos-bootctl hibernate pre`:
+
+1. It asks every question above again.
+2. It writes a note to the ESP, `EFI/kdos/hibernate`: the slot and its root's UUID, the swap area's
+   UUID and offset, and the kernel's version and build id.
+3. It remounts the ESP read-only, so the saved memory holds no unfinished write to a filesystem that
+   the next start writes to.
+
+When a step fails, `pre` deletes the note and writes a `resume_offset` that no swap area has. The
+kernel then finds nowhere to save to, and the session comes back at once. The reason is in the
+system log, on a line that starts `hibernate:`.
+
+### Coming back
+
+The initramfs wakes a session after the container is open and the volume groups are active, because
+the swap may be inside both, and before `e2fsck` or any mount:
+
+1. While the ESP is mounted for the slot selection, `kdos-bootctl hibernate claim` compares the note
+   with the root that `select` chose and with the kernel that is running, by its version and its
+   build id. Another slot, another kernel, `noresume`, `single` or `emergency` refuses the session.
+2. A refused session loses its note at once. The note is the only way to a saved session, so
+   nothing can wake it later over filesystems that this boot has changed.
+3. An accepted session waits up to 10 seconds for its swap area. Its note is then deleted, before
+   the one attempt it allows, so a session that hangs the machine is tried once. Three wrong
+   passphrases and a restart leave the note where it was.
+4. When the initramfs opened a container, the swap area must be inside one, whatever the note says:
+   the ESP is not encrypted and anyone with the disk can edit the note. The device is then written
+   to `/sys/power/resume`. The kernel reads the image and the saved session
+   replaces the initramfs.
+5. When that did not happen, the image is dropped: its swap area gets its own signature back, and
+   the boot goes on as an ordinary one.
+
+A start that finds no boot state (an ESP that did not appear, or an entry without `bootstate=`)
+reads no note. `40_elogind.sh`'s `refresh` finds it later in that boot, deletes it and drops the
+image.
+
+There is no `resume=` on the kernel command line. The kernel would act on it by itself, before the
+container is open, and x86 kernels accept an image that another kernel wrote.
+
+The woken session runs `kdos-bootctl hibernate post`. It unmounts the ESP and mounts it again,
+since the copy in memory is older than the disk's, and runs `refresh`. If a program holds the ESP
+open for five seconds, the ESP stays read-only until the next restart, and the log says so.
+
+**Do not start another system in between.** A live medium or another system on the same disk that
+writes to KDOS's filesystems while a session is saved is not noticed, and waking the session then
+damages them. To drop the session first, start KDOS with `noresume` or from its `(single user)`
+entry. The installer's [Repair](../04-programs/kinstall.md#repairing-an-installed-system) is the
+exception: it deletes the note before it checks or mounts anything, so the repaired system starts
+afresh.
+
 ## Finding the root
 
 Before the initramfs can hand over, it has to find the device that holds the real system. On an
@@ -2634,12 +2741,13 @@ The base filesystem ships these service scripts in `/etc/init.d/`:
 ```
 01_udev  02_modules  03_lvm  04_live-root  05_hostname  06_utmps
 10_sysctl  12_zram  15_cgroups  18_timers  20_dmesg  22_syslog
-25_nftables  30_network  35_chrony  40_dbus  40_elogind  41_polkitd
-42_modemmanager  42_networkmanager  43_settingsd  44_accounts  45_avahi
-45_mdns  46_hostapd  46_sysupdated  47_pcscd  48_iio-sensor-proxy
-50_alsa  51_mdmonitor  52_smartd  53_xfs_healer  54_thermald  55_powerd
-55_tlp  56_energyd  56_tlppd  57_oomd  58_spice-vdagentd  58_vboxservice
-58_vmtoolsd  59_packd  60_bluetooth  62_plasma-setup  63_live-installer
+25_nftables  30_network  35_chrony  40_dbus  40_elogind
+41_encrypted-dns  41_polkitd  42_modemmanager  42_networkmanager
+43_settingsd  44_accounts  45_avahi  45_mdns  46_hostapd
+46_sysupdated  47_pcscd  48_iio-sensor-proxy  50_alsa  51_mdmonitor
+52_smartd  53_xfs_healer  54_thermald  55_powerd  55_tlp  56_energyd
+56_tlppd  57_oomd  58_spice-vdagentd  58_vboxservice  58_vmtoolsd
+59_packd  60_bluetooth  62_plasma-setup  63_live-installer
 64_live-screenreader  65_turnstiled  70_sshd  80_cups  81_cups-browsed
 82_ipp-usb  85_crond  86_kiwix-serve  87_kolibri  88_llama-server
 ```
@@ -2651,7 +2759,7 @@ The ones the desktop stands on, in boot order:
 | `15_cgroups` | Nothing: enables the `cpu`, `memory` and `pids` controllers at the root of the cgroup2 tree | Before anything makes a cgroup. elogind gives each login's subtree exactly the controllers the root offers, and without them a box profile's `memory`, `cpus` and `pids` are accepted by podman and enforced by nothing |
 | `40_elogind` | `elogind`, as `org.freedesktop.login1` | After the system bus and before polkit, NetworkManager and everything that asks about sessions; it waits until the name is owned, because the port ships no activation file |
 | `41_polkitd` | `polkitd` | See [How polkit and ModemManager are started](security-model.md#how-polkit-and-modemmanager-are-started) |
-| `43_settingsd` | `kdos-settingsd`: `org.freedesktop.hostname1`, `timedate1` and `locale1` | Read by System Settings, the first-boot wizard and the login screen's keyboard layout |
+| `43_settingsd` | `kdos-settingsd`: `org.freedesktop.hostname1`, `timedate1` and `locale1`, and `io.kdos.Dns1` | Read by System Settings, the first-boot wizard and the login screen's keyboard layout |
 | `44_accounts` | `accounts-daemon`, as `org.freedesktop.Accounts` | After polkit, which it asks before every change, and before the login screen, which shows the accounts it keeps |
 | `46_sysupdated` | `kdos-sysupdated`: `org.freedesktop.sysupdate1` and `io.kdos.Slots1` | Discover's system updates, and the [boot confirmation](#counting-and-confirming) |
 | `62_plasma-setup` | Nothing, or arms the first-boot wizard | On a machine installed for somebody else (`/etc/plasma-setup-done` absent, not the live medium), makes the `plasma-setup` account and has SDDM log it in to run the wizard |
@@ -3157,10 +3265,9 @@ and every box with a shared home binds the directory in when the box is created,
 USB stick has the same path inside a box as outside. crun checks every bind source at each start
 of a box, and `/run` is a tmpfs that starts empty. Were the directory left to udisks, which makes
 it at the first mount, a box created after one would not start after a reboot until a stick was
-mounted again. The step is in the package that binds the directory, not in `rcS`: a machine
-updated in place keeps the `rcS` it was installed with (see
-[Known gaps](../06-reference/known-gaps.md#an-update-in-place-leaves-the-files-kdos-ships-from-fs-at-the-installed-releases)),
-and every `rcS` runs each numbered script in `/etc/init.d`.
+mounted again. The step is in the package that binds the directory, not in `rcS`, so it is there
+on every machine with the package, even one whose owner edited `rcS` and keeps the edited copy.
+Every `rcS` runs each numbered script in `/etc/init.d`.
 
 **`/var/run` and `/var/lock`.** Both are symlinks into `/run`, created by the build's bootstrap
 phase. Several libraries compile in the path `/var/run/dbus/system_bus_socket`. If `/var/run` were

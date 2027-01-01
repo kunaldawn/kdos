@@ -7,9 +7,9 @@ newest in place, with Discover or `sudo kdos update apply`, and keeps its files 
 
 | Release | Security fixes |
 |---|---|
-| 0.3, and its point releases | Yes |
-| 0.2 | No: update to 0.3 |
-| 0.1 | No: install 0.3 |
+| 0.4, and its point releases | Yes |
+| 0.3 | No: update to 0.4 |
+| 0.2, 0.1 | No: install 0.4 |
 
 ## Reporting a vulnerability
 
@@ -48,7 +48,7 @@ known passwords. The KDOS book lists each of them, with the reason, in
 
 ## How fixes ship
 
-A security fix ships as a point release of the newest release (0.3.1 after 0.3): a new tag, with its
+A security fix ships as a point release of the newest release (0.4.1 after 0.4): a new tag, with its
 own packages and slot image, signed with the release key `ccb53bac7fdba3cd` and the binhost key
 `68d153e8bd271d30`. `kdos update` offers it on every installed machine the way it offers any
 release, and Discover shows it as an update. A published release's files are never replaced, so a

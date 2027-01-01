@@ -1,0 +1,7 @@
+{
+  "app": "kdos-windows-program SpotifySetup.exe",
+  "settle": 4,
+  "steps": [],
+  "mask": [],
+  "allow_unnamed": []
+}

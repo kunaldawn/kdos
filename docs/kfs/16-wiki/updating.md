@@ -146,7 +146,7 @@ description, from `fs/etc/kdos/keys/tree/README`:
 The image step below fills the directory. An image built without the release key ships the ring
 empty, and then refuses every fetched tree:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=203-212 pin=68e72034c604 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=206-215 pin=68e72034c604 -->
 
 ### /etc/kdos/keys/
 
@@ -175,7 +175,7 @@ release it is. `kdos update fetch` compares it with a fetched tree's own stamp a
 older tree. A `/ports` with no stamp, from an image built without a commit, accepts any signed
 tree. The same image step writes the stamp:
 
-<!-- kfs:include script/phases/70_image/105_ports.sh lines=185-202 pin=bd0c2a400e65 -->
+<!-- kfs:include script/phases/70_image/105_ports.sh lines=188-205 pin=bd0c2a400e65 -->
 
 On a booted image it reads, with the image's own commit, time and release:
 
@@ -211,7 +211,7 @@ not do what you expected.
 
 | File | Written by | Holds |
 |---|---|---|
-| [`/var/lib/kdos/update.state`]{.idx} | `fetch`, `apply` | The outcome of the last fetch of the tree, the release index with the binhost index, and the release index with the image manifest, and of the last apply: `ok`, `absent`, `unverified`, `no-key`, `no-network`, `fetch-failed`, `build-failed`, `slot-check-failed`, `acquired` or `cancelled`, with a time and a sentence |
+| [`/var/lib/kdos/update.state`]{.idx} | `fetch`, `apply` | The outcome of the last fetch of the tree, the release index with the binhost index, and the release index with the image manifest, and of the last apply: `ok`, `absent`, `unverified`, `no-key`, `no-network`, `fetch-failed`, `no-space`, `build-failed`, `slot-check-failed`, `acquired` or `cancelled`, with a time and a sentence |
 | [`/var/lib/kdos/update.state.lock`]{.idx} | `fetch`, `apply` | The lock both hold, so a tree is never replaced under a build |
 | [`/var/lib/kdos/update.state.sig`]{.idx} | `fetch` | The signature of the tree last installed |
 | [`/var/lib/kdos/update.json`]{.idx} | The nightly check, `fetch`, `apply`, kdos-sysupdated at start | What `check --json` found: what is behind, what is offered and by which lane; kdos-sysupdated serves Discover from it |
@@ -473,6 +473,10 @@ slot you are not running, and you try the result by rebooting.
    taken: `check` offers no image, and `apply` prints `a slot image is on offer, but this machine
    has one slot; installing from the binhost` and takes the binhost lane. `--image` is refused.
 
+   The boot scripts and the defaults under `/etc` come in the `kdos-base-files` package. A file of
+   `/etc` you edited keeps your copy, with the new default beside it as `<file>.kdos-new`, and
+   `kdos update notes` lists it.
+
    On a machine with two slots, `--in-place` updates the running root instead of the slot. It
    passes an image over the same way, and gives up the rollback.
 
@@ -671,7 +675,7 @@ software with one command. `/ports/groups` names the groups:
 |---|---|
 | KDE Gear | `kde-games`, `kde-education`, `kde-pim`, `kde-multimedia`, `kde-graphics`, `kde-utilities`, `kde-devtools`, `kde-network`, `kde-system`, `kde-artwork` |
 | KDE applications outside Gear | `kde-extras`: Krusader, Kid3 and KPhotoAlbum |
-| Applications | `office`, `graphics`, `internet`, `multimedia`, `games`, `science`, `development`, `windows`, `gaming` |
+| Applications | `office`, `graphics`, `internet`, `multimedia`, `games`, `science`, `development`, `windows`, `gaming`, `hardware` |
 | Building software | `build-tools` |
 | Languages | `lang-zh`, `lang-ja`, `lang-ko`: input methods and fonts for Chinese, Japanese and Korean; `lang-in`: Indic and Sinhala input |
 
@@ -867,8 +871,8 @@ Discover offers no system update, or `kdos update check` reports a problem
      `$KDOS_UPDATE_BINHOST` names publishes none (a result recorded for another base than the one
      named now is passed over);
   4. the image's `image-<code>` other than `image-absent`;
-  5. the last apply's `needs-source`, `unverified`, `no-network`, `fetch-failed`, `build-failed`
-     or `slot-check-failed`.
+  5. the last apply's `needs-source`, `no-space`, `unverified`, `no-network`, `fetch-failed`,
+     `build-failed` or `slot-check-failed`.
 
   The sentence beside it is in `/var/lib/kdos/update.state`, which also has the `binhost` and
   `image` lines. Print the file:
@@ -990,6 +994,11 @@ Discover offers no system update, or `kdos update check` reports a problem
   second for 60 seconds, gives "the download from `<host:port>` stalled"; a package that stalls
   part way is kept and continued by the next run.
 
+`no-space`
+: The slot has no room for the image and the packages that follow it. The sentence in
+  `update.state` gives the sizes, and nothing was written. See
+  [kdos update apply](../../kdos/04-programs/kdos-command.md#kdos-update).
+
 `build-failed`
 : A package did not build, or, on a machine with two slots, the copy of `/ports`, the kernel
   deploy or the `try` failed. The sentence in `update.state` says which. A slot that failed any of
@@ -1030,4 +1039,4 @@ Discover offers no system update, or `kdos update check` reports a problem
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 433.* Previous: [432. kpkg](kpkg.md) · [Contents](../README.md) · Next: [434. Local rebuilds and kdos march](local-rebuilds-and-march.md)
+*Part XVI. System administration, chapter 435.* Previous: [434. kpkg](kpkg.md) · [Contents](../README.md) · Next: [436. Local rebuilds and kdos march](local-rebuilds-and-march.md)

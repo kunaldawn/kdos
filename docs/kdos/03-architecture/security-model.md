@@ -453,7 +453,9 @@ carry PipeWire's real-time limits. Two settings see to it:
 
 The person at the machine needs no group for the display, the input devices or a removable drive.
 elogind gives the active session access to the devices udev tags `uaccess`, and takes it away when
-the session is switched away from.
+the session is switched away from. `/dev/uinput`, which creates input devices, is one of them, by
+KDE Connect's udev rule; what that allows is in
+[Known gaps](../06-reference/known-gaps.md#any-program-of-the-user-at-the-desk-can-create-a-keyboard).
 
 One device is open to every account. In a VirtualBox guest, `virtualbox-guest-additions`' udev rule
 gives `/dev/vboxuser`, the unprivileged side of the guest device, mode 0666, as VirtualBox's own
@@ -481,7 +483,7 @@ never by D-Bus activation (the bus starting a daemon the first time something ca
 | `kdos-energyd` | `/run/kdos-energyd.sock` | Per-application energy use |
 | `kdos-oomd` | `/run/kdos-oomd.sock` | Kills a process under memory pressure, sparing the desktop |
 | `kdos-packd` | `/run/kdos-packd.sock` | Mounts, verifies, installs and composes application packs |
-| `kdos-settingsd` | `org.freedesktop.hostname1`, `timedate1` and `locale1` on the system bus | The machine's name, clock, time zone, locale and keyboard, for System Settings and the first-boot wizard |
+| `kdos-settingsd` | `org.freedesktop.hostname1`, `timedate1` and `locale1`, and `io.kdos.Dns1`, on the system bus | The machine's name, clock, time zone, locale and keyboard, for System Settings and the first-boot wizard, and encrypted DNS |
 | `kdos-sysupdated` | `org.freedesktop.sysupdate1` and `io.kdos.Slots1` on the system bus | System updates for Discover, the A/B slots for System Settings, and the boot confirmation |
 
 The requests each daemon understands, its *verbs*, are in
@@ -512,7 +514,7 @@ for a password through the session's agent. polkit has
 | `kdos-oomd` | Root, `wheel`, and any account elogind reports as `active` (in the foreground of a seat); its only verbs are `ping` and `status` |
 | `kdos-energyd` | Root and `wheel` |
 | `kdos-packd` | Root and `wheel` |
-| `kdos-settingsd` | polkit, under systemd's own action ids: setting the time zone and switching network time are yes at the machine (System Settings' Date & Time page authorises setting the clock before any change, so it asks for the password even for those); the hostname, the locale, the keyboard and setting the clock are an administrator's password, kept for a few minutes, everywhere |
+| `kdos-settingsd` | polkit, under systemd's own action ids and `io.kdos.dns.set`: setting the time zone and switching network time are yes at the machine (System Settings' Date & Time page authorises setting the clock before any change, so it asks for the password even for those); the hostname, the locale, the keyboard, encrypted DNS and setting the clock are an administrator's password, kept for a few minutes, everywhere |
 | `kdos-sysupdated` | polkit: checking for an update is yes at the machine; installing one, trying the other slot, changing the update channel and changing how software is installed (`io.kdos.slots.install-route`, prebuilt or built here) are an administrator's password, kept for a few minutes; installing a version picked by hand asks every time; the boot confirmation (`io.kdos.slots.bless`) is yes for the active local session and no for anything else |
 
 The socket test lives in one function, `kb_uid_allowed()` in `libkbase`, and no daemon keeps a
@@ -572,7 +574,7 @@ may land, and the daemon publishes its location so clients do not derive it.
 | `kdos-packd` | Paths as arguments; a staged name outside `[A-Za-z0-9._-]`; a pack whose hash or signature fails; replacing or removing a pack that is composed into a running box; making, chowning, linking or unlinking anything in a home through a link the home holds (a box's layer and a box graft are walked one directory at a time from the home, and an ungraft follows no link below the home) |
 | `kdos-oomd` | Any argument at all: killing is its own decision or it does not happen |
 | `kdos-energyd` | Republishing the raw energy counter; a client-chosen sampling interval |
-| `kdos-settingsd` | A hostname, zone, locale or keymap that does not parse, before polkit is asked; switching network time on where there is no `chrony` |
+| `kdos-settingsd` | A hostname, zone, locale or keymap that does not parse, or an encrypted DNS service not in its list, before polkit is asked; switching network time on where there is no `chrony` |
 | `kdos-sysupdated` | Writing the inactive slot while the running boot is itself a trial; any work of its own: it runs `kdos update apply` and answers only once the child has said `verified` or `refused` |
 
 `kdos-boxsock` is not a root daemon. It is installed in `/usr/bin` and runs as the desktop user,
@@ -758,8 +760,20 @@ Daemons ask it directly: elogind (suspend, power-off, reboot), NetworkManager, M
 `bolt`, `fwupd`, `upower`, `fprintd`, `pcscd`, `libvirtd` and brltty's braille server. GeoClue
 asks it on ModemManager's behalf.
 
-`pkexec` is the command that runs one program as root after polkit agrees. GParted, the installer
-and Discover's ports helper and ports builder run as root through it.
+`pkexec` is the command that runs one program as root after polkit agrees. GParted, the installer,
+Discover's ports helper and ports builder, and `kdos-migrate-helper` run as root through it.
+
+`kdos-migrate-helper` opens one Windows volume for
+[Move from Windows](../04-programs/plasma-shell.md#move-from-windows), under
+`io.kdos.migrate.open`: an administrator's password at the machine, kept for a few minutes, and no
+elsewhere. Reading a volume there shows every Windows account's files, which is why it asks. The
+helper takes a kernel device name and nothing else, refuses one that is mounted or unlocked already
+or holds no Windows filesystem, and reads a BitLocker key from its standard input, never from its
+arguments, where any user could see it. It opens the device read-only and exclusively, so nothing
+else can mount it meanwhile, and mounts a read-only loop device over it, so the kernel refuses a
+write through that mount from every program, root's included. The mount is for the
+person who asked (`uid=`), with `nosuid`, `nodev`, `noexec` and `nosymfollow`, and ends with the
+assistant.
 
 The KAuth helpers of Plasma and KDE applications are checked through KAuth's polkit backend. KAuth
 is the KDE library an application uses to hand one privileged step to a small helper program. The
@@ -1734,7 +1748,8 @@ not there is worse off than one who knows it is missing.
   - A system timer (`/etc/kdos/timers.d/10-update-check.timer`) runs `kdos update check` once a
     day against what was last fetched.
   - `kdos-sysupdated` fetches the signed tree and release index, and through it the binhost index
-    and image manifest, at most once an hour when Discover asks.
+    and image manifest, at most once an hour when Discover asks, and the binhost index once more when a stick was
+    mounted or taken out.
   - Discover's unattended updates are off (`UseUnattendedUpdates=false`).
 
   Writing the update into the inactive slot is somebody's decision, in Discover or with

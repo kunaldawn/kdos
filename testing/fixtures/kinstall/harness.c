@@ -75,6 +75,25 @@
  *   harness clash <root> <old-name> <new-name>
  *       the database under <root> the Accounts step refuses renaming
  *       <old-name> onto, `/etc/passwd` or `/etc/group`, or `none`
+ *   harness repair <root-a> <root-b> <esp> <answers>
+ *       what a repair reads of two slots' trees (`-` for a slot with no
+ *       volume; their UUIDs are uuid-a and uuid-b) and of an ESP's: which
+ *       hold a system, the one repaired, its settings and accounts; whether
+ *       the boot state and the menu there start it; the answers' verdict
+ *   harness repairesp <fstab-uuid> <E|D><path>:<fstype>:<uuid>...
+ *       the partition a repair takes for the ESP, E marking one the table
+ *       says is an ESP and `-` a filesystem that is gone: `esp=<path>
+ *       format=<0|1>`, or the refusal
+ *       An `O` for the first letter puts an ESP on another disk, listed
+ *       before the system's own.
+ *   harness repairblank <file>
+ *       `1` for a device a repair may format, all zeros at its start
+ *   harness repairshadow <root> <user> <hash>
+ *   harness repairfstab <root> <uuid>
+ *       the account's hash in <root>/etc/shadow, or the /boot/efi line in
+ *       <root>/etc/fstab: `1` written, `0` not there, `-1` an error
+ *   harness repairunsave <esp directory>
+ *       drops the hibernated session noted on it: `1`, or `0` for none
  *   harness reserved
  *       the user names the answers check refuses, one per line, read as
  *       kinstall reads them ($KDOS_LIVE_ROOT for /)
@@ -88,6 +107,17 @@
  *       a disk as a two-slot install leaves it (ESP, BIOS boot, an LVM
  *       physical volume of group kdos): its contents as the Summary names
  *       them, then the probe's JSON for it
+ *   harness beside <image> <sector-bytes> <payload-KiB> <answers> <verb>
+ *       a disk image as the probe lists a disk, its partitions out of its
+ *       own GPT, on a UEFI machine (KI_HARNESS_BIOS set: a legacy one):
+ *       `plan` prints the free space, what the disk holds, the target
+ *       check's verdict and the partitions sfdisk is asked to add; `write`
+ *       adds them, `undo` adds them and removes them again as a failed
+ *       install does, `retry` adds them twice as Retry does, each `ok`
+ *       or the refusal;
+ *       `onto:<image>` probes the first image and writes the second, a
+ *       disk that changed after it was looked at; `probe` is `--dump
+ *       probe`'s JSON for it
  *   harness packs <answers> <root> [<timeout-s>]
  *       the Packs and Firmware steps into <root>, run by whatever `kdos`
  *       is first on PATH: the child's protocol lines (`W…`, `L…`, `D`),
@@ -112,6 +142,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "kinstall-core.h"
@@ -477,6 +508,152 @@ int main(int argc, char **argv)
 		ki_dump_probe_json();
 		return 0;
 	}
+	if (argc == 6 && !strcmp(argv[1], "repair")) {
+		KiFound *f = &ki_found[0];
+		char why[256];
+		int active = -1, ok;
+
+		if (conf_load(argv[5]) < 0)
+			return 2;
+		for (int i = 0; i < 2; i++) {
+			if (!strcmp(argv[2 + i], "-"))
+				continue;
+			snprintf(f->root[i], sizeof(f->root[i]),
+				 "/dev/kdos/root_%c", 'a' + i);
+			snprintf(f->uuid[i], sizeof(f->uuid[i]), "uuid-%c",
+				 'a' + i);
+			ki_found_read(argv[2 + i], f, i);
+		}
+		ki_nfound = f->ready[0] || f->ready[1];
+		printf("ready=%d%d slot=%c host=%s keymap=%s accent=%s esp=%s "
+		       "users=", f->ready[0], f->ready[1],
+		       'a' + ki_repair_slot(f), f->host, f->keymap, f->accent,
+		       f->esp_uuid);
+		for (int i = 0; i < f->nuser; i++)
+			printf("%s%s", i ? "," : "", f->user[i]);
+		ok = ki_repair_state(argv[4], f, &active);
+		printf("\nstate=%d active=%c menu=%d\n", ok,
+		       ok ? 'a' + active : '-', ki_repair_menu_ok(argv[4], f));
+		printf("beside=%d\n", f->beside);
+		puts(ki_repair_check(why, sizeof(why)) ? why : "ok");
+		return 0;
+	}
+	if (argc == 3 && !strcmp(argv[1], "repairunsave")) {
+		printf("%d\n", ki_repair_unsave(argv[2]));
+		return 0;
+	}
+	if (argc == 3 && !strcmp(argv[1], "repairblank")) {
+		printf("%d\n", ki_repair_blank(argv[2]));
+		return 0;
+	}
+	if (argc == 5 && !strcmp(argv[1], "repairshadow")) {
+		printf("%d\n", ki_repair_shadow(argv[2], argv[3], argv[4]));
+		return 0;
+	}
+	if (argc == 4 && !strcmp(argv[1], "repairfstab")) {
+		printf("%d\n", ki_repair_fstab(argv[2], argv[3]));
+		return 0;
+	}
+	if (argc >= 4 && !strcmp(argv[1], "repairesp")) {
+		KiFound f = {0};
+		char esp[64], why[256] = "";
+		int format, rc;
+
+		fixture_disk(1ULL << 27);
+		ki_disk[1] = ki_disk[0];
+		kb_strlcpy(ki_disk[1].path, "/dev/fixture1",
+			   sizeof(ki_disk[1].path));
+		ki_ndisk = 2;
+		kb_strlcpy(f.disk, ki_disk[1].path, sizeof(f.disk));
+		kb_strlcpy(f.esp_uuid, argv[2], sizeof(f.esp_uuid));
+		for (int i = 3; i < argc && i < 3 + MAX_PARTS; i++) {
+			Disk *on = &ki_disk[argv[i][0] != 'O'];
+			Part *q = &on->part[on->nparts++];
+
+			memset(q, 0, sizeof(*q));
+			q->is_esp = argv[i][0] != 'D';
+			sscanf(argv[i] + 1, "%31[^:]:%15[^:]:%63s", q->path,
+			       q->fstype, q->uuid);
+			if (!strcmp(q->fstype, "-"))
+				q->fstype[0] = 0;
+		}
+		rc = ki_repair_esp(&f, esp, sizeof(esp), &format, why,
+				   sizeof(why));
+		if (rc)
+			puts(why);
+		else
+			printf("esp=%s format=%d\n", esp, format);
+		return 0;
+	}
+	if (argc == 7 && !strcmp(argv[1], "beside")) {
+		const char *verb = argv[6];
+		KiNewPart np[KI_GAP_PARTS];
+		char script[512];
+		struct stat st;
+		KiGpt g;
+		Disk *d;
+		int n;
+
+		if (stat(argv[2], &st) || conf_load(argv[5]) < 0)
+			return 2;
+		fixture_disk((unsigned long long)st.st_size / 512);
+		d = &ki_disk[0];
+		kb_strlcpy(d->path, argv[2], sizeof(d->path));
+		kb_strlcpy(cfg.disk, argv[2], sizeof(cfg.disk));
+		d->sector_size = atoi(argv[3]);
+		ki_sys.payload_kb = strtoull(argv[4], NULL, 10);
+		ki_sys.uefi = getenv("KI_HARNESS_BIOS") == NULL;
+		if (ki_gpt_read(argv[2], d->sector_size, &g) == KI_GPT_OK)
+			for (unsigned i = 0; i < g.nent && d->nparts < MAX_PARTS;
+			     i++) {
+				Part *p = &d->part[d->nparts];
+
+				if (!ki_gpt_entry(&g, i, &p->start, &p->sectors))
+					continue;
+				p->num = (int)i + 1;
+				snprintf(p->path, sizeof(p->path),
+					 "/dev/fixture0p%u", i + 1);
+				/* Two device numbers make it read the image at
+				 * the partition's offset, as a remapped node is
+				 * read; this one is not remapped. */
+				ki_part_facts(p, "7:1", "7:2", "/nonexistent",
+					      argv[2]);
+				p->remap[0] = 0;
+				d->nparts++;
+			}
+		ki_gpt_free(&g);
+		ki_disk_table(d);
+		ki_disk_signature(d);
+		ki_disk_gap(d);
+		if (!strcmp(verb, "probe")) {
+			ki_dump_probe_json();
+			return 0;
+		}
+		if (!strcmp(verb, "write") || !strcmp(verb, "undo") ||
+		    !strcmp(verb, "retry") || !strncmp(verb, "onto:", 5)) {
+			if (verb[0] == 'o') {
+				kb_strlcpy(d->path, verb + 5, sizeof(d->path));
+				kb_strlcpy(cfg.disk, verb + 5, sizeof(cfg.disk));
+			}
+			n = ki_beside_write(err, sizeof(err));
+			if (!n && !strcmp(verb, "retry"))
+				n = ki_beside_write(err, sizeof(err));
+			if (!n && !strcmp(verb, "undo"))
+				n = ki_beside_undo(err, sizeof(err));
+			printf("%s\n", n ? err : "ok");
+			return n != 0;
+		}
+		printf("gap=%llu+%llu windows=%d why=%s\n", d->gap_start,
+		       d->gap_sectors, ki_disk_windows(d), d->gap_why);
+		n = ki_target_check(err, sizeof(err));
+		printf("check=%s\n", n ? err : "ok");
+		printf("ab=%d slot=%llu bios=%d\n", ki_ab(), ki_slot_mb(),
+		       ki_bios_boot_part());
+		n = ki_beside_parts(d, np);
+		ki_beside_script(np, n, d->sector_size, script, sizeof(script));
+		printf("%s", script);
+		return 0;
+	}
 	if (argc == 4 && !strcmp(argv[1], "udevmodel")) {
 		char model[48];
 
@@ -617,6 +794,6 @@ int main(int argc, char **argv)
 		fflush(stdout);
 		return ki_copy_run(1, argv + 2);
 	}
-	fprintf(stderr, "usage: harness ab|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync|copyargv|mkfs ...\n");
+	fprintf(stderr, "usage: harness ab|beside|write|xkb|check|rootcmd|target|swap|rootfree|copy|copyfile|disksig|remap|medium|udevmodel|reinstall|nvram|packs|resolve|probe|rsync|copyargv|mkfs ...\n");
 	return 2;
 }

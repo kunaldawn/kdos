@@ -425,7 +425,7 @@ names after upstream has moved them. The recipes name 2,903 distinct files, abou
 network at all. A recipe that tries to download anything during its build therefore fails on the
 machine that added it. Language ecosystems that fetch their dependencies at build time (Rust, Go,
 Python, Haskell) get a vendor bundle, a reproducible tarball of those dependencies that is itself
-hashed and archived; 174 ports carry one.
+hashed and archived; 179 ports carry one.
 
 This is the Nix and Guix model of hash-pinned inputs applied to a conventional ports tree. The cost
 falls on whoever adds a port: vendoring, publishing new sources to the archive before pushing, and
@@ -602,7 +602,7 @@ catalogue](../06-reference/ports-catalogue.md) lists them.
 
 ### Boxed applications
 
-Beside the native ports, the catalogue of boxed applications lists 98 applications. Each is
+Beside the native ports, the catalogue of boxed applications lists 95 applications. Each is
 declared as a few Debian trixie packages, or its publisher's own package or download, over a
 shared Debian base and, for most of them, one of eight shared runtimes (GTK, Qt, KDE, media,
 science, Electron, gaming and Wine).

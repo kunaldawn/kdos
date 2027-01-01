@@ -1,0 +1,24 @@
+Subject: give the editor and the project manager the desktop entry's app id
+
+KWin and the task manager match a Wayland window to the desktop entry whose
+file name is the window's app id. The one entry is
+org.godotengine.Godot.desktop, so a window with any other id shows a generic
+icon and opens a second task beside a pinned launcher.
+
+diff --git a/platform/linuxbsd/wayland/display_server_wayland.cpp b/platform/linuxbsd/wayland/display_server_wayland.cpp
+--- a/platform/linuxbsd/wayland/display_server_wayland.cpp
++++ b/platform/linuxbsd/wayland/display_server_wayland.cpp
+@@ -91,11 +91,11 @@ String DisplayServerWayland::_get_app_id_from_context(DisplayServerEnums::Contex
+ 
+ 	switch (p_context) {
+ 		case DisplayServerEnums::CONTEXT_EDITOR: {
+-			app_id = "org.godotengine.Editor";
++			app_id = "org.godotengine.Godot";
+ 		} break;
+ 
+ 		case DisplayServerEnums::CONTEXT_PROJECTMAN: {
+-			app_id = "org.godotengine.ProjectManager";
++			app_id = "org.godotengine.Godot";
+ 		} break;
+ 
+ 		case DisplayServerEnums::CONTEXT_ENGINE:

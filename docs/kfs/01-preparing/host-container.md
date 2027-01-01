@@ -81,7 +81,7 @@ Two pages of the KDOS book give the reasons behind these choices:
 Two choices are made before any container starts: which container engine runs it, and which
 builder image it runs. These are the `Makefile`'s lines that choose both:
 
-<!-- kfs:include Makefile lines=165-196 pin=1c4fd9751659 -->
+<!-- kfs:include Makefile lines=172-203 pin=1c4fd9751659 -->
 
 ### The meaning of the settings
 
@@ -256,7 +256,7 @@ network: it pulls the Alpine image and its packages.
 settings and works out which release it is building. This is the whole of the `make build` target,
 with the release tag it works out first:
 
-<!-- kfs:include Makefile lines=244-333 pin=5093ffb1d383 -->
+<!-- kfs:include Makefile lines=259-350 pin=17b7fa213174 -->
 
 ### The meaning of the switches
 
@@ -275,14 +275,16 @@ with the release tag it works out first:
     `KDOS_NO_BINHOST='<reason>'` lets one run through and prints the reason; a blank reason is
     refused.
 
-The first five `case` lines
-:   Check five settings before anything else runs. They refuse:
+The first six `case` lines
+:   Check six settings before anything else runs. They refuse:
 
     - a `KDOS_IMAGE` that is not `base` or `full`;
     - a `KDOS_JOBS` that is not a positive whole number;
     - a `KDOS_ISO_GATE` that is not `0` or `1`;
     - a `KDOS_ISO_MAX` that is not a positive number of bytes;
-    - a `KDOS_ISO_SOURCES_MAX` that is neither `0` nor a positive number of bytes.
+    - a `KDOS_ISO_SOURCES_MAX` that is neither `0` nor a positive number of bytes;
+    - a `KDOS_ISO_OFFLINE` that is not `0`, `1`, `iso` or `volumes`, or one other than `0` together
+      with `KDOS_ISO_SOURCES=1`, which writes no live ISO to make the offline media from.
 
     An empty `KDOS_JOBS`, the default, passes.
 
@@ -375,7 +377,7 @@ The builder lines
     the tree is clean (see
     [The recipe tree](../15-image/105-ports.md#the-stamp-and-the-key)).
 
-`-e KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX`, `KDOS_IMAGE`
+`-e KDOS_ISO_SOURCES`, `KDOS_ISO_OFFLINE`, `KDOS_PACK_KDOS`, `KDOS_MAKE_BINHOST`, `KDOS_SDK_IMAGE`, `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX`, `KDOS_IMAGE`
 :   Switches that change what the image phase produces. All are off or at their defaults unless you
     set them on the `make` command line:
 

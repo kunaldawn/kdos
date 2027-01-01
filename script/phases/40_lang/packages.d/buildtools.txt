@@ -43,3 +43,6 @@ gn
 unifdef
 setconf
 kbuild
+
+# Compiles the style sheets of a GTK 4 program written in Rust.
+grass-sass

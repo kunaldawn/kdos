@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Description": "Hide the names of the sites this computer looks up from the network",
+        "Icon": "network-vpn",
+        "Name": "Encrypted DNS"
+    },
+    "X-DocPath": "kdos/04-programs/kdos-settings.html#encrypted-dns",
+    "X-KDE-Keywords": "dns,encrypted dns,dns over https,doh,private dns,resolver,name server,nameserver,privacy,quad9,cloudflare,dns4eu,1.1.1.1,9.9.9.9,network",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 61
+}

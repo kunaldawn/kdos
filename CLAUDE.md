@@ -229,7 +229,7 @@ with `python3 testing/kfscheck.py --repin`.
 
 | Changed | Run |
 |---|---|
-| Something under `fs/` | `make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"` |
+| Something under `fs/` (`41_system` packages it as `kdos-base-files`) | `make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"` |
 | One port | `make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"` — `<phase>` is the one whose list names the port (`grep -rlx <port> script/phases/*/packages*`), e.g. `41_system` |
 | KDOS desktop code (`src/desktop`) | `make build BUILD_ARGS="--phases 50_desktop --rebuild <port>"` |
 | A KDE module | `make build BUILD_ARGS="--phases <phase>,70_image --rebuild <port>"`; a Plasma, KDE Frameworks or Gear version bump moves the whole release set, so it rebuilds every port of that family |

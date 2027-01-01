@@ -29,6 +29,7 @@
 #include <sys/sysmacros.h>
 
 #include "kinstall-core.h"
+#include "medium.h"
 /* The catalogue reader, compiled into this program rather than shelled out to.
  * It uses kb_* alone, so it costs none of the libraries kinstall deliberately
  * does not link — and a live installer cannot assume anything is on $PATH in
@@ -215,7 +216,13 @@ static int sniff_fs_at(const char *path, off_t off, Part *p)
 			p->uuid[sizeof(p->uuid) - 1] = 0;
 			trim_label(p->uuid);
 		} else if (!memcmp(boot + 3, "NTFS    ", 8)) {
+			/* Its label is in the MFT, not the boot sector:
+			 * udev's record supplies it. */
 			kb_strlcpy(p->fstype, "ntfs", sizeof(p->fstype));
+		} else if (!memcmp(boot + 3, "-FVE-FS-", 8)) {
+			/* Named as blkid and udev name it, so an unprivileged
+			 * probe reads the same word from udev's record. */
+			kb_strlcpy(p->fstype, "BitLocker", sizeof(p->fstype));
 		} else if (!memcmp(boot + 3, "EXFAT   ", 8)) {
 			/* Its label is a root-directory entry, not a boot
 			 * sector field: udev's record supplies it. */
@@ -320,8 +327,8 @@ static int sniff_fs_at(const char *path, off_t off, Part *p)
 }
 
 /* What the signatures above leave to udev, out of the device's own record
- * `rec`: an exFAT volume's label and uuid, and the type, label and uuid of a
- * filesystem none of them matches. Without it a Ventoy stick's data
+ * `rec`: an exFAT or NTFS volume's label and uuid, and the type, label and
+ * uuid of a filesystem none of them matches. Without it a Ventoy stick's data
  * partition, and any filesystem this blkid does not know, reads as empty. */
 static void sniff_udev_fs(const char *rec, Part *p)
 {
@@ -344,7 +351,8 @@ static void sniff_fs_rec(const char *path, const char *rec, Part *p)
 		sniff_udev(path, p);
 		return;
 	}
-	if (!p->fstype[0] || !strcmp(p->fstype, "exfat"))
+	if (!p->fstype[0] || !strcmp(p->fstype, "exfat") ||
+	    !strcmp(p->fstype, "ntfs"))
 		sniff_udev_fs(rec, p);
 }
 
@@ -429,7 +437,7 @@ void ki_disk_table(Disk *d)
 		return;
 	}
 
-	unsigned char hdr[512], mbr[512];
+	unsigned char mbr[512];
 
 	if (pread(fd, mbr, 512, 0) == 512 && mbr[510] == 0x55 && mbr[511] == 0xaa) {
 		/* An MBR entry counts logical sectors; sysfs counts 512 bytes. */
@@ -453,40 +461,21 @@ void ki_disk_table(Disk *d)
 		}
 	}
 
-	if (pread(fd, hdr, 512, 512) != 512 || memcmp(hdr, "EFI PART", 8)) {
-		close(fd);
-		return;
-	}
-	kb_strlcpy(d->table, "gpt", sizeof(d->table));
+	close(fd);
 
-	unsigned long long ent_lba = 0;
-	memcpy(&ent_lba, hdr + 72, 8);
-	unsigned nent = 0, esz = 0;
-	memcpy(&nent, hdr + 80, 4);
-	memcpy(&esz, hdr + 84, 4);
-	if (esz < 128 || esz > 4096 || nent > 512) {
-		close(fd);
-		return;
-	}
+	KiGpt g;
+	int rc = ki_gpt_read(d->path, d->sector_size, &g);
 
-	unsigned char *ent = malloc((size_t)esz);
-	if (!ent) {
-		close(fd);
-		return;
-	}
-	for (unsigned i = 0; i < nent; i++) {
-		if (pread(fd, ent, esz, (off_t)(ent_lba * 512 + i * esz)) != (ssize_t)esz)
-			break;
-		int empty = 1;
-		for (int k = 0; k < 16; k++)
-			if (ent[k]) {
-				empty = 0;
-				break;
-			}
-		if (empty)
+	/* A damaged table is still a GPT to every program that shows the
+	 * disk; its entries are not read, so no partition is typed by it. */
+	if (rc == KI_GPT_OK || rc == KI_GPT_DAMAGED)
+		kb_strlcpy(d->table, "gpt", sizeof(d->table));
+	for (unsigned i = 0; rc == KI_GPT_OK && i < g.nent; i++) {
+		unsigned long long first, len;
+		const unsigned char *ent = ki_gpt_entry(&g, i, &first, &len);
+
+		if (!ent)
 			continue;
-		unsigned long long first = 0;
-		memcpy(&first, ent + 32, 8);
 		for (int k = 0; k < d->nparts; k++) {
 			if (d->part[k].start != first || d->part[k].remap[0])
 				continue;
@@ -496,8 +485,7 @@ void ki_disk_table(Disk *d)
 				d->part[k].is_bios_boot = 1;
 		}
 	}
-	free(ent);
-	close(fd);
+	ki_gpt_free(&g);
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -1212,14 +1200,15 @@ static int lv_internal(const char *lv)
  * a user must not fail on it. `udevadm settle` after, or /dev/<vg>/<lv> is not
  * there yet when the list is read.
  */
+static int lvm_activated;
+
 static void lvm_activate(void)
 {
-	static int done;
 	KbArgv a = {0}, s = {0};
 
-	if (done || geteuid() != 0 || !kb_have_prog("lvm"))
+	if (lvm_activated || geteuid() != 0 || !kb_have_prog("lvm"))
 		return;
-	done = 1;
+	lvm_activated = 1;
 	kb_argv_add(&a, "lvm");
 	kb_argv_add(&a, "vgchange");
 	kb_argv_add(&a, "-aay");
@@ -1229,6 +1218,12 @@ static void lvm_activate(void)
 	kb_argv_add(&s, "settle");
 	kb_argv_end(&s);
 	kb_run(&s);
+}
+
+void ki_lvm_reactivate(void)
+{
+	lvm_activated = 0;
+	lvm_activate();
 }
 
 static void lv_mounts(void)
@@ -1488,6 +1483,7 @@ void probe_disks(void)
 		Disk *d = &ki_disk[i];
 
 		ki_disk_signature(d);
+		ki_disk_gap(d);
 		for (int k = 0; k < d->nparts; k++)
 			if (!strcmp(d->part[k].fstype, "LVM2_member"))
 				pv_vg(d->part[k].name, d->part[k].path,
@@ -2560,33 +2556,17 @@ static int release_ok(const char *v)
 }
 
 /*
- * WHETHER THE BOOT MEDIUM'S BINHOST IS RELEASE `v`'s, by the rule update.c's
- * medium_binhost() applies: the `version` line among the first lines of
- * /mnt/iso/sources/binhost/kdos-update.idx (under $KDOS_UPDATE_SYSROOT, which
- * `kdos update` reads too) is `v`. A medium of another release is not taken
- * by `kdos update`, so it is not counted here either.
+ * WHETHER RELEASE `v`'s BINHOST IS ON THIS MACHINE'S OWN MEDIA, by the search
+ * `kdos update` makes (medium.c): the boot medium, then the mounted sticks
+ * and disks, all under $KDOS_UPDATE_SYSROOT, which `kdos update` reads too. A
+ * medium of another release is not taken there, so it is not counted here.
  */
 static int medium_binhost(const char *v)
 {
 	const char *r = getenv("KDOS_UPDATE_SYSROOT");
-	char p[PATH_MAX], line[128];
-	int hit = 0;
-	FILE *f;
+	char at[PATH_MAX];
 
-	snprintf(p, sizeof(p), "%s/mnt/iso/sources/binhost/kdos-update.idx",
-		 r && *r && strcmp(r, "/") ? r : "");
-	f = fopen(p, "r");
-	if (!f)
-		return 0;
-	for (int i = 0; i < 4 && fgets(line, sizeof(line), f); i++) {
-		line[strcspn(line, "\r\n")] = 0;
-		if (!strncmp(line, "version ", 8)) {
-			hit = !strcmp(line + 8, v);
-			break;
-		}
-	}
-	fclose(f);
-	return hit;
+	return km_find(r && *r ? r : "/", v, ki_sys.network, at, sizeof(at));
 }
 
 /*
@@ -2595,8 +2575,9 @@ static int medium_binhost(const char *v)
  * the TREE stamp beside the groups file, which only a published release's
  * tree carries. With none, the Packs step downloads nothing and the chosen
  * groups go to groups-pending, so the step's weight is its short one. A
- * release named by the stamp is fetched from the boot medium when the
- * medium carries its binhost, and *medium says so.
+ * release named by the stamp is fetched from the boot medium or a mounted
+ * stick when either carries its binhost, and *medium says which: KM_BOOT or
+ * KM_STICK, else KM_NONE.
  */
 static int binhost_named(const char *dir, int *medium)
 {
@@ -2613,7 +2594,7 @@ static int binhost_named(const char *dir, int *medium)
 	tree = kb_path_join(dir, "TREE");
 	named = conf_line(tree, "version", v, sizeof(v)) && release_ok(v);
 	free(tree);
-	*medium = named && medium_binhost(v);
+	*medium = named ? medium_binhost(v) : KM_NONE;
 	return named;
 }
 

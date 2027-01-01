@@ -10,7 +10,7 @@
 
 name        = firmware-map
 version     = 20261124
-release     = 1
+release     = 2
 source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
 sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
 description = Which firmware port ships each file of linux-firmware — what kdos firmware sync reads

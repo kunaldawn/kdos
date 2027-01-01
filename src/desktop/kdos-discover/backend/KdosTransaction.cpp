@@ -141,6 +141,13 @@ bool KdosTransaction::offline(QNetworkInformation::Reachability reachability)
     return reachability != QNetworkInformation::Reachability::Online;
 }
 
+QString KdosTransaction::offlineReason(Lane lane)
+{
+    if (lane == Lane::Port)
+        return i18n("it needs a network connection, and this computer is offline. A USB stick with this release's application volumes, or its offline ISO, works too: open the stick in the file manager, then press Refresh on the Updates page");
+    return i18n("it needs a network connection, and this computer is offline");
+}
+
 // What a running step is doing: downloading when it fetches anything, else
 // changing the machine.
 static Transaction::Status runningStatus(const Step &step)
@@ -175,7 +182,7 @@ void KdosTransaction::runStep()
         // step is tried and its own error is the message.
         const QNetworkInformation *net = QNetworkInformation::instance();
         if (step.downloads && net && offline(net->reachability())) {
-            fail(i18n("it needs a network connection, and this computer is offline"));
+            fail(offlineReason(static_cast<KdosResource *>(resource())->entry().lane));
             return;
         }
         // A step run through pkexec waits for the administrator's password

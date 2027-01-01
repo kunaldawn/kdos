@@ -120,8 +120,9 @@ Science and hardware
 
 KDOS's own
 : `src-art` holds the theme generator `kdos-theme`, the KDOS icon themes, the wallpapers, the boot
-  splash and the `kdos-bb` demo. `src-system` holds `kdos-pack`, `kdos-boxinit`, the two
-  books, `kdos-doc` and `kdos-kfs`, and the installer package, `kdos-installer`. Their chapters
+  splash and the `kdos-bb` demo. `src-system` holds the package manager, `kdos-kpkg`, the
+  package of `fs/`, `kdos-base-files`, then `kdos-pack`, `kdos-boxinit`, the two books, `kdos-doc`
+  and `kdos-kfs`, and the installer package, `kdos-installer`. Their chapters
   come last in the part, after every shelf.
 
 The other chapters, such as `toolchain`, `security`, `printing` and the game shelves, hold the

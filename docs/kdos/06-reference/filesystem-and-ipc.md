@@ -96,10 +96,12 @@ the last update found. The *Written by* column names what changes each one.
 | `packs/staging/` | The one place an unprivileged download may land, mode 01777; a staged pack is removed once it is installed. A set import unpacks into `kdos-import-XXXXXX/` there and stages its packs and signed index as `kdos-import-XXXXXX.<id>.kpack` and `kdos-import-XXXXXX.PACKAGES` (with `.sig`); it removes them when it exits, and what a killed import left is removed by that account's next import or login | Any user, and the application store |
 | `packs/pack-manifest` | Every graft made, so removing one is exact. It is in the shared store, so both slots read one record. At start, the daemon makes every host graft the record names that this root lacks. `packs/pack-manifest.lock` serialises its writes | The pack daemon |
 | `packs/pack-manifest.ungrafted` | The paths an ungraft dropped from the record, which the other slot's daemon unlinks at its next start while each is still a link into the store's mountpoints | The pack daemon |
-| `fs-manifest` | Every path the build's static tree (`fs/`) provided | The build |
-| `etc-kept` | The `/etc` files that keep this machine's copy with the new default beside them as `.kdos-new`, one `/etc/<path>` per line. The root's own, never carried | `kdos-bootctl settle`, from the initramfs |
+| `fs-manifest` | Every path the static tree (`fs/`) provided | The build, and `kdos-base-files`' install hook on a machine updated by packages |
+| `services-carried` | Empty: the services switched on in the other slot have been switched on in this one, which is done once per slot | `kdos update apply` when it arms the slot, else `kdos-bootctl carry-services` on its trial boot |
+| `etc-kept` | The `/etc` files that keep this machine's copy with the new default beside them as `.kdos-new`, one `/etc/<path>` per line. The root's own, never carried | `kdos-bootctl settle`, from the initramfs, and `/usr/lib/kdos/etc-defaults` |
 | `march.ledger` | Measured per-machine optimisation results | `kdos march` |
 | `loaders-searched` | That this root has searched the ESPs for other systems' loaders, as its one line, `<n> other systems in the boot menu`. The root's own, never carried into a slot, so each newly applied slot searches once at its first confirmed boot ([Other systems' loaders](../03-architecture/boot-and-init.md#other-systems-loaders)) | `kdos-bootctl mark-good` |
+| `partition-table-before.sfdisk` | The disk's partition table as it was before KDOS was added beside another system, in `sfdisk`'s own form | `kinstall`, on the beside plan |
 | `apps-pending` | Boxed groups and applications chosen in the installer, one group or application id per line, offered at the first login by Discover and `kdos-notice` | `kinstall` |
 | `groups-pending` | Native groups and single ports chosen in the installer that did not install, one group id or port name per line. `kdos update install --pending` installs them and removes each id that went in, and removes the file with the last. The file is carried into a slot at the arm, beside `world` and `origin`. `kdos-notice` reads it and names each in its software-still-to-install notice: a group by its title in `/ports/groups`, and a name with no `group` line there as a program | `kinstall`, on the new disk |
 | `world` | The packages somebody installed on purpose, one name per line. Every update installs them into the new slot as well: the binhost lane keeps them, and the image lane installs them over the image from the same release's binhost. `kpkg remove` (`kpkgdel`) drops a removed package's line from the root it removes from; a slot an update has already armed keeps its own copy | `kdos update install`, a group's install (each member it adds, by its own name; a member already installed is not recorded), and Discover's ports backend; `kpkgdel` removes lines |
@@ -124,7 +126,8 @@ Data that comes with the system, which KDOS's programs read.
 | `secdb.txt` | The vendored security-advisory database, read by `kdos cve` |
 | `bundled.txt` | The bundled-library inventory, read by `kdos cve`: `<port> <crate> <component> <version>`, one row per library a port compiles into its own binary |
 | `SOURCES` | The written source offer: the repository, the commit the image was built from, and each `sources-<N>` release that archives a source of an installed package. Written by `70_image/105_ports.sh` |
-| `etc-pristine/` | The release lists: one file per release, `<sha256>  etc/<path>` lines giving the `/etc` files that release's image held with the bytes it shipped them with. An earlier release's list is named by its tag (`v0.2`) and gives every such file no package installed as it is, written by `script/etc-pristine.sh` from the tag and from what was measured on the release's published image; `image` is this image's own, giving every file, written by `70_image/108_etc_pristine.sh`. A kept `/etc` file with a list's bytes for its path is a default nobody edited, which `kdos image carry` and `kdos-bootctl settle` replace with the newer release's (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
+| `etc-pristine/` | The release lists: one file per release, `<sha256>  etc/<path>` lines giving the `/etc` files that release's image held with the bytes it shipped them with. An earlier release's list is named by its tag (`v0.2`) and gives every such file no package installed as it is, written by `script/etc-pristine.sh` from the tag and from what was measured on the release's published image; `image` is this image's own, giving every file, written by `70_image/108_etc_pristine.sh`; `kdos-base-files` and `kdos-kpkg` name the defaults each package's install hook placed. A kept `/etc` file with a list's bytes for its path is a default nobody edited, which `kdos image carry` and `kdos-bootctl settle` replace with the newer release's (see [Settling a slot's `/etc`](../03-architecture/boot-and-init.md#settling-a-slots-etc)) |
+| `etc-default/` | One directory per package that ships `/etc` files a person edits (`kdos-base-files`, `kdos-kpkg`), holding its defaults under `etc/`. `/usr/lib/kdos/etc-defaults` puts each in place at install, and never over an edited file (see [Files KDOS ships from `fs/`](../03-architecture/packaging.md#files-kdos-ships-from-fs)) |
 | `accounts-pristine/` | The account lists: one file per release, `user <name>` and `group <name>` lines naming the accounts that release's image held. `v0.2` is committed in `fs/`, written by `script/lib/accounts.py names` from the published image; `image` is this image's own, written by `70_image/018_accounts.sh`. `kdos image carry` adds to a slot no account a list of the running root names and the running root lacks, which is one the machine removed, and `script/release-image.sh` leaves the live account `kdos` that `v0.2` names out of the slot image's account files (see [Account lists](../03-architecture/packaging.md#account-lists)) |
 | `reasons/` | The explanations `kdos why` and `kdos explain` print |
 | `xdg/` | KDOS's defaults for Plasma and the KDE programs, the last directory on `XDG_CONFIG_DIRS`; see [Plasma's files KDOS ships](configuration.md#plasmas-files-kdos-ships) |
@@ -170,6 +173,8 @@ The *Port* column names the package, or the part of the build, that puts each on
 | `/usr/share/plasma-systemmonitor/kdos-overview.page`, `/usr/share/plasma-systemmonitor/kdos.page`, `/usr/share/ksysguard/sensorfaces/org.kdos.meters/` | System Monitor's Overview and KDOS pages, and the KDOS Meters face | `ksystemstats-kdos` |
 | `/usr/share/swcatalog/xml/kdos-ports.xml` | The AppStream catalogue of the ports this root has installed, which Discover lists | `70_image`'s `086_swcatalog.sh`, and `kdos-discover-catalog` after every install |
 | `/usr/share/swcatalog/xml/kdos-debian-exclude.xml` | `remove-component` merges that take the Debian applications `debian-exclude` names out of every AppStream pool, KRunner's software results included | `70_image`'s `086_swcatalog.sh` |
+| `/usr/share/kdos/webapps.tsv` | The sites [Web Apps](../04-programs/plasma-shell.md#web-apps) suggests, one a line: name, address, menu category, what it is |
+| `/usr/share/kdos/windows-programs.tsv` | Which Windows installers' file names stand for which program, and what does its job here |
 | `/usr/share/kdos/firmware-map` | Which vendor firmware port ships each file of `linux-firmware`: one `<port> <path>` line per file and link, the path as a driver requests it, which `kdos firmware sync` reads | `firmware-map` |
 | `/usr/share/fwupd/remotes.d/kdos-snapshot.conf`, `kdos-snapshot/` | The fwupd remote that reads the firmware metadata snapshot offline, and the snapshot, `firmware.xml.zst` with its signature | `fs/`, and `fwupd-snapshot` |
 | `/usr/share/doc/kdos/`, `/usr/share/doc/kfs/` | The books as HTML. The image carries the KDOS book; *KDOS from Scratch* is there once `sudo kdos update install kdos-kfs` has installed it | `kdos-doc`, `kdos-kfs` |
@@ -235,6 +240,7 @@ recipes without their upstream sources:
 |---|---|
 | `/ports/core/` | Every upstream port, one shelf down |
 | `/ports/src/` | KDOS's own code; `system`, `art`, `desktop` and `daemons` are the four directories on `PORT_REPO`, and `libs` sits beside them for the programs that link it, with `devtools`, the host-side build tools, which are not ports |
+| `/ports/fs/` | The files KDOS ships from `fs/`, the source of `kdos-base-files` |
 | `/ports/shelves`, `/ports/sources.idx` | The list of shelves, and the index of the source archive each source is fetched from |
 | `/ports/groups` | The native application groups `kdos update install` and the installer offer |
 | `/ports/buildonly`, `/ports/buildheaders` | The ports needed only to build others, which a prebuilt update leaves out, and those of them a build on the machine installs prebuilt anyway, because installed packages' headers include them |
@@ -265,7 +271,9 @@ mounts the target root beside it at `/mnt/kinstall`, and the target's
 | `/mnt/iso/packs/` | Packs available on the medium; the pack daemon lists them as `available` without copying them. Only a medium built with `KDOS_PACK_KDOS=1` has one, holding the base pack `kdos.kpack` |
 | `/mnt/iso/appstore/catalogue` | Where the installer looks for the application catalogue when `/usr/share/kdos/appstore/catalogue` is missing; the build puts none there |
 | `/mnt/iso/sources/` | The KDOS tree that built the image, present only on a medium built with `KDOS_ISO_SOURCES=1`; `kdos rebuild` reads it |
-| `/mnt/iso/sources/binhost/` | The binary host of the build that made the medium, with its signed `kdos-update.idx`; `kdos update` installs from it when its index names the release `/ports/TREE` names and nothing else names a binhost ([The full offline ISO](../03-architecture/packaging.md#the-full-offline-iso)) |
+| `/mnt/iso/sources/binhost/` | The binary host of the build that made the medium, with its signed `kdos-update.idx`, on the full offline ISO and on a `KDOS_ISO_SOURCES=1` medium that has one; `kdos update` installs from it when its index names the release `/ports/TREE` names and nothing else names a binhost ([The offline media](../03-architecture/packaging.md#the-offline-media)) |
+| `<mount>/kdos-apps-<version>-NN-of-MM.tar`, `<mount>/kdos-apps/` | The application volumes on any mounted stick or disk, read the same way after the boot medium |
+| `/mnt/iso/LICENCES.txt` | On the full offline ISO: where the packages' sources are and which packages may not be sold. Each application volume holds one too |
 
 ### `/run/` — system runtime
 
@@ -289,6 +297,7 @@ the current boot. It is emptied at every boot. Paths in the table are relative t
 | `kdos/sysupdate/io.kdos.system.metainfo.xml` | The AppStream text of the offered system update, which `kdos-sysupdated` serves to Discover |
 | `kdos/slot-<a\|b>/` | Where `kdos update apply --mount` mounts an inactive slot nobody mounted |
 | `kinstall/binhost/` | The release's binhost index, fetched by a root `kinstall --dump probe` or `--dump resolve` on the live medium, with `kdos update`'s state for that fetch as `update.state`; the dry runs of every later `--dump resolve`, root's or the session user's, read it. See [the dumps](../04-programs/kinstall.md#checking-before-installing-the-dumps) |
+| `kinstall/partition-table.sfdisk` | The same copy on the live medium, while an install beside another system runs | `kinstall` |
 | `systemd/reboot-to-boot-loader-entry` | The boot entry the logout screen's *Restart into* chose for the next boot; `kdos-bootctl` reads it. Only the path is systemd's |
 | `utmps/` | Owned by `utmp`: the live login records (`utmp`) and the sockets of `utmpd` and `wtmpd` (`.utmpd-socket`, `.wtmpd-socket`), which libutmps talks to; see [Login records](../03-architecture/boot-and-init.md#login-records) |
 
@@ -334,6 +343,7 @@ alone confirms it. See [A/B slot selection](../03-architecture/boot-and-init.md#
 | `/boot/efi/EFI/kdos/<slot>/` | Each A/B root slot's `vmlinuz` and `initramfs.cpio.gz`, on the EFI system partition, for slots `a` and `b` |
 | `/boot/efi/EFI/kdos/vmlinuz`, `initramfs.cpio.gz` | A flat pair that boots either slot. Nothing in KDOS writes one (`kinstall` puts slot `a`'s pair in `EFI/kdos/a/`); where one exists, `kdos-bootctl` boots it for a slot with no directory of its own and deletes it once no menu entry names it |
 | `/boot/efi/EFI/kdos/bootstate` | Each slot's root UUID and encrypted container, which slot is active, and whether a trial boot is pending with its attempt count. It also holds `unfilled = <slot>`, which names a slot an update began writing and did not finish; the key is always present, and empty when no slot is unfilled. An unfilled slot is not tried and has no boot-menu entry until an update writes it again. `kdos-bootctl` owns the file |
+| `/boot/efi/EFI/kdos/hibernate` | A hibernated session: its slot, kernel build, swap area and offset. `kdos-bootctl hibernate pre` writes it as the machine goes down, and the initramfs deletes it before it wakes the session or drops it |
 | `/boot/efi/EFI/kdos/trial/` | A trial boot's copy of the loader, present only while a trial is pending |
 
 ### Per user
@@ -362,6 +372,7 @@ that can be rebuilt under `~/.cache`.
 | `$XDG_DATA_HOME/kdos/alien-apps` | Your own launcher table (`~/.local/share/kdos/alien-apps` when `XDG_DATA_HOME` is unset); its entries win over the system one |
 | `~/.local/share/kdos/boxes/<name>/` | A box's writable layer (`upper`, `work`), its `snapshots/<tag>/`, its home when the profile says `home = private`, and otherwise `bin`, what the box sees as `~/.local/bin` |
 | `~/.local/share/kdos/packs/` | Where a data pack's contents are grafted for boxed applications |
+| `$XDG_DATA_HOME/kdos/webapps/<id>/` | A web app: `app.json`, its icon, and `profile/`, the Firefox profile only it uses. Its menu entry is `$XDG_DATA_HOME/applications/io.kdos.webapp.<id>.desktop` |
 | `~/.local/share/kdos/desk-backup/` | A dated copy of the panels from before each `kdos desk`, which nothing removes |
 | `~/.local/share/applications/` | Launchers for applications you installed |
 | `~/.local/bin/` | Shims for applications you installed |
@@ -628,6 +639,7 @@ are in [The security model](../03-architecture/security-model.md).
 | `org.freedesktop.hostname1` | `/org/freedesktop/hostname1` | `kdos-settingsd` | The host name, pretty name, chassis and the machine's identity, over `/etc/hostname`, `/etc/hosts` and `/etc/machine-info` |
 | `org.freedesktop.timedate1` | `/org/freedesktop/timedate1` | `kdos-settingsd` | The time zone, the clock, and *Set time automatically*, over `/etc/localtime`, `/etc/profile.d/20-timezone.sh`, the Wi-Fi country and the `chrony` service |
 | `org.freedesktop.locale1` | `/org/freedesktop/locale1` | `kdos-settingsd` | The locale and the console and graphical keyboard layouts, over `/etc/locale.conf`, `/etc/keymap` and `/etc/kdos/xkb.conf` |
+| `io.kdos.Dns1` | `/io/kdos/Dns1` | `kdos-settingsd` | Encrypted DNS: `SetProvider` (`io.kdos.dns.set`) and `ListProviders`; the properties `Provider` and `Unavailable`. System Settings' Encrypted DNS page |
 | `org.freedesktop.sysupdate1` | `/org/freedesktop/sysupdate1`, one target `host` | `kdos-sysupdated` | System updates, as Discover's sysupdate backend asks for them: `ListTargets`, then on the target `GetVersion`, `GetAppStream`, `CheckNew`, `List`, `Describe`, `Acquire` (the download and the build, which shows progress), `Install` (arming the inactive slot) and `Vacuum`, with a job object per running operation |
 | `io.kdos.Slots1` | `/io/kdos/Slots1` | `kdos-sysupdated` | The A/B slots for the System Versions page and the update notifier: the properties `Configured`, `Live`, `RunningSlot`, `ActiveSlot`, `TrySlot`, `TryAttempts`, `TryBootNext`, `Channel`, `State`, and `InstallRoute` and `BuildDeps` (`prebuilt` or `source`, read from `install =` and `build-deps =` in `update.conf`, `prebuilt` when absent or unknown); `ListSlots`, `Try`, `CancelTry`, `SetChannel`, which takes `""`, an absolute directory, an `https://` URL or a `file:///` URL and refuses any other, `http://` among them, with `InvalidArgs` `not an update channel: <value>`, `SetInstallRoute(ss)` (`io.kdos.slots.install-route`), which writes both keys and refuses any other word with `InvalidArgs`, and `Bless`, the session's half of a trial boot's confirmation; the signal `SlotsChanged` |
 | `org.freedesktop.login1` | `/org/freedesktop/login1` | `elogind` | Sessions, seats, power and lid; what Plasma, SDDM and `kdos-power` ask |
@@ -734,6 +746,7 @@ These make a program report more about what it is doing.
 | `KDOS_BB_DEBUG=1` | The `kdos-bb` demo reports how its audio mixer is fed |
 | `KDOS_PACKD_VERBOSE=1` | Under `kdos-packd --fixture`, print every step rather than only the result |
 | `KINSTALL_COPY_TRACE=<file>` | kinstall appends each copy's rsync lines to the file as `<seconds> <line>`, after a `# root` or `# slot-b` line and a `# prof` line with the walk's profile; `harness copy` in the selftest replays it |
+| `KINSTALL_TABLE_BACKUP=<file>` | Where kinstall saves the partition table before it adds to one, for tests over disk images |
 
 ### Behaviour
 
@@ -789,7 +802,7 @@ honoured only where noted.
 | `KDOS_SWCATALOG` | The one AppStream catalogue Discover's KDOS backend reads, in place of the system's |
 | `KDOS_LIBRARY_ROOT` | A directory put in front of every system path the `library:/` worker reads |
 | `KDOS_INITRD` | An alternative boot image, for the microcode check |
-| `KDOS_FIRMWARE_SYSROOT`, `KDOS_FIRMWARE_KVER` | A tree standing in for `/sys`, `/lib/modules` and `/dev/kmsg`, and the kernel release, for `kdos firmware sync` |
+| `KDOS_FIRMWARE_SYSROOT`, `KDOS_FIRMWARE_KVER` | A tree standing in for `/sys`, `/lib/modules` and `/dev/kmsg`, and the kernel release, for `kdos firmware sync`; for `kdos hardware`, a tree standing in for every path it reads |
 | `KDOS_BOOTSTATE` | An alternative boot-state file. With it, no firmware variable is written unless `KDOS_EFIVARS` is also set, and no kernel command line is read unless `KDOS_CMDLINE` is |
 | `KDOS_CMDLINE` | A file standing in for `/proc/cmdline`, whose `kdos_slot=` tells `kdos-bootctl mark-good` which slot's kernel is running |
 | `KDOS_EFIVARS`, `KDOS_ESP_DISK` | A directory standing in for `efivarfs`, and `<disk image>:<partition number>` standing in for the EFI system partition's disk, for testing the `BootNext` trial |
@@ -812,13 +825,14 @@ build machine. See
 |---|---|
 | `KDOS_ISO_SOURCES=1` | Copy `src/`, `script/`, `fs/`, `ports/` (every fetched source beside its recipe, without the source cache and the host helpers), the `Makefile` and the `Dockerfile` onto the boot medium as `/sources`, with a `SOURCES` stamp, and the binary host in `build/binhost/` as `/sources/binhost` when the same build sets `KDOS_MAKE_BINHOST=1`; a live session sees it at `/mnt/iso/sources` |
 | `KDOS_MAKE_BINHOST=1` | Keep every package the chroot phases build, and have `70_image` write a signed binary host of them to `build/binhost/`, the release's package repository. `make build` refuses to run without it on a `release/*` branch or with a release tag on `HEAD` |
+| `KDOS_ISO_OFFLINE=1` | Have `70_image/112_offline.sh` write the offline media from the finished live ISO and `build/binhost`: `build/iso-build/kdos-full.iso` and `build/iso-build/volumes/`. `iso` or `volumes` writes one of them; default `0`, neither. Any other value, or `KDOS_ISO_SOURCES=1` with it, stops `make build` |
 | `KDOS_NO_BINHOST='<reason>'` | Lets that one `make build` run without `KDOS_MAKE_BINHOST=1`, printing the reason; a `make build` variable only |
 | `KDOS_SDK_IMAGE=1` | Have `70_image/115_sdk.sh` write the KDOS SDK container image, the closure of `ports/sdk` read from `build/fs`, to `build/sdk/kdos-sdk-<tag>.tar.xz` with its `.sha256`; `docker load` and `podman load` take it as `localhost/kdos-sdk:<tag>`. Default `0`, off |
 | `KDOS_IMAGE=` | What the ISO carries: `base`, the default, is the closure of `ports/base`, made in an overlay over `build/fs` that `70_image/017_stage.sh` trims; `full` is every package `build/fs` holds. Any other value stops `make build` |
 | `KDOS_ISO_COMP=` | The codec of `system.sfs`: `xz`, `xz-bcj` (xz with the x86 branch filter) or `zstd:<1-22>`; empty is `zstd:19`, the release setting. `zstd:3` is a faster, larger developer image. Any other value stops the image step |
 | `KDOS_ISO_BLOCK=` | The block size of `system.sfs`, `4K` to `1M` in powers of two; empty is `1M`. Any other value stops the image step |
 | `KDOS_ISO_MAX=BYTES` | The largest base ISO a release build writes; default `2139095040`, 2,040 MiB, one GitHub release asset with 8 MiB to spare under GitHub's 2 GiB. `70_image/110_iso.sh` fails a larger one and prints the top twenty of `build/image-ledger` |
-| `KDOS_ISO_SOURCES_MAX=BYTES` | The largest `KDOS_ISO_SOURCES=1` image, `build/iso-build/kdos-full.iso`, which `KDOS_ISO_MAX` does not gate; default `0`, no limit |
+| `KDOS_ISO_SOURCES_MAX=BYTES` | The largest `KDOS_ISO_SOURCES=1` image, `build/iso-build/kdos-sources.iso`, which `KDOS_ISO_MAX` does not gate; default `0`, no limit |
 | `KDOS_ISO_GATE=0` | A developer image: a base ISO over `KDOS_ISO_MAX` passes. Default `1`; a `KDOS_IMAGE=full` ISO is never held to `KDOS_ISO_MAX` |
 | `KDOS_CCACHE=0` | Turn off the compiler cache, default `1`, which CMake ports in the chroot compile through into `build/ccache`; a cached object is byte-identical to a compiled one |
 | `KDOS_PKG_STORE=1` | Install a port from the package store `build/pkgstore` when its recipe, environment and dependencies' bytes match a stored package, and store every package built; `check` builds every hit anyway and logs differences to `build/logs/pkgstore-check.log`; default `0`, off. See [The package store](../03-architecture/packaging.md#the-package-store) |
@@ -838,10 +852,11 @@ build machine. See
 
 **Which variables reach the chroot.** The build runs its later steps inside a chroot: a directory
 the step treats as its whole filesystem. The chroot is entered with a cleared environment, so a
-variable a chroot step reads must also be named in `script/chroot/exec.sh`. Exactly twenty-one
+variable a chroot step reads must also be named in `script/chroot/exec.sh`. Exactly twenty-two
 are forwarded:
 
-- `KDOS_REPLAY`, `KDOS_JOBS`, `KDOS_ISO_SOURCES`, `KDOS_PACK_KDOS`, `KDOS_SDK_IMAGE`;
+- `KDOS_REPLAY`, `KDOS_JOBS`, `KDOS_ISO_SOURCES`, `KDOS_ISO_OFFLINE`, `KDOS_PACK_KDOS`,
+  `KDOS_SDK_IMAGE`;
 - `KDOS_ISO_COMP`, `KDOS_ISO_BLOCK`, `KDOS_ISO_MAX`, `KDOS_ISO_GATE`, `KDOS_ISO_SOURCES_MAX`;
 - `KDOS_IMAGE`, `KDOS_CCACHE`;
 - `KDOS_PKG_STORE`, `KDOS_PKG_STORE_MAX`, `KPKG_STORE_SALT`;

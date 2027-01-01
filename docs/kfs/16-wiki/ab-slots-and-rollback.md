@@ -102,7 +102,7 @@ happened to the last trial. It is one file on the ESP, `EFI/kdos/bootstate`, whi
 `/boot/efi/EFI/kdos/bootstate` on the running system. No file in the tree ships it; the installer
 writes the first version:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=4556-4568 pin=d5c38affc180 -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=4985-4998 pin=b1dc957c4373 -->
 
 `slot_b` is empty unless the installer made the A/B layout. `kdos-bootctl` writes every later
 version, under a header of its own
@@ -169,19 +169,21 @@ Which lines of the menu `kdos-bootctl` rewrites is covered on
 ### Where each half runs
 
 The first half of the decision, choosing the root, runs in the initramfs. Its `BOOT SLOT` stage
-does four things:
+does five things:
 
 1. It mounts the ESP.
 2. It asks `select` for the root, and `crypt` for that root's container (the encrypted volume the
    root is inside, when there is one).
-3. It reads the console map for the passphrase prompt from `EFI/kdos/keymap`.
-4. It unmounts the ESP again.
+3. It asks `kdos-bootctl hibernate claim` whether a hibernated session is waiting for this slot and
+   kernel, and drops the note of one that is not.
+4. It reads the console map for the passphrase prompt from `EFI/kdos/keymap`.
+5. It unmounts the ESP again.
 
 The `\$` in this excerpt is the generator's escaping:
 the init is written by a heredoc (a block of text inside a shell script), and the generated script
 has a plain `$`.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=923-987 pin=ea319d41ab75 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=923-1004 pin=43d3eabd9515 -->
 
 The second half, confirming the boot, runs in the started system. A boot is **confirmed** (kept as
 the slot to start from now on) by two marks, both files owned by root under `/run/kdos/bless/`.
@@ -189,7 +191,7 @@ the slot to start from now on) by two marks, both files owned by root under `/ru
 `rcS` is the script that starts the system's services at boot. The end of `rcS`, after every
 service script has run, writes the first, `userspace`:
 
-<!-- kfs:include fs/etc/init.d/rcS lines=236-260 pin=3289d07c7bfa -->
+<!-- kfs:include fs/etc/init.d/rcS lines=243-267 pin=3289d07c7bfa -->
 
 The second, `graphical`, is written by kdos-sysupdated once the desktop has been up for a minute.
 What counts as the desktop being up depends on the machine:
@@ -411,13 +413,15 @@ writing it` and that `--mount` finishes it; a plain `--dry-run` refusal says the
 
 **What the slot receives from this machine.** A slot is a whole root, and only `/home` (with the
 pack store bound from it onto `/var/lib/kdos/packs`) is shared. Before a slot is armed, `apply`
-carries the running root's configuration into it, file by file under `/etc`:
+carries the running root's configuration into it, file by file under `/etc`. A slot too small for the
+image is refused before anything is written.
 
 | The file in the running root | What the slot gets |
 |---|---|
 | Never edited: installed by a package, or shipped by a KDOS release that no package installed (`os-release`, `inittab`, the service scripts, the CA bundle), with the bytes the package database or the release's list in `/usr/share/kdos/etc-pristine/` gives | The slot's own copy, which is the newer default |
 | Edited, or named by neither (the hostname as the installer wrote it, host keys, network profiles) | The running root's copy; a different copy the slot held is kept beside it as `<file>.kdos-new`, or as the hidden `.<file>.kdos-new` inside a directory whose name ends in `.d`, since a program that reads such a directory whole, as SDDM reads `sddm.conf.d`, would read a visible copy as configuration too |
 | `passwd`, `group`, `shadow`, `gshadow`, `subuid`, `subgid` | Merged by name: every running entry, then every entry only the slot has, less the accounts the machine removed: those a list in `/usr/share/kdos/accounts-pristine/` names and the running root lacks. A slot armed by KDOS 0.2, which reads no list, gets no `kdos` back, because the slot image's account files leave out the live account; a system account the owner removed comes back through 0.2's carry, locked |
+| `/etc/service.disabled/sshd`, deleted because you switched the SSH server on | Deleted there too, so the server stays on |
 | `fstab` | The running root's, with the slot's own root line; every absolute mount point it names, `/boot/efi` among them, is created in the slot where it is missing (mode 0755, owned by root), so the slot mounts the ESP and can confirm its boot |
 | `kdos-release`, `mtab`, `ld.so.cache`, `udev/hwdb.bin` | The slot's own, never carried |
 
@@ -689,4 +693,4 @@ or the live medium, and record it again with both UUIDs:
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 400.* Previous: [399. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [401. Live persistence](live-persistence.md)
+*Part XVI. System administration, chapter 402.* Previous: [401. Microcode and firmware](microcode-and-firmware.md) · [Contents](../README.md) · Next: [403. Live persistence](live-persistence.md)

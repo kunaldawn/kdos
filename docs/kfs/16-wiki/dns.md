@@ -21,8 +21,8 @@ This page gives the procedures.
 
 ## Installation
 
-There is nothing to install. Four [ports](../17-appendices/glossary.md#port) take part, and all
-four are on every image:
+There is nothing to install. Five [ports](../17-appendices/glossary.md#port) take part, and all
+five are on every image:
 
 - [dnsmasq](#port-dnsmasq) is the [caching resolver]{.idx}. NetworkManager starts it on
   `127.0.0.1` and `::1`, the IPv4 and IPv6 loopback addresses. NetworkManager also runs a second
@@ -31,12 +31,14 @@ four are on every image:
   `/etc/resolv.conf`.
 - [networkmanager](#port-networkmanager) feeds the resolver each connection's servers.
 - [ldns](#port-ldns) provides `drill`, the tool for asking a DNS server a question directly.
+- [dnscrypt-proxy](#port-dnscrypt-proxy) asks a DNS service over HTTPS. It runs only while
+  [encrypted DNS](#encrypting-the-lookups) is on.
 
 Programs on KDOS resolve names through the resolver built into
 [musl](../../kdos/06-reference/glossary.md#musl), the C library the system is compiled against.
 That resolver reads [`/etc/hosts`]{.idx} and the servers in `/etc/resolv.conf`.
 
-There is no service script for DNS. The local resolver starts and stops with NetworkManager (see
+The local resolver has no service script. It starts and stops with NetworkManager (see
 [NetworkManager](networkmanager.md)). On a machine where NetworkManager is disabled,
 [`dhcpcd`]{.idx} hands the servers it is given to `resolvconf` directly. `dhcpcd` is a DHCP
 client: the program that asks the network for an address and for the DNS servers to use.
@@ -97,7 +99,7 @@ another's.
 
 The port installs a configuration file that tells NetworkManager to run the local resolver:
 
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=64-69 pin=954e879afefd -->
+<!-- kfs:include ports/core/network/networkmanager/build.sh lines=67-72 pin=954e879afefd -->
 
 `dns=dnsmasq` makes NetworkManager do three things:
 
@@ -208,6 +210,30 @@ offers through DHCP.
    nmcli connection up "<profile>"
    ```
 
+### Encrypting the lookups
+
+[Encrypted DNS]{.idx} hides the names you look up from the network. Turn it on and off in System
+Settings → Wi-Fi & Internet → Encrypted DNS; what it covers and what it costs are in
+[Encrypted DNS](../../kdos/02-user-guide/administration.md#encrypted-dns). From a terminal, the
+page opens with `kdos settings dns`.
+
+To check that it is in use:
+
+1. Ask the proxy directly. An answer means the service is reachable:
+
+   ```bash
+   drill @127.0.0.54 example.org
+   ```
+
+2. See that the proxy runs, and read which services it reached:
+
+   ```bash
+   service status encrypted-dns
+   cat /run/kdos-svc.encrypted-dns.log
+   ```
+
+While it is on, servers set on a connection's profile answer only that connection's private domains.
+
 ### Adding a `dnsmasq` option
 
 Do this to change how the local resolver behaves, for example to send one domain to a server of
@@ -314,6 +340,11 @@ A tunnel's entry can outlive the tunnel. `resolvconf -i` lists the names entries
 and `resolvconf -l` shows each entry, so a leftover one is visible. `sudo resolvconf -d <name>`
 removes it, and `sudo resolvconf -u` rewrites the file.
 
+**No name resolves while encrypted DNS is on.**
+The chosen service cannot be reached: the network blocks it, wants a sign-in first, or the clock is
+far off. `drill @127.0.0.54 example.org` fails and an address such as `9.9.9.9` still answers
+`ping`. Turn encrypted DNS off, or choose another service. There is no fallback by design.
+
 **A `dnsmasq` of your own will not start, saying port 53 is in use.**
 Port 53 is the port DNS servers listen on. NetworkManager's resolver holds port 53 on `127.0.0.1`
 and `::1`, and libvirt's on `192.168.122.1`. Give your `dnsmasq` `bind-interfaces` and an
@@ -331,6 +362,7 @@ tunnel holds the default route. Add it to the profile with
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   the `ldns` row (no default DNSSEC trust anchor) and the `dnsmasq` row (no connection-tracking
   marks)
+- [Encrypted DNS does not work with a clock that is years wrong](../../kdos/06-reference/known-gaps.md#encrypted-dns-does-not-work-with-a-clock-that-is-years-wrong)
 
 ## See also
 
@@ -343,4 +375,4 @@ tunnel holds the default route. Add it to the profile with
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 416.* Previous: [415. NetworkManager](networkmanager.md) · [Contents](../README.md) · Next: [417. VPN](vpn.md)
+*Part XVI. System administration, chapter 418.* Previous: [417. NetworkManager](networkmanager.md) · [Contents](../README.md) · Next: [419. VPN](vpn.md)

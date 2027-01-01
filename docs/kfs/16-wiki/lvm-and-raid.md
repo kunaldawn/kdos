@@ -390,4 +390,4 @@ replace it as in [Replacing a failed disk](#replacing-a-failed-disk).
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 405.* Previous: [404. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [406. Disk health](disk-health.md)
+*Part XVI. System administration, chapter 407.* Previous: [406. Encrypted root](encrypted-root.md) · [Contents](../README.md) · Next: [408. Disk health](disk-health.md)

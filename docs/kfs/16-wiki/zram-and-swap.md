@@ -42,12 +42,13 @@ that start no daemon. See
 
 Disk swap is the installer's choice:
 
-- On the erase plan, which gives the whole disk to KDOS, the installer offers a swap file, a swap
+- On the erase plan, which gives the whole disk to KDOS, and the beside plan, which gives it the
+  free space, the installer offers a swap file, a swap
   partition or none (see [Swap](../../kdos/02-user-guide/installation.md#swap)). It writes the
   `/etc/fstab` line for the swap it makes.
 - The reuse plan, which installs into partitions that already exist, shows no swap choice. It
   installs with the erase plan's last setting, which is a 4096 MiB swap file unless it was
-  changed. A swap *partition* setting installs no swap there, since only the erase plan makes
+  changed. A swap *partition* setting installs no swap there, since that plan makes no
   partitions.
 - The live medium has no disk swap.
 
@@ -71,7 +72,7 @@ that sizes the device, makes it swap at priority 100 and then changes the two ke
 installer writes its own lines, swap among them, ahead of the image's. A swap line takes one of
 these two forms, from `src/system/kinstall-core/install.c`:
 
-<!-- kfs:include src/system/kinstall-core/install.c lines=3421-3430 pin=62a1ee6651cc -->
+<!-- kfs:include src/system/kinstall-core/install.c lines=3775-3784 pin=62a1ee6651cc -->
 
 The first form is a swap partition, or on the A/B layout the `swap` volume beside the two root
 slots. A [slot](../17-appendices/glossary.md#slot) is one of the two copies of the system that an
@@ -313,8 +314,9 @@ restart again, or reboot.
 
 ## Known gaps
 
-Hibernation is not offered at all. Two sections say why:
-[No hibernation](../../kdos/06-reference/known-gaps.md#no-hibernation)
+zram never holds a hibernated session, because a power-off empties it. Hibernation needs a swap area
+on a disk as large as memory. See
+[Hibernation needs a disk swap as large as memory](../../kdos/06-reference/known-gaps.md#hibernation-needs-a-disk-swap-as-large-as-memory)
 in Known gaps and [What happens around a suspend](../../kdos/04-programs/daemons.md#what-happens-around-a-suspend).
 
 ## See also
@@ -332,4 +334,4 @@ in Known gaps and [What happens around a suspend](../../kdos/04-programs/daemons
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 392.* Previous: [391. Modules and sysctl](modules-and-sysctl.md) · [Contents](../README.md) · Next: [393. Out of memory](out-of-memory.md)
+*Part XVI. System administration, chapter 394.* Previous: [393. Modules and sysctl](modules-and-sysctl.md) · [Contents](../README.md) · Next: [395. Out of memory](out-of-memory.md)

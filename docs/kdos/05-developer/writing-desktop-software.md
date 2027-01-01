@@ -69,7 +69,7 @@ on one machine use to call each other.
 |---|---|---|
 | `kcm-kdos-system` | System Settings module | The A/B system slots: which version starts, its trial, where updates come from |
 | `kcm-kdos-boxes` | System Settings module | Per-box permissions, grants, colour and lifecycle, over `kdos-box` |
-| `kcm-kdos-firewall` | System Settings module | The firewall's named services through `kdos-powerd`, and the prompt that offers to let a blocked program in |
+| `kcm-kdos-firewall` | System Settings modules | The firewall's named services through `kdos-powerd`, encrypted DNS through `kdos-settingsd`, and the prompt that offers to let a blocked program in |
 | `kcm-kdos-look` | System Settings module | One accent everywhere, and Phosphor mode |
 | `kcm-kdos-health` | System Settings module | The Health page of Info Center and System Settings, and the KDOS rows of About this System |
 | `ksystemstats-kdos` | ksystemstats plugin, sensor face and page | System Monitor's KDOS sensors: boxes, energy by application, the A/B slots; the KDOS Meters face and page |
@@ -81,6 +81,8 @@ on one machine use to call each other.
 | `kdos-discover` | Discover backend and notifier plugin | Packs, boxes and ports in Discover, and the A/B update notifier |
 | `kio-library` | KIO worker | `library:/`, the offline library as a folder in Dolphin and the file dialogs |
 | `kdos-transcribe` | KIO file-item action plugin | Transcribe in Dolphin's menu for audio and video, offline, while a speech model is installed |
+| `kdos-migrate` | Two Kirigami applications, and a root helper in C | Move from Windows: files, bookmarks and a Firefox profile from a Windows volume opened read-only; and what a double-clicked Windows program answers |
+| `kdos-webapps` | Kirigami application | Web Apps: a site as an application, over `kdos webapp` |
 | `kdos-kwin-motion` | KWin effects (JavaScript) | Windows unfold and fold, the splash powers on, logout powers down |
 | `kwin-effect-kdos-keys` | KWin effect (QML) | The key card on `Meta+F1` and `Meta+/` |
 | `kwin-script-kdos-runraise` | KWin script | One key per terminal program raises its Konsole window or opens one |
@@ -198,7 +200,7 @@ KDE's or with an application's. Use this table to pick the right form:
 |---|---|---|
 | C++ namespace | `Kdos` | `Kdos::KdosCommand`, `Kdos::LibraryShelf` |
 | D-Bus service and interface | `io.kdos.*` | `io.kdos.Runner`, `io.kdos.Kded1`, `io.kdos.Slots1`, `io.kdos.Power1` |
-| polkit action | `io.kdos.*` | `io.kdos.firewall.set`, `io.kdos.slots.bless`, `io.kdos.slots.install-route`, `io.kdos.ports.install`, `io.kdos.ports.remove`, `io.kdos.ports.build`, `io.kdos.installer.run` |
+| polkit action | `io.kdos.*` | `io.kdos.firewall.set`, `io.kdos.slots.bless`, `io.kdos.slots.install-route`, `io.kdos.ports.install`, `io.kdos.ports.remove`, `io.kdos.ports.build`, `io.kdos.installer.run`, `io.kdos.migrate.open` |
 | System Settings module | `kcm_kdos_*` | `kcm_kdos_look`, `kcm_kdos_system` |
 | Plasma package and plugin id | `org.kdos.*` | `org.kdos.privacy`, `org.kdos.meters`, `org.kdos.desk.tiling` |
 | KWin effect and script id | `kdos_*` | `kdos_unfold`, `kdos_keys`, `kdos_runraise` |
@@ -519,6 +521,7 @@ that helper's path in `org.freedesktop.policykit.exec.path`:
 - `kdos-ports-helper remove` under `io.kdos.ports.remove`
 - `kdos-ports-builder` under `io.kdos.ports.build`
 - `kinstall` under `io.kdos.installer.run`
+- `kdos-migrate-helper open` under `io.kdos.migrate.open`
 
 pkexec takes the first action whose path matches the program it is asked to run. Where the action
 names a first argument in `org.freedesktop.policykit.exec.argv1`, that argument has to match too.

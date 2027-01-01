@@ -586,6 +586,7 @@ ddjvuapi	DjVu Decoding API	djvulibre
 default-icon-theme	The default fallback theme used by XDG icon-theme implementations.	hicolor-icon-theme
 devmapper	device-mapper library	lvm2
 devmapper-event	device-mapper event library	lvm2
+djinterop	C++ library providing access to DJ record libraries	libdjinterop
 dmxproto	DMX extension headers	xorgproto
 docopt	C++11 port of docopt	docopt.cpp
 dotconf	config file parser	dotconf
@@ -685,6 +686,8 @@ glproto	GL extension headers	xorgproto
 glu	Mesa OpenGL Utility Library	glu
 glut	A freely licensed and improved alternative to the GLUT library	freeglut
 glx	GLX library and headers.	libglvnd
+glycin-2	Glycin: Sandboxed and extendable image decoding	glycin
+glycin-gtk4-2	Glycin: Sandboxed and extendable image decoding	glycin
 gmime-3.0	MIME parser and utility library	gmime
 gmock	GoogleMock (without main() function)	gtest
 gmock_main	GoogleMock (with main() function)	gtest
@@ -731,6 +734,7 @@ gsettings-desktop-schemas	Shared GSettings schemas for the desktop, including he
 gsl	GNU Scientific Library	gsl
 gspell-1	Spell-checking for GTK applications	gspell
 gssrpc	GSSAPI RPC implementation	krb5
+gstgtk4	GStreamer GTK 4 sink element	gst-plugin-gtk4
 gstreamer-1.0	Streaming media framework	gstreamer
 gstreamer-allocators-1.0	Allocators implementation	gst-plugins-base
 gstreamer-analytics-1.0	GStreamer analytics metadata library	gst-plugins-bad
@@ -1040,6 +1044,7 @@ libidn2	Library implementing IDNA2008 and TR46	libidn2
 libiio	Library for interfacing IIO devices	libiio
 libimobiledevice-1.0	A library to communicate with services running on Apple iOS devices.	libimobiledevice
 libimobiledevice-glue-1.0	Common library for libimobiledevice and co.	libimobiledevice-glue
+libindi	Instrument Neutral Distributed Interface	libindi
 libinput	Input device library	libinput
 libip4tc	iptables IPv4 ruleset ADT and kernel interface	iptables
 libip6tc	iptables IPv6 ruleset ADT and kernel interface	iptables
@@ -1060,6 +1065,7 @@ libjq	Library to process JSON using a query language	jq
 libjxl	Loads and saves JPEG XL files	libjxl
 libjxl_cms	CMS support library for libjxl	libjxl
 libjxl_threads	JPEG XL multi-thread runner using std::threads.	libjxl
+libkeyfinder	libkeyfinder can be used to estimate the musical key of digital audio	libkeyfinder
 libkeyutils	keyutils library	keyutils
 libkiwix	A library that contains useful primitives that Kiwix readers have in common	libkiwix
 libkmod	Library to deal with kernel modules	kmod
@@ -1556,6 +1562,7 @@ shaderc	Tools and libraries for Vulkan shader compilation	shaderc
 shapelib	C API for processing ESRI Shapefiles	shapelib
 shared-mime-info	Freedesktop common MIME database	shared-mime-info
 shiboken6	Support library for Python bindings created with the Shiboken6 generator.	python3-pyside6
+shumate-1.0	Map View for GTK	libshumate
 sigc++-2.0	Typesafe signal and callback system for C++	libsigc++2
 sigc++-3.0	Typesafe signal and callback system for C++	libsigc++3
 signon-oauth2plugin	Signon OAuth 2.0 plugin	signon-plugin-oauth2
@@ -1590,6 +1597,7 @@ sqlite3	SQL database engine	sqlite
 sratom-0	Small library for serializing LV2 atoms	sratom
 srt	SRT library set	libsrt
 ss	Subsystem command parsing library	e2fsprogs
+stellarsolver	StellarSolver Internal Star Extraction and Plate Solving Library	stellarsolver
 stfl	Structured Terminal Forms Language/Library	stfl
 suil-0	Library for loading and wrapping LV2 plugin UIs	suil
 synctex	SyncTeX parser library	texlive

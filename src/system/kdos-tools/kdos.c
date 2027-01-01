@@ -142,6 +142,7 @@ static void help_body(FILE *o)
 		{ "kdos app install <id>", "build one application here — also remove" },
 		{ "kdos-box list", "environments: create, enter, freeze, export" },
 		{ "kdos-fetch-app <name>", "install an alien app from a network" },
+		{ "kdos webapp add <url>", "a web site as an application of its own" },
 		{ "kdos theme [name]", "an accent by name, next, prev or list" },
 		{ "kdos theme style <f>", "a style file: accent and CRT tuning, shareable" },
 		{ "kdos theme --audit", "is every generated colour still the palette's?" },
@@ -158,6 +159,7 @@ static void help_body(FILE *o)
 		{ "kdos update fetch", "the newest signed ports tree, binhost, slot image" },
 		{ "kdos update install <port>", "one port and what it lacks: prebuilt, or --source" },
 		{ "kdos update notes", "the release notes of the version running" },
+		{ "kdos hardware", "each device, its driver, and whether it works" },
 		{ "kdos firmware sync", "the firmware this machine's hardware asks for" },
 		{ "kdos report", "one redacted file for a bug report — sudo adds more" },
 		{ "kdos image unpack", "a signed slot image into a root — also make, verify" },
@@ -905,17 +907,20 @@ static void check_sof(void)
  * The GPU firmware. nouveau on Turing and later cannot initialise without the
  * GSP blobs; without them the machine falls back to efifb, KWin falls back to
  * software rendering, and Phosphor mode's kdos_crt effect declines to load
- * there. The blobs are checked directly because the consequence
+ * there. firmware-nvidia installs them in /lib/firmware and
+ * firmware-nvidia-live, the medium's part, in /lib/firmware/updates. The
+ * blobs are checked directly because the consequence
  * — a desktop that renders but does not look like KDOS — is several steps
  * removed from the cause.
  */
 static void check_gpu_firmware(void)
 {
 	int nouveau = hw_dir_has_prefix("/sys/bus/pci/drivers/nouveau", "0000:");
-	int have_gsp = kb_path_exists("/lib/firmware/nvidia");
+	int have_gsp = kb_path_exists("/lib/firmware/nvidia") ||
+		       kb_path_exists("/lib/firmware/updates/nvidia");
 
 	if (nouveau && !have_gsp)
-		warn_("nouveau is bound and /lib/firmware/nvidia is absent — "
+		warn_("nouveau is bound and NVIDIA's firmware is absent — "
 		      "Turing and later need GSP firmware to initialise at "
 		      "all, so this falls back to efifb, then to the pixman "
 		      "renderer, and the CRT pass declines (sudo kdos "
@@ -2235,6 +2240,7 @@ static const struct {
 	{ "notifications", "kcm_notifications" },
 	{ "accessibility", "kcm_access" },
 	{ "firewall", "kcm_kdos_firewall" },
+	{ "dns", "kcm_kdos_dns" },
 	{ "boxes", "kcm_kdos_boxes" },
 	{ "health", "kcm_kdos_health" },
 	{ "about", "kcm_kdos_health" },
@@ -2638,6 +2644,8 @@ static int kdos_dispatch(const char *cmd, int argc, char **argv)
 		return kdt_image_main(rest, restv);
 	if (!strcmp(cmd, "firmware"))
 		return kdt_firmware_main(rest, restv);
+	if (!strcmp(cmd, "hardware"))
+		return kdt_hardware_main(rest, restv);
 	if (!strcmp(cmd, "version") || !strcmp(cmd, "--version") ||
 	    !strcmp(cmd, "-V"))
 		return cmd_version();
@@ -2647,6 +2655,8 @@ static int kdos_dispatch(const char *cmd, int argc, char **argv)
 		return kdt_trash(rest, restv);
 	if (!strcmp(cmd, "places"))
 		return kdt_places(rest, restv);
+	if (!strcmp(cmd, "webapp"))
+		return kdt_webapp(rest, restv);
 	if (!strcmp(cmd, "thumb"))
 		return kdt_thumb(rest, restv);
 	if (!strcmp(cmd, "verify"))

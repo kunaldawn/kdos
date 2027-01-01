@@ -201,6 +201,8 @@ static QString updateProblemText()
                                     origin);
     else if (code == "build-failed"_L1)
         said = i18nc("@info:status", "The last update installed nothing: building it from source failed.");
+    else if (code == "no-space"_L1)
+        said = i18nc("@info:status", "The last update installed nothing: the disk space set aside for the new version is too small for it.");
     else if (code == "needs-source"_L1)
         said = i18nc("@info:status", "The last update installed nothing: the release's package index does not cover it, and it needs building from source.");
     else if (code == "slot-check-failed"_L1)
@@ -1220,7 +1222,7 @@ void KdosBackend::enrichFromComponent(Entry *e, const AppStream::Component &c) c
             e->categories << cat;
     }
     // The developer's name, else the project group DEP-11 files the
-    // component under (KStars and Okteta name no developer, only "KDE"):
+    // component under (Okteta names no developer, only "KDE"):
     // an empty author is shown as "Unknown author".
     if (e->author.isEmpty())
         e->author = c.developer().name();
@@ -2227,7 +2229,9 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
         return resourceForUrl(filter.resourceUrl);
 
     // Discover deletes a stream it no longer wants, a search typed over,
-    // while the answer may still be waiting.
+    // while the answer may still be waiting, so the answer holds a guard. Its
+    // timer belongs to the backend: a stream has no parent, and one that
+    // outlives the backend would have the answer read freed resources.
     auto *stream = new ResultsStream(u"KdosStream"_s);
     QPointer<ResultsStream> guard(stream);
     auto answer = [this, guard, filter] {
@@ -2278,7 +2282,7 @@ ResultsStream *KdosBackend::search(const AbstractResourcesBackend::Filters &filt
         && (filter.origin.isEmpty() || filter.origin == "kdos-store"_L1)
         && (filter.search.size() >= 2 || (filter.search.isEmpty() && filter.category));
     if (m_initialized && (m_poolReady || !needsPool))
-        QTimer::singleShot(0, stream, answer);
+        QTimer::singleShot(0, this, answer);
     else if (needsPool)
         m_afterPool << answer;
     else
@@ -2307,7 +2311,7 @@ ResultsStream *KdosBackend::resourceForUrl(const QUrl &url)
     };
     const bool needsPool = url.scheme() == "appstream"_L1;
     if (m_initialized && (m_poolReady || !needsPool))
-        QTimer::singleShot(0, stream, answer);
+        QTimer::singleShot(0, this, answer);
     else if (needsPool)
         m_afterPool << answer;
     else
@@ -2489,8 +2493,12 @@ ResultsStream *KdosBackend::resourceForFile(const QUrl &url)
     // A .kpack: its metadata and its signature come from kdos-pack, which
     // carries the only reader of the format.
     auto *stream = new ResultsStream(u"KdosStream-kpack"_s);
+    // The page may be left, and the stream deleted, while kdos-pack reads.
+    QPointer<ResultsStream> guard(stream);
     const QString abs = fi.absoluteFilePath();
-    runTool(this, u"kdos-pack"_s, {u"extract-meta"_s, abs}, [this, stream, abs](const QByteArray &metaOut, bool ok) {
+    runTool(this, u"kdos-pack"_s, {u"extract-meta"_s, abs}, [this, guard, abs](const QByteArray &metaOut, bool ok) {
+        if (!guard)
+            return;
         // A file kdos-pack cannot read is still a page, one that says what
         // it is not; an empty answer would drop Discover back on Home.
         if (!ok || metaOut.isEmpty()) {
@@ -2504,12 +2512,12 @@ ResultsStream *KdosBackend::resourceForFile(const QUrl &url)
             e.size = quint64(QFileInfo(abs).size());
             QSet<QString> seen;
             auto *res = upsert(e, &seen);
-            Q_EMIT stream->resourcesFound({StreamResult{res, 0}});
-            stream->finish();
+            Q_EMIT guard->resourcesFound({StreamResult{res, 0}});
+            guard->finish();
             return;
         }
         const Meta meta = parseMeta(metaOut);
-        runTool(this, u"kdos-pack"_s, {u"verify"_s, abs}, [this, stream, abs, meta](const QByteArray &verifyOut, bool) {
+        runTool(this, u"kdos-pack"_s, {u"verify"_s, abs}, [this, guard, abs, meta](const QByteArray &verifyOut, bool) {
             Entry e;
             e.lane = Lane::PackFile;
             e.path = abs;
@@ -2539,11 +2547,13 @@ ResultsStream *KdosBackend::resourceForFile(const QUrl &url)
                 e.state = compareVersions(e.availableVersion, stored->version) > 0 ? EntryState::Upgradeable : EntryState::Installed;
             }
             const QString cached = isSafeId(e.id) ? cachedIcon(e.id, e.availableVersion) : QString();
-            auto publish = [this, stream](Entry entry) {
+            auto publish = [this, guard](Entry entry) {
+                if (!guard)
+                    return;
                 QSet<QString> seen;
                 auto *res = upsert(entry, &seen);
-                Q_EMIT stream->resourcesFound({StreamResult{res, 0}});
-                stream->finish();
+                Q_EMIT guard->resourcesFound({StreamResult{res, 0}});
+                guard->finish();
             };
             if (!cached.isEmpty() || !isSafeId(e.id)) {
                 if (!cached.isEmpty())

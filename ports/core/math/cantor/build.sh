@@ -35,7 +35,7 @@ cat > "$PKG/usr/share/applications/org.kde.cantor.desktop" <<'DESKTOP'
 Type=Application
 Name=Cantor
 GenericName=Mathematical Worksheet
-Comment=Worksheets for Python, R, Octave, Lua, Qalculate and KAlgebra
+Comment=Worksheets for Python, R, Octave, Maxima, Lua, Qalculate and KAlgebra
 TryExec=cantor
 Exec=cantor %U
 Icon=cantor

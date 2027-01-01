@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Web Apps
+GenericName=Sites as Applications
+Comment=Give a web site its own window and its own place in the menu
+Exec=kdos-webapps
+Icon=applications-internet
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;Network;
+Keywords=web;site;pwa;install;app;shortcut;browser;

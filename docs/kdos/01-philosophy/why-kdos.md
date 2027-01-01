@@ -79,7 +79,7 @@ and who maintains it:
 |---|---|---|---|
 | Core | `ports/core/`, about 2,400 recipes | musl, the GNU userland, sysvinit, the toolchains, the libraries, the services, KDE Plasma and its frameworks, the kernel and its firmware, and the natively ported applications, KDE Gear among them | Compiled here from upstream source archives, each pinned by its sha256 |
 | Desktop | `src/`, a few dozen recipes | KDOS's own software: the package manager, the `kdos` command, the root daemons, the installer, the pack and box tools, the Plasma components that reach them (settings pages, plasmoids, the Discover backend, KWin effects and the look packages) and the nine C libraries they share | Compiled here from source written for KDOS; `kpkg` and the installer by two bootstrap scripts |
-| Outer | `src/system/kdos-appbox/catalogue` | 98 graphical and command-line applications over 8 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
+| Outer | `src/system/kdos-appbox/catalogue` | 95 graphical and command-line applications over 8 shared runtimes | Declared as Debian packages and built by podman on the machine that asks for them |
 
 A "sha256" in that table is a checksum: a short fingerprint computed from a file, which changes
 if any byte of the file changes. A recipe records the sha256 of each source archive it uses, and
@@ -127,8 +127,8 @@ The host is compiled in this repository from three things:
 - about 2,400 recipes under `ports/core` for upstream software;
 - a few dozen recipes under `src/` for the tools, the daemons and the Plasma components written
   for KDOS;
-- two scripts. One builds `kpkg` itself, which has no recipe. The other builds the installer,
-  `kinstall`, for the trees before its recipe's phase, `41_system`.
+- two scripts. One builds the package manager, `kpkg`, and the other the installer, `kinstall`, for
+  the trees before their recipes' phase, `41_system`.
 
 ### The phases of the build
 
@@ -151,7 +151,8 @@ is everything on the system outside the kernel.
 The two scripts run in `10_bootstrap`:
 
 - `120_kpkg.sh` compiles `kpkg` from `src/system/kdos-kpkg`. `kpkg` is built this way because
-  nothing can be installed as a package until it exists.
+  nothing can be installed as a package until it exists. `41_system` builds the same sources as
+  the `kdos-kpkg` package, which then owns the file.
 - `130_kinstall.sh` compiles `kinstall` from `src/system/kdos-installer`. `kinstall` links
   nothing but the C library, so it can be cross-compiled that early, and it is on every tree from
   the first bootable one. The `kdos-installer` package that `41_system` builds from the same
@@ -397,7 +398,7 @@ and built from it, or, for a boxed application, from Debian packages the catalog
 
 ### Boxed applications
 
-The outer ring is a catalogue of 98 applications. Each is declared as a chain of packages and is
+The outer ring is a catalogue of 95 applications. Each is declared as a chain of packages and is
 not shipped as bytes: the catalogue records which packages an application is made of. The chain
 works like this:
 
@@ -521,7 +522,7 @@ The exact recipe counts are kept in [Status](../06-reference/status.md#scale) an
 | Plasma's own modules left out | 13, each because it needs systemd, KDE Frameworks 5, Flatpak, GRUB, Plymouth or another firewall, or is a shell for phones and televisions |
 | KDE Gear modules left out | 5: colord-kde, kjournald, kmag, kmousetool and plasma-settings |
 | Kernel | Linux 7.3.9 |
-| Applications in the catalogue | 98 |
+| Applications in the catalogue | 95 |
 | Shared runtimes beneath them | 8 |
 | Catalogue bases | 2 (Debian trixie and Alpine 3.24.1) |
 | Catalogue data sets | 2 |
@@ -548,9 +549,10 @@ These ports are nothing else, `linux-firmware`'s eight ports counted as one:
 
 | Port | Version | Download | What it is |
 |---|---|---|---|
-| `firmware-intel`, `firmware-amd`, `firmware-nvidia`, `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
+| `firmware-intel`, `firmware-amd`, `firmware-nvidia` (and its part for the medium, `firmware-nvidia-live`), `firmware-realtek`, `firmware-mediatek`, `firmware-broadcom`, `firmware-qualcomm`, `firmware-misc` | 20261124 | 649 MiB, one tarball for all eight | Upstream's `linux-firmware` tree less the firmware no x86 kernel loads, installed with upstream's own `copy-firmware.sh --zstd`, which creates the alias symlinks a plain copy omits, and split by vendor; `linux-firmware` is the meta that installs all eight |
 | `intel-ucode` | 20261110 | 18 MiB | Upstream's whole Intel microcode set, concatenated into one bundle that sits in front of the initramfs for the kernel's early loader |
 | `sof-firmware` | 2026.09.2 | 17 MiB | Intel SOF audio DSP firmware and topologies. They are not part of `linux-firmware`, and Tiger Lake and newer machines have no sound without them |
+| `wl`, in the `linux` package | 6.30.223.271 | 1 MiB | Broadcom's Wi-Fi driver for the BCM4360, BCM4352 and BCM43142, which nothing in the kernel runs. Its C sources are compiled here around `wlc_hybrid.o_shipped`, a binary object that runs inside the kernel and whose source Broadcom does not publish. It loads only on a machine with one of those chips |
 | `meshtastic-firmware` | 2.7.26 | 260 MiB | Meshtastic's release images for ESP32, nRF52840, RP2040, RP2350 and STM32 boards, installed for flashing a radio, not for running here |
 | `rnode-firmware` | 1.86 | 59 MiB | The RNode release images for each supported LoRa board and the console image, which `rnodeconf-local` flashes without a network |
 | `wine-mono` | 10.4.1 | 38 MiB | Wine's .NET Framework runtime, installed where Wine looks before it offers a download. Building it needs MinGW and a .NET SDK, neither of which is a port |
@@ -562,7 +564,8 @@ hardware the machine turns out to have, and losing that bet is silent. The kerne
 and gives no sign of a missing file. KDOS handles firmware this way:
 
 - Every vendor's firmware is built and published.
-- The installation medium carries the seven most machines and laptops need.
+- The installation medium carries the ones most machines and laptops need, every network card's
+  file that a port ships among them, and the part of NVIDIA's there is room for.
 - `kdos firmware sync` asks the machine for the rest. It reads the machine's devices' drivers and
   the kernel's failed loads, so nothing is guessed. The live session says so when it finds one.
 
@@ -774,7 +777,7 @@ upstream part is always the version the tree builds.
 
 The catalogue sits outside the built-from-source rule, and this is where its software comes from.
 
-The 98 applications, the 8 runtimes and the default base beneath them are Debian trixie
+The 95 applications, the 8 runtimes and the default base beneath them are Debian trixie
 packages. They are built on Debian's dated `debian:trixie-20261123-slim` image, from the snapshot
 archive of the same date. The exception is the applications Debian does not carry. Those come
 from their publishers and are fetched on the machine that installs them, in one of three forms:

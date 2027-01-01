@@ -323,4 +323,4 @@ The KDOS book lists no gap specific to access points. The one that bears on them
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 419.* Previous: [418. Mobile broadband](mobile-broadband.md) · [Contents](../README.md) · Next: [420. Wireless regulatory domain](wireless-regulatory-domain.md)
+*Part XVI. System administration, chapter 421.* Previous: [420. Mobile broadband](mobile-broadband.md) · [Contents](../README.md) · Next: [422. Wireless regulatory domain](wireless-regulatory-domain.md)

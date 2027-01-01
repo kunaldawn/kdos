@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = subtitlecomposer
+version     = 0.8.2
+release     = 1
+source      = https://download.kde.org/stable/$name/$name-$version.tar.xz
+sha256      = 72e9307f0c7669029f27178cee07395b3dae4cef99accc6720e41fa511b40fe5  subtitlecomposer-0.8.2.tar.xz
+description = Subtitle editor with a video preview, a waveform to time lines against, and error checks
+homepage    = https://subtitlecomposer.kde.org/
+license     = GPL-2.0-or-later
+depends     = cmake ninja extra-cmake-modules pkgconf qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtwayland kcodecs kconfig kconfigwidgets kcoreaddons ki18n kio ktextwidgets kwidgetsaddons kxmlgui sonnet ffmpeg icu openal-soft openssl

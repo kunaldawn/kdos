@@ -10,8 +10,8 @@ The backends come in two kinds:
 - Maxima, Octave, Sage and Scilab backends are always built and drive the program itself, so each
   works once that program is installed.
 
-[octave](#port-octave) is a port. Maxima, Sage and Scilab are not, so a worksheet offers those
-three and cannot start them.
+[octave](#port-octave) and [maxima](#port-maxima) are ports. Sage and Scilab are not, so a
+worksheet offers those two and cannot start them.
 
 ## Flags
 

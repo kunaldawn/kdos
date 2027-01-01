@@ -1,7 +1,11 @@
 {
   "app": "kdos-installer-gui",
-  "settle": 5,
+  "settle": 20,
   "mask": [
+    {
+      "name": "^Processor: .*\\(\\d+ threads?\\)",
+      "role": "label"
+    },
     {
       "name": "\\b\\d+([.,]\\d+)? ?([KMGT]i?B|%)\\b"
     },

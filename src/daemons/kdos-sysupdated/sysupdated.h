@@ -159,6 +159,8 @@ typedef struct {
 	int refresh_fetch;		/* ... its CHECK_ mode, 0 a local check */
 	int refetch;			/* the CHECK_ mode a CheckNew wants run
 					 * after it, 0 none */
+	char *media;			/* state_media() at the last fetch, NULL
+					 * before one: no stick is known */
 	sd_bus_message **waiters;	/* CheckNew calls waiting on it */
 	int nwaiters;
 } Su;
@@ -176,6 +178,7 @@ void state_reload_boot(void);
 void state_recompute(void);
 void state_version(char *out, size_t cap);
 long long state_fetch_time(void);
+char *state_media(void);
 int state_acquired(char *slot, size_t scap, char *ver, size_t vcap);
 int state_slots_ok(void);
 int state_live(void);

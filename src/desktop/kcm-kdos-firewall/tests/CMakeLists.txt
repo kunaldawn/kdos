@@ -8,6 +8,10 @@ ecm_add_test(firewallcontrollertest.cpp
     TEST_NAME firewallcontrollertest
     LINK_LIBRARIES kdosfirewall kdosfirewallfakes Qt6::Test)
 
+ecm_add_test(dnscontrollertest.cpp
+    TEST_NAME dnscontrollertest
+    LINK_LIBRARIES kdosdns kdosfirewallfakes Qt6::Test)
+
 ecm_add_test(fwasktest.cpp
     TEST_NAME fwasktest
     LINK_LIBRARIES kdosfirewallfakes Qt6::Test)

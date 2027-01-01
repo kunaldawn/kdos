@@ -34,3 +34,5 @@ massif-visualizer
 umbrello
 plasma-sdk
 selenium-webdriver-at-spi
+
+rz-ghidra

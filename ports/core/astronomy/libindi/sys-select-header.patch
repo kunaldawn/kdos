@@ -1,0 +1,17 @@
+Subject: include sys/select.h for fd_set and select()
+
+POSIX declares both in sys/select.h. glibc's sys/socket.h brings that header
+in as well, and musl's does not.
+
+--- a/libs/sockets/select.h
++++ b/libs/sockets/select.h
+@@ -34,7 +34,8 @@
+ #define HAS_EVENT_FD
+ #include <unistd.h>
+ #include <netdb.h>
+-#include <sys/socket.h> // select
++#include <sys/select.h>
++#include <sys/socket.h>
+ typedef int SocketFileDescriptor;
+ static const SocketFileDescriptor SocketInvalid = -1;
+ #endif

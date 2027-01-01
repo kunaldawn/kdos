@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = stellarsolver
+version     = 2.9
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/rlancaste/$name/archive/refs/tags/$version.tar.gz
+sha256      = 8eccfc6fb3fdc6bf95bf9b49a6d609b5bc8d3b8d2a82549562478d674b303da7  stellarsolver-2.9.tar.gz
+description = Star extractor and plate solver library, built on SExtractor's and astrometry.net's code
+homepage    = https://github.com/rlancaste/stellarsolver
+license     = GPL-3.0-or-later
+depends     = cmake ninja pkgconf qt6-qtbase cfitsio gsl wcslib

@@ -741,7 +741,7 @@ working directory).
 There are five port repositories in one format, holding 2,472 recipes: the upstream ports in
 `ports/core/`, each on a *shelf*, and KDOS's own in four *areas*: `src/system/`, `src/art/`,
 `src/desktop/` and `src/daemons/` ([The ports catalogue](ports-catalogue.md#ports-per-shelf) counts
-them). (`src/system/kdos-kpkg` has no recipe; `10_bootstrap` compiles it by script.)
+them).
 
 A port is known by its bare name, which is unique across all five. See [Writing
 ports](../05-developer/writing-ports.md) and [The ports catalogue](ports-catalogue.md).

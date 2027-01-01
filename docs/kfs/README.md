@@ -143,146 +143,147 @@ Chapters 227–281, the generated package chapters, one per shelf: `auth`, `devt
 
 ### [Part XII. Applications](12-apps/intro.md)
 
-Chapters 282–342, the generated package chapters, one per shelf: `devtools`, `vcs`, `editors`, `doctools`, `database`, `archiver`, `shells`, `cli`, `files`, `sysmon`, `mobile`, `disk`, `optical`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `chat`, `browsers`, `graphics-libs`, `image-libs`, `graphics`, `3d`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `accessibility`, `i18n`, `spelling`, `kde`, `audio-io`, `studio`, `music-players`, `media-frameworks`, `video-players`, `video-tools`, `games-action`, `games-shooter`, `games-strategy`, `games-rpg`, `games-board`, `emulators`, `libretro`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `gis`, `eda`, `embedded`, `sdr-hw`, `sdr`, `hamradio`, `ai`.
+Chapters 282–343, the generated package chapters, one per shelf: `devtools`, `vcs`, `editors`, `doctools`, `database`, `archiver`, `shells`, `cli`, `files`, `sysmon`, `hardware`, `mobile`, `disk`, `optical`, `security`, `containers`, `virt`, `net-diag`, `transfer`, `mail`, `chat`, `browsers`, `graphics-libs`, `image-libs`, `graphics`, `3d`, `cad`, `fabrication`, `fonts`, `themes`, `xdg`, `accessibility`, `i18n`, `spelling`, `kde`, `audio-io`, `studio`, `music-players`, `media-frameworks`, `video-players`, `video-tools`, `games-action`, `games-shooter`, `games-strategy`, `games-rpg`, `games-board`, `emulators`, `libretro`, `education`, `office`, `documents`, `pim`, `printing`, `math`, `astronomy`, `gis`, `eda`, `embedded`, `sdr-hw`, `sdr`, `hamradio`, `ai`.
 
 ### [Part XIII. The desktop](13-desktop/intro.md)
 
-Chapters 343–357, the generated package chapters, one per shelf: `auth`, `sysmon`, `hardware`, `input`, `disk`, `filesystem`, `security`, `transfer`, `graphics`, `xdg`, `kde`, `printing`, `src-art`, `src-daemons`, `src-desktop`.
+Chapters 344–358, the generated package chapters, one per shelf: `auth`, `sysmon`, `hardware`, `input`, `disk`, `filesystem`, `security`, `transfer`, `graphics`, `xdg`, `kde`, `printing`, `src-art`, `src-daemons`, `src-desktop`.
 
 ### [Part XIV. The kernel](14-kernel/intro.md)
 
-358. [Configuring the kernel](14-kernel/configuring.md)
-359. [Building the kernel](14-kernel/building.md)
-360. [Installing the kernel](14-kernel/installing.md)
+359. [Configuring the kernel](14-kernel/configuring.md)
+360. [Building the kernel](14-kernel/building.md)
+361. [Installing the kernel](14-kernel/installing.md)
 
-Chapters 361–362, the generated package chapters, one per shelf: `boot`, `devtools`.
+Chapters 362–363, the generated package chapters, one per shelf: `boot`, `devtools`.
 
 ### [Part XV. The image](15-image/intro.md)
 
-363. [The binary host](15-image/010-binhost.md)
-364. [The package store](15-image/015-pkgstore.md)
-365. [The image stage](15-image/017-stage.md)
-366. [The account numbers](15-image/018-accounts.md)
-367. [Cleaning up the root](15-image/020-cleanup.md)
-368. [The application launchers](15-image/030-launchers.md)
-369. [Sweeping orphaned packages](15-image/040-orphans.md)
-370. [Stamping the build identity](15-image/045-identity.md)
-371. [Seeding the theme](15-image/050-theme.md)
-372. [The udev hardware database](15-image/060-udev-hwdb.md)
-373. [Creating the homes](15-image/070-user.md)
-374. [The manual index](15-image/080-whatis.md)
-375. [The font cache](15-image/085-fontcache.md)
-376. [The software catalogue](15-image/086-swcatalog.md)
-377. [The image gates](15-image/087-gates.md)
-378. [The image ledger](15-image/088-ledger.md)
-379. [The initramfs](15-image/090-initramfs.md)
-380. [The initramfs init](15-image/091-initramfs-init.md)
-381. [The pack store and the base pack](15-image/100-packs.md)
-382. [The recipe tree and the source offer](15-image/105-ports.md)
-383. [The /etc release lists](15-image/108-etc-pristine.md)
-384. [The ISO](15-image/110-iso.md)
-385. [The SDK image](15-image/115-sdk.md)
+364. [The binary host](15-image/010-binhost.md)
+365. [The package store](15-image/015-pkgstore.md)
+366. [The image stage](15-image/017-stage.md)
+367. [The account numbers](15-image/018-accounts.md)
+368. [Cleaning up the root](15-image/020-cleanup.md)
+369. [The application launchers](15-image/030-launchers.md)
+370. [Sweeping orphaned packages](15-image/040-orphans.md)
+371. [Stamping the build identity](15-image/045-identity.md)
+372. [Seeding the theme](15-image/050-theme.md)
+373. [The udev hardware database](15-image/060-udev-hwdb.md)
+374. [Creating the homes](15-image/070-user.md)
+375. [The manual index](15-image/080-whatis.md)
+376. [The font cache](15-image/085-fontcache.md)
+377. [The software catalogue](15-image/086-swcatalog.md)
+378. [The image gates](15-image/087-gates.md)
+379. [The image ledger](15-image/088-ledger.md)
+380. [The initramfs](15-image/090-initramfs.md)
+381. [The initramfs init](15-image/091-initramfs-init.md)
+382. [The pack store and the base pack](15-image/100-packs.md)
+383. [The recipe tree and the source offer](15-image/105-ports.md)
+384. [The /etc release lists](15-image/108-etc-pristine.md)
+385. [The ISO](15-image/110-iso.md)
+386. [The offline media](15-image/112-offline.md)
+387. [The SDK image](15-image/115-sdk.md)
 
 ### [Part XVI. System administration](16-wiki/intro.md)
 
 #### System
 
-386. [Init and runlevels](16-wiki/init-and-runlevels.md)
-387. [Services](16-wiki/services.md)
-388. [Writing a service](16-wiki/writing-a-service.md)
-389. [Timers](16-wiki/timers.md)
-390. [Logs](16-wiki/logs.md)
-391. [Modules and sysctl](16-wiki/modules-and-sysctl.md)
-392. [zram and swap](16-wiki/zram-and-swap.md)
-393. [Out of memory](16-wiki/out-of-memory.md)
-394. [Time and NTP](16-wiki/time-and-ntp.md)
-395. [Locale and console](16-wiki/locale-and-console.md)
-396. [Users and groups](16-wiki/users-and-groups.md)
+388. [Init and runlevels](16-wiki/init-and-runlevels.md)
+389. [Services](16-wiki/services.md)
+390. [Writing a service](16-wiki/writing-a-service.md)
+391. [Timers](16-wiki/timers.md)
+392. [Logs](16-wiki/logs.md)
+393. [Modules and sysctl](16-wiki/modules-and-sysctl.md)
+394. [zram and swap](16-wiki/zram-and-swap.md)
+395. [Out of memory](16-wiki/out-of-memory.md)
+396. [Time and NTP](16-wiki/time-and-ntp.md)
+397. [Locale and console](16-wiki/locale-and-console.md)
+398. [Users and groups](16-wiki/users-and-groups.md)
 
 #### Boot
 
-397. [Boot menu and kernel parameters](16-wiki/boot-menu-and-kernel-parameters.md)
-398. [The initramfs and the rescue shell](16-wiki/initramfs-and-rescue.md)
-399. [Microcode and firmware](16-wiki/microcode-and-firmware.md)
-400. [A/B slots and rollback](16-wiki/ab-slots-and-rollback.md)
-401. [Live persistence](16-wiki/live-persistence.md)
+399. [Boot menu and kernel parameters](16-wiki/boot-menu-and-kernel-parameters.md)
+400. [The initramfs and the rescue shell](16-wiki/initramfs-and-rescue.md)
+401. [Microcode and firmware](16-wiki/microcode-and-firmware.md)
+402. [A/B slots and rollback](16-wiki/ab-slots-and-rollback.md)
+403. [Live persistence](16-wiki/live-persistence.md)
 
 #### Storage
 
-402. [Filesystems and fstab](16-wiki/filesystems-and-fstab.md)
-403. [Storage and removable media](16-wiki/storage-and-removable-media.md)
-404. [Encrypted root](16-wiki/encrypted-root.md)
-405. [LVM and RAID](16-wiki/lvm-and-raid.md)
-406. [Disk health](16-wiki/disk-health.md)
-407. [Backups](16-wiki/backups.md)
+404. [Filesystems and fstab](16-wiki/filesystems-and-fstab.md)
+405. [Storage and removable media](16-wiki/storage-and-removable-media.md)
+406. [Encrypted root](16-wiki/encrypted-root.md)
+407. [LVM and RAID](16-wiki/lvm-and-raid.md)
+408. [Disk health](16-wiki/disk-health.md)
+409. [Backups](16-wiki/backups.md)
 
 #### Security
 
-408. [sudo, PAM and polkit](16-wiki/sudo-pam-polkit.md)
-409. [Login and autologin](16-wiki/login-and-autologin.md)
-410. [Screen lock](16-wiki/screen-lock.md)
-411. [Fingerprints, FIDO keys and smart cards](16-wiki/fingerprint-fido-smartcards.md)
-412. [Firewall](16-wiki/firewall.md)
-413. [SSH server](16-wiki/ssh-server.md)
-414. [Signing keys and trust](16-wiki/signing-keys-and-trust.md)
+410. [sudo, PAM and polkit](16-wiki/sudo-pam-polkit.md)
+411. [Login and autologin](16-wiki/login-and-autologin.md)
+412. [Screen lock](16-wiki/screen-lock.md)
+413. [Fingerprints, FIDO keys and smart cards](16-wiki/fingerprint-fido-smartcards.md)
+414. [Firewall](16-wiki/firewall.md)
+415. [SSH server](16-wiki/ssh-server.md)
+416. [Signing keys and trust](16-wiki/signing-keys-and-trust.md)
 
 #### Networking
 
-415. [NetworkManager](16-wiki/networkmanager.md)
-416. [DNS](16-wiki/dns.md)
-417. [VPN](16-wiki/vpn.md)
-418. [Mobile broadband](16-wiki/mobile-broadband.md)
-419. [Access point](16-wiki/access-point.md)
-420. [Wireless regulatory domain](16-wiki/wireless-regulatory-domain.md)
-421. [File sharing](16-wiki/file-sharing.md)
-422. [Avahi and mDNS](16-wiki/avahi-and-mdns.md)
+417. [NetworkManager](16-wiki/networkmanager.md)
+418. [DNS](16-wiki/dns.md)
+419. [VPN](16-wiki/vpn.md)
+420. [Mobile broadband](16-wiki/mobile-broadband.md)
+421. [Access point](16-wiki/access-point.md)
+422. [Wireless regulatory domain](16-wiki/wireless-regulatory-domain.md)
+423. [File sharing](16-wiki/file-sharing.md)
+424. [Avahi and mDNS](16-wiki/avahi-and-mdns.md)
 
 #### Hardware
 
-423. [udev and device groups](16-wiki/udev-and-device-groups.md)
-424. [Bluetooth](16-wiki/bluetooth.md)
-425. [Printing and scanning](16-wiki/printing-and-scanning.md)
-426. [Audio](16-wiki/audio.md)
-427. [Displays and scaling](16-wiki/displays-and-scaling.md)
-428. [Graphics drivers](16-wiki/graphics-drivers.md)
-429. [Power management](16-wiki/power-management.md)
-430. [Laptops](16-wiki/laptops.md)
-431. [Firmware updates](16-wiki/firmware-updates.md)
+425. [udev and device groups](16-wiki/udev-and-device-groups.md)
+426. [Bluetooth](16-wiki/bluetooth.md)
+427. [Printing and scanning](16-wiki/printing-and-scanning.md)
+428. [Audio](16-wiki/audio.md)
+429. [Displays and scaling](16-wiki/displays-and-scaling.md)
+430. [Graphics drivers](16-wiki/graphics-drivers.md)
+431. [Power management](16-wiki/power-management.md)
+432. [Laptops](16-wiki/laptops.md)
+433. [Firmware updates](16-wiki/firmware-updates.md)
 
 #### Packages and applications
 
-432. [kpkg](16-wiki/kpkg.md)
-433. [Updating](16-wiki/updating.md)
-434. [Local rebuilds and kdos march](16-wiki/local-rebuilds-and-march.md)
-435. [Packs](16-wiki/packs.md)
-436. [Boxes](16-wiki/boxes.md)
-437. [Containers](16-wiki/containers.md)
-438. [Virtual machines](16-wiki/virtual-machines.md)
+434. [kpkg](16-wiki/kpkg.md)
+435. [Updating](16-wiki/updating.md)
+436. [Local rebuilds and kdos march](16-wiki/local-rebuilds-and-march.md)
+437. [Packs](16-wiki/packs.md)
+438. [Boxes](16-wiki/boxes.md)
+439. [Containers](16-wiki/containers.md)
+440. [Virtual machines](16-wiki/virtual-machines.md)
 
 #### Desktop
 
-439. [Session and environment](16-wiki/session-and-environment.md)
-440. [Shortcuts and window rules](16-wiki/shortcuts-and-window-rules.md)
-441. [The panel and the launcher](16-wiki/panel-and-launcher.md)
-442. [Xwayland and X11 applications](16-wiki/xwayland-and-x11-apps.md)
-443. [Input methods](16-wiki/input-methods.md)
-444. [Fonts and theming](16-wiki/fonts-and-theming.md)
-445. [Accessibility](16-wiki/accessibility.md)
-446. [Portals and screen sharing](16-wiki/portals-and-screen-sharing.md)
+441. [Session and environment](16-wiki/session-and-environment.md)
+442. [Shortcuts and window rules](16-wiki/shortcuts-and-window-rules.md)
+443. [The panel and the launcher](16-wiki/panel-and-launcher.md)
+444. [Xwayland and X11 applications](16-wiki/xwayland-and-x11-apps.md)
+445. [Input methods](16-wiki/input-methods.md)
+446. [Fonts and theming](16-wiki/fonts-and-theming.md)
+447. [Accessibility](16-wiki/accessibility.md)
+448. [Portals and screen sharing](16-wiki/portals-and-screen-sharing.md)
 
 #### Troubleshooting
 
-447. [Diagnostics](16-wiki/diagnostics.md)
-448. [Desktop troubleshooting](16-wiki/desktop-troubleshooting.md)
-449. [Recovering an unbootable system](16-wiki/recovering-an-unbootable-system.md)
+449. [Diagnostics](16-wiki/diagnostics.md)
+450. [Desktop troubleshooting](16-wiki/desktop-troubleshooting.md)
+451. [Recovering an unbootable system](16-wiki/recovering-an-unbootable-system.md)
 
 ### [Part XVII. Appendices](17-appendices/intro.md)
 
-450. [Canonical build shapes](17-appendices/build-shapes.md)
-451. [Flag glossary](17-appendices/flag-glossary.md)
-452. [Build times](17-appendices/sbu.md)
-453. [Licences](17-appendices/licences.md)
-454. [Glossary](17-appendices/glossary.md)
+452. [Canonical build shapes](17-appendices/build-shapes.md)
+453. [Flag glossary](17-appendices/flag-glossary.md)
+454. [Build times](17-appendices/sbu.md)
+455. [Licences](17-appendices/licences.md)
+456. [Glossary](17-appendices/glossary.md)
 
 <!-- /book-contents -->
 

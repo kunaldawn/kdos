@@ -9,7 +9,7 @@ holds:
 - `cypress/`, for the `cyfmac` chips that `brcmfmac` also drives;
 - `bnx2/`, `bnx2x/` and `tigon/`, the NetXtreme Ethernet firmware.
 
-That is 163 files and links, 14,900,487 bytes. The installation medium carries this port, so a
+That is 163 files and links, 13,535,545 bytes. The installation medium carries this port, so a
 laptop with a Broadcom or Cypress card has Wi-Fi and Bluetooth in the live session.
 
 ## Flags

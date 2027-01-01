@@ -131,7 +131,6 @@ TOOLKITS = (("kf5", ("libkf5",)), ("kf6", ("libkf6",)),
 # JNI library and Scilab exits before its window.
 NEEDED = {
     "vorta": ("borgbackup", "openssh-client"),
-    "maxima": ("maxima-share", "gnuplot-x11"),
     "scilab": ("dpkg-dev",),
 }
 LAUNCHERS = os.path.join(ROOT, "src", "system", "kdos-appbox", "launchers.c")

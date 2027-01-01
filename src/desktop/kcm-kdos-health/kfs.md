@@ -5,12 +5,13 @@ and can save a report for a bug. It is listed in Info Center beside About this S
 System in System Settings. The port also provides the six KDOS rows of About this System itself.
 
 The page runs `kdos doctor --json` and shows one row per check under doctor's own section
-headings. A check is shown as passed, not checked on this machine, or needing attention. The
-last is in the negative colour and named "Needs attention" to a screen reader. The page has
-these controls:
+headings, then `kdos hardware --json` and shows one row per device under Devices. A row is shown as
+passed, not checked on this machine, a note (a device switched off, or working in part) or needing
+attention. The last is in the negative colour and named "Needs attention" to a screen reader. When
+a device lacks firmware, a message over the list says how to get it. The page has these controls:
 
-- Check Again runs doctor again.
-- Copy to Clipboard copies the report as `kdos doctor` prints it.
+- Check Again runs both again.
+- Copy to Clipboard copies the report as `kdos doctor` prints it, with the devices under it.
 - A filter narrows the rows.
 - Save Bug Report runs `kdos report`, which writes one redacted file into the home for an issue,
   and names that file with a Show in Folder action.
@@ -74,3 +75,7 @@ error and explanation, a filter, refresh) and reads doctor's JSON records instea
 
 Doctor exits 1 when a check warned, which is a report like any other. Only another exit status,
 output that is not a report, or a `kdos` that cannot be started is shown as an error.
+
+`kdos hardware` runs after doctor has reported, and the page is ready when both have. It exits 0
+for any report, a broken device included, so another status is a failure. That is one row under
+Devices saying why, since devices that cannot be read are no reason to hide doctor's checks.

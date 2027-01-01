@@ -5,7 +5,8 @@
  * ██║  ██╗██████╔╝╚██████╔╝███████║
  * ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
  * ---------------------------------
- *   healthcontroller — run `kdos doctor --json`, and hold what it found
+ *   healthcontroller — run `kdos doctor --json` and `kdos hardware --json`,
+ *   and hold what they found
  *
  * kinfocenter's own pages run a command through CommandOutputContext and
  * show its text. That class is kinfocenter's private library, with no header
@@ -18,6 +19,11 @@
  * that is the report the page exists to show. Anything else, a report that
  * does not parse, or a program that cannot be started is an error, said with
  * what doctor wrote to stderr.
+ *
+ * THE DEVICES COME AFTER THE CHECKS. `kdos hardware` runs once doctor has
+ * reported, and the page is ready when both have. It exits 0 for any report,
+ * a broken device included, so another status is a failure; that is said in
+ * one row under the devices' heading and never hides doctor's checks.
  *
  * SAVE A BUG REPORT runs `kdos report`, which writes one redacted text file
  * into the home and prints its path as its one line on stdout; the page
@@ -51,6 +57,7 @@ class HealthController : public QObject
     Q_PROPERTY(int total READ total NOTIFY resultChanged)
     Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY filterChanged)
     Q_PROPERTY(QString text READ text NOTIFY resultChanged)
+    Q_PROPERTY(QString advice READ advice NOTIFY resultChanged)
     Q_PROPERTY(bool reporting READ reporting NOTIFY reportChanged)
     Q_PROPERTY(QString reportPath READ reportPath NOTIFY reportChanged)
     Q_PROPERTY(QString reportError READ reportError NOTIFY reportChanged)
@@ -72,6 +79,7 @@ public:
     QString filter() const;
     void setFilter(const QString &filter);
     QString text() const;
+    QString advice() const;
 
     QString program() const;
     QStringList arguments() const;
@@ -93,6 +101,9 @@ Q_SIGNALS:
 
 private:
     void finish(int exitCode, bool crashed, const QByteArray &out, const QByteArray &err);
+    void readDevices();
+    void devicesRead(const QByteArray &out, const QString &failure);
+    void done();
     void setError(const QString &error, const QString &explanation);
 
     QString m_program;

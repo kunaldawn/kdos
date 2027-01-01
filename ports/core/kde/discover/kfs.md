@@ -209,7 +209,13 @@ D-Bus's default of 25 seconds. [kdos-sysupdated](#port-kdos-sysupdated) answers 
 `Install`, `CheckNew` and `Cancel` only after polkit has decided, which can wait for a password,
 and goes on with the update whatever became of the call. Without the patch, an `Install` whose
 password prompt stays open past 25 seconds shows "Update Issue" and "Did not receive a reply" for
-an update that armed its slot. It applies last and is to be offered upstream.
+an update that armed its slot. It is to be offered upstream.
+
+`no-offline-sheet.patch` takes out the "Discover is Offline" sheet, which upstream opens over the
+window whenever the computer has no network and which says to connect to one to install
+applications. On KDOS that is untrue with the offline ISO or a stick of application volumes, from
+which [kdos-discover](#port-kdos-discover) installs with no network. A step that does need one is
+refused by that backend with its own reason. It applies last and is KDOS-only.
 
 ## Notes
 

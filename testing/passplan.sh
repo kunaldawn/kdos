@@ -41,13 +41,16 @@
 #                              command's page to it); kdos-splash
 #                              (kdos-plasma-look)
 #   the 10_bootstrap programs  kpkg and kinstall are compiled by
-#                              120_kpkg.sh and 130_kinstall.sh, not packaged,
+#                              120_kpkg.sh and 130_kinstall.sh before
+#                              kdos-kpkg and kdos-installer package them,
 #                              and a --continue-from past 10_bootstrap never
 #                              runs them: their input sets below are those
 #                              two scripts' compile lines, and fs/ and
 #                              LICENSE are 000_file_system.sh's
-#   70_image's gates           entrycheck.py, linkcheck.py, unowned.py and
-#                              accountcheck.py under testing/ judge the image,
+#                              (kdos-base-files packages fs/ through a link)
+#   70_image's gates           entrycheck.py, linkcheck.py, unowned.py,
+#                              accountcheck.py and firmwarecheck.py with its
+#                              firmware.allow under testing/ judge the image,
 #                              so a change to one alone still plans 70_image
 #   script/phases/<phase>/     that phase
 #
@@ -187,7 +190,8 @@ for p in "${changed[@]}"; do
 	ports/core/*|ports/shelves|ports/sources.idx|ports/groups|ports/RELEASE|\
 	ports/buildonly|ports/buildheaders|ports/base|ports/unbuilt|\
 	src/*|fs/*|LICENSE|docs/*|script/phases/*|script/book/*|testing/optdeps.py|\
-	testing/entrycheck.py|testing/linkcheck.py|testing/unowned.py|testing/accountcheck.py) any=1 ;;
+	testing/entrycheck.py|testing/linkcheck.py|testing/unowned.py|testing/accountcheck.py|\
+	testing/firmwarecheck.py|testing/firmware.allow) any=1 ;;
 	*) continue ;;
 	esac
 
@@ -337,11 +341,18 @@ consider() {
 }
 
 # 130_kinstall.sh writes /usr/bin/kinstall over the file kdos-installer's
-# package owns. A port whose hash is already installed is not rebuilt, so a
-# pass that reran the step and left the port alone ships a kinstall its own
-# package does not record, and every `kpkg check` on the image fails. The
-# port is rebuilt after the step on every pass that runs it.
+# package owns, and 120_kpkg.sh /usr/bin/kpkg over kdos-kpkg's. A port whose
+# hash is already installed is not rebuilt, so a pass that reran the step and
+# left the port alone ships a program its own package does not record, and
+# every `kpkg check` on the image fails. The port is rebuilt after the step on
+# every pass that runs it. 000_file_system.sh needs none: what it writes is
+# fs/'s own bytes, which kdos-base-files packages, and an edit to fs/ moves
+# that port's hash.
 declare -A AFTERSTEP=()
+if [ -n "${STEP[120_kpkg.sh]:-}" ]; then
+	force_port kdos-kpkg "10_bootstrap:120_kpkg.sh"
+	AFTERSTEP[kdos-kpkg]=1
+fi
 if [ -n "${STEP[130_kinstall.sh]:-}" ]; then
 	force_port kdos-installer "10_bootstrap:130_kinstall.sh"
 	AFTERSTEP[kdos-installer]=1

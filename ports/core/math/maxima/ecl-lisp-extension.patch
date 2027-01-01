@@ -1,0 +1,18 @@
+Subject: look for .lisp sources, not .lsp, when running on ECL
+
+The fftpack5 and gentran share packages name no extension of their own, and every
+source file is .lisp, so with ECL neither package loads.
+
+diff --git a/lisp-utils/defsystem.lisp b/lisp-utils/defsystem.lisp
+index 9bde83f..7d25ec9 100644
+--- a/lisp-utils/defsystem.lisp
++++ b/lisp-utils/defsystem.lisp
+@@ -1375,7 +1375,7 @@
+  	 #+ACLPC                              ("lsp"  . "fsl")
+  	 #+CLISP                              ("lisp" . "fas")
+          #+KCL                                ("lsp"  . "o")
+-         #+ECL                                ("lsp"  . #+msvc "obj" #-msvc "fas")
++         #+ECL                                ("lisp" . #+msvc "obj" #-msvc "fas")
+          #+IBCL                               ("lsp"  . "o")
+          #+Xerox                              ("lisp" . "dfasl")
+ 	 ;; Lucid on Silicon Graphics

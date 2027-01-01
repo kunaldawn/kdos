@@ -451,6 +451,7 @@ LICENCE_LIMITS = {
     'LicenseRef-unRAR-restriction': 'sale',
     'LicenseRef-linux-firmware': 'binary',
     'LicenseRef-Intel-Microcode': 'binary',
+    'LicenseRef-broadcom-wl': 'binary',
     'FDK-AAC': 'other',
     'LicenseRef-WS-Discovery': 'other',
     'LicenseRef-WS-Addressing': 'other',

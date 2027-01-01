@@ -106,9 +106,9 @@ those ports turns files this part left into files a package records in its manif
 every path the package owns. Other phases do the same for the rest:
 
 - `30_foundation` adopts the rest of the bootstrap's programs, bash among them.
-- `41_system`'s [kdos-installer](#port-kdos-installer) adopts kinstall.
-
-kpkg stays as this part built it, because it has no port in any phase list.
+- `41_system`'s [kdos-installer](#port-kdos-installer) adopts kinstall, its
+  [kdos-kpkg](#port-kdos-kpkg) adopts kpkg, and its [kdos-base-files](#port-kdos-base-files) what
+  `fs/` put under `/usr`.
 
 The second is [self-hosting]{.idx}, which means the system can build itself. After `20_selfhost`
 the C library and the compiler are themselves compiled by a compiler running on KDOS, inside KDOS,

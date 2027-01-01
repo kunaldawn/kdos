@@ -50,6 +50,20 @@ make M="$v4l2lb" modules
 make M="$v4l2lb" INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
 install -Dm644 "$v4l2lb/COPYING" "$PKG/usr/share/licenses/$name/v4l2loopback/COPYING"
 
+wl=$SRC_ROOT/broadcom-wl
+mkdir "$wl"
+mv "$SRC_ROOT/Makefile" "$SRC_ROOT/lib" "$SRC_ROOT/src" "$wl/"
+patch -d "$wl" -p1 -i "$PORT_SRC/wl-linux-7.patch"
+make M="$wl" modules
+alias=$(modinfo -F alias "$wl/wl.ko")
+if [ -n "$alias" ]; then
+	echo "ERROR: wl.ko carries a module alias, and udev would load it beside other cards' drivers" >&2
+	exit 1
+fi
+make M="$wl" INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
+install -Dm644 "$wl/lib/LICENSE.txt" "$PKG/usr/share/licenses/$name/broadcom-wl/LICENSE.txt"
+install -Dm644 "$PORT_SRC/70-kdos-broadcom-wl.rules" "$PKG/usr/lib/udev/rules.d/70-kdos-broadcom-wl.rules"
+
 rm -f "$PKG/lib/modules/$version/build"
 rm -f "$PKG/lib/modules/$version/source"
 

@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kstars
+version     = 3.8.6
+release     = 1
+source      = https://download.kde.org/stable/$name/$version/$name-$version.tar.xz
+sha256      = 314b5d2d86070da317171c7d7a02bd5605e03a8cced54e205e855292e832c5d6  kstars-3.8.6.tar.xz
+description = Desktop planetarium and observatory control: sky map, observing tools and telescope automation (Ekos)
+homepage    = https://kstars.kde.org/
+license     = GPL-2.0-or-later
+depends     = cmake ninja extra-cmake-modules pkgconf desktop-file-utils qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtwebsockets qt6-qtgraphs qt6-qtwayland kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kdoctools ki18n kio knewstuff knotifications knotifyconfig kplotting kwidgetsaddons kxmlgui qtkeychain cfitsio curl eigen gsl libindi libnova libraw opencv stellarsolver wcslib zlib

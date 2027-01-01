@@ -36,7 +36,7 @@ WizardPage {
      * the memory paged out to it, the disk's key among it, is written
      * unencrypted; kinstall refuses the pair, and the page says so first.
      * On two slots the swap is a volume inside the container. */
-    readonly property bool plainSwap: answers.luks && answers.plan === "wipe" && answers.swap === "partition"
+    readonly property bool plainSwap: answers.luks && answers.plan !== "reuse" && answers.swap === "partition"
                                       && Backend.plan.ab !== true
     /* The boot prompt's keymap for the layout; until kinstall has named
      * it, nothing can be judged and the person's word is asked for. */
@@ -77,14 +77,14 @@ WizardPage {
     QQC2.Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: i18n("Everything KDOS writes — the system, your files and the swap — is kept in a LUKS2 container, opened with a passphrase at every start. A lost or stolen disk then gives nothing away.")
+        text: i18n("Everything KDOS writes — the system, your files and the swap — is kept in a LUKS2 container, opened with a passphrase at every start. A lost or stolen disk then gives none of it away.")
     }
 
     Kirigami.InlineMessage {
         Layout.fillWidth: true
         type: Kirigami.MessageType.Warning
         visible: page.answers.luks
-        text: i18n("There is no recovery key. Without the passphrase, nothing on this disk can be read again — not by you, not by anyone.")
+        text: i18n("There is no recovery key. Without the passphrase, nothing KDOS keeps on this disk can be read again — not by you, not by anyone.")
     }
 
     Kirigami.InlineMessage {

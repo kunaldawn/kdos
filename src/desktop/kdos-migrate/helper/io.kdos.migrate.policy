@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Move from Windows opening a Windows volume. kdos-migrate-helper mounts one
+  NTFS or BitLocker volume so that it can only be read, for the person asking
+  and for as long as the assistant holds it open. It asks for an
+  administrator because every file on the volume is then readable, whatever
+  Windows allows its own accounts. The grant is kept a few minutes, so a
+  mistyped BitLocker key is not also a second password.
+-->
+<policyconfig>
+  <vendor>KDOS</vendor>
+  <vendor_url>https://kdos.dev/</vendor_url>
+
+  <action id="io.kdos.migrate.open">
+    <description>Open a Windows volume for reading</description>
+    <message>Authentication is required to read the files on a Windows volume.</message>
+    <icon_name>document-import</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/kdos-migrate/kdos-migrate-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">open</annotate>
+  </action>
+</policyconfig>

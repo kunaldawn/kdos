@@ -239,8 +239,9 @@ helpers KDE software shares.
   [plasmoid-kdos-checklist](#port-plasmoid-kdos-checklist),
   [plasmoid-kdos-privacy](#port-plasmoid-kdos-privacy), [kded-kdos](#port-kded-kdos),
   [kdos-runner](#port-kdos-runner), [kdos-notice](#port-kdos-notice),
-  [ksystemstats-kdos](#port-ksystemstats-kdos), [kio-library](#port-kio-library) and
-  [kdos-transcribe](#port-kdos-transcribe);
+  [ksystemstats-kdos](#port-ksystemstats-kdos), [kio-library](#port-kio-library),
+  [kdos-transcribe](#port-kdos-transcribe), [kdos-migrate](#port-kdos-migrate) and
+  [kdos-webapps](#port-kdos-webapps);
 - [kdos-discover](#port-kdos-discover), the Discover backend for packs, boxes and host ports and
   the system-update notifier;
 - [kdos-installer-gui](#port-kdos-installer-gui), the graphical installer over the same backend

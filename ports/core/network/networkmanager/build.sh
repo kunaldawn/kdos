@@ -9,6 +9,9 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 --no-backup-if-mismatch -i "$PORT_SRC/carrier-resync.patch"
+patch -p1 --no-backup-if-mismatch -i "$PORT_SRC/dnsmasq-prefer-global.patch"
+
 meson setup build --buildtype=release \
 	--prefix=/usr --sysconfdir=/etc --libdir=lib --libexecdir=/usr/lib --localstatedir=/var \
 	-Dintrospection=false \

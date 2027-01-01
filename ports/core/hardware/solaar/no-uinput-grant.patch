@@ -1,0 +1,19 @@
+Subject: grant the seated user the Logitech devices, not /dev/uinput
+
+Write access to /dev/uinput lets any program of the logged-in user create a
+keyboard and type into every window, a password dialog included. Only the
+actions of Solaar's own rules that press keys, click or scroll need it. KDE
+Connect's package makes the grant where it is installed; this one adds none.
+
+diff --git a/rules.d/42-logitech-unify-permissions.rules b/rules.d/42-logitech-unify-permissions.rules
+--- a/rules.d/42-logitech-unify-permissions.rules
++++ b/rules.d/42-logitech-unify-permissions.rules
+@@ -3,8 +3,6 @@
+ # Allows non-root users to have raw access to Logitech devices.
+ # Allowing users to write to the device is potentially dangerous
+ # because they could perform firmware updates.
+-KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+-
+ ACTION == "remove", GOTO="solaar_end"
+ SUBSYSTEM != "hidraw", GOTO="solaar_end"
+ 

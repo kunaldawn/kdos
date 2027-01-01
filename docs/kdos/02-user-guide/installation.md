@@ -56,8 +56,9 @@ Settle two answers before you begin, because changing either one later means ins
   cannot be added to or removed from an existing install. See
   [Encrypting the root](#encrypting-the-root).
 
-If you want to keep another operating system on the disk, make room for KDOS before you start. The
-installer has no plan that shrinks a partition. See [Beside another system](#beside-another-system).
+If you want to keep another operating system on the disk, make room for KDOS before you start: the
+installer uses free space and never shrinks a partition. See [Beside another
+system](#beside-another-system).
 
 ### What you need
 
@@ -134,8 +135,10 @@ optional, chosen as groups on the Applications page (see [8. Applications](#8-ap
 
 - **Native groups** are downloaded ready to run from the release's *package server* (the binary
   host, which holds the release's packages ready-built) into the new system while it installs. The
-  [full offline ISO](../03-architecture/packaging.md#the-full-offline-iso) carries the package
-  server itself, so from it they install with no network. On a medium that names no package server,
+  [offline media](../03-architecture/packaging.md#the-offline-media), the full offline ISO and a
+  stick with the application volumes, carry the packages themselves, so with one of them they
+  install with no network. Open such a stick in the file manager before you start the installer. On
+  a medium that names no package server,
   or with no network to reach one, they are only recorded. `sudo kdos update install --pending`
   installs them once a package server answers (`su -c 'kdos update install --pending'` from an
   account that is not an administrator).
@@ -194,6 +197,9 @@ The pages, in order, and what each one shows or asks:
 - What the installer measured about this machine, beside the banner under *This computer*: CPU,
   Memory, Disks (how many of the disks it found can take the install), Boot (the firmware) and
   Install size.
+- *What works on this computer*: Wi-Fi, Bluetooth, sound, camera and the rest, each `Works` or
+  with what is wrong. When a device lacks firmware, a warning says how to get it. This stops
+  nothing; it tells you before the disk is touched.
 - A Secure Boot warning, when Secure Boot is on. The installer can only be running with it on when
   a boot manager that skips the firmware's check started it. The Boot line then ends
   `, Secure Boot on`, and the warning says the installed computer will not start until Secure Boot
@@ -333,7 +339,7 @@ One list holds everything you can add, as a tree you can search:
 
 - **KDOS applications**, the native groups, each opening onto its programs, which KDOS builds
   itself. They are downloaded into the new system during the install, or, from the full offline
-  ISO, installed from the medium with no network.
+  ISO or a stick with the application volumes, installed with no network.
 - **Boxed applications**, the catalogue's groups, each opening onto its applications, recorded for
   after the first login. Each application names the runtime it comes with.
 
@@ -615,6 +621,9 @@ pass, or, marked `!`, says what is wrong and what it costs:
 | mkfs.ext4 and mkfs.vfat present | mkfs.ext4 or mkfs.vfat missing — the target cannot be formatted |
 | Limine payload present | no Limine payload (BOOTX64.EFI, limine-bios.sys) in /usr/share/limine — the disk would not start |
 
+Under the list, **HARDWARE** names each device with a fault, such as Wi-Fi whose firmware is not on
+the medium. It stops nothing. `kdos hardware` in a terminal lists every device.
+
 In that table `rsync` is the program that copies the system, `mkfs.ext4` and `mkfs.vfat` are the
 programs that format partitions, and Limine is the bootloader, the program that starts KDOS when
 the machine is switched on.
@@ -757,13 +766,14 @@ divides a partition into resizable volumes.
 | Plan | What happens |
 |---|---|
 | Erase the whole disk | A new GPT (GUID partition table): a 512 MiB EFI System Partition (ESP), a 1 MiB BIOS boot partition, a swap partition if you asked for one without the two slots, then the rest |
+| Install beside what is there, in free space | New partitions in the largest unallocated space on the disk: a 512 MiB ESP of KDOS's own, a swap partition if you asked for one without the two slots, then the rest. Every partition already on the disk is kept as it is. It needs a GPT disk and a machine started in UEFI mode |
 | Use partitions that already exist | You choose the ESP and the root; every other partition on the disk is left alone and the Partition step is skipped. The root can be a partition or an existing LVM logical volume, and whichever you choose is always reformatted |
 | Partition it myself | `Open cfdisk` hands the screen to `cfdisk`. Create an EFI System partition and a Linux partition, and a 1 MiB partition of type *BIOS boot* for the disk to start on legacy BIOS too; write the table and quit. The installer rereads the disk and switches to the reuse plan, where you assign the ESP and the root |
 
-The three plans are called the erase plan, the reuse plan and partitioning by hand in the rest of
-this chapter.
+The four plans are called the erase plan, the beside plan, the reuse plan and partitioning by hand
+in the rest of this chapter.
 
-You choose the root filesystem on both the erase and the reuse plan. A filesystem whose `mkfs`
+You choose the root filesystem on every plan. A filesystem whose `mkfs`
 tool (the program that formats a partition with it) is missing from the image is still listed,
 labelled `no mkfs on this image`, and the install refuses it before writing anything.
 
@@ -787,6 +797,9 @@ Swap is disk space the system uses as extra memory. It can be a file on the root
 partition of its own, or none. The size starts at 4096 MiB, and the page shows how much RAM the
 machine has beside it. With the two slots, the swap is a volume of its own that both slots use,
 whichever of file or partition you picked.
+
+To be able to hibernate the machine, make the swap at least as large as that RAM; a smaller one
+leaves Sleep only (see [Hibernation](../03-architecture/boot-and-init.md#hibernation)).
 
 Beside one root the swap takes room the install needs. On the erase plan without two slots the
 disk must hold the payload, 768 MiB, the 2 GiB the system keeps free, the swap, and 32 MiB more on
@@ -840,11 +853,11 @@ holds only what changed). The slot is therefore not sized for every native group
 
 - A 31 GiB disk gets two 11 GiB slots, and the fresh system leaves about 5.6 GiB free in the
   running one.
-- Prebuilt, the 26 native groups are from 4 MiB to 2.7 GiB to download and from 12 MiB to 3.5 GiB
-  unpacked, 6.5 GiB and 16.2 GiB all together.
-- With its downloads kept beside it, `games` takes 6.2 GiB of the slot and `science` 4.1 GiB, so
+- Prebuilt, the 27 native groups are from 2 MiB to 2.7 GiB to download and from 9 MiB to 3.6 GiB
+  unpacked, 6.8 GiB and 17.3 GiB all together.
+- With its downloads kept beside it, `games` takes 6.2 GiB of the slot and `science` 4.6 GiB, so
   on that 31 GiB disk `games` does not fit beside the system and `science` fits alone.
-- Every other group takes 2.6 GiB or less, and they fit one or a few at a time.
+- Every other group takes 3.4 GiB or less, and they fit one or a few at a time.
 
 **When two slots do not fit.** On a disk where two slots, the swap and a 4 GiB home (plus the live
 container store, when it is copied) do not fit, `root_a` takes the whole group with the home on
@@ -882,7 +895,7 @@ Tick the checkbox and two passphrase fields appear. They must match, and a passp
 so is a dedicated swap partition beside one root, which would sit outside the encrypted container
 with memory written to it in the clear; a swap file, or the two slots' swap volume, is inside it.
 
-The checkbox is drawn on the erase plan only, because encrypting a partition destroys what is on
+The checkbox is drawn on the erase and beside plans only, because encrypting a partition destroys what is on
 it and the reuse plan exists for people who are keeping something. The tick, though, is kept if
 you then switch to the reuse plan, or pick *Partition it myself*, which switches to the reuse plan
 after `cfdisk`. The root you choose there is then encrypted, destroying what was on it, although
@@ -953,7 +966,7 @@ container are not offered as the root.
 
 In `kinstall` the reuse plan shows no swap choice. The swap setting it installs with is the one
 the erase plan last showed, which is a 4096 MiB swap file unless you changed it. A swap
-*partition* is only created by the erase plan, so on the reuse plan that setting installs no swap
+*partition* is only created by the erase and beside plans, so on the reuse plan that setting installs no swap
 at all, and the Summary and `--dump plan` say `none`.
 
 The window's existing-partitions layout offers only no swap or a file, and turns a swap partition
@@ -961,40 +974,53 @@ chosen before into a file.
 
 #### Beside another system
 
-This section is for keeping Windows or another Linux on the same disk as KDOS. No plan shrinks
-another operating system or installs alongside it: the erase plan takes the whole disk, and the
-reuse plan installs into partitions that already exist. Make the room first and then reuse it:
+This section is for keeping Windows or another Linux on the same disk as KDOS. **Install beside
+what is there, in free space** adds KDOS's partitions in space no partition uses. It writes nothing
+to any partition already on the disk, the Windows ESP included, and it never shrinks one: only
+Windows itself resizes a Windows partition safely, and only Windows can while BitLocker is on.
 
-1. Back up the other system. Shut Windows down fully (Fast Startup and hibernation off, BitLocker
-   suspended), because a hibernated NTFS volume is refused for resizing.
-2. Open **Partition Manager…** on the Layout page, or Partition Manager from the menu, and shrink
-   the other system's partition. In the space freed, create the root, a Linux partition at least as
-   large as the install and its swap file.
-3. Give KDOS an ESP.
-   - On a UEFI machine that already has one, as Windows does, keep it and untick the reformat
-     checkbox, if it has at least 60 MiB free. KDOS puts its kernel (about 19 MiB), its initramfs
-     (about 35 MiB) and Limine's loaders there (see [The ESP and the
-     bootloader](#the-esp-and-the-bootloader)). The ESP Windows makes is often 100 MiB with much
-     of it used, so read its free space in Partition Manager first.
-   - Otherwise, or when it is too small, add a 512 MiB FAT32 partition typed as an EFI System
-     Partition and choose that one.
-   - On a GPT disk add a 1 MiB partition of type *BIOS boot* as well, for the disk to start on
-     legacy BIOS; a dos (MBR) disk needs none.
-4. Apply, close Partition Manager, and choose **Use partitions that already exist** with that ESP
-   and that root.
+1. **Back up the other system.** The disk's partition table is about to change.
+2. **Make room in Windows.** Right-click **Start**, open **Disk Management**, right-click the `C:`
+   partition and choose **Shrink Volume…**. Leave what it frees as *Unallocated*: do not make a new
+   volume in it. Windows offers less than the free space when files it cannot move lie in the way.
+   - *With BitLocker.* Shrinking works while the drive is unlocked, which it is whenever Windows is
+     running. Find the recovery key first, at `account.microsoft.com/devices/recoverykey`: turning
+     Secure Boot off, which KDOS needs, makes Windows ask for it once.
+   - *Another Linux.* Shrink its partition with its own tools, or with **Partition Manager…** on the
+     Disk page.
+3. **Shut Windows down fully**: in a Command Prompt run as administrator, `shutdown /s /t 0`.
+   Otherwise Windows' Fast Startup leaves its volumes hibernated.
+4. Turn Secure Boot off in the firmware setup, and start the KDOS medium in UEFI mode.
+5. Choose the disk and **Install beside what is there, in free space**. The page says how large the
+   free space is and whether it holds two system slots. When there is too little it says so, and on
+   a disk with Windows it repeats step 2.
 
-The result is one slot, as on every reuse plan. How you reach the other system afterwards depends
-on the firmware:
+The result is the machine the erase plan makes, inside the free space: two system slots when the
+space holds them, and encryption if you ask for it. Only the largest unallocated space is used, so
+smaller ones stay as they are.
 
-- **On UEFI** the Limine menu lists the other system after the KDOS entries. The installer
-  searches the ESP it was given and every other ESP on a GPT disk for another system's loader
-  (Windows Boot Manager, or a distribution's shim, GRUB, systemd-boot or rEFInd) and writes an
-  entry that starts it. A system installed later, or one removed, gets or loses its entry when you
-  run `kdos-bootctl loaders` as root. A machine with two root slots also looks again at the first
-  confirmed boot after each update.
-- **On legacy BIOS**, where Limine takes the disk's boot code, the other system does not start
-  from this disk; see [Known
-  gaps](../06-reference/known-gaps.md#the-installer-cannot-install-beside-another-system).
+The plan is refused on a dos (MBR) disk, on a machine started in legacy BIOS mode, and on a disk
+whose partition table is damaged or changed after the installer read it. The [reuse
+plan](#the-reuse-plan) covers those that can take KDOS: make the partitions first and choose them.
+
+If the install fails after the partitions were made, **Retry step** goes on with them. Leaving the
+installer instead takes them out again, and the disk is as it was. The table from before the install
+is kept on the installed system as `/var/lib/kdos/partition-table-before.sfdisk`.
+
+**Starting the other system.** The Limine menu lists it after the KDOS entries. The installer
+searches the KDOS ESP and every other ESP on a GPT disk for another system's loader (Windows Boot
+Manager, or a distribution's shim, GRUB, systemd-boot or rEFInd) and writes an entry that starts it.
+A system installed later, or one removed, gets or loses its entry when you run `kdos-bootctl
+loaders` as root. A machine with two root slots also looks again at the first confirmed boot after
+each update. The firmware's own boot menu lists both as well.
+
+**The clock.** KDOS keeps the computer's hardware clock in UTC, and Windows keeps it in local time,
+so each sets it wrong for the other. Tell Windows to use UTC: in a Command Prompt run as
+administrator, on one line,
+
+```
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v RealTimeIsUniversal /t REG_DWORD /d 1 /f
+```
 
 #### Taking KDOS off a Windows machine
 
@@ -1003,7 +1029,8 @@ On UEFI, KDOS leaves these behind on a disk it shares with Windows: a firmware b
 second stage for a legacy BIOS boot), its own copy of the removable-media loader
 `EFI\BOOT\BOOTX64.EFI`, and `EFI\BOOT\BOOTIA32.EFI`, the same loader for 32-bit firmware, which
 is written whatever the machine's firmware is; and its root partition, plus the ESP or *BIOS boot*
-partition you made for it, if you made one. To give the disk back to Windows:
+partition you made for it, if you made one. The beside plan gives KDOS an ESP of its own, so all of
+those files are on it and Windows' ESP holds none. To give the disk back to Windows:
 
 1. Start Windows, from its entry in KDOS's boot menu or from the firmware's boot menu.
 2. In a Command Prompt run as administrator, `bcdedit /enum firmware` lists the firmware's boot
@@ -1014,8 +1041,9 @@ partition you made for it, if you made one. To give the disk back to Windows:
    one:
    `copy S:\EFI\Microsoft\Boot\bootmgfw.efi S:\EFI\BOOT\BOOTX64.EFI`. `mountvol S: /d`
    unmounts it. Skip this step if KDOS had an ESP of its own, which goes in the next step instead.
-4. In Disk Management, delete KDOS's root partition, and its own ESP or *BIOS boot* partition if it
-   had one, then extend the Windows partition into the free space.
+4. In Disk Management, delete KDOS's root partition (`KDOS`), its swap partition if it has one, and
+   its own ESP (`KDOS EFI`) or *BIOS boot* partition if it had one, then extend the Windows partition
+   into the free space.
 5. To turn Secure Boot back on, do it in the firmware setup; with BitLocker, Windows may ask for
    the recovery key once more.
 
@@ -1189,15 +1217,16 @@ that is a *meta port*, a port that only pulls in others: `kde-games` is one, who
 | `kde-artwork` | The KDE wallpaper collection and the Oxygen theme |
 | `kde-extras` | Krusader, Kid3, KPhotoAlbum |
 | `everyday` | LibreOffice and Thunderbird, the office suite and the mail program the ISO leaves out |
-| `office` | LibreOffice, Calibre, TeXstudio |
+| `office` | LibreOffice, Calibre, TeXstudio, Xournal++ |
 | `graphics` | GIMP and its manual, Krita, Inkscape, darktable, Blender |
-| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client |
-| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph |
+| `internet` | Thunderbird, Chromium, LibreWolf, the Nextcloud sync client, Fractal |
+| `multimedia` | VLC, mpv, OBS Studio, Audacity, Shotcut, HandBrake, Kodi, Easy Effects, qpwgraph, Mixxx, Subtitle Composer |
 | `games` | SuperTux, SuperTuxKart, Neverball, Wesnoth, Xonotic, OpenTTD, Freeciv, Crawl, Brogue, NetHack, The Powder Toy, Chocolate Doom with Freedoom, Luanti, ScummVM, and RetroArch's menu artwork and game database |
-| `science` | Octave, QGIS, Stellarium, FreeCAD, KiCad, OpenSCAD |
-| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose |
+| `science` | Octave, QGIS, Stellarium, KStars, FreeCAD, KiCad, OpenSCAD, wxMaxima |
+| `development` | Rust, Go, Node.js, Zig, gdb, Valgrind, strace, LLDB, podman-compose, Cutter with Ghidra's decompiler, Godot |
 | `windows` | Wine |
-| `gaming` | GameMode, the MangoHud overlay, Winetricks and Wine |
+| `gaming` | GameMode, the MangoHud overlay, Winetricks, Wine and Moonlight |
+| `hardware` | Solaar, for Logitech keyboards and mice |
 | `build-tools` | GCC with binutils, make, CMake, Meson, Ninja, pkgconf, autotools, bison, flex, fortify-headers (so a build here is hardened as the binhost's is), and the development files of `gcc`, `musl` and `linux`: a working `cc` with the C library's and kernel's headers |
 | `lang-zh`, `lang-ja`, `lang-ko` | Chinese, Japanese or Korean input for fcitx5, its GTK modules and Noto CJK fonts |
 | `lang-in` | fcitx5's Indic tables and Sinhala Sayura, with its GTK modules; the base already types the Indic scripts through m17n |
@@ -1252,9 +1281,9 @@ has six, each the boxed half of the native group of the same name and title abov
 
 | Group | Description | Applications |
 |---|---|---|
-| `office` | Office and documents | 2 |
+| `office` | Office and documents | 1 |
 | `graphics` | Graphics, photos and 3D | 6 |
-| `multimedia` | Audio and video: players, recording and editing | 4 |
+| `multimedia` | Audio and video: players, recording and editing | 3 |
 | `development` | Programming, debugging and electronics | 7 |
 | `science` | Science, maps and engineering | 7 |
 | `gaming` | Game tools, stores and launchers | 3 |
@@ -1671,10 +1700,8 @@ The rest of the running slot stays where it is:
   [the reference](../06-reference/configuration.md#etckdosupdateconf)). A separate filesystem
   mounted at one of those paths is not in either slot and is never erased.
 - **A deleted shipped file comes back.** The carry copies the files the running slot has, and a
-  deletion is not a file. A service you enabled by deleting its marker in
-  `/etc/service.disabled/` is disabled again by the new slot's copy of the marker. The image ships
-  one marker, `sshd`: an update turns the SSH server off at the next start, while the firewall
-  still opens `ssh`. `sudo service enable sshd` and `sudo service start sshd` turn it back on.
+  deletion is not a file. Services are the exception: one you switched on, such as the SSH server,
+  stays on in the new version.
 
 ### How an update is tried
 
@@ -1804,14 +1831,15 @@ on. A misspelt key therefore installs that setting's default.
 | `timezone` | The `TZ` value. The wizard always writes `:/etc/localtime` | `:/etc/localtime` |
 | `timezone_label` | The zone name `/etc/localtime` links to, such as `Europe/Berlin` | `UTC` |
 | `disk` | The whole-disk device, such as `/dev/sda` | none |
-| `plan` | `wipe`, `reuse` or `manual`; anything else reads as `wipe`. An unattended run has no `cfdisk` step, so `manual` installs exactly as `reuse` does | `wipe` |
-| `esp`, `root` | On the `reuse` plan: the ESP partition, and the root as a partition or a logical volume (`/dev/<vg>/<lv>`) | none |
+| `plan` | `wipe`, `beside`, `reuse`, `manual` or `repair`; anything else is refused. An unattended run has no `cfdisk` step, so `manual` installs exactly as `reuse` does | `wipe` |
+| `repair` | With `plan = repair`: any of `boot`, `check` and `password` ([Repairing an installed KDOS](#repairing-an-installed-kdos)) | none |
+| `esp`, `root` | On the `reuse` plan: the ESP partition, and the root as a partition or a logical volume (`/dev/<vg>/<lv>`). With `repair`, `root` names the system when there are several | none |
 | `format_esp` | `1` to format the ESP as FAT32, `0` to keep it. It applies on every plan: `0` keeps an existing ESP on the `reuse` plan, and leaves the new ESP unformatted on the `wipe` plan, where the install then fails at the Mount step | `1` |
 | `fstype` | `ext4`, `btrfs`, `xfs` or `f2fs`; anything else reads as `ext4` | `ext4` |
 | `swap` | `file`, `partition` or `none`; any other value means `none` | `file` |
 | `swap_mb` | Swap size in MiB | `4096` |
 | `luks` | `1` for an encrypted root | `0` |
-| `lvm` | `1` for the two-slot layout on LVM, `0` for one plain root; honoured on the `wipe` plan only | `1` |
+| `lvm` | `1` for the two-slot layout on LVM, `0` for one plain root; honoured on the `wipe` and `beside` plans only | `1` |
 | `luks_passphrase` | The encryption passphrase, in plain text, at most 127 bytes | none |
 | `luks_console_ack` | `yes`, `true` or `1`: the passphrase can be typed at the boot prompt. With an XKB layout, a passphrase the console keymap types differently, or any passphrase on a layout that is not Latin, is refused without it (see [Encrypting the root](#encrypting-the-root)) | off |
 | `hostname` | The machine's name, at most 63 bytes | `kdos` |
@@ -1855,7 +1883,7 @@ Things to watch for:
   dropped`. The install writes each such line into `/var/log/kinstall.log` too, before its first
   step, so a program missing from the new system is explained in the log.
 - **`luks = 1` is honoured on the `reuse` plan as well.** The wizard draws the checkbox on the
-  erase plan only, but an answer file that sets `luks = 1` with `plan = reuse` encrypts the chosen
+  erase and beside plans only, but an answer file that sets `luks = 1` with `plan = reuse` encrypts the chosen
   root, destroying what was on it.
 - **`swap = partition` installs no swap on the `reuse` plan.** See [5. Layout](#5-layout).
 
@@ -1915,9 +1943,8 @@ Summary, `--dump plan` and the Prepare step of every install ask both.
 Check an answer file with `--dump plan` and a `--dry-run` before you trust it with a disk. Both
 are described in [Looking without installing](#looking-without-installing).
 
-Rehearse with `reboot = 0` in the answer file. `--dry-run` does not change what happens when an
-unattended run ends: with the default `reboot = 1`, `kinstall --dry-run --unattended` reboots the
-live machine once the rehearsal finishes.
+A rehearsal never reboots: `kinstall --dry-run --unattended` exits when it finishes, whatever
+`reboot` says in the answer file, and leaves the live session and its log to read.
 
 Beyond that:
 
@@ -1925,8 +1952,8 @@ Beyond that:
   back to ext4, and an unknown group id is dropped.
 - **An unattended run always ends by itself**, whether the install worked or failed. It shows the
   Install page for five seconds so a watcher can see what happened. Then it reboots or exits
-  according to `reboot` when the install worked, and exits when it failed, under `--dry-run` as
-  well. With `--events json` it draws nothing and prints its progress instead.
+  according to `reboot` when the install worked, and exits when it failed or was a `--dry-run`.
+  With `--events json` it draws nothing and prints its progress instead.
 - **The exit status says how it went**: 0 when the install worked and 1 when it failed. Only an
   install that worked reboots under `reboot = 1`. A failed one exits 1 whatever `reboot` says, so
   the live session, its log among it, stays up.
@@ -2139,6 +2166,36 @@ highlighted entry at once.
 With two slots, `kdos-bootctl` writes an entry for the other slot as well, so the previous version
 can be booted from the menu. A machine that will not boot needs one of these entries, which is why
 the countdown is long enough to catch.
+
+## Repairing an installed KDOS
+
+When KDOS is on the disk and does not start, or its password is forgotten, start the live medium and
+open the installer: **Repair…** on its first page (**Repair** in `kinstall`) puts the installed system
+right and installs nothing. Your files, applications and settings stay.
+
+1. Choose the system. It is named by its release, host name and disk. An encrypted disk shows what
+   is on it once you type its passphrase.
+2. Choose what to do:
+   - **Make it start again** puts back the boot loader, its menu, the record of which slot starts and
+     the kernels. Use it when the firmware does not find KDOS, as after another system's installer,
+     a firmware reset or a deleted file on the EFI system partition. Parts that are right are left
+     alone, your own kernel parameters among them.
+   - **Check and repair its file systems** mends what can be mended without losing a file. Damage
+     that needs a decision stops the repair and names the command; copy your files off first. A
+     btrfs root is only checked.
+   - **Set a new password** gives one account a new password. The password store, KWallet, still
+     opens with the old one, and without it the passwords saved there stay locked. It cannot
+     recover the passphrase of an encrypted disk.
+3. Press **Repair** and restart when it ends, with the medium taken out.
+
+A system that was hibernated loses its saved session, and anything not saved to a file with it: the
+repair changes filesystems that session still has open. If the machine can still start, start it
+and shut it down before you repair it.
+
+What each part does exactly, and how to run a repair from an answer file, is in
+[kinstall](../04-programs/kinstall.md#repairing-an-installed-system). A system that starts but whose
+last update is bad needs no repair: choose the other slot in the boot menu (see [Going back to the
+other slot](#going-back-to-the-other-slot)).
 
 ## See also
 

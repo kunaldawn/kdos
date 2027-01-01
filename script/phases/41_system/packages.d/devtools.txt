@@ -34,7 +34,7 @@ gdb
 gef
 
 # Disassembly, cross-references and patching in a terminal with no JVM. Its
-# decompiler is weak and Ghidra is the boxed row that answers that.
+# windows are cutter's (43_toolkits) and its decompiler rz-ghidra's (44_apps).
 rizin
 
 # Every kernel prerequisite is already set in kdos.config — DEBUG_INFO_BTF,

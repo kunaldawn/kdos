@@ -10,8 +10,9 @@
  * Two halves with one line between them. store.c is the files: where each
  * setting is kept, what a valid value is, and the console-to-XKB tables. It
  * includes no sd-bus, so testing/fixtures/settingsd/unit.c links it on a host
- * that has no bus library at all. hostname.c, timedate.c and locale.c are the
- * three interfaces; main.c is the bus, the loop and the polkit question.
+ * that has no bus library at all; dnsconf.c is the same for encrypted DNS.
+ * hostname.c, timedate.c, locale.c and dns.c are the four interfaces; main.c
+ * is the bus, the loop and the polkit question.
  * ---------------------------------
  */
 
@@ -188,5 +189,32 @@ bool ks_vt_to_xkb(const char *keymap, char *layout, size_t ln, char *variant,
  * table (kb_keymap_for), when that map is installed. */
 bool ks_xkb_to_vt(const char *layout, const char *variant, char *keymap,
 		  size_t kn);
+
+/* ── encrypted DNS (dnsconf.c) ────────────────────────────────────────────── */
+
+#define KS_DNS_ADDR "127.0.0.54"	/* where the proxy listens, port 53 */
+#define KS_DNS_AUTO "automatic"		/* every provider, the fastest asked */
+#define KS_DNS_ID 32
+#define KS_DNS_PROVIDERS 16
+
+typedef struct {
+	char id[KS_DNS_ID];
+	char name[64];
+	char stamp4[KS_TEXT_MAX];
+	char stamp6[KS_TEXT_MAX];
+	char text[KS_TEXT_MAX];
+} KsDnsProvider;
+
+/* The lines of <share>/kdos/dns-providers that are well formed, in order. */
+int ks_dns_providers(KsDnsProvider out[KS_DNS_PROVIDERS]);
+bool ks_dns_known(const char *id);	/* a provider's id, or KS_DNS_AUTO */
+/* "" when encrypted DNS can be turned on; else "proxy" (dnscrypt-proxy or its
+ * provider list is not installed) or "networkmanager" (absent or disabled). */
+const char *ks_dns_unavailable(void);
+void ks_dns_current(char *out, size_t n);	/* "" for off */
+int ks_dns_write_proxy(const char *id);
+int ks_dns_write_nm(void);
+int ks_dns_remove_nm(void);
+int ks_dns_remove_proxy(void);
 
 #endif /* KDOS_SETTINGSD_H */

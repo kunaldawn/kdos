@@ -213,12 +213,14 @@ rel_tree_hashes() {
 # rel_commit_hashes <git root> <commit> <kpkg> <out> — rel_tree_hashes over
 # <commit> as git records it, never a checkout, which may hold edits the
 # commit does not: a `git archive` of its ports/core, ports/unbuilt and src,
-# with docs and script/book, which kdos-doc and kdos-kfs hash through their
-# links, unpacked under $TMPDIR and removed.
+# with every tree a port hashes through a link: docs and script/book
+# (kdos-doc, kdos-kfs) and fs (kdos-base-files), unpacked under $TMPDIR and
+# removed. A linked tree left out is hashed as absent, and the binhost gate
+# then refuses that port's own package.
 rel_commit_hashes() {
     local root=$1 c=$2 kpkg=$3 out=$4 d p rc=0
     local -a paths=()
-    for p in ports/core ports/unbuilt src docs script/book; do
+    for p in ports/core ports/unbuilt src docs script/book fs; do
         git -C "$root" cat-file -e "$c:$p" 2>/dev/null && paths+=("$p")
     done
     d=$(mktemp -d "${TMPDIR:-/tmp}/kdos-relhash.XXXXXX") || return 1

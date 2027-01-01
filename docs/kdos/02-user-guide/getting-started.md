@@ -284,6 +284,19 @@ Other ways to write it:
 - **A Ventoy stick** boots the ISO copied onto its data partition: choose **Boot in normal mode**
   in Ventoy's menu.
 
+**For a machine with no network**, a release can also carry every prebuilt package. Use either form:
+
+- **Application volumes**, `kdos-apps-<tag>-01-of-NN.tar` onwards, go on a second stick as they
+  are, in a folder named `kdos-apps` or at its top. Any format works, the FAT32 most sticks come in
+  included. The stick you wrote the live ISO to takes no files. On KDOS, plug the stick in and open
+  it in the file manager. Then Refresh in Discover, or run `sudo kdos update install <name>`. For
+  the installer, open the stick before you start it.
+- **The full offline ISO** is the live ISO with the packages on it, and is written to a stick the
+  same way. It comes in parts that you join first, with the commands in the release notes.
+
+Both hold the packages of one release and install only on that release. `LICENCES.txt` on them says
+where the sources are and which packages you may not sell.
+
 A stick that holds copies of the ISO's files does not boot. Rufus's ISO mode makes such a stick,
 and so does a copy onto a FAT stick. Limine and the kernel start, and the boot stops at "Failed to
 find the KDOS live medium." with a line saying to write the whole ISO.
@@ -521,8 +534,10 @@ Make It Yours is the last KDOS page; Plasma's own **Enjoy It!** page follows it 
 #### The tour on the live medium
 
 On the live medium the tour opens at every login, on a page with a large **Install KDOS** button,
-and a second page offers to keep the session's changes on the stick. Starting Welcome Center again
-from the application launcher opens the same live tour, with both pages. Its Privacy page says the
+and two more pages are added. **This Computer** lists the parts of the machine, its Wi-Fi, sound,
+camera and the rest, and says whether each works with KDOS, so you know before you install.
+Another page offers to keep the session's changes on the stick. Starting Welcome Center again from
+the application launcher opens the same live tour, with all three pages. Its Privacy page says the
 live session keeps no wallet.
 
 #### What's New and the release notes
@@ -569,7 +584,7 @@ index, the list of what it holds:
 ```sh
 kdos update groups                       # every group, whether it is installed, and its download
 sudo kdos update install krita           # one port, prebuilt
-sudo kdos update install office          # a group: LibreOffice, Calibre and TeXstudio
+sudo kdos update install office          # a group: LibreOffice, Calibre, TeXstudio and Xournal++
 ```
 
 The first command only reads, so it needs no `sudo`. The other two change the system, so they do.
@@ -731,6 +746,17 @@ at different moments:
 `kdos theme bone` restores the default. The same choice is a swatch on System Settings' KDOS Look
 page, and picking a KDOS global theme on the Global Theme page carries it to the rest of the
 machine as well. [Theming](theming.md) lists all eight accents.
+
+### Bringing your files from Windows
+
+If this computer has Windows on it, or you connect the disk of one that does, open **Move from
+Windows** from the menu. Choose the volume, tick what to bring, and press Copy. It brings your
+documents, pictures, music, videos and desktop, the bookmarks of Chrome, Edge and Brave, and a
+Firefox profile with its passwords. The Windows volume is opened so that nothing on it can change.
+
+A volume locked with BitLocker asks for its recovery key: 48 digits, which Microsoft keeps for you
+at `account.microsoft.com/devices/recoverykey`. What cannot be brought, and why, is in
+[Move from Windows](../04-programs/plasma-shell.md#move-from-windows).
 
 ### KRunner and the key card
 
@@ -894,6 +920,7 @@ A few variables change what the build produces:
 | `KDOS_ISO_SOURCES=1` | Copies the ports tree with its fetched sources, `src/`, `script/`, `fs/`, the `Makefile` and the `Dockerfile` onto the ISO under `sources/`, with the binhost too when `KDOS_MAKE_BINHOST=1` wrote one, together with a `SOURCES` stamp that `kdos rebuild` prints. No rebuild from such a medium has been run through every phase; see [KDOS can build KDOS](../01-philosophy/why-kdos.md#kdos-can-build-kdos) |
 | `KDOS_IMAGE=full` | The ISO carries every package the build made rather than the base: a medium for a machine that installs offline, and for the test rig |
 | `KDOS_MAKE_BINHOST=1` | Also writes the signed binhost, `build/binhost`, with the release index a release publishes |
+| `KDOS_ISO_OFFLINE=1` | Also writes, from the finished ISO and binhost, a second ISO with every prebuilt package on it, and the same packages as volumes for a FAT stick. See [The offline media](../03-architecture/packaging.md#the-offline-media) |
 | `KDOS_PACK_KDOS=1` | Also packs the finished system as a base pack named `kdos`, written to `build/kdos-base/kdos.kpack` and carried on the medium under `packs/` |
 
 The graphical applications KDOS ports natively, from Firefox ESR, LibreOffice and every KDE Gear

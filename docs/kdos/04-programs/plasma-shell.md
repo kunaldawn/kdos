@@ -845,21 +845,22 @@ two things to it:
 - `intro-customization.desktop`, which puts the KDOS mark and the "Plasma by KDE" credit on its
   first page.
 
-An installed machine's tour shows nine of these pages, ten in December. The live medium adds Keep
-Your Changes.
+An installed machine's tour shows nine of these pages, ten in December. The live medium adds
+This Computer and Keep Your Changes.
 
 | Page | Offers |
 |---|---|
 | Accessibility | Switches for the screen reader, reduced motion (through [`kdos toggle reduced-motion`](kdos-command.md#kdos-toggle), so off restores the shipped animation speed and either way shows the toggle's notification), sticky, slow and bounce keys, mouse keys and dwell click; the Fonts page for text size, the two high-contrast accents and the zoom chords; shown straight after the welcome page (and the live page on the live medium), before anything else is asked |
+| This Computer | Only on the live medium, straight after Accessibility: [`kdos hardware`](kdos-command.md#kdos-hardware), a row per device with whether it works, what needs attention first, and how to get missing firmware. Its buttons check again, and run the command with `sudo` in Konsole, where it reads the kernel log too |
 | Holiday Look | Only in December, by the machine's date: one switch for the holiday look, [`kdos season`](kdos-command.md#kdos-season), with falling snow (offered only on GPU rendering) and the snow at the boot and the login screen as options. It only offers; nothing turns the look on by date |
 | Look | The accents, light and dark, Phosphor mode, Night Light, reduced motion (the same `kdos toggle reduced-motion` as the Accessibility page) |
 | Desk | The three [desks](#the-desks), with undo and the backup's path |
 | Your System | The two system slots and the version each holds; on a one-slot install, that `sudo kdos update fetch` downloads an update and `sudo kdos update apply` writes it over the running system, used from the next restart, and there is no previous version; on the live medium, that it has no slots |
 | Keep Your Changes | Only on the live medium: keeping the session's changes in the free space on the stick, or on another USB stick |
 | Keys | The KDOS chords and the key card: for each action the chord KDOS teaches while it is bound, otherwise the first bound chord with a modifier |
-| Privacy and Network | The privacy lamps, the firewall and what reaches the network, with a switch for NetworkManager's captive-portal check, off until turned on |
+| Privacy and Network | The privacy lamps, the firewall and what reaches the network, with a switch for NetworkManager's captive-portal check, off until turned on, and on in the live session |
 | Help and Library | Searching the offline library, with the `lib` palette verb for the library alone; the search point names KRunner's chord by the Keys page's rule (Meta+Space while it is bound, else the first bound chord with a modifier). This book and *KDOS from Scratch* in the browser; the *KDOS from Scratch* button is greyed, with `sudo kdos update install kdos-kfs` beside it, while `kdos-kfs` is not installed, which the page looks at when it loads. `kdos help`, `man kdos` and `kdos doctor`; launchers for the library applications installed (Kiwix, Help Center, Organic Maps, Zeal, Marble), under an "On this machine" heading shown only when one of them is |
-| Getting Started | The [checklist](#getting-started) |
+| Getting Started | The [checklist](#getting-started), and buttons that open [Move from Windows](#move-from-windows) and [Web Apps](#web-apps) |
 | Make It Yours | The groups of programs of `/ports/groups`, from `kdos update groups --json`: each one installed or not, and what installing it downloads; ticked ones are installed prebuilt, one at a time, with a line saying which and how far. Under them, Discover for everything else, with its ports, packs and boxes, what a box may touch, and the Boxes settings page. The last KDOS page; Plasma's own Enjoy It! page follows it and ends the tour. See [Make It Yours](#make-it-yours) |
 | What's New | Not part of the tour; described after this table |
 
@@ -953,8 +954,8 @@ What the page shows then depends on why:
   - When there is still no index, the page says the list could not be fetched and asks for a
     network connection, with **Connect to a Network…** (System Settings' network page) and
     **Look Again**, which calls `CheckNew` again.
-  - The daemon fetches at most once an hour, except after a fetch that found no network, so a
-    Look Again after connecting fetches.
+  - The daemon fetches at most once an hour, except after a fetch that found no network or once a
+    stick was mounted or taken out, so a Look Again after either fetches.
 - **Nothing names a binary host for this tree** (every row's `binhost` is false). There is no
   `binhost =` in `update.conf`, no `$KDOS_UPDATE_BINHOST` and no release-named `TREE`, and no
   refresh can supply one: the last binhost step found none named, the last fetch refused the
@@ -1207,6 +1208,75 @@ Neither whisper.cpp nor a model is on the image: they are the ports `whisper.cpp
 `whisper-model-base-en`, installed with `sudo kdos update install whisper.cpp` and then
 `sudo kdos update install whisper-model-base-en`, and until both are there the entry does not
 appear.
+
+## Move from Windows
+
+Move from Windows copies your files and browser data out of a Windows disk. `kdos-migrate` is the
+application; it has four pages: the volume, what to bring, the copy, and what was brought.
+
+**The volume.** The list comes from udev's database. It leaves out Windows' recovery and reserved
+partitions. Opening one runs `kdos-migrate-helper` as root, after an administrator's password.
+udisks, which Dolphin uses, does not open a volume that Windows left in use, and Windows' fast
+startup leaves it so at every shutdown; the helper mounts it read-only, which the kernel allows. The
+helper puts a read-only loop device over the partition first, so nothing can be written through that
+mount, and claims the partition, so nothing else can mount it meanwhile. It holds the volume only
+while the application holds the helper's standard input, so the volume closes when the copy ends, or
+if the application dies.
+
+A volume that is mounted already, by Dolphin for example, is read where it is mounted, without the
+helper and without a password. The application writes nothing there either, but that mount is
+Dolphin's, and may be a writable one.
+
+A BitLocker volume opens with its recovery key, however it is spaced, or with a password if it has
+one. `cryptsetup` unlocks it. The key goes to the helper on standard input and is kept nowhere.
+
+**What to bring.** One Windows account's folders are listed with their sizes. A folder that OneDrive
+took over is found in OneDrive's own directory. Downloads starts unticked. Copy is greyed until what
+is ticked fits with 512 MiB to spare.
+
+| Item | Where it goes |
+|---|---|
+| Documents, Pictures, Music, Videos, Desktop, Downloads | Your folder of the same name |
+| Bookmarks of Chrome, Edge, Brave and other Chromium browsers | `Bookmarks from <browser> on Windows.html` in Documents, which every browser imports |
+| Firefox's profile | A new profile named From Windows: bookmarks, history, passwords, cookies and form entries. It is the one Firefox opens if you had none |
+
+**The copy.** Nothing of yours is replaced. A file that is already there with the same contents is
+left as it is, so running the assistant again brings only the rest. A different file of the same
+name is put beside yours with "(from Windows)" in its name. Each file is written under a temporary
+name and renamed when it is whole.
+
+**What stays behind.** The last page lists by name every file that was not copied, and why: kept
+online only by OneDrive, encrypted by Windows, or unreadable. A folder OneDrive keeps partly online
+is listed too, and what is on the disk in it is copied.
+[Known gaps](../06-reference/known-gaps.md#move-from-windows-leaves-passwords-and-wi-fi-keys-behind)
+says why passwords and Wi-Fi keys cannot come.
+
+### A double-clicked Windows program
+
+`kdos-windows-program` is what a `.exe`, `.msi`, `.msix` or `.appx` file opens while Wine is not
+installed. It looks up the file's name, not its contents, in
+`/usr/share/kdos/windows-programs.tsv`, and never runs the file by itself. The answer is one of
+these:
+
+- a program from Discover, or the same program already installed, with a button that opens it;
+- a site to add as a web app;
+- that the file is not needed here, as for a graphics driver or an antivirus program;
+- Discover, for a file it does not know.
+
+Below it is Wine: a button that finds it in Discover, or runs the file once it is installed.
+`kde-mimeapps.list` names `wine.desktop` before this window for programs and `.msi` files.
+
+## Web Apps
+
+Web Apps makes a web site an application, with a window, an icon and a menu entry of its own.
+`kdos-webapps` is the window: a site's address and name, the web apps there are, and suggestions
+from `/usr/share/kdos/webapps.tsv`. Every change is a run of
+[`kdos webapp`](kdos-command.md#kdos-webapp), which does the work.
+
+A web app opens in Firefox's Taskbar Tabs mode, a Firefox window without tabs. Each has a Firefox
+profile to itself, so its logins and cookies are not Firefox's, and two web apps of one site are two
+accounts. The window's application id is the id of the menu entry, `io.kdos.webapp.<id>`, which is
+how the task manager gives it its own button and icon.
 
 ## Add-ons
 

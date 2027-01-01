@@ -74,7 +74,7 @@ trap cleanup EXIT
 : > "$W/answers"
 : > "$W/polkit.log"
 DBUS_SYSTEM_BUS_ADDRESS="$ADDR" "$B/settingsd-polkit" "$W/answers" \
-    "$W/polkit.log" 2>"$W/polkit.err" &
+    "$W/polkit.log" "$W/ran.log" 2>"$W/polkit.err" &
 PK=$!
 dbus-monitor --address "$ADDR" \
     "type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'" \
@@ -98,10 +98,11 @@ owned() {
 }
 for _ in $(seq 100); do
     owned org.freedesktop.PolicyKit1 && owned org.freedesktop.hostname1 &&
-        owned org.freedesktop.timedate1 && owned org.freedesktop.locale1 && break
+        owned org.freedesktop.timedate1 && owned org.freedesktop.locale1 &&
+        owned io.kdos.Dns1 && break
     sleep 0.1
 done
-owned org.freedesktop.locale1 || {
+owned io.kdos.Dns1 || {
     echo "  FAIL  the daemon never took its names"
     cat "$W/daemon.err" "$W/polkit.err"
     exit 1
@@ -517,6 +518,89 @@ if [ "$ROOT" = 0 ]; then
 else
     echo "  skip  the non-root refusal (running as root)"
 fi
+
+echo "  -- io.kdos.Dns1"
+dns() {    # <Method> [dbus-send args…]
+    local m=$1
+    shift
+    dbus-send --bus="$ADDR" --print-reply=literal --reply-timeout=10000 \
+        --dest=io.kdos.Dns1 /io/kdos/Dns1 "io.kdos.Dns1.$m" "$@" 2>&1
+}
+dnsprop() {
+    dbus-send --bus="$ADDR" --print-reply=literal --dest=io.kdos.Dns1 \
+        /io/kdos/Dns1 org.freedesktop.DBus.Properties.Get \
+        string:io.kdos.Dns1 "string:$1" 2>&1 | sed -e 's/^ *variant *//' -e 's/^ *//' -e 's/ *$//'
+}
+dnsanswer() {
+    grep -v "^io.kdos.dns.set " "$W/answers" > "$W/answers.new"
+    echo "io.kdos.dns.set $1" >> "$W/answers.new"
+    mv "$W/answers.new" "$W/answers"
+}
+PROXY=kdos/encrypted-dns.toml
+NMCONF=NetworkManager/conf.d/50-kdos-encrypted-dns.conf
+lacks "no method of it needs a privileged caller" "systemd1.Privileged" \
+    "$(dbus-send --bus="$ADDR" --print-reply=literal --dest=io.kdos.Dns1 \
+        /io/kdos/Dns1 org.freedesktop.DBus.Introspectable.Introspect 2>&1)"
+is "it is off as shipped" "" "$(dnsprop Provider)"
+is "and can be turned on" "" "$(dnsprop Unavailable)"
+has "ListProviders names Quad9" "quad9" "$(dns ListProviders)"
+n=$(asked)
+has "an id no provider has is refused" "InvalidArgs" \
+    "$(dns SetProvider string:"x'] #" boolean:false)"
+is "and off while off asks nothing" "$n" \
+    "$(dns SetProvider string: boolean:false >/dev/null; asked)"
+dnsanswer no
+refused_dns() {
+    dns SetProvider string:quad9 boolean:false | grep -q AccessDenied &&
+        [ ! -e "$W/etc/$PROXY" ] && [ ! -e "$W/etc/$NMCONF" ]
+}
+unless_root "refused by polkit, it writes neither file" refused_dns
+dnsanswer yes
+: > "$W/ran.log"
+lacks "SetProvider quad9 succeeds" "Error" "$(dns SetProvider string:quad9 boolean:false)"
+unless_root "after asking for io.kdos.dns.set" \
+    grep -q '^io.kdos.dns.set ' "$W/polkit.log"
+is "the proxy restarts before NetworkManager reloads its configuration" \
+    "service restart encrypted-dns,NetworkManager.Reload 1," "$(ran | tr '\n' ,)"
+is "Provider reads quad9" "quad9" "$(dnsprop Provider)"
+has "the proxy is given Quad9" "server_names = ['quad9', 'quad9-ipv6']" "$(file $PROXY)"
+lacks "and nobody else" "cloudflare" "$(file $PROXY)"
+has "NetworkManager is given the proxy" "servers=127.0.0.54" "$(file $NMCONF)"
+has "keeping each connection's own domains" "resolve-mode=prefer" "$(file $NMCONF)"
+sleep 0.3
+has "the change is signalled" "io.kdos.Dns1" "$(cat "$W/signals.log")"
+touch "$W/fail-service"
+has "a proxy that does not start is an error" "Error" \
+    "$(dns SetProvider string:dns4eu boolean:false)"
+is "and leaves encrypted DNS off, not pointed at nothing" "<absent><absent>" \
+    "$(file $PROXY)$(file $NMCONF)"
+rm -f "$W/fail-service"
+dns SetProvider string:automatic boolean:false >/dev/null
+has "automatic names every provider" \
+    "'quad9', 'quad9-ipv6', 'cloudflare', 'cloudflare-ipv6', 'dns4eu'" "$(file $PROXY)"
+touch "$W/ran.log.nm-fail"
+has "NetworkManager refusing the reload is an error" "Error" \
+    "$(dns SetProvider string:quad9 boolean:false)"
+is "and the provider that was on is back" "automatic" "$(dnsprop Provider)"
+rm -f "$W/ran.log.nm-fail"
+mkdir -p "$W/etc/service.disabled"
+: > "$W/etc/service.disabled/networkmanager"
+is "with NetworkManager off it says so" "networkmanager" "$(dnsprop Unavailable)"
+has "and refuses to turn on" "io.kdos.Dns1.Unavailable" \
+    "$(dns SetProvider string:quad9 boolean:false)"
+: > "$W/ran.log"
+lacks "but still turns off" "Error" "$(dns SetProvider string: boolean:false)"
+rm -f "$W/etc/service.disabled/networkmanager"
+is "NetworkManager is pointed away before the proxy stops" \
+    "NetworkManager.Reload 1,service stop encrypted-dns," "$(ran | tr '\n' ,)"
+is "both files are gone" "<absent><absent>" "$(file $PROXY)$(file $NMCONF)"
+dns SetProvider string:quad9 boolean:false >/dev/null
+touch "$W/fail-service"
+lacks "a proxy that was already down does not fail turning it off" "Error" \
+    "$(dns SetProvider string: boolean:false)"
+rm -f "$W/fail-service"
+is "and Provider reads off" "" "$(dnsprop Provider)"
+
 chmod 644 "$W/etc/init.d/35_chrony.sh"
 is "without chrony's script CanNTP is false" "boolean false" "$(prop timedate1 CanNTP)"
 has "and SetNTP true is NoNTPSupport" "org.freedesktop.timedate1.NoNTPSupport" \

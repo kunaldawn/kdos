@@ -175,6 +175,11 @@ Each lists its objects when it runs. Their output goes to the session bus's log,
 the request fails. The log names the module. QML is the Qt language for describing an
 interface, and an import is a module that a QML file loads.
 
+**The log says `PipeWire remote error: -2 target not found`.** This is not a failure by itself.
+The audio and video session manager, WirePlumber, sends it to a program whose stream KWin has
+already closed, and the portal's dialog closes and reopens its previews as it opens. Judge a
+recording by playing the file.
+
 **A screen share shows a black picture.** The program asked for a format KWin cannot give on
 software rendering, which is drawing on the processor instead of the graphics card, or it asked
 for a window that was minimised. Share the screen instead of the window, or check
@@ -200,4 +205,4 @@ the login's own cgroup, from which the portal reads no id. The reason is in
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 446.* Previous: [445. Accessibility](accessibility.md) · [Contents](../README.md) · Next: [447. Diagnostics](diagnostics.md)
+*Part XVI. System administration, chapter 448.* Previous: [447. Accessibility](accessibility.md) · [Contents](../README.md) · Next: [449. Diagnostics](diagnostics.md)

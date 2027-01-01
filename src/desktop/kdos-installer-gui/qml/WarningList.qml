@@ -10,10 +10,11 @@
  * kinstall writes each warning as a clause that starts in lower case, to
  * follow whatever a front end puts before it. Here each is a sentence of its
  * own: listed once however often it was sent, one bullet each, starting with
- * a capital, and each `command` span set as code that never breaks, its
- * hyphens and spaces the non-breaking kind, so `--pending` is not split
- * across two lines. `lead`, when set, is a line above the list. Hidden while
- * there is no warning.
+ * a capital, and each `command` span set as code, its hyphens the
+ * non-breaking kind, so `--pending` is not split across two lines. Its
+ * spaces do break: a command held whole is wider than the Install page's
+ * column and is cut off at the message's edge. `lead`, when set, is a line
+ * above the list. Hidden while there is no warning.
  */
 
 import QtQuick
@@ -41,7 +42,7 @@ Kirigami.InlineMessage {
     function rich(text) {
         const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         return esc.replace(/`([^`]*)`/g, (m, code) =>
-            "<code>" + code.replace(/-/g, "‑").replace(/ /g, "&nbsp;") + "</code>");
+            "<code>" + code.replace(/-/g, "‑") + "</code>");
     }
 
     type: Kirigami.MessageType.Warning

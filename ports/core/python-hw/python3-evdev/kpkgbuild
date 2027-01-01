@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = python3-evdev
+version     = 2.0.0
+release     = 1
+source      = https://files.pythonhosted.org/packages/source/e/evdev/evdev-$version.tar.gz
+sha256      = 442fb3f4c8dfc9e61e901133c356220c02d663eca8f34722e0cecdd637eba504  python3-evdev-2.0.0.tar.gz
+description = Linux input events from python — reads keyboards and mice and creates virtual ones through uinput
+homepage    = https://python-evdev.readthedocs.io/
+license     = BSD-3-Clause
+depends     = python3 python3-setuptools python3-pip

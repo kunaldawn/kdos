@@ -52,6 +52,25 @@ void kdt_loaders_merge(const char *conf, const char *block, KbBuf *out);
 int kdt_root_is_live(void);
 
 /*
+ * `kdos-bootctl hibernate` (hibernate.c) and what it asks of bootctl.c: which
+ * slot runs, which one the next start boots unasked, the version of the kernel
+ * that start loads ("" when it cannot be read), and the ESP the state file is
+ * on. `trial` is 1 while an update is armed or not yet confirmed. -1 when there
+ * is no boot state.
+ */
+typedef struct {
+	int slot, next, trial;
+	char root[80];
+	char kernel[128];
+} KdtNextBoot;
+int bootctl_next_boot(KdtNextBoot *b);
+int bootctl_esp(char *out, size_t n);
+int bootctl_esp_write(const char *path, const char *data, size_t n);
+int bootctl_esp_settle(const char *path);
+int kdt_hibernate_cmd(int argc, char **argv);
+void kdt_hibernate_refresh(void);
+
+/*
  * How a piece of software installs, in the words Discover labels it with
  * (kdos-discover's methodLabel): `kdos app` names a catalogue row's, and
  * `kdos update install --dry-run` a port's. KDT_METHOD_WIDTH is the longest
@@ -235,9 +254,13 @@ int kdt_relidx_holds(const KdtRelIdx *ix, const char *path, const char *file);
 /* 1 when the last kdt_relidx_take or kdt_relidx_take_resume failed because
  * the place it downloads from is not there (no network, no answer, a
  * file:// directory that does not exist or, beside the index, lacks
- * KDT_RELIDX_FILE), so every other file of the same index would fail
- * alike; 0 after a success or any other failure. */
+ * KDT_RELIDX_FILE, or a volume set with no volume left), so every other
+ * file of the same index would fail alike; 0 after a success or any other
+ * failure. */
 int kdt_relidx_unreached(void);
+/* 0 when `place`, an index's origin, is a file:// place that no longer holds
+ * the index: a stick pulled out, a medium unmounted. 1 for every other. */
+int kdt_relidx_place_there(const char *place);
 int kdt_relidx_curl(const char *url, const char *out);
 /* 1 when /proc/net/route or /proc/net/ipv6_route holds a default route. */
 int kdt_have_route(void);
@@ -286,6 +309,19 @@ int kdt_image_peek(const char *path, char *ver, size_t vcap, char *tree,
 int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
 		   const char *seed, KdtImageTick tick, void *data,
 		   volatile sig_atomic_t *stop, char *why, size_t wcap);
+/* Whether `target` has room for the image and `extra` bytes after it, before
+ * anything is written; the image's size and the free space seen into *size and
+ * *avail. 0 fits, -1 with the reason in `why`. */
+int kdt_image_room(const KdtImage *m, const char *target, long long extra,
+		   long long *size, long long *avail, char *why, size_t wcap);
+/* 1 when the image holds a file at `rel`, a path with no leading slash. */
+int kdt_image_has(const KdtImage *m, const char *rel);
+
+/* The services switched on in `run` switched on in `slot`: how many markers of
+ * /etc/service.disabled went, -1 failed. kdt_services_done is 1 once `slot`
+ * records that it was done. */
+int kdt_services_carry(const char *run, const char *slot);
+int kdt_services_done(const char *slot);
 /* The running root's configuration and machine state into a slot; `db` is
  * the running root's package database directory, `root_dev` the slot's own
  * fstab root device or NULL to keep the slot fstab's. */
@@ -549,6 +585,9 @@ int kdt_backup_main(int argc, char **argv);
 /* `kdos privacy` (privacy.c): who is using the microphone, camera and
  * screen. */
 int kdt_privacy_main(int argc, char **argv);
+/* `kdos webapp` (webapp.c): web sites as applications with a window, an icon
+ * and a Firefox profile of their own. */
+int kdt_webapp(int argc, char **argv);
 /* `kdos checklist` (checklist.c): the first-run checklist's items. */
 int kdt_checklist_main(int argc, char **argv);
 /* `kdos firmware sync` (firmware.c): the vendor firmware ports this
@@ -556,6 +595,9 @@ int kdt_checklist_main(int argc, char **argv);
  * missing or all installed, 1 a dry run naming a port or an install that
  * failed, 2 usage, 3 no firmware map. */
 int kdt_firmware_main(int argc, char **argv);
+/* `kdos hardware` (hardware.c): each device with its driver and a verdict
+ * that rests on a measured state. 0 a report, 1 nothing readable, 2 usage. */
+int kdt_hardware_main(int argc, char **argv);
 /* `kdos report` (report.c): one redacted text file for a bug report. Prints
  * the path written; 0 written, 1 not, 2 usage. */
 int report_main(int argc, char **argv);

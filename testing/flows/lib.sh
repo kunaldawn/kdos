@@ -12,7 +12,7 @@
 # --root-script assertions and shots) are one ordered list, so the state a
 # step asserts is the state the step before it left. Every assertion is
 # testing/flows/probe.sh run in the guest; vnc-shot.py exits 3 when one of
-# them failed and non-zero when its readiness gate did, and the flow exits
+# them, or a --wait-lit, failed and non-zero when its readiness gate did, and the flow exits
 # with that status. The shots are for the person reading a failure, never
 # evidence of a pass.
 #

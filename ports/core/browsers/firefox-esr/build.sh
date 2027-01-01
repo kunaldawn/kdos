@@ -200,7 +200,6 @@ Exec=firefox-esr %u
 Icon=firefox-esr
 Terminal=false
 StartupNotify=true
-StartupWMClass=firefox-esr
 Categories=Network;WebBrowser;
 Keywords=web;browser;internet;www;http;firefox;
 MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;

@@ -245,6 +245,11 @@ SETUP=(--root-script "$RAW/guest-setup.sh kdos")
 # 1280x800; the kernel's mode switch to 1920x1080 is the splash's first frame,
 # and 7 s after it the splash is about a third of the way through rcS.
 #
+# OVMF started with -bios keeps its variables in the file NvVars on the disk's
+# ESP, boot entries among them, and entries saved by a machine with other
+# devices end in the UEFI shell. The season run therefore deletes that file
+# before the disk is booted here, and this boot's writes are thrown away.
+#
 # timed_boot RUN MEDIUM MENU_AT NAME=SECONDS... boots MEDIUM, `iso` or a
 # qcow2 overlay of KDOS_SITESHOTS_DISK, and writes RUN's limine.ppm MENU_AT
 # seconds from power-on (none for 0) and each NAME.ppm SECONDS after the
@@ -275,7 +280,7 @@ ovmf = next(f for f in ("/usr/share/ovmf/OVMF.fd", "/usr/share/OVMF/OVMF.fd",
 if medium == "iso":
     boot = ["-cdrom", vs.ISO]
 else:
-    boot = ["-drive", "if=none,id=hd0,format=qcow2,file=" + medium,
+    boot = ["-drive", "if=none,id=hd0,format=qcow2,snapshot=on,file=" + medium,
             "-device", "virtio-blk-pci,drive=hd0", "-boot", "order=c"]
 run = tempfile.mkdtemp()
 ser_sock, mon_sock = run + "/serial.sock", run + "/monitor.sock"
@@ -487,7 +492,7 @@ run_season() {
         --cmd 'kdos season on --snow --splash' --sleep 15 --shot "$d/season-snowfall.ppm" \
         --cmd 'plasma-welcome --pages 05-Season.qml' --sleep 6 \
         --cmd "$PLACE welcome 460 140 1000 800" --sleep 3 --shot "$d/season-welcome.ppm" \
-        --root-cmd 'pkill -x plasma-welcome; ls /etc/kdos/season; grep -c kdos.splash=snow /boot/efi/limine.conf; sync'
+        --root-cmd 'pkill -x plasma-welcome; ls /etc/kdos/season; grep -c kdos.splash=snow /boot/efi/limine.conf; rm -f /boot/efi/NvVars; sync'
     timed_boot season "$d/disk.qcow2" 0 splash-snow=3
     rig season/greeter gl "$backing:$backing:ro" -- \
         --disk "$d/disk.qcow2" --no-cdrom --until greeter \
@@ -601,10 +606,10 @@ SHOTS = [
      "Okular showing a PDF of the kdos-doc manual page, with page thumbnails in a side bar."),
     ("discover", "desktop/discover.ppm", "Discover",
      "Discover, the software centre, which installs applications and system updates.",
-     "The Discover window with categories down the left and seven Editor's Choice applications on its home page, among them KStars, Xournal++ and Meld."),
+     "The Discover window with categories down the left and Editor's Choice applications on its home page, Meld and Siril among them."),
     ("discover-app", "desktop/discover-app.ppm", "An application in Discover",
      "Discover also offers applications KDOS does not build itself, such as Scribus, built from Debian's packages into a box of their own.",
-     "Discover showing Scribus's page: an Install from Debian, built in a box button, its size and licence, a note that it is built on this computer from Debian packages in a box of its own, and its description."),
+     "Discover showing Scribus's page: an Install button marked Box app, its size and licence, a note that it runs in its own container and is built on this computer from Debian packages, and its description."),
     ("settings-look", "desktop/settings-look.ppm", "KDOS Look",
      "The KDOS Look page in System Settings picks an accent and turns Phosphor mode on.",
      "System Settings on the KDOS Look page: eight accent swatches named Phosphor, Amber, Ice, Bone, Norton, Borland, Perfect and Paper, and the Phosphor mode switch with its presets."),
@@ -644,10 +649,10 @@ SHOTS = [
      "Welcome Center opens on the first login; on the live system its first page starts the installer.",
      "The Welcome Center window over the desktop, with a large Install KDOS button and Skip and Next buttons."),
     ("installer-welcome", "installer/installer-welcome.ppm", "The installer",
-     "The installer's first page shows what it found: processor, memory, firmware, disks and the install size.",
+     "The installer's first page shows what it found: processor, memory, firmware, disks, the install size and which devices work.",
      "The Install KDOS window on its Welcome page, with steps down the left and the computer's details on the right."),
     ("installer-disk", "installer/installer-disk.ppm", "Choosing a disk",
-     "The Disk page erases a disk or reuses partitions, with two system slots so that an update can be undone.",
+     "The Disk page erases a disk, installs beside another system or reuses partitions, with two system slots so that an update can be undone.",
      "The installer's Disk page listing one disk, with the option to erase it and install KDOS and a Two system slots check box."),
     ("installer-look", "installer/installer-look.ppm", "Choosing a look",
      "The Look page picks the accent and the desk before the first login.",

@@ -20,6 +20,8 @@ if(BUILD_TESTING)
     enable_testing()
     find_program(QMLTESTRUNNER qmltestrunner HINTS /usr/lib/qt6/bin REQUIRED)
     set(GROUPS_JS ${CMAKE_CURRENT_SOURCE_DIR}/extra-pages/kdos/groups.js)
+    set(DEVICES_JS ${CMAKE_CURRENT_SOURCE_DIR}/extra-pages/kdos/devices.js)
+    configure_file(tests/tst_devices.qml.in ${CMAKE_CURRENT_BINARY_DIR}/tests/tst_devices.qml @ONLY)
     configure_file(tests/tst_groups.qml.in ${CMAKE_CURRENT_BINARY_DIR}/tests/tst_groups.qml @ONLY)
     add_test(NAME groups
              COMMAND ${QMLTESTRUNNER} -platform offscreen -input ${CMAKE_CURRENT_BINARY_DIR}/tests)

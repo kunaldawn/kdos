@@ -27,13 +27,14 @@ their own:
 
 You do not install `kpkg`. It is already on every image, and this section says how it gets there.
 
-`kpkg` is not a port, because building a port needs it. The bootstrap step `120_kpkg.sh` compiles
-it from `src/system/kdos-kpkg` and three of KDOS's own libraries. The step installs it into the
-root as `/usr/bin/kpkg`, with four symbolic links to it. A symbolic link is a name that points at
-another file. [kpkg](../03-bootstrap/120-kpkg.md) in Part III describes the step.
+Building a port needs `kpkg`, so the first one cannot come from a port. The bootstrap step
+`120_kpkg.sh` compiles it from `src/system/kdos-kpkg` and three of KDOS's own libraries, and
+installs it as `/usr/bin/kpkg` with four symbolic links to it. A symbolic link is a name that
+points at another file. [kpkg](../03-bootstrap/120-kpkg.md) in Part III describes the step.
 
-No later phase rebuilds it, and no package database entry owns it, so `kdos why /usr/bin/kpkg`
-reports that no package provides it.
+`41_system` then builds the same sources as the [kdos-kpkg](#port-kdos-kpkg) package, which takes
+ownership of those files. An update installs that package before the others, so they go in with
+the `kpkg` of their own release.
 
 That gives the one program five names. It looks at the name it was run under and acts on it:
 
@@ -234,7 +235,7 @@ file's contents, and the mode is the file's permission bits.
 
    ```text
    libvirt: config ./etc/libvirt/qemu/networks/default.xml
-   unowned ./usr/bin/kpkg
+   unowned ./usr/share/kdos/etc-pristine/image
    2107 packages checked: 0 missing, 0 changed, 0 mode, 25 config, 73 unowned
    ```
 
@@ -245,7 +246,7 @@ file's contents, and the mode is the file's permission bits.
      ([110_iso](../15-image/110-iso.md)).
    - Its `config` lines are libvirt's network and filter files under `/etc/libvirt`. `libvirtd`
      rewrites them at its first start, so they differ from their recorded hashes.
-   - The `unowned` ones include `kpkg` and `kinstall` themselves.
+   - The `unowned` ones are files the image steps write, such as the list of its own `/etc`.
 
    The meaning of each line is in
    [Checking an installed root](../../kdos/03-architecture/packaging.md#checking-an-installed-root).
@@ -506,8 +507,8 @@ with kpkg alone.
 
 A build machine writes a binary host to `build/binhost/` with `make build KDOS_MAKE_BINHOST=1`.
 [010_binhost](../15-image/010-binhost.md) indexes and signs it, and puts the public key beside the
-index as `kdos-binhost.pub`. A medium built with `KDOS_ISO_SOURCES=1` as well carries that
-directory at `/mnt/iso/sources/binhost`.
+index as `kdos-binhost.pub`. The [full offline ISO](../15-image/112-offline.md) carries that
+directory at `/mnt/iso/sources/binhost`, and so does a medium built with `KDOS_ISO_SOURCES=1`.
 
 1. Have a public key for the index. For a binary host the build wrote, it is `kdos-binhost.pub`
    in the same directory. For a directory of packages of your own, make a key once and sign the
@@ -690,4 +691,4 @@ A `kpkg install` or `kpkg remove` waits and never finishes
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 432.* Previous: [431. Firmware updates](firmware-updates.md) · [Contents](../README.md) · Next: [433. Updating](updating.md)
+*Part XVI. System administration, chapter 434.* Previous: [433. Firmware updates](firmware-updates.md) · [Contents](../README.md) · Next: [435. Updating](updating.md)

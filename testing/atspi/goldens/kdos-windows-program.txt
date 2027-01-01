@@ -1,0 +1,22 @@
+# kdos-atspi 1
+# surface: kdos-windows-program
+# app: kdos-windows-program SpotifySetup.exe
+application "kdos-windows-program" desc="/usr/bin/kdos-windows-program" [enabled, sensitive]
+  frame "Windows Program" [enabled, sensitive]
+    filler "" [enabled, sensitive]
+      filler "" [enabled, sensitive]
+        panel "" [enabled, sensitive]
+          panel "" [enabled, sensitive]
+            panel "" [enabled, sensitive]
+              text "" [editable, enabled, focusable, read only, sensitive, invisible]
+              heading "Use Spotify instead" [enabled, sensitive]
+              label "SpotifySetup.exe installs Spotify on Windows. For KDOS, get Spotify from Discover: it is made for this system and is updated with it." [enabled, focusable, read only, sensitive]
+              label "" [enabled, focusable, read only, sensitive, invisible]
+              button "Find Spotify in Discover" [enabled, focusable, sensitive]
+              separator "" [enabled, sensitive]
+              label "Wine runs some Windows programs on KDOS. It is not installed. Once it is, double-clicking a file like this one runs it." [enabled, focusable, read only, sensitive]
+              button "Find Wine in Discover" [enabled, focusable, sensitive]
+              scroll_bar "" [enabled, focusable, horizontal, sensitive, invisible]
+              scroll_bar "" [enabled, focusable, sensitive, vertical, invisible]
+            separator "" [enabled, sensitive, invisible]
+            separator "" [enabled, sensitive, invisible]

@@ -666,8 +666,9 @@ it for a presentation or a long job. While it is on, the battery item lists it a
 sleep.
 
 Log out, restart, shut down and sleep are on Kickoff's power buttons, `Ctrl+Alt+Del` and the lock
-screen. The login screen offers sleep, restart and shut down. KDOS does not hibernate, so no
-Hibernate button is shown (see [Known gaps](../06-reference/known-gaps.md#no-hibernation)). From a
+screen. The login screen offers sleep, restart and shut down. A Hibernate button joins them on a
+machine whose disk swap is as large as its memory (see
+[Known gaps](../06-reference/known-gaps.md#hibernation-needs-a-disk-swap-as-large-as-memory)). From a
 prompt, `kdos-power suspend`, `kdos-power poweroff` and `kdos-power reboot` ask elogind, the login
 manager, exactly as the buttons do.
 

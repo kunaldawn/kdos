@@ -26,8 +26,10 @@
  * asset (`binhost-<version>-NN`, `image-<version>`), or `-` for a file beside
  * the index itself, which is how a directory a build wrote — build/binhost,
  * a release image directory, a stick — is laid out; `releases` is then
- * absent. Written by `ports/publish --release` for a release and by the
- * producers (010_binhost.sh, `kdos image make`) for their own directory.
+ * absent. A file:// place may also be the stem of a set of application
+ * volumes (medium.c), whose archives hold the files such a directory would.
+ * Written by `ports/publish --release` for a release and by the producers
+ * (010_binhost.sh, `kdos image make`) for their own directory.
  *
  * NOTHING IS FETCHED BY A NAME THE INDEX DOES NOT GIVE, AND NOTHING IT GIVES
  * IS KEPT WITHOUT ITS HASH. The index is verified against the host keyring
@@ -48,6 +50,7 @@
 #include "kdos-tools.h"
 #include "kbase.h"
 #include "ksig.h"
+#include "medium.h"
 
 #define RI_MARK "# kdos-update-index 1"
 
@@ -420,16 +423,48 @@ static int ri_unanswered(const char *url, int rc, int answered, char *why,
 	return 1;
 }
 
+/* The volume set and the file in it that `url` names: a file:// URL whose
+ * directory part is no directory and is the stem of volumes, or was (its last
+ * part is spelled as one). 0 for every other URL. */
+static int ri_volume(const char *url, char *stem, size_t cap, const char **name)
+{
+	const char *slash;
+
+	if (strncmp(url, "file:///", 8))
+		return 0;
+	kb_strlcpy(stem, url + 7, cap);
+	slash = strrchr(stem, '/');
+	if (!slash || slash == stem)
+		return 0;
+	stem[slash - stem] = 0;
+	*name = url + 7 + (slash - stem) + 1;
+	slash = strrchr(stem, '/');
+	return slash && !strncmp(slash, "/kdos-apps-", 11) && !kb_is_dir(stem);
+}
+
 /* curl into `out`, continuing a partial `out` when `resume` is set (`-C -`,
  * a Range request from its size). The exit status in `*rc`, and in
  * `*answered` whether the server sent an HTTP status, which is what tells a
  * stalled transfer from a server that never answered when both end in a
- * timeout; `out` is left as curl left it. */
+ * timeout; `out` is left as curl left it. A file in a volume set is copied
+ * out of its volume with no curl, and `*rc` is what curl exits with for the
+ * same end: 37 no such file, 26 a read that failed, 23 a write. */
 static int ri_curl(const char *url, const char *out, int resume, int *rc,
 		   int *answered)
 {
+	static const int vol_rc[] = {
+		[KM_READ_OK] = 0, [KM_READ_ABSENT] = 37, [KM_READ_FAILED] = 26,
+		[KM_WRITE_FAILED] = 23,
+	};
 	KbArgv a = {0};
-	char code[64];
+	char code[64], stem[1600];
+	const char *name;
+
+	if (ri_volume(url, stem, sizeof(stem), &name)) {
+		*rc = vol_rc[km_set_read(stem, name, out, resume)];
+		*answered = 0;
+		return ri_class(*rc);
+	}
 	kb_argv_add(&a, "curl");
 	kb_argv_add(&a, "-fsSL");
 	kb_argv_add(&a, "--proto");
@@ -564,9 +599,10 @@ static int ri_last_unreached;
  * does not hold what the index was read from. A file:// file's directory
  * that is missing is gone; so is one beside the index (its release `-`)
  * that lacks KDT_RELIDX_FILE, which is what an unmounted mount point shows:
- * an empty directory. A server that answered, or a place that still holds
- * the index but not the file, is a broken release, which another file of it
- * may not share. */
+ * an empty directory. A volume set is gone when no volume of it is left; one
+ * missing volume leaves the files of the others. A server that answered, or a
+ * place that still holds the index but not the file, is a broken release,
+ * which another file of it may not share. */
 static int ri_place_gone(const KdtRelIdx *ix, const char *url, int rc,
 			 int answered)
 {
@@ -577,6 +613,9 @@ static int ri_place_gone(const KdtRelIdx *ix, const char *url, int rc,
 	if (strncmp(url, "file:///", 8))
 		return 0;
 	char dir[1600];
+	const char *name;
+	if (ri_volume(url, dir, sizeof(dir), &name))
+		return !km_set_there(dir);
 	kb_strlcpy(dir, url + 7, sizeof(dir));
 	char *sl = strrchr(dir, '/');
 	if (sl)
@@ -590,6 +629,42 @@ static int ri_place_gone(const KdtRelIdx *ix, const char *url, int rc,
 	char idx[1700];
 	snprintf(idx, sizeof(idx), "%s/" KDT_RELIDX_FILE, dir);
 	return !kb_path_exists(idx);
+}
+
+int kdt_relidx_place_there(const char *place)
+{
+	char p[1600];
+
+	if (strncmp(place, "file:///", 8))
+		return 1;
+	snprintf(p, sizeof(p), "%s/" KDT_RELIDX_FILE, place + 7);
+	return kb_path_exists(p) || km_set_there(place + 7);
+}
+
+/* Why `url` could not be read out of its volume set, into `why`: the set, or
+ * the volume holding it, is not there, or a volume ends before it does. 0
+ * when it is no volume's. */
+static int ri_volume_why(const char *url, char *why, size_t wcap)
+{
+	char stem[1600], vol[300];
+	const char *name;
+
+	if (!ri_volume(url, stem, sizeof(stem), &name))
+		return 0;
+	if (!km_set_there(stem)) {
+		snprintf(why, wcap, "%s cannot be read: the volumes %s-*.tar are "
+			 "not there; put the stick back", name, stem);
+		return 1;
+	}
+	if (km_set_missing(stem, name, vol, sizeof(vol))) {
+		snprintf(why, wcap, "%s is in %s, which is not beside the other "
+			 "volumes of %s; copy that volume there too", name, vol,
+			 stem);
+		return 1;
+	}
+	snprintf(why, wcap, "%s is not whole in the volumes %s-*.tar; one was "
+		 "cut short or changed, so copy them again", name, stem);
+	return 1;
 }
 
 int kdt_relidx_unreached(void)
@@ -682,7 +757,8 @@ static int ri_take(const KdtRelIdx *ix, const char *path, const char *out,
 		else if (cut > 0)
 			snprintf(why, wcap, "%s was cut off at %lld of %lld "
 				 "bytes (curl exit %d)", out, cut, size, rc);
-		else if (!ri_unanswered(url, rc, ans, why, wcap))
+		else if (!ri_volume_why(url, why, wcap) &&
+			 !ri_unanswered(url, rc, ans, why, wcap))
 			snprintf(why, wcap, got == KDT_GOT_OFFLINE
 				 ? "the network could not be reached for %s"
 				 : "%s could not be downloaded", url);

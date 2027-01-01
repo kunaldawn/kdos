@@ -139,7 +139,7 @@ brlaser			usr/share/licenses/brlaser
 brltty	brltty brltty-atb brltty-cldr brltty-clip brltty-cmdref brltty-config.sh brltty-ctb brltty-genkey brltty-hid brltty-ktb brltty-lsinc brltty-mkuser brltty-morse brltty-prologue.bash brltty-prologue.lua brltty-prologue.sh brltty-prologue.tcl brltty-setcaps brltty-term brltty-tmux brltty-trtxt brltty-ttb brltty-ttysize brltty-tune eutp vstp	libbrlapi.a libbrlapi.so	etc/brltty usr/include/brltty usr/lib/brltty usr/lib/python3.14/site-packages/Brlapi-0.8.8-py3.14.egg-info usr/libexec/brltty usr/share/licenses/brltty var/lib/BrlAPI
 brogue-ce	brogue		usr/libexec/brogue-ce usr/share/brogue-ce usr/share/licenses/brogue-ce
 brotli	brotli	libbrotlicommon.so libbrotlidec.so libbrotlienc.so	usr/include/brotli usr/lib/python3.14/site-packages/Brotli-1.2.1-py3.14.egg-info usr/share/licenses/brotli
-bsd-games			usr/games usr/share/licenses/bsd-games var/games
+bsd-games			usr/games usr/share/licenses/bsd-games
 btop	btop		usr/share/btop usr/share/doc/btop usr/share/licenses/btop
 btrfs-progs	btrfs btrfs-convert btrfs-find-root btrfs-image btrfs-map-logical btrfs-select-super btrfsck btrfstune fsck.btrfs mkfs.btrfs	libbtrfs.so libbtrfsutil.so	usr/include/btrfs usr/share/licenses/btrfs-progs
 bubblewrap	bwrap		usr/share/licenses/bubblewrap
@@ -240,6 +240,7 @@ cups-filters	driverless driverless-fax foomatic-rip		usr/share/doc/cups-filters 
 cura	cura trimesh		usr/lib/cura usr/lib/python3.14/site-packages/Charon usr/lib/python3.14/site-packages/cura usr/lib/python3.14/site-packages/ifaddr usr/lib/python3.14/site-packages/ifaddr-0.2.0.dist-info usr/lib/python3.14/site-packages/trimesh usr/lib/python3.14/site-packages/trimesh-5.1.0.dist-info usr/lib/python3.14/site-packages/zeroconf usr/lib/python3.14/site-packages/zeroconf-0.151.3.dist-info usr/share/cura usr/share/licenses/cura
 curaengine	CuraEngine		usr/share/licenses/curaengine
 curl	curl curl-config wcurl	libcurl.a libcurl.so	usr/include/curl usr/share/licenses/curl
+cutter	cutter		usr/include/cutter usr/lib/cmake/Cutter usr/share/licenses/cutter
 cxx-rust-cssparser	cxx-rust-cssparser-parse	libcxx-rust-cssparser.so	usr/include/cxx-rust-cssparser usr/lib/cmake/cxx-rust-cssparser usr/share/licenses/cxx-rust-cssparser
 cyrus-sasl	pluginviewer	libsasl2.so	usr/include/sasl usr/share/licenses/cyrus-sasl
 cyrus-sasl-xoauth2			usr/share/licenses/cyrus-sasl-xoauth2
@@ -275,6 +276,7 @@ discover	plasma-discover		usr/include/discover usr/lib/plasma-discover usr/share
 distrobox	distrobox distrobox-assemble distrobox-create distrobox-enter distrobox-ephemeral distrobox-export distrobox-generate-entry distrobox-host-exec distrobox-init distrobox-list distrobox-rm distrobox-stop distrobox-upgrade		usr/share/licenses/distrobox
 djvulibre	any2djvu bzz c44 cjb2 cpaldjvu csepdjvu ddjvu djvm djvmcvt djvudigital djvudump djvuextract djvumake djvups djvused djvuserve djvutoxml djvutxt djvuxmlparser	libdjvulibre.so	usr/include/libdjvu usr/share/djvu usr/share/icons/hicolor/20x20 usr/share/licenses/djvulibre
 dmidecode	biosdecode dmidecode ownership vpddecode		usr/share/doc/dmidecode usr/share/licenses/dmidecode
+dnscrypt-proxy	dnscrypt-proxy		usr/share/doc/dnscrypt-proxy usr/share/licenses/dnscrypt-proxy
 dnsmasq	dnsmasq		usr/share/licenses/dnsmasq
 docbook-xml			usr/share/licenses/docbook-xml usr/share/xml/docbook/xml-dtd-4.1.2 usr/share/xml/docbook/xml-dtd-4.2 usr/share/xml/docbook/xml-dtd-4.3 usr/share/xml/docbook/xml-dtd-4.4 usr/share/xml/docbook/xml-dtd-4.5
 docbook-xsl			usr/share/licenses/docbook-xsl usr/share/xml/docbook/xsl-stylesheets-1.79.2 usr/share/xml/docbook/xsl-stylesheets-nons-1.79.2
@@ -305,6 +307,7 @@ dwarves	btfdiff codiff ctracer dtagnames fullcircle pahole pdwtags pfunct pgloba
 e2fsprogs	badblocks chattr compile_et debugfs dumpe2fs e2freefrag e2fsck e2image e2label e2mmpstatus e2scrub e2scrub_all e2undo e4crypt e4defrag filefrag fsck.ext2 fsck.ext3 fsck.ext4 fuse2fs logsave lsattr mk_cmds mke2fs mkfs.ext2 mkfs.ext3 mkfs.ext4 mklost+found resize2fs tune2fs	libcom_err.a libcom_err.so libe2p.a libe2p.so libext2fs.a libext2fs.so libss.a libss.so	usr/include/e2p usr/include/et usr/include/ext2fs usr/include/ss usr/share/et usr/share/licenses/e2fsprogs usr/share/ss
 easyeffects	easyeffects		usr/share/licenses/easyeffects
 ebook-tools	einfo lit2epub	libepub.so	usr/share/licenses/ebook-tools
+ecl	ecl ecl-config	libecl.so	usr/include/ecl usr/lib/ecl-26.5.5 usr/share/licenses/ecl
 efibootmgr	efibootdump efibootmgr		usr/share/licenses/efibootmgr
 efivar	efisecdb efivar	libefiboot.so libefisec.so libefivar.so	usr/include/efivar usr/share/licenses/efivar
 eigen			usr/include/eigen3 usr/share/eigen3 usr/share/licenses/eigen
@@ -327,7 +330,7 @@ espflash	espflash		usr/share/licenses/espflash
 ethtool	ethtool		usr/share/licenses/ethtool
 eudev	udevadm udevd	libudev.a libudev.so	etc/udev usr/share/licenses/eudev
 eventviews		libKPim6EventViews.so	usr/include/KPim6/EventViews usr/lib/cmake/KPim6EventViews usr/share/licenses/eventviews
-execline	background backtick case cd define dollarat dollarsharp elgetopt elgetpositionals elglob eltest emptyenv envfile exec execlineb exit export export-array fdblock fdclose fdmove fdreserve fdswap forbacktickx foreground forstdin forx getcwd getpid heredoc homeof if ifelse ifte ifthenelse importas loopwhilex multidefine multisubstitute pipeline piperw redirfd runblock shift trap tryexec umask unexport wait withstdinas	libexecline.a libexecline.so	usr/include/execline usr/share/licenses/execline
+execline	background backtick case cd define dollarat dollarsharp elgetopt elgetpositionals elglob eltest emptyenv envfile exec execline-cd execlineb exit export export-array fdblock fdclose fdmove fdreserve fdswap forbacktickx foreground forstdin forx getcwd getpid heredoc homeof if ifelse ifte ifthenelse importas loopwhilex multidefine multisubstitute pipeline piperw redirfd runblock shift trap tryexec umask unexport wait withstdinas	libexecline.a libexecline.so	usr/include/execline usr/share/licenses/execline
 exempi	exempi	libexempi.so	usr/include/exempi-2.0 usr/share/licenses/exempi
 exfatprogs	chdosattr dump.exfat exfat2img exfatlabel fsck.exfat lsdosattr mkfs.exfat tune.exfat		usr/share/doc/exfatprogs usr/share/licenses/exfatprogs
 exiftool	exiftool		usr/share/licenses/exiftool usr/share/perl5/vendor_perl/Image
@@ -373,9 +376,10 @@ firmware-amd			lib/firmware/amd lib/firmware/amd-ucode lib/firmware/amdgpu lib/f
 firmware-broadcom			lib/firmware/bnx2 lib/firmware/bnx2x lib/firmware/brcm lib/firmware/cypress lib/firmware/tigon usr/share/licenses/firmware-broadcom
 firmware-intel			lib/firmware/i915 lib/firmware/intel/avs lib/firmware/intel/catpt lib/firmware/intel/ice lib/firmware/intel/ipu lib/firmware/intel/iwlwifi lib/firmware/intel/qat lib/firmware/intel/vpu lib/firmware/intel/vsc lib/firmware/isci lib/firmware/xe usr/share/licenses/firmware-intel
 firmware-map			usr/share/licenses/firmware-map
-firmware-mediatek			lib/firmware/mediatek usr/share/licenses/firmware-mediatek
-firmware-misc			lib/firmware/3com lib/firmware/HP lib/firmware/LENOVO lib/firmware/Lontium lib/firmware/adaptec lib/firmware/advansys lib/firmware/aeonsemi lib/firmware/aic lib/firmware/airoha lib/firmware/amlogic lib/firmware/amphion lib/firmware/arm lib/firmware/atmel lib/firmware/atusb lib/firmware/av7110 lib/firmware/awinic lib/firmware/cadence lib/firmware/cavium lib/firmware/cirrus lib/firmware/cis lib/firmware/cnm lib/firmware/cpia2 lib/firmware/cxgb3 lib/firmware/cxgb4 lib/firmware/dabusb lib/firmware/dell lib/firmware/dpaa2 lib/firmware/dsp56k lib/firmware/e100 lib/firmware/edgeport lib/firmware/emi26 lib/firmware/ene-ub6250 lib/firmware/go7007 lib/firmware/imx lib/firmware/inside-secure lib/firmware/ixp4xx lib/firmware/kaweth lib/firmware/keyspan lib/firmware/keyspan_pda lib/firmware/libertas lib/firmware/liquidio lib/firmware/matrox lib/firmware/mellanox lib/firmware/meson lib/firmware/microchip lib/firmware/morsemicro lib/firmware/moxa lib/firmware/mrvl lib/firmware/mwl8k lib/firmware/mwlwifi lib/firmware/netronome lib/firmware/nxp lib/firmware/ositech lib/firmware/powervr lib/firmware/qed lib/firmware/qlogic lib/firmware/rockchip lib/firmware/rsi lib/firmware/sb16 lib/firmware/sdca lib/firmware/slicoss lib/firmware/sxg lib/firmware/tehuti lib/firmware/ti lib/firmware/ti-connectivity lib/firmware/ti-keystone lib/firmware/ueagle-atm lib/firmware/vxge lib/firmware/wfx lib/firmware/yamaha usr/share/licenses/firmware-misc
+firmware-mediatek			lib/firmware/3com lib/firmware/adaptec lib/firmware/aeonsemi lib/firmware/airoha/an8811hb lib/firmware/atmel lib/firmware/cis lib/firmware/e100 lib/firmware/kaweth lib/firmware/libertas lib/firmware/mediatek lib/firmware/microchip lib/firmware/mwl8k lib/firmware/rsi lib/firmware/slicoss lib/firmware/tehuti lib/firmware/ti-connectivity usr/share/licenses/firmware-mediatek
+firmware-misc			lib/firmware/HP lib/firmware/LENOVO lib/firmware/Lontium lib/firmware/advansys lib/firmware/aic lib/firmware/amlogic lib/firmware/amphion lib/firmware/arm lib/firmware/atusb lib/firmware/av7110 lib/firmware/awinic lib/firmware/cadence lib/firmware/cavium lib/firmware/cirrus lib/firmware/cnm lib/firmware/cpia2 lib/firmware/cxgb3 lib/firmware/cxgb4 lib/firmware/dabusb lib/firmware/dell lib/firmware/dpaa2 lib/firmware/dsp56k lib/firmware/edgeport lib/firmware/emi26 lib/firmware/ene-ub6250 lib/firmware/go7007 lib/firmware/imx lib/firmware/inside-secure lib/firmware/ixp4xx lib/firmware/keyspan lib/firmware/keyspan_pda lib/firmware/liquidio lib/firmware/matrox lib/firmware/mellanox lib/firmware/meson lib/firmware/morsemicro lib/firmware/moxa lib/firmware/mrvl/cpt01 lib/firmware/mrvl/cpt02 lib/firmware/mrvl/cpt03 lib/firmware/mrvl/cpt04 lib/firmware/mrvl/prestera lib/firmware/mwlwifi lib/firmware/netronome lib/firmware/nxp lib/firmware/ositech lib/firmware/powervr lib/firmware/qed lib/firmware/qlogic lib/firmware/rockchip lib/firmware/sb16 lib/firmware/sdca lib/firmware/sxg lib/firmware/ti lib/firmware/ti-keystone lib/firmware/ueagle-atm lib/firmware/vxge lib/firmware/wfx lib/firmware/yamaha usr/share/licenses/firmware-misc
 firmware-nvidia			lib/firmware/nvidia usr/share/licenses/firmware-nvidia
+firmware-nvidia-live			lib/firmware/updates usr/share/licenses/firmware-nvidia-live
 firmware-qualcomm			lib/firmware/ar3k lib/firmware/ath10k lib/firmware/ath11k lib/firmware/ath12k lib/firmware/ath6k lib/firmware/ath9k_htc lib/firmware/qca lib/firmware/qcom usr/share/licenses/firmware-qualcomm
 firmware-realtek			lib/firmware/realtek lib/firmware/rtl_bt lib/firmware/rtl_nic lib/firmware/rtlwifi lib/firmware/rtw88 lib/firmware/rtw89 usr/share/licenses/firmware-realtek
 fish	fish fish_indent fish_key_reader		etc/fish usr/share/doc/fish usr/share/fish/man usr/share/licenses/fish
@@ -409,6 +413,7 @@ foomatic-db			usr/share/foomatic/db usr/share/foomatic/xmlschema usr/share/licen
 foomatic-db-engine	foomatic-addpjloptions foomatic-cleanupdrivers foomatic-combo-xml foomatic-compiledb foomatic-configure foomatic-datafile foomatic-extract-text foomatic-fix-xml foomatic-getpjloptions foomatic-kitload foomatic-nonumericalids foomatic-perl-data foomatic-ppd-options foomatic-ppd-to-xml foomatic-ppdfile foomatic-preferred-driver foomatic-printermap-to-gutenprint-xml foomatic-printjob foomatic-replaceoldprinterids foomatic-searchprinter		usr/share/foomatic/templates usr/share/licenses/foomatic-db-engine usr/share/perl5/vendor_perl/Foomatic
 fortify-headers			usr/include/fortify usr/share/licenses/fortify-headers
 fprintd	fprintd-delete fprintd-enroll fprintd-list fprintd-verify		usr/share/licenses/fprintd
+fractal	fractal		usr/share/fractal usr/share/licenses/fractal
 frameworkintegration		libKF6Style.so	usr/include/KF6/FrameworkIntegration usr/include/KF6/KStyle usr/lib/cmake/KF6FrameworkIntegration usr/share/licenses/frameworkintegration
 francis	francis		usr/share/licenses/francis
 freecad	FreeCAD FreeCADCmd freecad freecad-thumbnailer freecadcmd		usr/lib/freecad usr/lib/python3.14/site-packages/freecad usr/share/doc/freecad usr/share/freecad usr/share/licenses/freecad
@@ -485,6 +490,7 @@ glow	glow		usr/share/licenses/glow
 glpk	glpsol	libglpk.so	usr/share/licenses/glpk
 glslang	glslang glslangValidator	libGenericCodeGen.a libMachineIndependent.a libOSDependent.a libSPIRV.a libSPIRV.so libglslang-default-resource-limits.a libglslang-default-resource-limits.so libglslang.a libglslang.so	usr/include/glslang usr/lib/cmake/glslang usr/share/licenses/glslang
 glu		libGLU.a libGLU.so	usr/share/licenses/glu
+glycin	glycin-thumbnailer	libglycin-2.so libglycin-gtk4-2.so	usr/include/glycin-2 usr/include/glycin-gtk4-2 usr/libexec/glycin-loaders usr/share/glycin-loaders usr/share/licenses/glycin
 gmime		libgmime-3.0.so	usr/include/gmime-3.0 usr/share/licenses/gmime
 gmp		libgmp.a libgmp.so libgmpxx.a libgmpxx.so	usr/share/licenses/gmp
 gmsh	gmsh onelab.py	libgmsh.so	usr/lib/gmsh-4.15.2.dev1.dist-info usr/share/doc/gmsh usr/share/gmsh usr/share/licenses/gmsh
@@ -508,6 +514,7 @@ go-md2man	go-md2man		usr/share/licenses/go-md2man
 go-pmtiles	pmtiles		usr/share/licenses/go-pmtiles
 gobject-introspection	g-ir-annotation-tool g-ir-compiler g-ir-generate g-ir-inspect g-ir-scanner	libgirepository-1.0.so	usr/include/gobject-introspection-1.0 usr/lib/gobject-introspection usr/share/gobject-introspection-1.0 usr/share/licenses/gobject-introspection
 gocryptfs	gocryptfs gocryptfs-xray		usr/share/licenses/gocryptfs
+godot	godot		usr/lib/godot usr/share/licenses/godot
 goffice		libgoffice-0.10.so	usr/include/libgoffice-0.10 usr/lib/goffice/0.10.62 usr/share/goffice usr/share/gtk-doc/html/goffice-0.10 usr/share/licenses/goffice
 goldendict-ng	goldendict		usr/share/goldendict usr/share/licenses/goldendict-ng
 goocanvas		libgoocanvas-3.0.so	usr/include/goocanvas-3.0 usr/share/licenses/goocanvas
@@ -537,13 +544,15 @@ graphene		libgraphene-1.0.so	usr/include/graphene-1.0 usr/lib/graphene-1.0 usr/s
 graphicsmagick	GraphicsMagick++-config GraphicsMagick-config GraphicsMagickWand-config gm	libGraphicsMagick++.so libGraphicsMagick.so libGraphicsMagickWand.so	usr/include/GraphicsMagick usr/lib/GraphicsMagick-1.3.49 usr/share/GraphicsMagick-1.3.49 usr/share/doc/GraphicsMagick usr/share/licenses/graphicsmagick
 graphite2	gr2fonttest	libgraphite2.so	usr/include/graphite2 usr/share/graphite2 usr/share/licenses/graphite2
 graphviz	acyclic bcomps ccomps circo cluster dijkstra dot dot2gxl dot_builtins dot_sandbox edgepaint fdp gc gml2gv graphml2gv gv2gml gv2gxl gvcolor gvgen gvmap gvmap.sh gvpack gvpr gxl2dot gxl2gv mm2gv neato nop osage patchwork prune sccmap sfdp tred twopi unflatten	libcdt.so libcgraph.so libgvc.so libgvpr.so libpathplan.so libxdot.so	usr/include/graphviz usr/lib/graphviz usr/share/doc/graphviz usr/share/graphviz usr/share/licenses/graphviz
+grass-sass	grass		usr/share/licenses/grass-sass
 grep	egrep fgrep grep		usr/share/licenses/grep
 groff	addftinfo afmtodit chem eqn eqn2graph gdiffmk glilypond gperl gpinyin grap2graph grn grodvi groff grog grolbp grolj4 gropdf grops grotty hpftodit indxbib lkbib lookbib mmroff neqn nroff pdfmom pfbtops pic pic2graph post-grohtml pre-grohtml preconv refer tbl tfmtodit troff		usr/lib/groff usr/share/doc/groff-1.25.0 usr/share/groff usr/share/licenses/groff
 gsettings-desktop-schemas			usr/include/gsettings-desktop-schemas usr/share/licenses/gsettings-desktop-schemas
-gsl	gsl-config gsl-histogram gsl-randist	libgsl.so libgslcblas.so	usr/include/gsl usr/share/licenses/gsl
+gsl	gsl-config gsl-histogram gsl-randist	libgsl.so libgslcblas.so	usr/share/licenses/gsl
 gsm	tcat toast untoast	libgsm.so	usr/include/gsm usr/share/licenses/gsm
 gspell		libgspell-1.so	usr/include/gspell-1 usr/share/licenses/gspell
 gst-libav			usr/share/licenses/gst-libav
+gst-plugin-gtk4			usr/share/licenses/gst-plugin-gtk4
 gst-plugins-bad	gst-transcoder-1.0	libgstadaptivedemux-1.0.so libgstanalytics-1.0.so libgstbadaudio-1.0.so libgstbasecamerabinsrc-1.0.so libgstcodecparsers-1.0.so libgstcodecs-1.0.so libgstcuda-1.0.so libgstdxva-1.0.so libgsthip-1.0.so libgstinsertbin-1.0.so libgstisoff-1.0.so libgstmpegts-1.0.so libgstmse-1.0.so libgstphotography-1.0.so libgstplay-1.0.so libgstplayer-1.0.so libgstsctp-1.0.so libgsttranscoder-1.0.so libgsturidownloader-1.0.so libgstva-1.0.so libgstvulkan-1.0.so libgstwayland-1.0.so libgstwebrtc-1.0.so libgstwebrtcnice-1.0.so	usr/include/gstreamer-1.0/gst/analytics usr/include/gstreamer-1.0/gst/basecamerabinsrc usr/include/gstreamer-1.0/gst/codecparsers usr/include/gstreamer-1.0/gst/cuda usr/include/gstreamer-1.0/gst/hip usr/include/gstreamer-1.0/gst/insertbin usr/include/gstreamer-1.0/gst/interfaces usr/include/gstreamer-1.0/gst/isoff usr/include/gstreamer-1.0/gst/mpegts usr/include/gstreamer-1.0/gst/mse usr/include/gstreamer-1.0/gst/play usr/include/gstreamer-1.0/gst/player usr/include/gstreamer-1.0/gst/sctp usr/include/gstreamer-1.0/gst/transcoder usr/include/gstreamer-1.0/gst/uridownloader usr/include/gstreamer-1.0/gst/va usr/include/gstreamer-1.0/gst/vulkan usr/include/gstreamer-1.0/gst/wayland usr/include/gstreamer-1.0/gst/webrtc usr/share/gstreamer-1.0/encoding-profiles usr/share/licenses/gst-plugins-bad
 gst-plugins-base	gst-device-monitor-1.0 gst-discoverer-1.0 gst-play-1.0	libgstallocators-1.0.so libgstapp-1.0.so libgstaudio-1.0.so libgstfft-1.0.so libgstgl-1.0.so libgstpbutils-1.0.so libgstriff-1.0.so libgstrtp-1.0.so libgstrtsp-1.0.so libgstsdp-1.0.so libgsttag-1.0.so libgstvideo-1.0.so	usr/include/gstreamer-1.0/gst/allocators usr/include/gstreamer-1.0/gst/app usr/include/gstreamer-1.0/gst/fft usr/include/gstreamer-1.0/gst/gl usr/include/gstreamer-1.0/gst/pbutils usr/include/gstreamer-1.0/gst/riff usr/include/gstreamer-1.0/gst/rtp usr/include/gstreamer-1.0/gst/rtsp usr/include/gstreamer-1.0/gst/sdp usr/include/gstreamer-1.0/gst/tag usr/include/gstreamer-1.0/gst/video usr/lib/gstreamer-1.0/include usr/share/gst-plugins-base usr/share/licenses/gst-plugins-base
 gst-plugins-good			usr/share/licenses/gst-plugins-good
@@ -762,6 +771,7 @@ kdoctools	checkXML6 meinproc6	libKF6DocTools.so	usr/include/KF6/KDocTools usr/li
 kdominate	kdominate		usr/share/doc/HTML/en/kdominate usr/share/licenses/kdominate
 kdos-addons			usr/share/kwin/scripts/org.kdos.activescreen usr/share/kwin/scripts/org.kdos.pinpip usr/share/licenses/kdos-addons usr/share/plasma/plasmoids/org.kdos.plasma.focustimer usr/share/plasma/plasmoids/org.kdos.plasma.phosphorclock usr/share/plasma/wallpapers/org.kdos.snowfall usr/share/wallpapers/org.kdos.blueprint usr/share/wallpapers/org.kdos.eight usr/share/wallpapers/org.kdos.horizon usr/share/wallpapers/org.kdos.scanlines usr/share/wallpapers/org.kdos.winter.amber usr/share/wallpapers/org.kdos.winter.bone usr/share/wallpapers/org.kdos.winter.borland usr/share/wallpapers/org.kdos.winter.ice usr/share/wallpapers/org.kdos.winter.norton usr/share/wallpapers/org.kdos.winter.paper usr/share/wallpapers/org.kdos.winter.perfect usr/share/wallpapers/org.kdos.winter.phosphor
 kdos-appbox	kdos-appbox kdos-box xdg-open		usr/share/kdos/appstore usr/share/licenses/kdos-appbox
+kdos-base-files	kdos-dm kdos-openarchive kdos-session-wrapper kdos-updatedb xdg-terminal-exec		usr/lib/turnstile usr/local/lib usr/share/kdos/accounts-pristine usr/share/kdos/boot usr/share/kdos/data-live usr/share/kdos/etc-default/kdos-base-files usr/share/kdos/etc-pristine usr/share/kdos/xdg-live usr/share/kdos/xdg-vm usr/share/kdos/xdg/KDE usr/share/kdos/xdg/plasma-workspace usr/share/kdos/xdg/qt5ct usr/share/licenses/kdos-base-files
 kdos-bb	kdos-bb		usr/share/kdos-bb usr/share/licenses/kdos-bb
 kdos-boxinit			usr/share/licenses/kdos-boxinit
 kdos-boxsock	kdos-boxsock		usr/share/licenses/kdos-boxsock
@@ -772,8 +782,10 @@ kdos-icons			usr/share/icons/KDOS usr/share/icons/KDOS-Light usr/share/icons/def
 kdos-installer	kinstall		usr/share/licenses/kdos-installer
 kdos-installer-gui	kdos-installer-gui		usr/share/kdos/installer usr/share/licenses/kdos-installer-gui
 kdos-kfs			usr/share/doc/kfs usr/share/licenses/kdos-kfs
+kdos-kpkg	kpkg kpkgadd kpkgbuild kpkgdel kpkgdepends		usr/lib/kdos usr/share/kdos/etc-default/kdos-kpkg usr/share/licenses/kdos-kpkg
 kdos-kwin-motion			usr/share/kwin/effects/kdos_login usr/share/kwin/effects/kdos_quit usr/share/kwin/effects/kdos_unfold usr/share/licenses/kdos-kwin-motion
 kdos-mdnsd	kdos-mdnsd		usr/share/licenses/kdos-mdnsd
+kdos-migrate	kdos-migrate kdos-windows-program		usr/libexec/kdos-migrate usr/share/licenses/kdos-migrate
 kdos-notice	kdos-notice		usr/share/licenses/kdos-notice
 kdos-oomd	kdos-oomd		usr/share/licenses/kdos-oomd
 kdos-pack	kdos-pack		usr/share/licenses/kdos-pack
@@ -787,9 +799,10 @@ kdos-sounds			usr/share/licenses/kdos-sounds usr/share/sounds/kdos usr/share/sou
 kdos-splash	kdos-splash		usr/share/licenses/kdos-splash
 kdos-sysupdated	kdos-sysupdated		usr/share/kdos/update usr/share/licenses/kdos-sysupdated
 kdos-theme	kdos-theme		usr/share/licenses/kdos-theme usr/share/org.kde.syntax-highlighting/themes
-kdos-tools	kdos kdos-banner kdos-bootctl kdos-fetch-app kdos-fetch-static kdos-getty kdos-mpctl kdos-sfx kdos-share kdos-shot ksvc service		usr/local/sbin usr/share/kdos/reasons usr/share/licenses/kdos-tools
+kdos-tools	kdos kdos-banner kdos-bootctl kdos-fetch-app kdos-fetch-static kdos-getty kdos-mpctl kdos-sfx kdos-share kdos-shot ksvc service		usr/share/kdos/reasons usr/share/licenses/kdos-tools
 kdos-transcribe			usr/share/licenses/kdos-transcribe
 kdos-wallpapers			usr/share/licenses/kdos-wallpapers usr/share/wallpapers/KDOS-Amber usr/share/wallpapers/KDOS-Bone usr/share/wallpapers/KDOS-Borland usr/share/wallpapers/KDOS-Ice usr/share/wallpapers/KDOS-Norton usr/share/wallpapers/KDOS-Paper usr/share/wallpapers/KDOS-Perfect usr/share/wallpapers/KDOS-Phosphor
+kdos-webapps	kdos-webapps		usr/share/licenses/kdos-webapps
 kdos-welcome			usr/share/licenses/kdos-welcome usr/share/plasma/plasma-welcome
 kdsingleapplication		libkdsingleapplication-qt6.so	usr/include/kdsingleapplication-qt6 usr/lib/cmake/KDSingleApplication-qt6 usr/share/doc/KDSingleApplication-qt6 usr/share/licenses/kdsingleapplication
 kdsoap	kdwsdl2cpp-qt6	libkdsoap-qt6.so libkdsoap-server-qt6.so	usr/include/KDSoapClient-Qt6 usr/include/KDSoapServer-Qt6 usr/lib/cmake/KDSoap-qt6 usr/share/doc/KDSoap-qt6 usr/share/licenses/kdsoap
@@ -936,6 +949,7 @@ ksnakeduel	ksnakeduel		usr/share/doc/HTML/en/ksnakeduel usr/share/ksnakeduel usr
 kspaceduel	kspaceduel		usr/share/doc/HTML/en/kspaceduel usr/share/kspaceduel usr/share/licenses/kspaceduel
 ksquares	ksquares		usr/share/doc/HTML/en/ksquares usr/share/licenses/ksquares
 ksshaskpass	ksshaskpass		usr/share/licenses/ksshaskpass
+kstars	kstars		usr/share/kstars usr/share/licenses/kstars
 kstatusnotifieritem		libKF6StatusNotifierItem.so	usr/include/KF6/KStatusNotifierItem usr/lib/cmake/KF6StatusNotifierItem usr/share/licenses/kstatusnotifieritem
 ksudoku	ksudoku		usr/share/doc/HTML/en/ksudoku usr/share/ksudoku usr/share/licenses/ksudoku
 ksvg		libKF6Svg.so	usr/include/KF6/KSvg usr/lib/cmake/KF6Svg usr/lib/qt6/qml/org/kde/ksvg usr/share/licenses/ksvg
@@ -1073,6 +1087,7 @@ libdecor		libdecor-0.so	usr/include/libdecor-0 usr/lib/libdecor usr/share/licens
 libdeflate		libdeflate.so	usr/lib/cmake/libdeflate usr/share/licenses/libdeflate
 libdiscid		libdiscid.so	usr/include/discid usr/share/licenses/libdiscid
 libdisplay-info	di-edid-decode	libdisplay-info.so	usr/include/libdisplay-info usr/share/licenses/libdisplay-info
+libdjinterop		libdjinterop.so	usr/include/djinterop usr/lib/cmake/DjInterop usr/share/licenses/libdjinterop
 libdmtx		libdmtx.so	usr/share/licenses/libdmtx
 libdom		libdom.so	usr/include/dom usr/share/licenses/libdom
 libdovi		libdovi.a libdovi.so	usr/include/libdovi usr/share/licenses/libdovi
@@ -1088,6 +1103,7 @@ libei	ei-debug-events	libei.so libeis.so liboeffis.so	usr/include/libei-1.0 usr/
 libepoxy		libepoxy.so	usr/include/epoxy usr/share/licenses/libepoxy
 libetonyek	key2raw key2text key2xhtml numbers2csv numbers2raw numbers2text pages2html pages2raw pages2text	libetonyek-0.1.so	usr/include/libetonyek-0.1 usr/share/licenses/libetonyek
 libetpan		libetpan.so	usr/include/libetpan usr/share/licenses/libetpan
+libev		libev.so	usr/share/licenses/libev
 libevdev	libevdev-tweak-device mouse-dpi-tool touchpad-edge-detector	libevdev.so	usr/include/libevdev-1.0 usr/share/licenses/libevdev
 libevent	event_rpcgen.py	libevent-2.1.so libevent.a libevent.so libevent_core-2.1.so libevent_core.a libevent_core.so libevent_extra-2.1.so libevent_extra.a libevent_extra.so libevent_openssl-2.1.so libevent_openssl.a libevent_openssl.so libevent_pthreads-2.1.so libevent_pthreads.a libevent_pthreads.so	usr/include/event2 usr/share/licenses/libevent
 libewf	ewfacquire ewfacquirestream ewfdebug ewfexport ewfinfo ewfmount ewfrecover ewfverify	libewf.so	usr/include/libewf usr/share/licenses/libewf
@@ -1133,6 +1149,7 @@ libimagequant		libimagequant.so	usr/share/licenses/libimagequant
 libime	libime_history libime_migrate_fcitx4_pinyin libime_migrate_fcitx4_table libime_pinyindict libime_prediction libime_slm_build_binary libime_tabledict	libIMECore.so libIMEPinyin.so libIMETable.so	usr/include/LibIME usr/lib/cmake/LibIMECore usr/lib/cmake/LibIMEPinyin usr/lib/cmake/LibIMETable usr/lib/libime usr/share/libime usr/share/licenses/libime
 libimobiledevice	afcclient idevice_id idevicebackup idevicebackup2 idevicebtlogger idevicecrashreport idevicedate idevicedebug idevicedebugserverproxy idevicedevmodectl idevicediagnostics ideviceenterrecovery ideviceimagemounter ideviceinfo idevicename idevicenotificationproxy idevicepair ideviceprovision idevicescreenshot idevicesetlocation idevicesyslog	libimobiledevice-1.0.so	usr/include/libimobiledevice usr/share/licenses/libimobiledevice
 libimobiledevice-glue		libimobiledevice-glue-1.0.so	usr/include/libimobiledevice-glue usr/share/licenses/libimobiledevice-glue
+libindi	indi_Excalibur indi_aaf2_focus indi_aagsolo_weather indi_activefocuser_focus indi_alluna_tcs2 indi_alpaca_ccd indi_alpaca_dome indi_alpaca_filterwheel indi_alpaca_focuser indi_alpaca_server indi_alpaca_telescope indi_alto indi_arduinost4 indi_askar_waf_focus indi_astrolink4 indi_astrolink4mini2 indi_astromech_lpm indi_astromechfoc indi_astrometry indi_astrotrac_telescope indi_avalon_upas indi_baader_dome indi_camelot_rotator indi_celestron_dewpower indi_celestron_gps indi_celestron_sct_focus indi_cheapodc indi_crux_mount indi_ddw_dome indi_deepskydad_af1_focus indi_deepskydad_af2_focus indi_deepskydad_af3_focus indi_deepskydad_fp indi_deepskydad_fr1 indi_dmfc_focus indi_domepro2_dome indi_dragon_light indi_dragonlair_dome indi_dreamfocuser_focus indi_dsc_telescope indi_efa_focus indi_eq500x_telescope indi_esatto_focus indi_esattoarco_focus indi_eval indi_falcon_rotator indi_falconv2_rotator indi_fcusb_focus indi_flipflat indi_gemini_flatpanel indi_gemini_focus indi_gemini_pbh indi_getdevice indi_getprop indi_giotto indi_gpusb indi_hakos_roof indi_hitecastrodc_focus indi_hitech_weather indi_iafscaa_focus indi_ieaf_focus indi_ieq_telescope indi_ieqlegacy_telescope indi_ikun_focuser indi_imager_agent indi_integra_focus indi_ioptronHC8406 indi_ioptron_wheel indi_ioptronv3_telescope indi_ipx800v4 indi_joystick indi_lacerta_mfoc_fmc_focus indi_lacerta_mfoc_focus indi_lakeside_focus indi_lx200_10micron indi_lx200_16 indi_lx200_OnStep indi_lx200_OpenAstroTech indi_lx200_TeenAstro indi_lx200_esp32go indi_lx200_pegasus_nyx101 indi_lx200_proxisky indi_lx200am5 indi_lx200ap_legacy indi_lx200ap_v2 indi_lx200autostar indi_lx200basic indi_lx200classic indi_lx200fs2 indi_lx200gemini indi_lx200generic indi_lx200gotonova indi_lx200gps indi_lx200pulsar2 indi_lx200ss2000pc indi_lx200zeq25 indi_lynx_focus indi_manual_wheel indi_mbox_weather indi_meta_weather indi_microtouch_focus indi_mlastro_rpa indi_moonlite_focus indi_moonlitedro_focus indi_mxhd_telescope indi_myDewControllerPro indi_mydcp4esp32 indi_myfocuserpro2_focus indi_nexdome_beaver indi_nfocus indi_nframe_rotator indi_nightcrawler_focus indi_nstep_focus indi_oapa indi_onfocus_focus indi_openweathermap_weather indi_optec_wheel indi_paramount_telescope indi_pegasus_flatmaster indi_pegasus_flatmaster_neo indi_pegasus_flatmaster_wifi indi_pegasus_focuscube indi_pegasus_focuscube3 indi_pegasus_ppb indi_pegasus_ppba indi_pegasus_prodigyMF indi_pegasus_scopsoag indi_pegasus_spb indi_pegasus_upb indi_pegasus_upb3 indi_pegasusindigo_wheel indi_perfectstar_focus indi_pinefeat_cef_focus indi_planewave_deltat indi_planewave_rotator indi_planewave_telescope indi_pmc8_telescope indi_pyxis_rotator indi_qhycfw1_wheel indi_qhycfw2_wheel indi_qhycfw3_wheel indi_quantum_wheel indi_rainbow_telescope indi_rainbowrsf_focus indi_rasa_filtercube_wheel indi_rbfocus_focus indi_rigel_dome indi_robo_focus indi_rolloff_dome indi_rti_dome indi_rtlsdr indi_safetymonitor indi_scopedome_dome indi_script_dome indi_script_telescope indi_seestar_ccd indi_sestosenso2_focus indi_sestosenso3_focus indi_sestosenso_focus indi_setprop indi_siefs_focus indi_simulator_ccd indi_simulator_dome indi_simulator_dustcover indi_simulator_focus indi_simulator_gps indi_simulator_guide indi_simulator_io indi_simulator_lightpanel indi_simulator_pac indi_simulator_receiver indi_simulator_rotator indi_simulator_sqm indi_simulator_telescope indi_simulator_weather indi_simulator_wheel indi_skycommander_telescope indi_skysafari indi_skywatcherAltAzMount indi_smartfocus_focus indi_snapcap indi_spectracyber indi_sqm_weather indi_star2000 indi_startech_hub indi_steeldrive2_focus indi_steeldrive_focus indi_svbony_powerbox indi_synscan_telescope indi_synscanlegacy_telescope indi_tcfs3_focus indi_tcfs_focus indi_teenastro_focus indi_temma_telescope indi_terrans_powerboxgo_v2 indi_terrans_powerboxpro_v2 indi_touptek_sh20 indi_trutech_wheel indi_universalror_dome indi_ups_safety indi_uranus_weather indi_usbdewpoint indi_usbfocusv3_focus indi_v4l2_ccd indi_vantage_weather indi_wake_on_lan indi_wanderer_cover indi_wanderer_dew_terminator indi_wanderer_eclipse indi_wanderer_eta indi_wanderer_lite_rotator indi_wanderer_rotator_lite_v2 indi_wanderer_rotator_mini indi_wanderer_rotator_pro_v2 indi_wanderer_snowflake_wheel indi_wandererbox_plus_v3 indi_wandererbox_pro_v3 indi_wanderercover_v4_ec indi_wanderercover_v4_pro_ec indi_watchdog indi_watcher_weather indi_wavesharemodbus_relay indi_weather_safety_alpaca indi_weather_safety_proxy indi_weatherflow_weather indi_wheelly_wheel indi_xagyl_wheel indiserver shelyak_usis	libindiAlignmentClient.a libindiAlignmentDriver.so libindiclient.so libindidriver.so libindilx200.so	usr/include/libindi usr/lib/indi usr/share/indi usr/share/licenses/libindi
 libinmarsatc		libinmarsatc_decoder.so libinmarsatc_demodulator.so libinmarsatc_parser.so	usr/share/licenses/libinmarsatc
 libinput	libinput	libinput.so	etc/libinput usr/libexec/libinput usr/share/libinput usr/share/licenses/libinput
 libintl		libintl.so	usr/share/licenses/libintl
@@ -1150,6 +1167,7 @@ libkdegames		libKDEGames6.so libKDEGames6Private.so	usr/include/KDEGames6 usr/li
 libkdepim		libKPim6Libkdepim.so	usr/include/KPim6/Libkdepim usr/lib/cmake/KPim6Libkdepim usr/lib/cmake/KPim6MailTransportDBusService usr/share/licenses/libkdepim
 libkeduvocdocument		libKEduVocDocument.so	usr/include/libkeduvocdocument usr/lib/cmake/libkeduvocdocument usr/share/licenses/libkeduvocdocument
 libkexiv2		libKExiv2Qt6.so	usr/include/KExiv2Qt6 usr/lib/cmake/KExiv2Qt6 usr/share/licenses/libkexiv2
+libkeyfinder		libkeyfinder.so	usr/include/keyfinder usr/lib/cmake/KeyFinder usr/share/licenses/libkeyfinder
 libkgapi		libKPim6GAPIBlogger.so libKPim6GAPICalendar.so libKPim6GAPICore.so libKPim6GAPIDrive.so libKPim6GAPILatitude.so libKPim6GAPIMaps.so libKPim6GAPIPeople.so libKPim6GAPITasks.so	usr/include/KPim6/KGAPI usr/lib/cmake/KPim6GAPI usr/share/licenses/libkgapi
 libkiwix	kiwix-compile-i18n kiwix-compile-resources	libkiwix.so	usr/include/kiwix usr/share/licenses/libkiwix
 libkleo		libKPim6Libkleo.so	usr/include/KPim6/Libkleo usr/lib/cmake/KPim6Libkleo usr/share/KPim6Libkleo usr/share/libkleopatra usr/share/licenses/libkleo
@@ -1264,6 +1282,7 @@ libsbsms		libsbsms.so	usr/lib/cmake/sbsms usr/share/licenses/libsbsms
 libseccomp	scmp_sys_resolver	libseccomp.so	usr/share/licenses/libseccomp
 libsecret	secret-tool	libsecret-1.so	usr/include/libsecret-1 usr/share/licenses/libsecret
 libserialport		libserialport.so	usr/share/licenses/libserialport
+libshumate		libshumate-1.0.so	usr/include/shumate-1.0 usr/share/licenses/libshumate
 libsidplayfp		libsidplayfp.so libstilview.so	usr/include/sidplayfp usr/include/stilview usr/share/licenses/libsidplayfp
 libsigc++2		libsigc-2.0.so	usr/include/sigc++-2.0 usr/lib/sigc++-2.0 usr/share/licenses/libsigc++2
 libsigc++3		libsigc-3.0.so	usr/include/sigc++-3.0 usr/lib/sigc++-3.0 usr/share/licenses/libsigc++3
@@ -1422,6 +1441,7 @@ markdownpart			usr/share/licenses/markdownpart
 massif-visualizer	massif-visualizer		usr/share/licenses/massif-visualizer usr/share/massif-visualizer
 matio	matdump	libmatio.so	usr/share/licenses/matio
 matplotlib			usr/lib/python3.14/site-packages/matplotlib usr/lib/python3.14/site-packages/matplotlib-3.11.2.dist-info usr/lib/python3.14/site-packages/mpl_toolkits usr/share/licenses/matplotlib
+maxima	maxima rmaxima xmaxima		usr/lib/maxima usr/share/licenses/maxima usr/share/maxima
 mbedtls		libeverest.a libmbedcrypto.so libmbedtls.so libmbedx509.so libp256m.a	usr/include/everest usr/include/mbedtls usr/include/psa usr/lib/cmake/MbedTLS usr/share/licenses/mbedtls
 mbelib		libmbe.so	usr/share/licenses/mbelib
 mbox-importer	mboximporter		usr/share/licenses/mbox-importer
@@ -1442,6 +1462,7 @@ meson	meson		usr/lib/python3.14/site-packages/meson-1.12.1.dist-info usr/lib/pyt
 messagelib		libKPim6MessageComposer.so libKPim6MessageCore.so libKPim6MessageList.so libKPim6MessageViewer.so libKPim6MimeTreeParser.so libKPim6TemplateParser.so libKPim6WebEngineViewer.so	usr/include/KPim6/MessageComposer usr/include/KPim6/MessageCore usr/include/KPim6/MessageList usr/include/KPim6/MessageViewer usr/include/KPim6/MimeTreeParser usr/include/KPim6/TemplateParser usr/include/KPim6/WebEngineViewer usr/lib/cmake/KPim6MessageComposer usr/lib/cmake/KPim6MessageCore usr/lib/cmake/KPim6MessageList usr/lib/cmake/KPim6MessageViewer usr/lib/cmake/KPim6MimeTreeParser usr/lib/cmake/KPim6TemplateParser usr/lib/cmake/KPim6WebEngineViewer usr/share/libmessageviewer usr/share/licenses/messagelib usr/share/messagelist usr/share/messageviewer/defaultthemes usr/share/org.kde.syntax-highlighting/syntax
 mgba	mgba	libmgba.so	usr/include/mgba usr/include/mgba-util usr/share/doc/mGBA usr/share/licenses/mgba
 micro	micro		usr/share/licenses/micro
+microsoft-gsl			usr/share/cmake/Microsoft.GSL usr/share/licenses/microsoft-gsl
 milkytracker	milkycli milkytracker		usr/share/doc/MilkyTracker usr/share/licenses/milkytracker usr/share/milkytracker
 miller	mlr		usr/share/licenses/miller
 milou			usr/lib/qt6/qml/org/kde/milou usr/share/licenses/milou
@@ -1453,6 +1474,7 @@ miniupnpc		libminiupnpc.so	usr/include/miniupnpc usr/lib/cmake/miniupnpc usr/sha
 minizip		libminizip.so	usr/include/minizip usr/share/licenses/minizip
 minizip-ng		libminizip-ng.so libppmd.a	usr/include/minizip-ng usr/lib/cmake/minizip-ng usr/share/licenses/minizip-ng
 minuet	minuet	libminuetinterfaces.so	usr/include/minuet usr/lib/qt6/plugins/minuet usr/share/doc/HTML/en/minuet usr/share/licenses/minuet usr/share/minuet
+mixxx	mixxx		usr/share/doc/mixxx usr/share/licenses/mixxx usr/share/mixxx
 mkfontscale	mkfontdir mkfontscale		usr/share/licenses/mkfontscale
 mkvtoolnix	mkvextract mkvinfo mkvmerge mkvpropedit mkvtoolnix-gui		usr/share/licenses/mkvtoolnix usr/share/mkvtoolnix
 mlt	melt melt-7	libmlt++-7.so libmlt-7.so	usr/include/mlt-7 usr/lib/cmake/Mlt7 usr/lib/mlt-7 usr/share/licenses/mlt usr/share/mlt-7
@@ -1460,6 +1482,7 @@ mobile-broadband-provider-info			usr/share/licenses/mobile-broadband-provider-in
 modemmanager	ModemManager mmcli	libmm-glib.so	usr/include/ModemManager usr/include/libmm-glib usr/lib/ModemManager usr/share/ModemManager usr/share/licenses/modemmanager
 modemmanager-qt		libKF6ModemManagerQt.so	usr/include/KF6/ModemManagerQt usr/lib/cmake/KF6ModemManagerQt usr/share/licenses/modemmanager-qt
 moon-buggy	moon-buggy		usr/share/licenses/moon-buggy var/lib/moon-buggy
+moonlight-qt	moonlight		usr/share/licenses/moonlight-qt
 mosh	mosh mosh-client mosh-server		usr/share/licenses/mosh
 mosquitto	mosquitto mosquitto_ctrl mosquitto_db_dump mosquitto_passwd mosquitto_pub mosquitto_rr mosquitto_signal mosquitto_sub	libmosquitto.so libmosquittopp.so	etc/mosquitto usr/include/mosquitto usr/share/licenses/mosquitto var/lib/mosquitto
 motif	uil	libMrm.so libUil.so libXm.so	usr/include/Mrm usr/include/Xm usr/include/uil usr/share/X11/bindings usr/share/licenses/motif usr/share/motif
@@ -1814,6 +1837,7 @@ python3-docutils	docutils rst2html rst2html4 rst2html5 rst2latex rst2man rst2odt
 python3-dotenv	dotenv		usr/lib/python3.14/site-packages/dotenv usr/lib/python3.14/site-packages/python_dotenv-1.2.4.dist-info usr/share/licenses/python3-dotenv
 python3-ecdsa			usr/lib/python3.14/site-packages/ecdsa usr/lib/python3.14/site-packages/ecdsa-0.19.2.dist-info usr/share/licenses/python3-ecdsa
 python3-esptool	bin2hex.py esp_rfc2217_server esp_rfc2217_server.py espefuse espefuse.py espsecure espsecure.py esptool esptool.py hex2bin.py hex2dump.py hexdiff.py hexinfo.py hexmerge.py rich-click websockets		usr/lib/python3.14/site-packages/esp_pylib usr/lib/python3.14/site-packages/esp_pylib-1.2.1.dist-info usr/lib/python3.14/site-packages/esp_rfc2217_server usr/lib/python3.14/site-packages/espefuse usr/lib/python3.14/site-packages/espsecure usr/lib/python3.14/site-packages/esptool usr/lib/python3.14/site-packages/esptool-5.7.0.dist-info usr/lib/python3.14/site-packages/intelhex usr/lib/python3.14/site-packages/intelhex-2.3.0.dist-info usr/lib/python3.14/site-packages/reedsolo-1.7.0.dist-info usr/lib/python3.14/site-packages/rich_click usr/lib/python3.14/site-packages/rich_click-1.9.9.dist-info usr/lib/python3.14/site-packages/websockets usr/lib/python3.14/site-packages/websockets-17.4.dist-info usr/share/licenses/python3-esptool
+python3-evdev			usr/lib/python3.14/site-packages/evdev usr/lib/python3.14/site-packages/evdev-2.0.0.dist-info usr/share/licenses/python3-evdev
 python3-extension-helpers			usr/lib/python3.14/site-packages/extension_helpers usr/lib/python3.14/site-packages/extension_helpers-1.5.0.dist-info usr/share/licenses/python3-extension-helpers
 python3-flask	flask		usr/lib/python3.14/site-packages/flask usr/lib/python3.14/site-packages/flask-3.1.3.dist-info usr/share/licenses/python3-flask
 python3-flask-cors			usr/lib/python3.14/site-packages/flask_cors usr/lib/python3.14/site-packages/flask_cors-6.0.5.dist-info usr/share/licenses/python3-flask-cors
@@ -1906,13 +1930,14 @@ python3-pyqt5	pylupdate5 pyrcc5 pyuic5		usr/lib/python3.14/site-packages/PyQt5/_
 python3-pyqt5-sip			usr/lib/python3.14/site-packages/pyqt5_sip-12.20.1.dist-info usr/share/licenses/python3-pyqt5-sip
 python3-pyqt6	pylupdate6 pyuic6		usr/lib/python3.14/site-packages/PyQt6/__pycache__ usr/lib/python3.14/site-packages/PyQt6/bindings/QtBluetooth usr/lib/python3.14/site-packages/PyQt6/bindings/QtCore usr/lib/python3.14/site-packages/PyQt6/bindings/QtDBus usr/lib/python3.14/site-packages/PyQt6/bindings/QtDesigner usr/lib/python3.14/site-packages/PyQt6/bindings/QtGui usr/lib/python3.14/site-packages/PyQt6/bindings/QtHelp usr/lib/python3.14/site-packages/PyQt6/bindings/QtMultimedia usr/lib/python3.14/site-packages/PyQt6/bindings/QtMultimediaWidgets usr/lib/python3.14/site-packages/PyQt6/bindings/QtNetwork usr/lib/python3.14/site-packages/PyQt6/bindings/QtNfc usr/lib/python3.14/site-packages/PyQt6/bindings/QtOpenGL usr/lib/python3.14/site-packages/PyQt6/bindings/QtOpenGLWidgets usr/lib/python3.14/site-packages/PyQt6/bindings/QtPositioning usr/lib/python3.14/site-packages/PyQt6/bindings/QtPrintSupport usr/lib/python3.14/site-packages/PyQt6/bindings/QtQml usr/lib/python3.14/site-packages/PyQt6/bindings/QtQuick usr/lib/python3.14/site-packages/PyQt6/bindings/QtQuick3D usr/lib/python3.14/site-packages/PyQt6/bindings/QtQuickControls2 usr/lib/python3.14/site-packages/PyQt6/bindings/QtQuickWidgets usr/lib/python3.14/site-packages/PyQt6/bindings/QtRemoteObjects usr/lib/python3.14/site-packages/PyQt6/bindings/QtSensors usr/lib/python3.14/site-packages/PyQt6/bindings/QtSerialPort usr/lib/python3.14/site-packages/PyQt6/bindings/QtSpatialAudio usr/lib/python3.14/site-packages/PyQt6/bindings/QtSql usr/lib/python3.14/site-packages/PyQt6/bindings/QtStateMachine usr/lib/python3.14/site-packages/PyQt6/bindings/QtSvg usr/lib/python3.14/site-packages/PyQt6/bindings/QtSvgWidgets usr/lib/python3.14/site-packages/PyQt6/bindings/QtTest usr/lib/python3.14/site-packages/PyQt6/bindings/QtTextToSpeech usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebChannel usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebSockets usr/lib/python3.14/site-packages/PyQt6/bindings/QtWidgets usr/lib/python3.14/site-packages/PyQt6/bindings/QtXml usr/lib/python3.14/site-packages/PyQt6/lupdate usr/lib/python3.14/site-packages/PyQt6/uic usr/lib/python3.14/site-packages/pyqt6-6.12.1.dist-info usr/lib/qt6/plugins/PyQt6 usr/share/licenses/python3-pyqt6
 python3-pyqt6-sip			usr/lib/python3.14/site-packages/pyqt6_sip-13.13.1.dist-info usr/share/licenses/python3-pyqt6-sip
-python3-pyqt6-webengine			usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineCore usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineQuick usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineWidgets usr/lib/python3.14/site-packages/pyqt6_webengine-6.11.0.dist-info usr/share/licenses/python3-pyqt6-webengine
+python3-pyqt6-webengine			usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineCore usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineQuick usr/lib/python3.14/site-packages/PyQt6/bindings/QtWebEngineWidgets usr/lib/python3.14/site-packages/pyqt6_webengine-6.140.1.dist-info usr/share/licenses/python3-pyqt6-webengine
 python3-pyqtgraph			usr/lib/python3.14/site-packages/pyqtgraph usr/lib/python3.14/site-packages/pyqtgraph-0.14.0.dist-info usr/share/licenses/python3-pyqtgraph
 python3-pysavitar			usr/lib/python3.14/site-packages/pysavitar-5.12.0.dist-info usr/share/licenses/python3-pysavitar
 python3-pyserial	pyserial-miniterm pyserial-ports		usr/lib/python3.14/site-packages/pyserial-3.5.dist-info usr/lib/python3.14/site-packages/serial usr/share/licenses/python3-pyserial
 python3-pyside6	requirements-ios.txt shiboken6	libpyside6.abi3.so libpyside6qml.abi3.so libpyside6remoteobjects.a libshiboken6.abi3.so	usr/include/PySide6 usr/include/shiboken6 usr/lib/cmake/PySide6 usr/lib/cmake/Shiboken6 usr/lib/cmake/Shiboken6Tools usr/lib/python3.14/site-packages/PySide6 usr/lib/python3.14/site-packages/shiboken6 usr/lib/python3.14/site-packages/shiboken6_generator usr/share/PySide6 usr/share/licenses/python3-pyside6
 python3-pysocks			usr/lib/python3.14/site-packages/pysocks-1.7.1.dist-info usr/share/licenses/python3-pysocks
 python3-pytz			usr/lib/python3.14/site-packages/pytz usr/lib/python3.14/site-packages/pytz-2026.6.dist-info usr/share/licenses/python3-pytz
+python3-pyudev			usr/lib/python3.14/site-packages/pyudev usr/lib/python3.14/site-packages/pyudev-0.24.5.dist-info usr/share/licenses/python3-pyudev
 python3-pyusb			usr/lib/python3.14/site-packages/pyusb-1.3.1.dist-info usr/lib/python3.14/site-packages/usb usr/share/licenses/python3-pyusb
 python3-pyuvula			usr/share/licenses/python3-pyuvula
 python3-pyvisa	pyvisa-info pyvisa-shell		usr/lib/python3.14/site-packages/pyvisa usr/lib/python3.14/site-packages/pyvisa-1.16.2.dist-info usr/share/licenses/python3-pyvisa
@@ -2032,7 +2057,7 @@ qt6-qttranslations			usr/share/licenses/qt6-qttranslations
 qt6-qtvirtualkeyboard		libQt6HunspellInputMethod.so libQt6VirtualKeyboard.so libQt6VirtualKeyboardQml.so libQt6VirtualKeyboardSettings.so	usr/include/qt6/QtHunspellInputMethod usr/include/qt6/QtVirtualKeyboard usr/include/qt6/QtVirtualKeyboardQml usr/include/qt6/QtVirtualKeyboardSettings usr/lib/cmake/Qt6HunspellInputMethod usr/lib/cmake/Qt6HunspellInputMethodPrivate usr/lib/cmake/Qt6VirtualKeyboard usr/lib/cmake/Qt6VirtualKeyboardPrivate usr/lib/cmake/Qt6VirtualKeyboardQml usr/lib/cmake/Qt6VirtualKeyboardQmlPrivate usr/lib/cmake/Qt6VirtualKeyboardSettings usr/lib/cmake/Qt6VirtualKeyboardSettingsPrivate usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Components usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Core usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Layouts usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Plugins usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Settings usr/lib/qt6/qml/QtQuick/VirtualKeyboard/Styles/Builtin usr/share/licenses/qt6-qtvirtualkeyboard
 qt6-qtwayland		libQt6WaylandCompositor.so libQt6WaylandCompositorIviapplication.so libQt6WaylandCompositorPresentationTime.so libQt6WaylandCompositorWLShell.so libQt6WaylandCompositorXdgShell.so libQt6WaylandEglCompositorHwIntegration.so	usr/include/qt6/QtWaylandCompositor usr/include/qt6/QtWaylandCompositorIviapplication usr/include/qt6/QtWaylandCompositorPresentationTime usr/include/qt6/QtWaylandCompositorWLShell usr/include/qt6/QtWaylandCompositorXdgShell usr/include/qt6/QtWaylandEglCompositorHwIntegration usr/lib/cmake/Qt6WaylandClientFeaturesPrivate usr/lib/cmake/Qt6WaylandCompositor usr/lib/cmake/Qt6WaylandCompositorIviapplication usr/lib/cmake/Qt6WaylandCompositorIviapplicationPrivate usr/lib/cmake/Qt6WaylandCompositorPresentationTime usr/lib/cmake/Qt6WaylandCompositorPresentationTimePrivate usr/lib/cmake/Qt6WaylandCompositorPrivate usr/lib/cmake/Qt6WaylandCompositorWLShell usr/lib/cmake/Qt6WaylandCompositorWLShellPrivate usr/lib/cmake/Qt6WaylandCompositorXdgShell usr/lib/cmake/Qt6WaylandCompositorXdgShellPrivate usr/lib/cmake/Qt6WaylandEglCompositorHwIntegrationPrivate usr/lib/qt6/plugins/wayland-graphics-integration-server usr/lib/qt6/qml/QtWayland usr/share/licenses/qt6-qtwayland
 qt6-qtwebchannel		libQt6WebChannel.so libQt6WebChannelQuick.so	usr/include/qt6/QtWebChannel usr/include/qt6/QtWebChannelQuick usr/lib/cmake/Qt6WebChannel usr/lib/cmake/Qt6WebChannelPrivate usr/lib/cmake/Qt6WebChannelQuick usr/lib/cmake/Qt6WebChannelQuickPrivate usr/lib/qt6/qml/QtWebChannel usr/share/licenses/qt6-qtwebchannel usr/share/qt6/webchannel
-qt6-qtwebengine		libQt6Pdf.so libQt6PdfQuick.so libQt6PdfWidgets.so libQt6WebEngineCore.so libQt6WebEngineQuick.so libQt6WebEngineQuickDelegatesQml.so libQt6WebEngineWidgets.so	usr/include/qt6/QtPdf usr/include/qt6/QtPdfQuick usr/include/qt6/QtPdfWidgets usr/include/qt6/QtWebEngineCore usr/include/qt6/QtWebEngineQuick usr/include/qt6/QtWebEngineWidgets usr/lib/cmake/Qt6Pdf usr/lib/cmake/Qt6PdfPrivate usr/lib/cmake/Qt6PdfQuick usr/lib/cmake/Qt6PdfQuickPrivate usr/lib/cmake/Qt6PdfWidgets usr/lib/cmake/Qt6PdfWidgetsPrivate usr/lib/cmake/Qt6WebEngineCore usr/lib/cmake/Qt6WebEngineCorePrivate usr/lib/cmake/Qt6WebEngineCoreTools usr/lib/cmake/Qt6WebEngineQuick usr/lib/cmake/Qt6WebEngineQuickDelegatesQml usr/lib/cmake/Qt6WebEngineQuickPrivate usr/lib/cmake/Qt6WebEngineWidgets usr/lib/cmake/Qt6WebEngineWidgetsPrivate usr/lib/qt6/qml/QtQuick/Pdf usr/lib/qt6/qml/QtWebEngine usr/share/licenses/qt6-qtwebengine usr/share/qt6/resources usr/share/qt6/translations/qtwebengine_locales
+qt6-qtwebengine		libQt6Pdf.so libQt6PdfQuick.so libQt6PdfWidgets.so libQt6WebEngineCore.so libQt6WebEngineQuick.so libQt6WebEngineQuickDelegatesQml.so libQt6WebEngineWidgets.so	usr/include/qt6/QtPdf usr/include/qt6/QtPdfQuick usr/include/qt6/QtPdfWidgets usr/include/qt6/QtWebEngineCore usr/include/qt6/QtWebEngineQuick usr/include/qt6/QtWebEngineWidgets usr/lib/cmake/Qt6/ConfigVersionOverrides usr/lib/cmake/Qt6Pdf usr/lib/cmake/Qt6PdfPrivate usr/lib/cmake/Qt6PdfQuick usr/lib/cmake/Qt6PdfQuickPrivate usr/lib/cmake/Qt6PdfWidgets usr/lib/cmake/Qt6PdfWidgetsPrivate usr/lib/cmake/Qt6WebEngineCore usr/lib/cmake/Qt6WebEngineCorePrivate usr/lib/cmake/Qt6WebEngineCoreTools usr/lib/cmake/Qt6WebEngineQuick usr/lib/cmake/Qt6WebEngineQuickDelegatesQml usr/lib/cmake/Qt6WebEngineQuickPrivate usr/lib/cmake/Qt6WebEngineWidgets usr/lib/cmake/Qt6WebEngineWidgetsPrivate usr/lib/qt6/qml/QtQuick/Pdf usr/lib/qt6/qml/QtWebEngine usr/share/licenses/qt6-qtwebengine usr/share/qt6/resources usr/share/qt6/translations/qtwebengine_locales
 qt6-qtwebsockets		libQt6WebSockets.so	usr/include/qt6/QtWebSockets usr/lib/cmake/Qt6WebSockets usr/lib/cmake/Qt6WebSocketsPrivate usr/lib/qt6/qml/QtWebSockets usr/share/licenses/qt6-qtwebsockets
 qt6-qtwebview		libQt6WebView.so libQt6WebViewQuick.so	usr/include/qt6/QtWebView usr/include/qt6/QtWebViewQuick usr/lib/cmake/Qt6WebView usr/lib/cmake/Qt6WebViewPrivate usr/lib/cmake/Qt6WebViewQuick usr/lib/cmake/Qt6WebViewQuickPrivate usr/lib/qt6/plugins/webview usr/lib/qt6/qml/QtWebView usr/share/licenses/qt6-qtwebview
 qtforkawesome		libqtforkawesome.so libqtquickforkawesome.so	usr/include/qtforkawesome usr/include/qtquickforkawesome usr/share/licenses/qtforkawesome usr/share/qtforkawesome usr/share/qtforkawesomeiconengine usr/share/qtquickforkawesome
@@ -2088,6 +2113,7 @@ ruby	bundle bundler erb gem irb minitest racc rake rbs rdbg rdoc ri ruby syntax_
 ruff	ruff		usr/lib/python3.14/site-packages/ruff usr/lib/python3.14/site-packages/ruff-0.17.6.dist-info usr/share/licenses/ruff
 rust	cargo cargo-clippy cargo-fmt clippy-driver rust-gdb rust-gdbgui rust-lldb rustc rustdoc rustfmt	librustc_driver-a1b9a9830221c055.so	usr/lib/rustlib usr/share/doc/cargo usr/share/doc/clippy usr/share/doc/rustc usr/share/doc/rustfmt usr/share/licenses/rust
 rust-analyzer	rust-analyzer		usr/share/licenses/rust-analyzer
+rz-ghidra			usr/lib/cutter usr/lib/rizin usr/share/licenses/rz-ghidra
 s6	s6-accessrules-cdb-from-fs s6-accessrules-fs-from-cdb s6-applyuidgid s6-background-watch s6-cleanfifodir s6-connlimit s6-envdir s6-envuidgid s6-fdholder-daemon s6-fdholder-delete s6-fdholder-getdump s6-fdholder-list s6-fdholder-retrieve s6-fdholder-setdump s6-fdholder-store s6-fdholder-transferdump s6-fdholderd s6-fghack s6-ftrig-listen s6-ftrig-listen1 s6-ftrig-notify s6-ftrig-wait s6-instance-control s6-instance-create s6-instance-delete s6-instance-list s6-instance-maker s6-instance-status s6-ioconnect s6-ipcclient s6-ipcserver s6-ipcserver-access s6-ipcserver-socketbinder s6-ipcserverd s6-log s6-mkfifodir s6-notify-fd-from-socket s6-notify-socket-from-fd s6-notifyoncheck s6-permafailon s6-setlock s6-setsid s6-setuidgid s6-socklog s6-softlimit s6-sudo s6-sudoc s6-sudod s6-supervise s6-svc s6-svdt s6-svdt-clear s6-svlink s6-svlisten s6-svlisten1 s6-svok s6-svperms s6-svscan s6-svscanboot s6-svscanctl s6-svstat s6-svunlink s6-svwait s6-tai64n s6-tai64nlocal s6-usertree-maker ucspilogd	libs6.a libs6.so libs6auto.a libs6auto.so	usr/include/s6 usr/share/licenses/s6
 samba	cifsdd dbwrap_tool eventlogadm gentest ldbadd ldbdel ldbedit ldbmodify ldbrename ldbsearch locktest masktest mdsearch mvxattr ndrdump net nmbd nmblookup ntlm_auth oLschema2ldif pdbedit profiles regdiff regpatch regshell regtree rpcclient samba-gpupdate samba-log-parser samba-regedit sharesec smbcacls smbclient smbcontrol smbcquotas smbd smbget smbpasswd smbspool smbstatus smbtar smbtorture smbtree testparm wbinfo wspsearch	libdcerpc-binding.so libdcerpc-server-core.so libndr-krb5pac.so libndr-nbt.so libndr-standard.so libndr.so libnetapi.so libnss_winbind.so libnss_wins.so libsamba-errors.so libsamba-passdb.so libsamba-util.so libsmbclient.so libsmbconf.so libwbclient.so	etc/samba usr/include/samba-4.0 usr/lib/python3.14/site-packages/samba usr/lib/samba usr/libexec/samba usr/share/licenses/samba var/cache/samba var/lib/samba var/log/samba
 samtools	ace2sam blast2sam.pl bowtie2sam.pl export2sam.pl fasta-sanitize.pl interpolate_sam.pl maq2sam-long maq2sam-short md5fa md5sum-lite novo2sam.pl plot-ampliconstats plot-bamstats psl2sam.pl sam2vcf.pl samtools samtools.pl seq_cache_populate.pl seq_cache_populate.py soap2sam.pl wgsim wgsim_eval.pl zoom2sam.pl		usr/share/licenses/samtools
@@ -2171,6 +2197,7 @@ soapyrtlsdr			usr/share/licenses/soapyrtlsdr
 soapysdr	SoapySDRUtil	libSoapySDR.so	usr/include/SoapySDR usr/share/cmake/SoapySDR usr/share/licenses/soapysdr
 socat	filan procan socat socat-broker.sh socat-chain.sh socat-mux.sh socat1		usr/share/licenses/socat
 sof-firmware			lib/firmware/intel/sof lib/firmware/intel/sof-ipc4 lib/firmware/intel/sof-ipc4-lib lib/firmware/intel/sof-ipc4-tplg lib/firmware/intel/sof-tplg usr/share/licenses/sof-firmware
+solaar	solaar		usr/lib/python3.14/site-packages/hid_parser usr/lib/python3.14/site-packages/hidapi usr/lib/python3.14/site-packages/keysyms usr/lib/python3.14/site-packages/logitech_receiver usr/lib/python3.14/site-packages/solaar usr/lib/python3.14/site-packages/solaar-1.1.20.dist-info usr/share/licenses/solaar
 solid	solid-hardware6	libKF6Solid.so	usr/include/KF6/Solid usr/lib/cmake/KF6Solid usr/share/licenses/solid
 solvespace	solvespace-cli solvespace-qt	libslvs.so	usr/share/licenses/solvespace usr/share/solvespace
 sonnet	parsetrigrams6	libKF6SonnetCore.so libKF6SonnetUi.so	usr/include/KF6/Sonnet usr/include/KF6/SonnetCore usr/include/KF6/SonnetUi usr/lib/cmake/KF6Sonnet usr/lib/qt6/plugins/kf6/sonnet usr/lib/qt6/qml/org/kde/sonnet usr/share/licenses/sonnet
@@ -2209,6 +2236,7 @@ sshfs	mount.fuse.sshfs mount.sshfs sshfs		usr/share/licenses/sshfs
 starship	starship		usr/share/licenses/starship
 stella	stella		usr/share/doc/stella usr/share/licenses/stella
 stellarium	stellarium		usr/share/licenses/stellarium usr/share/stellarium
+stellarsolver		libstellarsolver6.so	usr/include/libstellarsolver usr/lib/cmake/StellarSolver usr/share/licenses/stellarsolver
 step	step		usr/share/doc/HTML/en/step usr/share/licenses/step usr/share/step
 step-ca	step-ca		usr/share/licenses/step-ca
 step-cli	step-cli		usr/share/licenses/step-cli
@@ -2221,6 +2249,7 @@ stm32flash	stm32flash		usr/share/licenses/stm32flash
 stockfish	stockfish		usr/share/licenses/stockfish
 strace	strace strace-log-merge		usr/share/licenses/strace
 strawberry	strawberry		usr/share/licenses/strawberry
+subtitlecomposer	subtitlecomposer		usr/share/licenses/subtitlecomposer usr/share/subtitlecomposer
 sudo	cvtsudoers sudo sudo_logsrvd sudo_sendlog sudoedit sudoreplay visudo		etc/sudoers.d usr/lib/sudo usr/share/doc/sudo usr/share/licenses/sudo var/lib/sudo
 suil		libsuil-0.so	usr/include/suil-0 usr/lib/suil-0 usr/share/licenses/suil
 suitesparse	suitesparse_mongoose	libamd.so libbtf.so libcamd.so libccolamd.so libcholmod.so libcolamd.so libcxsparse.so libklu.so libklu_cholmod.so libldl.so libparu.so librbio.so libspex.so libspqr.so libsuitesparse_mongoose.so libsuitesparseconfig.so libumfpack.so	usr/include/suitesparse usr/lib/cmake/AMD usr/lib/cmake/BTF usr/lib/cmake/CAMD usr/lib/cmake/CCOLAMD usr/lib/cmake/CHOLMOD usr/lib/cmake/COLAMD usr/lib/cmake/CXSparse usr/lib/cmake/KLU usr/lib/cmake/KLU_CHOLMOD usr/lib/cmake/LDL usr/lib/cmake/ParU usr/lib/cmake/RBio usr/lib/cmake/SPEX usr/lib/cmake/SPQR usr/lib/cmake/SuiteSparse usr/lib/cmake/SuiteSparse_Mongoose usr/lib/cmake/SuiteSparse_config usr/lib/cmake/UMFPACK usr/share/licenses/suitesparse
@@ -2327,6 +2356,8 @@ upower	upower	libupower-glib.so	etc/UPower usr/include/libupower-glib usr/share/
 uranium			usr/lib/python3.14/site-packages/UM usr/lib/python3.14/site-packages/colorlog usr/lib/python3.14/site-packages/colorlog-6.12.0.dist-info usr/lib/python3.14/site-packages/numpy_stl-3.2.0.dist-info usr/lib/python3.14/site-packages/pyclipper usr/lib/python3.14/site-packages/pyclipper-1.4.0.dist-info usr/lib/python3.14/site-packages/python_utils usr/lib/python3.14/site-packages/python_utils-3.9.1.dist-info usr/lib/python3.14/site-packages/stl usr/lib/uranium usr/share/licenses/uranium usr/share/uranium
 urh	urh urh_cli		usr/lib/python3.14/site-packages/urh usr/lib/python3.14/site-packages/urh-2.10.0.dist-info usr/share/licenses/urh
 uriparser	uriparse	liburiparser.so	usr/include/uriparser usr/lib/cmake/uriparser-1.0.3 usr/share/licenses/uriparser
+usb-modeswitch-data			etc/usb_modeswitch.d usr/share/licenses/usb-modeswitch-data usr/share/usb_modeswitch
+usb_modeswitch	usb_modeswitch usb_modeswitch_dispatcher		usr/share/licenses/usb_modeswitch var/lib/usb_modeswitch
 usbmuxd	usbmuxd		usr/share/licenses/usbmuxd
 usbredir	usbredirect	libusbredirhost.so libusbredirparser.so	usr/share/licenses/usbredir
 usbutils	lsusb lsusb.py usb-devices usbhid-dump		usr/share/licenses/usbutils
@@ -2406,6 +2437,7 @@ woff2	woff2_compress woff2_decompress woff2_info	libwoff2common.so libwoff2dec.s
 wpa_supplicant	wpa_cli wpa_passphrase wpa_supplicant		usr/share/licenses/wpa_supplicant
 wsjtx	ALLCALL7.TXT fcal fmeasure fmtave jt9 message_aggregator qmap rigctl-wsjtx rigctlcom-wsjtx rigctld-wsjtx udp_daemon wsjtx wsjtx_app_version wsprd		usr/bin/sounds usr/share/doc/wsjtx usr/share/licenses/wsjtx usr/share/wsjtx
 wv	wvAbw wvCleanLatex wvConvert wvDVI wvDocBook wvHtml wvLatex wvMime wvPDF wvPS wvRTF wvSummary wvText wvVersion wvWare wvWml	libwv-1.2.so libwv.so	usr/include/wv usr/share/licenses/wv usr/share/wv
+wxmaxima	wxmaxima wxmxdiff		usr/share/doc/wxmaxima usr/share/licenses/wxmaxima usr/share/wxMaxima
 wxwidgets	wx-config wxrc wxrc-3.2	libwx_baseu-3.2.so libwx_baseu_net-3.2.so libwx_baseu_xml-3.2.so libwx_gtk3u_adv-3.2.so libwx_gtk3u_aui-3.2.so libwx_gtk3u_core-3.2.so libwx_gtk3u_gl-3.2.so libwx_gtk3u_html-3.2.so libwx_gtk3u_media-3.2.so libwx_gtk3u_propgrid-3.2.so libwx_gtk3u_qa-3.2.so libwx_gtk3u_ribbon-3.2.so libwx_gtk3u_richtext-3.2.so libwx_gtk3u_stc-3.2.so libwx_gtk3u_webview-3.2.so libwx_gtk3u_xrc-3.2.so	usr/include/wx-3.2 usr/lib/cmake/wxWidgets-3.2 usr/lib/wx usr/share/licenses/wxwidgets
 x264		libx264.so	usr/share/licenses/x264
 x265	x265	libhdr10plus.so libx265.so	usr/share/licenses/x265
@@ -2442,6 +2474,7 @@ xnec2c	xnec2c		usr/share/doc/xnec2c usr/share/licenses/xnec2c usr/share/xnec2c
 xonotic	blind_id xonotic xonotic-dedicated	libd0_blind_id.so libd0_rijndael.so	usr/include/d0_blind_id usr/share/licenses/xonotic
 xonotic-data			usr/share/doc/xonotic usr/share/licenses/xonotic-data usr/share/xonotic
 xorgproto			usr/include/X11/dri usr/share/doc/xorgproto usr/share/licenses/xorgproto
+xournalpp	xournalpp xournalpp-thumbnailer xournalpp-wrapper		usr/share/licenses/xournalpp usr/share/xournalpp
 xsettingsd	dump_xsettings xsettingsd		usr/share/licenses/xsettingsd
 xsimd			usr/include/xsimd usr/share/cmake/xsimd usr/share/licenses/xsimd
 xtrans			usr/include/X11/Xtrans usr/share/licenses/xtrans

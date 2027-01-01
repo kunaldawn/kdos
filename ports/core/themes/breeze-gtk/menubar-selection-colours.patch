@@ -1,0 +1,51 @@
+Subject: draw an open menu bar item in the selection colours
+
+To offer upstream: plasma/breeze-gtk
+
+The item under the pointer in a menu bar, and the selected button of a
+popover menu, take the focus decoration as background and the button's
+active text as foreground. A colour scheme makes no promise that the two
+contrast: where both are light, as in the KDOS schemes, the item cannot be
+read. The selection's background and text are a pair in every scheme.
+
+--- a/src/gtk3/widgets/_menus.scss
++++ b/src/gtk3/widgets/_menus.scss
+@@ -35,10 +35,8 @@
+ 					solid
+ 					gtk("@theme_button_decoration_focus");
+ 			} @else {
+-				background-color: gtk(
+-					"@theme_button_decoration_focus"
+-				);
+-				color: gtk("@theme_button_foreground_active");
++				background-color: gtk("@theme_selected_bg_color");
++				color: gtk("@theme_selected_fg_color");
+ 			}
+ 		}
+ 
+@@ -197,8 +195,8 @@
+ 		border-radius: 4px;
+ 	}
+ 	&:selected {
+-		background-color: gtk("@theme_button_decoration_focus");
+-		color: gtk("@theme_button_foreground_active");
++		background-color: gtk("@theme_selected_bg_color");
++		color: gtk("@theme_selected_fg_color");
+ 	}
+ 	&:backdrop,
+ 	&:backdrop:hover {
+--- a/src/gtk4/widgets/_menus.scss
++++ b/src/gtk4/widgets/_menus.scss
+@@ -39,10 +39,8 @@
+ 					solid
+ 					gtk("@theme_button_decoration_focus");
+ 			} @else {
+-				background-color: gtk(
+-					"@theme_button_decoration_focus"
+-				);
+-				color: gtk("@theme_button_foreground_active");
++				background-color: gtk("@theme_selected_bg_color");
++				color: gtk("@theme_selected_fg_color");
+ 			}
+ 		}
+ 

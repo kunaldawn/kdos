@@ -27,7 +27,7 @@ This table lists the ports, what each provides and where its files go.
 | Port | Provides | Where it lands |
 |---|---|---|
 | [intel-ucode](#port-intel-ucode) | Intel CPU microcode, as one bundle | `/usr/lib/firmware/intel-ucode.bin` |
-| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eight vendor ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek), [firmware-realtek](#port-firmware-realtek), [firmware-qualcomm](#port-firmware-qualcomm) and [firmware-broadcom](#port-firmware-broadcom) on the image, [firmware-nvidia](#port-firmware-nvidia) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
+| [linux-firmware](#port-linux-firmware) | Upstream's firmware tree, zstd-compressed, less the families no x86 kernel loads, as eight vendor ports: [firmware-intel](#port-firmware-intel), [firmware-amd](#port-firmware-amd) (AMD CPU microcode is part of it), [firmware-mediatek](#port-firmware-mediatek), [firmware-realtek](#port-firmware-realtek), [firmware-qualcomm](#port-firmware-qualcomm) and [firmware-broadcom](#port-firmware-broadcom) on the image, with [firmware-nvidia-live](#port-firmware-nvidia-live), a second copy of part of NVIDIA's; [firmware-nvidia](#port-firmware-nvidia) and [firmware-misc](#port-firmware-misc) one `sudo kdos firmware sync` away | [`/usr/lib/firmware/`]{.idx term="/usr/lib/firmware"}, with AMD's microcode under `amd-ucode/` |
 | [firmware-map](#port-firmware-map) | Which vendor port ships each firmware file, for `kdos firmware sync` | `/usr/share/kdos/firmware-map` |
 | [sof-firmware](#port-sof-firmware) | Intel Sound Open Firmware: the audio DSP firmware and its topology files | `/usr/lib/firmware/intel/` |
 | [wireless-regdb](#port-wireless-regdb) | The signed table of radio channels and power levels per country | `/usr/lib/firmware/regulatory.db` and `regulatory.db.p7s` |
@@ -76,7 +76,7 @@ record's header is not microcode or a record runs past the end of the file:
 The image build turns both vendors' files into the uncompressed archive the early loader scans
 (`script/phases/70_image/090_initramfs.sh`):
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1648-1712 pin=b6eaf412d8f2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1720-1784 pin=b6eaf412d8f2 -->
 
 ### Device firmware
 
@@ -88,11 +88,15 @@ Every port of the split runs the same `build.sh`, and each port keeps its own sh
 - The script gives each file and link to one port by its path. A link goes by the file it resolves
   to.
 - The first matching pattern wins, and anything no pattern matches goes to firmware-misc.
+- `fw_live` picks the part of NVIDIA's firmware that [firmware-nvidia-live](#port-firmware-nvidia-live)
+  installs a second time, under `updates/`.
+- Upstream's script compresses at `zstd`'s fastest level, and each port then compresses its own
+  share again at level 19.
 
 [firmware-map](#port-firmware-map) runs the same script too. Instead of keeping a share of the
 files, it records the whole split:
 
-<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-51 pin=21c1587ddd08 -->
+<!-- kfs:include ports/core/boot/firmware-map/build.sh lines=12-65 pin=eefcf4714494 -->
 
 The next recipe installs the SOF firmware and topologies, without which an Intel DSP loads and
 makes no sound:
@@ -289,8 +293,8 @@ mounts:
 
 **A GPU, Wi-Fi or Bluetooth adapter comes up without its firmware.** Run
 `sudo kdos firmware sync`, then read the file name from `dmesg` and check it as in
-[A device that needs firmware](#a-device-that-needs-firmware). On the live medium an older Atheros
-USB Wi-Fi stick has no firmware until then, so the command needs Ethernet or a USB-tethered phone.
+[A device that needs firmware](#a-device-that-needs-firmware). The command needs a network, so where the adapter is the machine's only one, use Ethernet or
+[a phone's USB tethering](../../kdos/02-user-guide/administration.md#networking).
 
 A file can be absent although its vendor port is installed, and `kdos firmware sync --dry-run` can
 report it as one no port ships. Such a file is either one of the families the recipe
@@ -300,7 +304,7 @@ or newer than the upstream release the recipe pins.
 ## Known gaps
 
 - [`linux-firmware` leaves out what an x86 kernel cannot load](../../kdos/06-reference/known-gaps.md#linux-firmware-leaves-out-what-an-x86-kernel-cannot-load)
-- [The installation medium leaves NVIDIA's and the less common firmware out](../../kdos/06-reference/known-gaps.md#the-installation-medium-leaves-nvidias-and-the-less-common-firmware-out)
+- [The installation medium leaves RTX 50 and the less common firmware out](../../kdos/06-reference/known-gaps.md#the-installation-medium-leaves-rtx-50-and-the-less-common-firmware-out)
 - [A UEFI firmware (capsule) update has not been applied](../../kdos/06-reference/known-gaps.md#a-uefi-firmware-capsule-update-has-not-been-applied)
 - [`kdos doctor` cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
 - [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal)
@@ -326,4 +330,4 @@ or newer than the upstream release the recipe pins.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 399.* Previous: [398. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [400. A/B slots and rollback](ab-slots-and-rollback.md)
+*Part XVI. System administration, chapter 401.* Previous: [400. The initramfs and the rescue shell](initramfs-and-rescue.md) · [Contents](../README.md) · Next: [402. A/B slots and rollback](ab-slots-and-rollback.md)

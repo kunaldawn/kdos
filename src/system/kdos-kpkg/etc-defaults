@@ -1,0 +1,191 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   etc-defaults — a package's new /etc defaults, without losing an edit
+# ---------------------------------
+#
+#   etc-defaults ROOT PACKAGE
+#
+# kpkgadd replaces a file its package ships, whoever edited it. So a package
+# whose files under /etc a person edits ships them under
+# /usr/share/kdos/etc-default/<package>/etc and its install hook runs this,
+# which puts each one in place by one rule per file. `known` is a file some
+# list under /usr/share/kdos/etc-pristine/ names with those bytes at that path:
+# a default a release or an earlier run shipped.
+#
+#   the machine's file is known     nobody edited it: the new default takes
+#                                   its place
+#   it is not, and the new default  the default did not change: nothing is
+#   is known                        written
+#   neither is                      an edited file and a changed default: the
+#                                   file stays, and the new default is beside
+#                                   it as <file>.kdos-new, or
+#                                   .<file>.kdos-new in a directory whose name
+#                                   ends .d, as `kdos image carry` leaves it
+#   there is no file, and a list    the machine removed it: it stays removed.
+#   names the path                  /etc/service.disabled/sshd is one, whose
+#                                   absence is the SSH server switched on
+#   there is no file and no list    the default is new: it is put in place
+#   names the path
+#   a link or a directory is there  left as it is
+#
+# The list PACKAGE's defaults are then named in is etc-pristine/<package>,
+# written last and whole, so a run cut short is done again by the next. `kdos
+# image carry` and `kdos-bootctl settle` read the directory whole, so a root
+# updated in place still tells its defaults from its edits. A file left with a
+# .kdos-new is a line of /var/lib/kdos/etc-kept, which `kdos update notes`
+# prints.
+#
+# A package that ships `paths` beside its etc/, every path fs/ provides, also
+# drops what fs/ no longer does: each path of /var/lib/kdos/fs-manifest that
+# `paths` lacks, that no package owns and that, under /etc, is known, is
+# deleted, and the manifest becomes `paths`.
+#
+# os-release is stamped with the commit and date of ROOT's /ports/TREE before
+# it is compared, as 70_image/045_identity.sh stamps an image's.
+#
+# NOTHING IS DONE IN A BUILD TREE, whose /etc is 10_bootstrap's and the image
+# steps': one with no list of its image and no release record, or with the
+# checkout bound at /kdos.
+# ---------------------------------
+
+set -u
+umask 022
+export LC_ALL=C
+
+[ $# = 2 ] || { echo "usage: etc-defaults ROOT PACKAGE" >&2; exit 2; }
+root=${1%/}
+pkg=$2
+def=$root/usr/share/kdos/etc-default/$pkg
+lists=$root/usr/share/kdos/etc-pristine
+state=$root/var/lib/kdos
+
+[ -d "$def/etc" ] || exit 0
+[ -f "$lists/image" ] || [ -f "$root/etc/kdos-release" ] || exit 0
+[ ! -e "$root/kdos/script/chroot/exec.sh" ] || exit 0
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+rc=0
+fail() { echo "etc-defaults: $*" >&2; rc=1; }
+
+declare -A known=() named=() want=()
+while read -r sha rel; do
+	case $sha in ''|'#'*) continue ;; esac
+	known["$sha $rel"]=1
+	named[$rel]=1
+done < <(cat "$lists"/* 2>/dev/null)
+
+sum() { local s; s=$(sha256sum < "$1") && printf '%s\n' "${s%% *}"; }
+
+# 0 when every directory above ROOT/$1 that exists is one and not a link.
+inside() {
+	local p=$root part rest=${1%/*}
+	while [ -n "$rest" ]; do
+		part=${rest%%/*}
+		case $rest in */*) rest=${rest#*/} ;; *) rest= ;; esac
+		p=$p/$part
+		[ ! -L "$p" ] || return 1
+		[ -e "$p" ] || return 0
+		[ -d "$p" ] || return 1
+	done
+}
+
+# The file at $1 as ROOT/$2, with its mode and owner, by a rename.
+put() {
+	local dst=$root/$2 t
+	t=${dst%/*}/.${dst##*/}.etc-defaults
+	mkdir -p "${dst%/*}" && cp -p "$1" "$t" && mv -f "$t" "$dst" && return 0
+	rm -f "$t"
+	fail "/$2 could not be written"
+	return 1
+}
+
+nput=0 nkept=0
+: > "$tmp/list"
+: > "$tmp/kept"
+while IFS= read -r rel; do
+	src=$def/$rel
+	if [ "$rel" = etc/os-release ] && [ -f "$root/ports/TREE" ]; then
+		commit=$(awk '$1 == "commit" { print substr($2, 1, 12); exit }' "$root/ports/TREE")
+		when=$(awk '$1 == "time" && $2 + 0 > 0 { print $2; exit }' "$root/ports/TREE")
+		if [ -n "$commit" ]; then
+			cp -p "$src" "$tmp/os-release" || { fail "/$rel could not be read"; continue; }
+			src=$tmp/os-release
+			echo "BUILD_ID=\"$commit\"" >> "$src"
+			[ -z "$when" ] || echo "KDOS_BUILD_DATE=\"$(date -u -d "@$when" +%F)\"" >> "$src"
+		fi
+	fi
+	sha=$(sum "$src") || { fail "/$rel could not be read"; continue; }
+	want[$rel]=1
+	printf '%s  %s\n' "$sha" "$rel" >> "$tmp/list"
+	live=$root/$rel
+	inside "$rel" || continue
+	if [ ! -e "$live" ] && [ ! -L "$live" ]; then
+		[ -z "${named[$rel]:-}" ] || continue
+		put "$src" "$rel" && nput=$((nput + 1))
+		continue
+	fi
+	[ -f "$live" ] && [ ! -L "$live" ] || continue
+	have=$(sum "$live") || { fail "/$rel could not be read"; continue; }
+	[ "$have" != "$sha" ] || continue
+	if [ -n "${known["$have $rel"]:-}" ]; then
+		put "$src" "$rel" && nput=$((nput + 1))
+		continue
+	fi
+	[ -z "${known["$sha $rel"]:-}" ] || continue
+	case ${rel%/*} in
+	*.d) new=${rel%/*}/.${rel##*/}.kdos-new ;;
+	*) new=$rel.kdos-new ;;
+	esac
+	if put "$src" "$new"; then
+		echo "/$rel" >> "$tmp/kept"
+		nkept=$((nkept + 1))
+	fi
+done < <(cd "$def" && find etc -type f | sort)
+
+ndrop=0
+if [ -f "$def/paths" ] && [ -f "$state/fs-manifest" ]; then
+	while IFS= read -r rel; do
+		case $rel in etc/*|usr/*) ;; *) continue ;; esac
+		live=$root/$rel
+		[ -f "$live" ] && [ ! -L "$live" ] && inside "$rel" || continue
+		case $rel in
+		etc/*) have=$(sum "$live") && [ -n "${known["$have $rel"]:-}" ] || continue ;;
+		esac
+		! grep -qxF -- "./$rel" "$root"/var/lib/kpkg/db/* 2>/dev/null || continue
+		rm -f "$live" && ndrop=$((ndrop + 1)) || fail "/$rel could not be removed"
+	done < <(sort "$state/fs-manifest" | comm -23 - "$def/paths")
+fi
+
+if [ -s "$tmp/kept" ]; then
+	mkdir -p "$state"
+	{ cat "$state/etc-kept" 2>/dev/null; cat "$tmp/kept"; } | sort -u > "$tmp/etc-kept"
+	put "$tmp/etc-kept" var/lib/kdos/etc-kept
+fi
+
+# A default that could not be put in place leaves the list as it was, so the
+# next run still tells the machine's copy from an edit.
+if [ "$rc" = 0 ]; then
+	{
+		echo "# The /etc defaults $pkg installed, by SHA-256; written by"
+		echo "# /usr/lib/kdos/etc-defaults. Read by it, by kdos image carry and by"
+		echo "# kdos-bootctl settle."
+		cat "$tmp/list"
+	} > "$tmp/pristine"
+	put "$tmp/pristine" "usr/share/kdos/etc-pristine/$pkg"
+	[ ! -f "$def/paths" ] || put "$def/paths" var/lib/kdos/fs-manifest
+fi
+
+[ "$nput" = 0 ] || echo "$pkg: $nput new default(s) under /etc in place"
+[ "$ndrop" = 0 ] || echo "$pkg: $ndrop file(s) KDOS no longer ships removed"
+if [ "$nkept" != 0 ]; then
+	echo "$pkg: $nkept edited file(s) under /etc kept, the new default beside each as .kdos-new:"
+	sed 's/^/    /' "$tmp/kept"
+fi
+exit "$rc"

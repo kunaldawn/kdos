@@ -59,3 +59,8 @@ libbs2b
 stk
 iir1
 zita-convolver
+
+# Mixxx names a track's key with libkeyfinder and writes a DJ player's own
+# library database with libdjinterop.
+libkeyfinder
+libdjinterop

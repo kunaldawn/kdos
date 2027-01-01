@@ -128,4 +128,4 @@ whatis ls
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 374.* Previous: [373. Creating the homes](070-user.md) · [Contents](../README.md) · Next: [375. The font cache](085-fontcache.md)
+*Part XV. The image, chapter 375.* Previous: [374. Creating the homes](070-user.md) · [Contents](../README.md) · Next: [376. The font cache](085-fontcache.md)

@@ -84,6 +84,7 @@ qt_add_qml_module(kdos-installer-gui
         qml/LookPage.qml
         qml/AppsPage.qml
         qml/SummaryPage.qml
+        qml/RepairPage.qml
         qml/InstallPage.qml
         qml/DonePage.qml
         qml/WarningList.qml

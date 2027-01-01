@@ -34,7 +34,7 @@ class Answers : public QObject
     Q_PROPERTY(QString xkbVariant MEMBER m_xkbVariant NOTIFY changed)
 
     Q_PROPERTY(QString disk MEMBER m_disk NOTIFY changed)
-    /* wipe or reuse; Partition Manager's layouts are installed as reuse. */
+    /* wipe, beside or reuse; Partition Manager's layouts are installed as reuse. */
     Q_PROPERTY(QString plan MEMBER m_plan NOTIFY changed)
     Q_PROPERTY(QString esp MEMBER m_esp NOTIFY changed)
     Q_PROPERTY(QString root MEMBER m_root NOTIFY changed)
@@ -71,6 +71,8 @@ class Answers : public QObject
     Q_PROPERTY(QStringList groups MEMBER m_groups NOTIFY changed)
     /* Single native ports, outside any group picked whole: `ports =`. */
     Q_PROPERTY(QStringList ports MEMBER m_ports NOTIFY changed)
+    /* What a repair does (`plan = repair`): any of boot, check, password. */
+    Q_PROPERTY(QStringList repair MEMBER m_repair NOTIFY changed)
     /* storeUndecided(), for the Disk page. */
     Q_PROPERTY(bool storeUndecided READ storeUndecided NOTIFY changed)
 
@@ -110,6 +112,7 @@ public:
     void setPicks(const QVariantMap &picks);
 
     QString disk() const { return m_disk; }
+    QString plan() const { return m_plan; }
     QString xkbLayout() const { return m_xkbLayout; }
     QString xkbVariant() const { return m_xkbVariant; }
     bool oem() const { return m_oem; }
@@ -138,6 +141,7 @@ private:
     QString m_xkbVariant;
     QString m_disk;
     QString m_plan = QStringLiteral("wipe");
+    QStringList m_repair;
     QString m_esp;
     QString m_root;
     bool m_formatEsp = true;

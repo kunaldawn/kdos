@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = godot
+version     = 4.8
+release     = 1
+source      = https://github.com/godotengine/godot/releases/download/$version-stable/$name-$version-stable.tar.xz
+sha256      = c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4  godot-4.8.tar.xz
+description = Godot — makes 2D and 3D games: an engine and its editor, with the templates a finished game is exported with
+homepage    = https://godotengine.org/
+license     = MIT
+depends     = scons pkgconf python3 wayland libdecor libxkbcommon libX11 libXcursor libXext libXi libXinerama libXrandr libXrender mesa vulkan-loader alsa-lib libpulse dbus eudev fontconfig speech-dispatcher sdl3 ca-certificates brotli embree freetype2 graphite2 harfbuzz icu libjpeg-turbo libogg libpng libtheora libvorbis libwebp mbedtls miniupnpc pcre2 zlib zstd

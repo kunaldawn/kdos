@@ -42,9 +42,14 @@
  *   vda3 an LVM2_member over the rest, and PAGEDRAW_ESPLAYOUT=1 the table
  *   sfdisk's default alignment leaves for a 512M ESP and one partition
  *   over the rest: vda1 the ESP at sector 2048 and vda2 from its end to
- *   2048 sectors short of the disk's. PAGEDRAW_CELLROW=<y> prints every
+ *   2048 sectors short of the disk's. PAGEDRAW_BESIDE=<GiB> makes it a
+ *   Windows disk on a UEFI machine, C: a BitLocker volume ending at that
+ *   many GiB and the rest unallocated. PAGEDRAW_CELLROW=<y> prints every
  *   cell of terminal row y as `# cell <x> <fg> <bg>`, the slots a terminal
  *   shows once KT_A_REVERSE has swapped them.
+ *
+ *   PAGEDRAW_REPAIR=1 gives the repair page a found system with two slots
+ *   and two accounts, and an encrypted partition still locked.
  *
  *   PAGEDRAW_THEME=<scheme> draws in that libkcolor scheme instead of the
  *   default one and prints its eight slots, as drawn, as
@@ -75,7 +80,7 @@ extern int ki_preflight_fail;
 
 int page_index(const char *id)
 {
-	for (int i = 0; i < ki_npages; i++)
+	for (int i = 0; i <= ki_npages; i++)
 		if (!strcmp(ki_pages[i]->id, id))
 			return i;
 	return -1;
@@ -83,7 +88,7 @@ int page_index(const char *id)
 
 void page_goto(int n)
 {
-	if (n >= 0 && n < ki_npages)
+	if (n >= 0 && n <= ki_npages)
 		ki_page = n;
 }
 
@@ -219,6 +224,37 @@ int main(int argc, char **argv)
 		kb_strlcpy(d->part[1].fstype, "ext4", sizeof(d->part[1].fstype));
 		d->nparts = 2;
 	}
+	/* PAGEDRAW_BESIDE makes that disk a UEFI machine's Windows disk: an
+	 * ESP, the reserved partition and C:, a BitLocker volume, up to the
+	 * number of GiB given, the rest unallocated. */
+	const char *be = getenv("PAGEDRAW_BESIDE");
+
+	if (ki_ndisk && be && atoi(be)) {
+		Disk *d = &ki_disk[0];
+		static const char *const fs[3] = { "vfat", "", "BitLocker" };
+		unsigned long long end = (unsigned long long)atoi(be) << 21;
+		unsigned long long at[4] = { 2048, 206848, 239616, end };
+
+		if (end > d->sectors)
+			at[3] = d->sectors - 2048;
+		ki_sys.uefi = 1;
+		d->nparts = 3;
+		for (int i = 0; i < 3; i++) {
+			Part *p = &d->part[i];
+
+			memset(p, 0, sizeof(*p));
+			snprintf(p->name, sizeof(p->name), "vda%d", i + 1);
+			snprintf(p->path, sizeof(p->path), "/dev/vda%d", i + 1);
+			kb_strlcpy(p->fstype, fs[i], sizeof(p->fstype));
+			p->num = i + 1;
+			p->start = at[i];
+			p->sectors = at[i + 1] - at[i];
+		}
+		d->part[0].is_esp = 1;
+		d->sector_size = 512;
+		kb_strlcpy(d->table, "gpt", sizeof(d->table));
+		ki_disk_gap(d);
+	}
 	/* PAGEDRAW_CPU stands in for probe_system()'s processor, on a 32-bit
 	 * UEFI with Secure Boot on: the Welcome page's longest values. */
 	const char *cpu = getenv("PAGEDRAW_CPU");
@@ -328,6 +364,26 @@ int main(int argc, char **argv)
 	 * machine's own disks in place of the one stood in. */
 	if (ki_pages[n]->enter && !(gb && *gb && !strcmp(argv[1], "disk")))
 		ki_pages[n]->enter();
+	/* PAGEDRAW_REPAIR stands in what a scan found: two slots inside a
+	 * container opened, two accounts, and a second container locked. */
+	if (getenv("PAGEDRAW_REPAIR")) {
+		KiFound *f = &ki_found[0];
+
+		memset(f, 0, sizeof(*f));
+		kb_strlcpy(f->root[0], "/dev/kdos/root_a", sizeof(f->root[0]));
+		kb_strlcpy(f->root[1], "/dev/kdos/root_b", sizeof(f->root[1]));
+		kb_strlcpy(f->name[0], "KDOS 0.4 — Winter edition",
+			   sizeof(f->name[0]));
+		f->ready[0] = f->ready[1] = 1;
+		kb_strlcpy(f->disk, "/dev/vda", sizeof(f->disk));
+		kb_strlcpy(f->host, "desk", sizeof(f->host));
+		kb_strlcpy(f->user[0], "ann", sizeof(f->user[0]));
+		kb_strlcpy(f->user[1], "bob", sizeof(f->user[0]));
+		f->nuser = 2;
+		ki_nfound = 1;
+		kb_strlcpy(ki_locked[0], "/dev/vdb3", sizeof(ki_locked[0]));
+		ki_nlocked = 1;
+	}
 
 	/* main.c's render(), the body rectangle and nothing around it. */
 	int content_y = 2;

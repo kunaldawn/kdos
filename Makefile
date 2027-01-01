@@ -73,15 +73,19 @@ fetch-check: ## offline: which archived sources are missing or corrupt
 # for freeze and the release targets. `make release` refuses a release whose
 # binhost or slot image is missing, or whose binhost is not the tag's;
 # PUBLISH_ARGS=--no-binhost or --no-image releases without that lane,
-# --sdk <path> adds the SDK image beside the ISO, and --full-iso <path> adds
-# the full offline ISO in parts.
+# --sdk <path> adds the SDK image beside the ISO, --volumes <dir> the
+# application volumes and --full-iso <path> the full offline ISO in parts, the
+# two KDOS_ISO_OFFLINE=1 writes. audit-release checks a published release as a
+# visitor reaches it, with no token.
 #   make publish-dry
 #   make publish PORTS="zstd lz4"
 #   make publish-check PUBLISH_ARGS=--all
 #   make publish-retire PUBLISH_ARGS=--dry-run
 #   make release-check TAG=v0.3
 #   make release TAG=v0.3 PUBLISH_ARGS="--sdk build/sdk/kdos-sdk-v0.3.tar.xz"
-#   make release TAG=v0.3 PUBLISH_ARGS="--full-iso build/iso-build/kdos-full.iso"
+#   make release TAG=v0.4 PUBLISH_ARGS="--volumes build/iso-build/volumes \
+#       --full-iso build/iso-build/kdos-full.iso"
+#   make audit-release TAG=v0.4
 PORTS ?=
 PUBLISH_ARGS ?=
 TAG ?=
@@ -122,10 +126,13 @@ release: need-tag ## create or update TAG's system release as a draft
 release-publish: need-tag ## make TAG's system release public and Latest
 	bash ports/publish --release $(TAG) --publish $(PUBLISH_ARGS)
 
+audit-release: need-tag ## check that published release TAG is Latest, at its tag and downloadable; no token
+	bash ports/publish --audit $(TAG)
+
 # Whether this checkout and its build are release TAG, item by item, every
 # failure named: the tag on a clean HEAD, os-release, ports/RELEASE, the
 # binhost gate and the image lane, the keys, secdb's age, the ISO's size and
-# the v0.2 client's test. Uploads nothing; see script/release-check.sh.
+# the v0.3 client's test. Uploads nothing; see script/release-check.sh.
 release-check: need-tag ## check that the tree and build/ are release TAG, before make release
 	KDOS_ISO_MAX=$(KDOS_ISO_MAX) bash script/release-check.sh $(TAG)
 
@@ -228,13 +235,21 @@ KDOS_IMAGE ?= base
 # larger than KDOS_ISO_MAX bytes (2,040 MiB, one GitHub release asset with
 # 8 MiB to spare under GitHub's 2 GiB) and prints the image ledger's top
 # twenty. KDOS_ISO_GATE=0 is a developer image that may pass it; a
-# KDOS_IMAGE=full image is never held to it. A KDOS_ISO_SOURCES=1 image, the
-# full offline ISO, is written as build/iso-build/kdos-full.iso and published
-# in parts, so KDOS_ISO_MAX does not apply to it: KDOS_ISO_SOURCES_MAX is its
-# own limit in bytes for a base and a full image alike, 0 (the default) for none.
+# KDOS_IMAGE=full image is never held to it. A KDOS_ISO_SOURCES=1 image, a
+# developer stick with every source, is written as
+# build/iso-build/kdos-sources.iso and KDOS_ISO_MAX does not apply to it:
+# KDOS_ISO_SOURCES_MAX is its own limit in bytes for a base and a full image
+# alike, 0 (the default) for none.
 KDOS_ISO_MAX ?= 2139095040
 KDOS_ISO_GATE ?= 1
 KDOS_ISO_SOURCES_MAX ?= 0
+
+# The offline media, 70_image/112_offline.sh: the finished live ISO with the
+# binhost on it (build/iso-build/kdos-full.iso) and the binhost as volumes for
+# a FAT stick (build/iso-build/volumes). 1 writes both, `iso` or `volumes` one
+# of them, 0 (the default) none. Both are made of build/binhost, and the ISO
+# of kdos.iso, which a KDOS_ISO_SOURCES=1 build does not write.
+KDOS_ISO_OFFLINE ?= 0
 
 # The squashfs block size of system.sfs, 4K to 1M; empty is 110_iso.sh's 1M.
 # KDOS_ISO_COMP, the codec, is passed through the same way and its default is
@@ -282,6 +297,7 @@ build: check-iso-free check-binhost-flag ## build everything in the container (B
 	@case "$(KDOS_ISO_GATE)" in 0|1) ;; *) echo "KDOS_ISO_GATE must be 0 or 1, got '$(KDOS_ISO_GATE)'" >&2; exit 1;; esac
 	@case "$(KDOS_ISO_MAX)" in ''|*[!0-9]*|0*) echo "KDOS_ISO_MAX must be a positive number of bytes, got '$(KDOS_ISO_MAX)'" >&2; exit 1;; esac
 	@case "$(KDOS_ISO_SOURCES_MAX)" in 0) ;; ''|*[!0-9]*|0*) echo "KDOS_ISO_SOURCES_MAX must be 0 or a positive number of bytes, got '$(KDOS_ISO_SOURCES_MAX)'" >&2; exit 1;; esac
+	@case "$(KDOS_ISO_OFFLINE)" in 0) ;; 1|iso|volumes) [ "$(KDOS_ISO_SOURCES)" != 1 ] || { echo "KDOS_ISO_OFFLINE is made from the live ISO, which KDOS_ISO_SOURCES=1 does not write: build them in two runs" >&2; exit 1; } ;; *) echo "KDOS_ISO_OFFLINE must be 0, 1, iso or volumes, got '$(KDOS_ISO_OFFLINE)'" >&2; exit 1;; esac
 	@set -- $(kdos_tag); [ $$# -le 1 ] || { echo "HEAD carries several release tags ($(kdos_tag)): name the release with KDOS_GIT_TAG=<tag>, or KDOS_GIT_TAG=none for none" >&2; exit 1; }
 	@t='$(kdos_tag)'; [ -z "$$t" ] || case " $(kdos_head_tags) " in *" $$t "*) ;; *) echo "KDOS_GIT_TAG=$$t is not a release tag (v<digit>…) on HEAD" >&2; exit 1;; esac
 	@t='$(kdos_tag)'; [ -z "$$t" ] || printf '%s\n' "$$t" | grep -Eqx '[A-Za-z0-9_+~][A-Za-z0-9._+~-]{0,39}' || { echo "tag '$$t' cannot name a release: letters, digits and . _ + ~ - only, not first . or -, at most 40" >&2; exit 1; }
@@ -308,6 +324,7 @@ endif
 		-e KDOS_GIT_TIME="$$(git log -1 --format=%ct 2>/dev/null)" \
 		-e KDOS_GIT_TAG="$(kdos_tag)" \
 		-e KDOS_ISO_SOURCES="$(KDOS_ISO_SOURCES)" \
+		-e KDOS_ISO_OFFLINE="$(KDOS_ISO_OFFLINE)" \
 		-e KDOS_PACK_KDOS="$(KDOS_PACK_KDOS)" \
 		-e KDOS_MAKE_BINHOST="$(KDOS_MAKE_BINHOST)" \
 		-e KDOS_SDK_IMAGE="$(KDOS_SDK_IMAGE)" \
@@ -476,13 +493,13 @@ clean: ## wipe build/ except keys and binhost-key
 # booted tree; sitecheck is README.md against the pages under site/;
 # clicheck is the command-line convention, the completions and their
 # options, with its proof), and
-# updatecompat, ports/holds-v0.3 against the recipes and every port at v0.2's
-# version and release with another recipe against ports/kept-v0.3, then the
-# v0.2 client against the release candidate testing/rclanes.sh wrote to
+# updatecompat, ports/holds-v0.3 against the recipes and every port at v0.3's
+# version and release with another recipe against ports/kept-v0.4, then the
+# v0.3 client against the release candidate testing/rclanes.sh wrote to
 # build/rc; with none it passes when both of those hold, and says that the
-# client was not run, so that pass is no evidence about the v0.2 client;
+# client was not run, so that pass is no evidence about the v0.3 client;
 # UPDATECOMPAT_ARGS goes to it, e.g.
-#   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.2 build/rc0"
+#   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.3 build/rc0"
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
 # which is root's, so they are run from a container or as root; netnames
 # starts its own container over build/fs. SELFTEST_CC is
@@ -553,7 +570,7 @@ clicheck: ## one command-line convention, and every CLI's verbs and options agai
 aboutcheck: ## the proof that each About-page verdict can fail; the full run needs a booted tree
 	bash testing/aboutcheck.sh --selftest
 
-updatecompat: ## ports/holds-v0.3 and ports/kept-v0.3 against the recipes, then the v0.2 update client against build/rc; with no candidate it passes when both hold and proves nothing about the client
+updatecompat: ## ports/holds-v0.3 and ports/kept-v0.4 against the recipes, then the v0.3 update client against build/rc; with no candidate it passes when both hold and proves nothing about the client
 	bash testing/updatecompat.sh $(UPDATECOMPAT_ARGS)
 
 depdrift: ## undeclared same-phase link dependencies in build/fs
@@ -671,4 +688,4 @@ rig-image: ## build the rig container kdos-qemu-py:latest (networked, once)
 devdeps-image: ## build kdos-devdeps:latest and run selftest in it (testing/devdeps-image.sh plasmatest runs the Qt suite)
 	testing/devdeps-image.sh
 
-.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck netnames book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check
+.PHONY: all help build check-iso-free check-binhost-flag snapshots run rundisk run-hw rundisk-hw check-hw debug-boot cleandisk cleanbuild clean fetch fetch-check updates publish publish-dry publish-check publish-plan publish-describe publish-rehome publish-retire publish-orphans need-tag freeze release release-publish audit-release check preflight selftest selftest-asan plasmatest docscheck anchorcheck booknav booknav-write kfscheck phaseclosure defaultscheck xdgcheck lnfcheck aboutcheck clicheck depdrift debuginfo unowned linkcheck entrycheck netnames book book-data book-stamp site sitecheck quick session-probe shots atspi atspi-selftest rig-image devdeps-image sdk-pull sdk-load sdk-shell release-image release-check

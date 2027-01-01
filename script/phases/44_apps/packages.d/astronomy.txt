@@ -24,3 +24,4 @@
 celestia
 stellarium
 gpredict
+kstars

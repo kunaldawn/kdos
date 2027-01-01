@@ -1,0 +1,23 @@
+# KDOS — Broadcom's wl driver, for the Wi-Fi cards no in-kernel driver runs.
+#
+# wl carries no module alias, so this rule is the only thing that loads it:
+#   4360, 43a0, 43a1, 43a2   BCM4360, in many MacBooks from 2013 on
+#   43b1, 43b2, 43b3         BCM4352
+#   4365                     BCM43142
+# bcma claims several of these numbers and has no driver for the radio behind
+# them, so the card stays dead under it. driver_override keeps every driver
+# but wl off the card, bcma among them, which 80-drivers.rules still loads for
+# the card's own modalias. A BCM4365 router card has 43142's device number and
+# Broadcom's own subsystem number; brcmfmac runs it, so the rule leaves it
+# alone.
+#
+# This file must sort before 80-drivers.rules. A file of the same name in
+# /etc/udev/rules.d replaces it; an empty one keeps wl from ever loading.
+
+ACTION!="add", GOTO="kdos_wl_end"
+SUBSYSTEM!="pci", GOTO="kdos_wl_end"
+ATTR{vendor}!="0x14e4", GOTO="kdos_wl_end"
+ATTR{device}=="0x4365", ATTR{subsystem_vendor}=="0x14e4", ATTR{subsystem_device}=="0x4365", GOTO="kdos_wl_end"
+ATTR{device}!="0x4360|0x43a[012]|0x43b[123]|0x4365", GOTO="kdos_wl_end"
+ATTR{driver_override}="wl", RUN{builtin}+="kmod load wl"
+LABEL="kdos_wl_end"

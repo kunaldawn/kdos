@@ -445,11 +445,11 @@ The next chapter shows the script piece by piece as it stands in the step, backs
 `build/initramfs/init` is the same text with those escapes undone, and with every line that ends
 in a backslash joined to the next one, which an unquoted here-document also does.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1645-1646 pin=612d39e844dc -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1717-1718 pin=612d39e844dc -->
 
 ## Microcode
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1648-1684 pin=2374498df0b8 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1720-1756 pin=2374498df0b8 -->
 
 Microcode updates have to reach the processor very early in a boot. This part collects the Intel
 and AMD files and packs them so that the kernel finds them.
@@ -464,7 +464,7 @@ name the loader wants. An empty bundle stops the step, and so does an installed 
 package with no bundle. With neither, Intel processors keep the microcode their firmware loaded,
 and the step says so.
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1686-1712 pin=1677e9d765a0 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1758-1784 pin=1677e9d765a0 -->
 
 The AMD containers come from [firmware-amd](#port-firmware-amd), one per processor family, and
 are concatenated into one file in the order the shell's glob sorts them (a glob is a file-name
@@ -478,7 +478,7 @@ least one vendor's file is in it. Why the archive must be uncompressed and first
 
 ## The udev check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1714-1773 pin=8d290eaeb14f -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1786-1845 pin=8d290eaeb14f -->
 
 This check removes the udev helpers and rules that cannot run in the initramfs, and stops the
 build if that would remove a rule the boot depends on.
@@ -508,7 +508,7 @@ If one of them would be removed, or is on the root and not in the initramfs, the
 
 ## The closure check
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1775-1793 pin=efc9486cc771 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1847-1865 pin=efc9486cc771 -->
 
 This is the check every hand-written list above relies on. It makes sure that no program in the
 initramfs is missing a library.
@@ -525,7 +525,7 @@ Any gap stops the step with one line per program and library, in the form
 
 ## Packing
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1795-1803 pin=0b7432e9b2d1 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1867-1875 pin=0b7432e9b2d1 -->
 
 The last part turns the tree into one file.
 
@@ -599,4 +599,4 @@ This section lists what the finished tree holds.
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 379.* Previous: [378. The image ledger](088-ledger.md) · [Contents](../README.md) · Next: [380. The initramfs init](091-initramfs-init.md)
+*Part XV. The image, chapter 380.* Previous: [379. The image ledger](088-ledger.md) · [Contents](../README.md) · Next: [381. The initramfs init](091-initramfs-init.md)

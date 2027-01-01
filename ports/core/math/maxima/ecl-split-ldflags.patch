@@ -1,0 +1,42 @@
+Subject: pass each flag of LDFLAGS to ECL's linker as its own argument
+
+The build hands LDFLAGS to ECL as a list of one string. ECL gives gcc one
+argument per element, so with more than one flag gcc reads the whole string
+as a single linker option and the link fails or drops the flags after it.
+
+diff --git a/src/maxima.system b/src/maxima.system
+--- a/src/maxima.system
++++ b/src/maxima.system
+@@ -53,6 +53,17 @@
+     (and (apply #'compile-file file :output-file object-output args)
+ 	 (c:build-fasl output :lisp-files (list object-output)))))
+ 
++;; LDFLAGS arrives as one string, and ECL passes each list element to the
++;; linker as one argument, so a string of several flags must be split.
++#+ecl
++(defun split-ld-flags (string)
++  (loop with start = 0
++	for end = (position #\Space string :start start)
++	for flag = (subseq string start end)
++	unless (string= flag "") collect flag
++	while end
++	do (setf start (1+ end))))
++
+ #+ecl
+ (defun build-maxima-lib ()
+   (labels ((list-all-objects (module)
+@@ -74,12 +85,12 @@
+ 			  :ld-flags
+ 			  (let ((x (symbol-value (find-symbol "*AUTOCONF-LD-FLAGS*"
+ 							      (find-package "MAXIMA")))))
+-			    (if (and x (not (string= x ""))) (list x))))
++			    (if x (split-ld-flags x))))
+ 	(c::build-program "binary-ecl/maxima" :lisp-files obj
+ 			  :ld-flags
+ 			  (let ((x (symbol-value (find-symbol "*AUTOCONF-LD-FLAGS*"
+ 							      (find-package "MAXIMA")))))
+-			    (if (and x (not (string= x ""))) (list x)))
++			    (if x (split-ld-flags x)))
+ 			  :epilogue-code '(progn (cl-user::run)))))))
+ 
+ ;; CMUCL, SCL, SBCL and LispWorks build an absolute binary pathname

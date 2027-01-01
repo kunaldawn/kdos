@@ -62,6 +62,17 @@ private:
         }
     }
 
+    /* The report is what `kdos hardware --json` prints: hardware.c. */
+    void hardware(const QByteArray &body)
+    {
+        const QString path = dir->filePath(QStringLiteral("hardware.json"));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(body);
+        f.close();
+        qputenv("FAKE_HARDWARE_FILE", path.toLocal8Bit());
+    }
+
     void runAndWait(HealthController &c)
     {
         c.refresh();
@@ -84,6 +95,9 @@ private Q_SLOTS:
         QVERIFY(dir->isValid());
         qputenv("FAKE_DOCTOR_LOG", dir->filePath(QStringLiteral("argv.log")).toLocal8Bit());
         qunsetenv("FAKE_DOCTOR_SLEEP");
+        qunsetenv("FAKE_HARDWARE_FILE");
+        qunsetenv("FAKE_HARDWARE_ERR");
+        qunsetenv("FAKE_HARDWARE_EXIT");
     }
 
     void cleanup()
@@ -108,7 +122,57 @@ private Q_SLOTS:
         QCOMPARE(m->data(m->index(1, 0), DoctorModel::LevelRole).toString(), QStringLiteral("skip"));
         QCOMPARE(m->data(m->index(3, 0), DoctorModel::LevelRole).toString(), QStringLiteral("warn"));
         QCOMPARE(m->data(m->index(3, 0), DoctorModel::MessageRole).toString(), QStringLiteral("plasmashell not running — no panel or launcher"));
-        QCOMPARE(runs(), QStringList{QStringLiteral("doctor --json")});
+        QCOMPARE(runs(), (QStringList{QStringLiteral("doctor --json"), QStringLiteral("hardware --json")}));
+    }
+
+    void theDevicesFollowTheChecks()
+    {
+        fixture(Report, 1);
+        hardware(R"({"devices":[
+            {"kind":"wifi","label":"Wi-Fi","name":"Marvell 88W8897","verdict":"firmware","level":"warn","detail":"Its firmware is not installed.","port":"firmware-misc"},
+            {"kind":"bluetooth","label":"Bluetooth","name":"Intel AX211","verdict":"off","level":"note","detail":"It is switched off.","port":null},
+            {"kind":"camera","label":"Camera","name":"IPU6","verdict":"unchecked","level":"skip","detail":"Open the camera.","port":null},
+            {"kind":"ethernet","label":"Ethernet","name":"Realtek 8168","verdict":"works","level":"ok","detail":"eth0 is there.","port":null}],
+            "kernel_log":false,"network":false,"advice":"Connect a phone by its USB cable."})");
+        HealthController c(QStringLiteral(KDOS_FAKE_DOCTOR));
+        runAndWait(c);
+        QVERIFY(c.error().isEmpty());
+        QCOMPARE(c.total(), 9);
+        QCOMPARE(c.warnings(), 3);
+        QCOMPARE(c.passed(), 3);
+        QCOMPARE(c.skipped(), 2);
+        QCOMPARE(c.advice(), QStringLiteral("Connect a phone by its USB cable."));
+        QAbstractItemModel *m = c.checks();
+        QCOMPARE(m->data(m->index(5, 0), DoctorModel::SectionRole).toString(), QStringLiteral("Devices"));
+        QCOMPARE(m->data(m->index(5, 0), DoctorModel::MessageRole).toString(), QStringLiteral("Wi-Fi: Marvell 88W8897. Its firmware is not installed."));
+        QCOMPARE(m->data(m->index(6, 0), DoctorModel::LevelRole).toString(), QStringLiteral("note"));
+        QVERIFY(c.text().endsWith(QStringLiteral("  [note] Bluetooth: Intel AX211. It is switched off.\n"
+                                                 "  [skip] Camera: IPU6. Open the camera.\n"
+                                                 "  [ ok ] Ethernet: Realtek 8168. eth0 is there.\n")));
+        // A run with no devices after it leaves neither rows nor advice.
+        qunsetenv("FAKE_HARDWARE_FILE");
+        runAndWait(c);
+        QCOMPARE(c.total(), 5);
+        QVERIFY(c.advice().isEmpty());
+    }
+
+    void unreadDevicesNeverHideTheChecks()
+    {
+        fixture(Report, 1);
+        qputenv("FAKE_HARDWARE_ERR", "kdos: unknown command 'hardware'");
+        qputenv("FAKE_HARDWARE_EXIT", "1");
+        HealthController c(QStringLiteral(KDOS_FAKE_DOCTOR));
+        runAndWait(c);
+        QVERIFY(c.error().isEmpty());
+        QCOMPARE(c.total(), 6);
+        QCOMPARE(c.warnings(), 2);
+        QVERIFY(c.text().contains(QStringLiteral("[skip] The devices could not be read: kdos: unknown command 'hardware'")));
+        qunsetenv("FAKE_HARDWARE_ERR");
+        qunsetenv("FAKE_HARDWARE_EXIT");
+        hardware("KDOS hardware\n");
+        runAndWait(c);
+        QCOMPARE(c.total(), 6);
+        QCOMPARE(c.skipped(), 2);
     }
 
     void aCleanReport()
@@ -202,10 +266,13 @@ private Q_SLOTS:
         c.refresh();
         c.refresh();
         c.refresh();
-        QTRY_COMPARE_WITH_TIMEOUT(runs().size(), 2, 10000);
+        const auto doctors = [this] {
+            return runs().count(QStringLiteral("doctor --json"));
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(doctors(), 2, 10000);
         QTRY_VERIFY_WITH_TIMEOUT(c.ready(), 10000);
         QTest::qWait(500);
-        QCOMPARE(runs().size(), 2);
+        QCOMPARE(doctors(), 2);
     }
 
     void aSavedReportIsTheLineItPrinted()

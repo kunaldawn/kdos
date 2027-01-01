@@ -45,3 +45,4 @@ gvfs
 libxfce4ui
 exo
 libpeas
+libshumate

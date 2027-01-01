@@ -1143,6 +1143,8 @@ ebook-viewer	1	ebook-viewer ebook-viewer [options] file View an e-book.	calibre
 ebtables-nft	8	Ethernet bridge frame table administration (nft-based)	iptables
 echo	1	display a line of text	coreutils
 echoscu	1	DICOM verification (C-ECHO) SCU	dcmtk
+ecl	1	Embeddable Common Lisp	ecl
+ecl-config	1	Embeddable Common Lisp configuration query	ecl
 ecpg	1	embedded SQL C preprocessor	postgresql
 edgepaint	1	edge coloring to disambiguate crossing edges	graphviz
 edid-decode	1	Decode EDID data in human-readable format	v4l-utils
@@ -2141,6 +2143,7 @@ go-md2man	1	Convert markdown files into manpages	go-md2man
 gobject-query	1	display a tree of types	glib
 gocryptfs	1	create or mount an encrypted filesystem	gocryptfs
 gocryptfs-xray	1	examine gocryptfs-related data	gocryptfs
+godot	6	multi-platform 2D and 3D game engine with a feature-rich editor	godot
 goid-tool	1	smart card utility for GoID fingerprint card	opensc
 gouldtoppm	1	convert Gould scanner file into a PPM image	netpbm
 gp-2.19	1	The PARI calculator	pari
@@ -2810,10 +2813,11 @@ kdos-getty	1	Load the console font, palette and keymap onto a VT, then run a get
 kdos-installer-gui	1	Install KDOS: the graphical installer, which runs kinstall through pkexec	kdos-doc
 kdos-library-place	1	Add the library:/ entry to Dolphin's Places once per account	kdos-doc
 kdos-mdnsd	8	Answer DNS questions about .local host names from Avahi, behind NetworkManager's dnsmasq, as nobody	kdos-doc
+kdos-migrate	1	Move from Windows: files, bookmarks and a Firefox profile from a Windows volume opened read-only	kdos-doc
 kdos-mpctl	1	Music control: toggle, stop, next, prev to mpd or an MPRIS player; mpris serves mpd on the session bus as org.mpris.MediaPlayer2.mpd	kdos-doc
 kdos-notice	1	System notices in Plasma: restarts after an update, CVEs, the trial slot, a rollback, memory kills; --scan looks once, --bless confirms the boot	kdos-doc
 kdos-oomd	8	The memory-pressure daemon, which spares the desktop	kdos-doc
-kdos-openarchive	1	Extract, with ouch, an archive beside itself; the default handler for comic books packed as 7z or rar	kdos-doc
+kdos-openarchive	1	Extract, with 7-Zip's 7zz, an archive into a new directory beside it; the default handler for comic books packed as 7z or rar	kdos-doc
 kdos-pack	1	Build, sign, re-stamp, index and diff packs	kdos-doc
 kdos-packd	8	The pack daemon, the only program that mounts a pack	kdos-doc
 kdos-podman-api	1	Run a container client against this account's Podman API socket, starting podman system service when nothing answers on it	kdos-doc
@@ -2832,6 +2836,8 @@ kdos-syncthing	1	Syncthing, given a LAN-only configuration the first time it run
 kdos-sysupdated	8	org.freedesktop.sysupdate1 and io.kdos.Slots1 on the system bus: system updates into the inactive A/B slot, for Discover and System Settings	kdos-doc
 kdos-theme	1	Generate the identity kit for an accent at build time: kde-colors, konsole, wallpaper, greeter-globals, greeter-picture, contrast and three more	kdos-doc
 kdos-updatedb	1	Rebuild this user's own plocate index, scoped to $HOME	kdos-doc
+kdos-webapps	1	Web Apps, the window over kdos webapp; --add SITE adds one at once	kdos-doc
+kdos-windows-program	1	What a double-clicked Windows program opens while Wine is not installed: what does its job here	kdos-doc
 keepassxc	1	a modern open-source password manager	keepassxc
 keepassxc-cli	1	command line interface for the KeePassXC password manager	keepassxc
 key.dns_resolver	8	upcall for request-key to handle dns_resolver keys	keyutils
@@ -3244,6 +3250,7 @@ masterguard	8	Driver for Masterguard UPS equipment	nut
 match_parens	1	find mismatches of various brackets and quotes	texlive
 mattrib	1	change MSDOS file attribute tags	mtools
 max5gui	1	Vismach Virtual Machine GUI	linuxcnc
+maxima	1	Common Lisp version of MACSYMA symbolic mathematics package released under the GNU Public License rmaxima - A version of Maxima that supports command autocompletion Xmaxima - A graphical version of Maxima	maxima
 mb2hal	1	HAL non-realtime component for Modbus	linuxcnc
 mbadblocks	1	tests a floppy disk, and marks the bad blocks in the FAT	mtools
 mbim-network	1	Simple network management of MBIM devices	libmbim
@@ -6689,6 +6696,8 @@ upsrw	8	Network UPS Tools device/driver variable administration tool	nut
 upssched	8	Timer helper for scheduling events from upsmon	nut
 uptime	1	Tell how long the system has been running.	procps-ng
 usb-devices	1	print USB device details	usbutils
+usb_modeswitch	1	control the mode of 'multi-state' USB devices	usb_modeswitch
+usb_modeswitch_dispatcher	1	Linux wrapper for usb_modeswitch (not intended for direct invocation)	usb_modeswitch
 usbhid-dump	8	dump USB HID device report descriptors and streams	usbutils
 usbhid-ups	8	Driver for USB/HID UPS equipment	nut
 usbmuxd	8	Expose a socket to multiplex connections from and to iOS devices.	usbmuxd
@@ -6966,6 +6975,7 @@ wvgain	1	add ReplayGain information to wavpack files	wavpack
 wvtag	1	manipulate wavpack metadata	wavpack
 wvunpack	1	decode wavpack encoded files	wavpack
 wwan	1	enable/disable internal WWAN (3G/4G/5G) device	tlp
+wxmaxima	1	wxWidgets interface and diff viewer for Maxima	wxmaxima
 xa	1	6502/R65C02/65816 cross-assembler	xa
 xapian-check	1	Check the consistency of a database or table	xapian-core
 xapian-compact	1	Compact a database, or merge and compact several	xapian-core
@@ -7069,6 +7079,8 @@ xorriso	1	creates, loads, manipulates and writes ISO 9660 filesystem images with
 xorriso-dd-target	1	Device evaluator and disk image copier for GNU/Linux	libisoburn
 xorriso-tcltk	1	Educational GUI frontend for xorriso	libisoburn
 xorrisofs	1	Emulation of ISO 9660 program mkisofs by program xorriso	libisoburn
+xournalpp	1	open-source hand note-taking program	xournalpp
+xournalpp-thumbnailer	1	creates thumbnails	xournalpp
 xpmtoppm	1	convert an X11 pixmap to a PPM image	netpbm
 xsettingsd	1	provides settings to X11 applications	xsettingsd
 xsltproc	1	command line XSLT processor	libxslt

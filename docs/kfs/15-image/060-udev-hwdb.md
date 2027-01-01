@@ -98,4 +98,4 @@ The steps of a phase run in the order of their numbers, and this one sits betwee
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 372.* Previous: [371. Seeding the theme](050-theme.md) · [Contents](../README.md) · Next: [373. Creating the homes](070-user.md)
+*Part XV. The image, chapter 373.* Previous: [372. Seeding the theme](050-theme.md) · [Contents](../README.md) · Next: [374. Creating the homes](070-user.md)

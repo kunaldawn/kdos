@@ -164,7 +164,7 @@ private:
             }
         }
         for (const char *p : {"WelcomePage", "KeyboardPage", "DiskPage", "EncryptionPage", "AccountPage", "LookPage", "AppsPage", "SummaryPage",
-                              "InstallPage", "DonePage"}) {
+                              "RepairPage", "InstallPage", "DonePage"}) {
             const QByteArray name(p);
             if (realInstall && (name == "InstallPage" || name == "DonePage")) {
                 continue;
@@ -180,6 +180,8 @@ private:
                   "    property string problem\n"
                   "    signal entered()\n"
                   "    signal retry()\n"
+                      + QByteArray(name == "WelcomePage" ? "    signal repair()\n" : "")
+                      + QByteArray(name == "RepairPage" ? "    function clear() {}\n" : "")
                       + QByteArray(name == "KeyboardPage" ? "    QQC2.TextField { objectName: \"search\" }\n" : "")
                       + QByteArray(name == "InstallPage" ? "    property var clock\n" : "") + "}\n");
             qmldir += name + " 1.0 " + name + ".qml\n";
@@ -212,6 +214,7 @@ private:
               "        property bool luks: false\n"
               "    }\n"
               "    function refreshProbe() {}\n"
+              "    function refreshHardware() {}\n"
               "    function refreshLook() {}\n"
               "    function refreshApps() {}\n"
               "    function formatSize(b) { return b + \" B\"; }\n"
@@ -2389,6 +2392,49 @@ private Q_SLOTS:
         QVERIFY(!Backend::liveRoot(QStringLiteral(FIXTURES_DIR "/absent.mounts")));
     }
 
+    /* `kdos hardware --json` as Welcome's rows: one for a kind that works,
+     * however many devices it has, one for each device that does not, and
+     * none for a drive or a keyboard with nothing wrong. A report that could
+     * not be read leaves no row and is not the wizard's error. */
+    void hardwareIsReadAndDecidesNothing()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const PathFront front(dir);
+        const QString kdos = dir.filePath(QStringLiteral("kdos"));
+        const auto stand = [&](const QByteArray &body) {
+            write(kdos, "#!/bin/sh\n[ \"$*\" = \"hardware --json\" ] || exit 2\n" + body);
+            QVERIFY(QFile::setPermissions(kdos, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        };
+        stand("cat <<'E'\n"
+              "{\"devices\":["
+              "{\"kind\":\"wifi\",\"label\":\"Wi-Fi\",\"name\":\"Marvell 88W8897\",\"level\":\"warn\",\"detail\":\"Its firmware is not installed.\"},"
+              "{\"kind\":\"sound\",\"label\":\"Sound\",\"name\":\"One\",\"level\":\"ok\",\"detail\":\"x\"},"
+              "{\"kind\":\"sound\",\"label\":\"Sound\",\"name\":\"Two\",\"level\":\"ok\",\"detail\":\"x\"},"
+              "{\"kind\":\"camera\",\"label\":\"Camera\",\"name\":\"IPU6\",\"level\":\"skip\",\"detail\":\"Open the camera.\"},"
+              "{\"kind\":\"input\",\"label\":\"Keyboard or mouse\",\"name\":\"K\",\"level\":\"ok\",\"detail\":\"x\"},"
+              "{\"kind\":\"storage\",\"label\":\"Storage\",\"name\":\"RAID\",\"level\":\"warn\",\"detail\":\"No driver.\"}"
+              "],\"advice\":\"Connect a phone.\"}\nE\n");
+        Backend b(QStringLiteral("/nonexistent/kinstall"));
+        QSignalSpy spy(&b, &Backend::hardwareChanged);
+        b.refreshHardware();
+        QVERIFY(spy.wait(10000));
+        QStringList got;
+        for (const QVariant &v : b.hardware()) {
+            const QVariantMap r = v.toMap();
+            got << r.value(QStringLiteral("key")).toString() + QLatin1Char('=') + r.value(QStringLiteral("value")).toString();
+        }
+        QCOMPARE(got, (QStringList{QStringLiteral("Wi-Fi=Marvell 88W8897: Its firmware is not installed."), QStringLiteral("Sound=Works"),
+                                   QStringLiteral("Camera=IPU6: Open the camera."), QStringLiteral("Storage=RAID: No driver.")}));
+        QCOMPARE(b.hardwareAdvice(), QStringLiteral("Connect a phone."));
+        stand("echo broken >&2; exit 1\n");
+        b.refreshHardware();
+        QVERIFY(spy.wait(10000));
+        QVERIFY(b.hardware().isEmpty());
+        QVERIFY(b.hardwareAdvice().isEmpty());
+        QVERIFY(b.error().isEmpty());
+    }
+
     /* Welcome stops when no disk can take the install, saying why in the
      * first refused disk's words, and goes on once one can. Under the
      * probe's memory line it warns and still goes on; at the line, with no
@@ -2416,6 +2462,8 @@ private Q_SLOTS:
               "QtObject {\n"
               "    property var probe: ({ disks: [{ path: \"/dev/sda\", fits: false, problem: \"/dev/sda is the medium this runs from\" }] })\n"
               "    property bool busy: false\n"
+              "    property var hardware: []\n"
+              "    property string hardwareAdvice: \"\"\n"
               "    property string release: \"0.3\"\n"
               "    property string releaseName: \"KDOS 0.3 — Winter edition\"\n"
               "    property var timeZones: [\"UTC\", \"Europe/Berlin\", \"Europe/Paris\"]\n"
@@ -2437,6 +2485,7 @@ private Q_SLOTS:
               "    readonly property real gridUnit: Kirigami.Units.gridUnit\n"
               "    property alias page: pageItem\n"
               "    function setProbe(p) { Backend.probe = p; }\n"
+              "    function setHardware(rows, advice) { Backend.hardware = rows; Backend.hardwareAdvice = advice; }\n"
               "    WelcomePage { id: pageItem; anchors.fill: parent }\n"
               "}\n");
 
@@ -2487,6 +2536,20 @@ private Q_SLOTS:
         withMemory(1989632, QVariant());
         QCOMPARE(page->property("memoryLow").toBool(), false);
         QCOMPARE(memory->property("visible").toBool(), false);
+
+        /* What works here is said and stops nothing. */
+        QObject *hardware = page->findChild<QObject *>(QStringLiteral("hardware"));
+        QObject *advice = page->findChild<QObject *>(QStringLiteral("hardwareAdvice"));
+        QVERIFY(hardware && advice);
+        QCOMPARE(hardware->property("visible").toBool(), false);
+        QCOMPARE(advice->property("visible").toBool(), false);
+        const QVariantList rows{QVariantMap{{QStringLiteral("key"), QStringLiteral("Wi-Fi")}, {QStringLiteral("value"), QStringLiteral("no firmware")}}};
+        QVERIFY(QMetaObject::invokeMethod(engine.rootObjects().constFirst(), "setHardware", Q_ARG(QVariant, QVariant(rows)),
+                                          Q_ARG(QVariant, QVariant(QStringLiteral("Connect a phone.")))));
+        QCOMPARE(hardware->property("visible").toBool(), true);
+        QCOMPARE(advice->property("visible").toBool(), true);
+        QCOMPARE(advice->property("text").toString(), QStringLiteral("Connect a phone."));
+        QCOMPARE(page->property("complete").toBool(), true);
 
         /* The machine is a readout beside the banner, which carries the
          * release's name; a window held under the installer's own minimum
@@ -3464,6 +3527,267 @@ private Q_SLOTS:
         QCOMPARE(answers.property("disk").toString(), QStringLiteral("/dev/vda"));
         QTest::keyClick(window, Qt::Key_Space);
         QCOMPARE(answers.property("disk").toString(), QStringLiteral("/dev/vdb"));
+    }
+
+    /* The unallocated space of a disk that holds Windows: Next waits while
+     * kinstall says the install does not fit, the page says how Windows
+     * makes room and what BitLocker asks for, and the answer file names the
+     * plan. */
+    void diskBeside()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVariantMap probe = diskProbe();
+        QVariantList disks = probe.value(QStringLiteral("disks")).toList();
+        const QVariantList parts{QVariantMap{{QStringLiteral("path"), QStringLiteral("/dev/vda1")},
+                                             {QStringLiteral("fstype"), QStringLiteral("BitLocker")},
+                                             {QStringLiteral("sectors"), 1024.0}}};
+        QVariantMap full = disks.at(0).toMap();
+        full[QStringLiteral("partitions")] = parts;
+        full[QStringLiteral("windows")] = true;
+        full[QStringLiteral("bitlocker")] = true;
+        full[QStringLiteral("free")] = QVariantMap{{QStringLiteral("bytes"), 0},
+                                                   {QStringLiteral("fits"), false},
+                                                   {QStringLiteral("ab_fits"), false},
+                                                   {QStringLiteral("problem"), QStringLiteral("/dev/vda has no unallocated space")}};
+        disks[0] = full;
+        QVariantMap room = disks.at(1).toMap();
+        room[QStringLiteral("partitions")] = parts;
+        room[QStringLiteral("windows")] = true;
+        room[QStringLiteral("bitlocker")] = false;
+        room[QStringLiteral("ab_fits")] = false;
+        room[QStringLiteral("free")] = QVariantMap{{QStringLiteral("bytes"), 32.0 * 1073741824},
+                                                   {QStringLiteral("fits"), true},
+                                                   {QStringLiteral("ab_fits"), true},
+                                                   {QStringLiteral("problem"), QVariant()}};
+        disks[1] = room;
+        probe[QStringLiteral("disks")] = disks;
+
+        Answers answers;
+        answers.setProperty("disk", QStringLiteral("/dev/vda"));
+        answers.setProperty("swap", QStringLiteral("none"));
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        QWindow *window = loadDiskPage(engine, strings, dir, answers, probe);
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto shown = [window](const char *name) {
+            QObject *o = window->findChild<QObject *>(QLatin1String(name));
+            return o && o->property("visible").toBool() ? o->property("text").toString() : QString();
+        };
+        QObject *page = nullptr;
+        for (QObject *o : window->findChildren<QObject *>()) {
+            if (o->metaObject()->indexOfProperty("besideProblem") >= 0) {
+                page = o;
+            }
+        }
+        QVERIFY(page);
+        QVERIFY(shown("besideNote").isEmpty());
+        answers.setProperty("plan", QStringLiteral("beside"));
+        QTRY_COMPARE(shown("besideNote"), QStringLiteral("/dev/vda has no unallocated space."));
+        QVERIFY(shown("shrinkAdvice").contains(QStringLiteral("Shrink Volume")));
+        QVERIFY(shown("bitlockerNote").contains(QStringLiteral("recovery key")));
+        QVERIFY(!page->property("complete").toBool());
+        QCOMPARE(page->property("problem").toString(), QStringLiteral("/dev/vda has no unallocated space."));
+
+        answers.setProperty("disk", QStringLiteral("/dev/vdb"));
+        QTRY_VERIFY(shown("besideNote").contains(QStringLiteral("32768 MiB")));
+        QVERIFY(shown("shrinkAdvice").isEmpty());
+        QVERIFY(shown("bitlockerNote").isEmpty());
+        QVERIFY(page->property("twoSlots").toBool());
+        QVERIFY(page->property("complete").toBool());
+        QVERIFY(answers.toText().contains(QStringLiteral("plan = beside\n")));
+        QVERIFY(!answers.toText().contains(QStringLiteral("\nroot = ")));
+    }
+
+    /* A repair's answers name the system and what to do, and nothing an
+     * install would write; the account goes only with a new password. */
+    void repairAnswers()
+    {
+        Answers answers;
+        answers.setProperty("disk", QStringLiteral("/dev/vda"));
+        answers.setProperty("username", QStringLiteral("ann"));
+        answers.setProperty("password", QStringLiteral("typed"));
+        answers.setProperty("root", QStringLiteral("/dev/kdos/root_a"));
+        answers.setProperty("plan", QStringLiteral("repair"));
+        answers.setProperty("repair", QStringList{QStringLiteral("boot"), QStringLiteral("check")});
+        QCOMPARE(answers.toText(),
+                 QStringLiteral("plan = repair\nrepair = boot check\nroot = /dev/kdos/root_a\nluks_passphrase = \nreboot = 0\n"));
+        answers.setProperty("repair", QStringList{QStringLiteral("password")});
+        QVERIFY(answers.toText().contains(QStringLiteral("\nusername = ann\npassword = typed\n")));
+        QVERIFY(!answers.toText().contains(QStringLiteral("disk = ")));
+    }
+
+    /* The Repair page over what `--dump repair` found: a locked disk, then
+     * the two systems its passphrase showed. */
+    void repairPage()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString mod = dir.filePath(QStringLiteral("org/kdos/installer"));
+        QVERIFY(QDir().mkpath(mod));
+        for (const char *f : {"WizardPage.qml", "RepairPage.qml"}) {
+            QVERIFY(QFile::copy(QStringLiteral(FIXTURES_DIR "/../../qml/") + QLatin1String(f), mod + QLatin1Char('/') + QLatin1String(f)));
+        }
+        write(mod + QStringLiteral("/qmldir"),
+              "module org.kdos.installer\n"
+              "WizardPage 1.0 WizardPage.qml\n"
+              "RepairPage 1.0 RepairPage.qml\n"
+              "singleton Backend 1.0 Backend.qml\n");
+        write(mod + QStringLiteral("/Backend.qml"),
+              "pragma Singleton\n"
+              "import QtQuick\n"
+              "QtObject {\n"
+              "    readonly property QtObject answers: testAnswers\n"
+              "    property var repair: ({})\n"
+              "    property int asked: 0\n"
+              "    property bool one: false\n"
+              "    readonly property bool busy: false\n"
+              "    function refreshRepair() {\n"
+              "        asked++;\n"
+              "        if (answers.luksPassphrase === \"no answer\") {\n"
+              "            return;\n"
+              "        }\n"
+              "        one = one || answers.luksPassphrase === \"one of two\";\n"
+              "        repair = answers.luksPassphrase === \"open me\"\n"
+              "            ? { systems: [{ root: \"/dev/kdos/root_a\", name: \"KDOS 0.4\", hostname: \"desk\", users: [\"ann\", \"bob\"] },\n"
+              "                          { root: \"/dev/vdb2\", name: \"KDOS 0.3\", hostname: \"\", users: [] }], locked: [] }\n"
+              "            : one\n"
+              "            ? { systems: [{ root: \"/dev/vdb2\", name: \"KDOS 0.3\", hostname: \"\", users: [] }], locked: [\"/dev/vda3\"] }\n"
+              "            : { systems: [], locked: [\"/dev/vda3\", \"/dev/vdb2\"] };\n"
+              "    }\n"
+              "}\n");
+        write(dir.filePath(QStringLiteral("main.qml")),
+              "import QtQuick\n"
+              "import QtQuick.Window\n"
+              "import org.kdos.installer\n"
+              "Window {\n"
+              "    width: 1000\n"
+              "    height: 900\n"
+              "    visible: true\n"
+              "    readonly property int asked: Backend.asked\n"
+              "    RepairPage { objectName: \"repairPage\"; anchors.fill: parent }\n"
+              "}\n");
+        Answers answers;
+        answers.setProperty("plan", QStringLiteral("repair"));
+        answers.setProperty("username", QStringLiteral("carol"));
+        answers.setProperty("password", QStringLiteral("typed before"));
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.rootContext()->setContextProperty(QStringLiteral("testAnswers"), &answers);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QObject *window = engine.rootObjects().constFirst();
+        QObject *page = window->findChild<QObject *>(QStringLiteral("repairPage"));
+        QVERIFY(page);
+        const auto part = [window](const char *name) {
+            return window->findChild<QObject *>(QLatin1String(name));
+        };
+        const auto problem = [page]() {
+            return page->property("problem").toString();
+        };
+        QVERIFY(QMetaObject::invokeMethod(page, "entered"));
+        QCOMPARE(window->property("asked").toInt(), 1);
+        QVERIFY(problem().contains(QStringLiteral("Unlock")));
+        QVERIFY(!page->property("complete").toBool());
+
+        /* A wrong passphrase is named until the field changes. */
+        part("passphrase")->setProperty("text", QStringLiteral("not it"));
+        QVERIFY(problem().contains(QStringLiteral("Unlock")));
+        QVERIFY(QMetaObject::invokeMethod(part("unlock"), "clicked"));
+        QCOMPARE(window->property("asked").toInt(), 2);
+        QCOMPARE(problem(), QStringLiteral("That passphrase does not open /dev/vda3."));
+
+        /* A search that failed says nothing of the passphrase. */
+        part("passphrase")->setProperty("text", QStringLiteral("no answer"));
+        QVERIFY(QMetaObject::invokeMethod(part("unlock"), "clicked"));
+        QVERIFY(problem().contains(QStringLiteral("Unlock")));
+
+        /* One that opens a disk is right, though another stays locked; with
+         * a system chosen, the next wrong one is answered by the field. */
+        part("passphrase")->setProperty("text", QStringLiteral("one of two"));
+        QVERIFY(QMetaObject::invokeMethod(part("unlock"), "clicked"));
+        QVERIFY(page->property("complete").toBool());
+        QVERIFY(!part("wrongPassphrase")->property("visible").toBool());
+        part("passphrase")->setProperty("text", QStringLiteral("still not"));
+        QVERIFY(QMetaObject::invokeMethod(part("unlock"), "clicked"));
+        QVERIFY(part("wrongPassphrase")->property("visible").toBool());
+        QCOMPARE(part("wrongPassphrase")->property("text").toString(), QStringLiteral("That passphrase does not open /dev/vda3."));
+
+        part("passphrase")->setProperty("text", QStringLiteral("open me"));
+        QVERIFY(!part("wrongPassphrase")->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(part("unlock"), "clicked"));
+        QCOMPARE(window->property("asked").toInt(), 6);
+        answers.setProperty("root", QStringLiteral("/dev/kdos/root_a"));
+        QCOMPARE(answers.property("root").toString(), QStringLiteral("/dev/kdos/root_a"));
+        QCOMPARE(answers.property("username").toString(), QStringLiteral("ann"));
+        QCOMPARE(answers.property("repair").toStringList(), QStringList{QStringLiteral("boot")});
+        QVERIFY(page->property("complete").toBool());
+
+        const auto tick = [&part](const char *name, bool on) {
+            part(name)->setProperty("checked", on);
+            QMetaObject::invokeMethod(part(name), "toggled");
+        };
+        tick("bootCheck", false);
+        QCOMPARE(problem(), QStringLiteral("Choose what to repair."));
+        tick("passwordCheck", true);
+        QCOMPARE(problem(), QStringLiteral("Choose a password."));
+        part("password")->setProperty("text", QStringLiteral("new one"));
+        part("again")->setProperty("text", QStringLiteral("new on"));
+        QCOMPARE(problem(), QStringLiteral("The two passwords do not match."));
+        part("again")->setProperty("text", QStringLiteral("new one"));
+        QVERIFY(page->property("complete").toBool());
+        QVERIFY(answers.toText().contains(QStringLiteral("repair = password\n")));
+        QVERIFY(answers.toText().contains(QStringLiteral("password = new one\n")));
+
+        answers.setProperty("root", QStringLiteral("/dev/vdb2"));
+        QVERIFY(problem().contains(QStringLiteral("no account")));
+
+        QVERIFY(QMetaObject::invokeMethod(page, "clear"));
+        QCOMPARE(answers.property("username").toString(), QStringLiteral("carol"));
+        QCOMPARE(answers.property("password").toString(), QStringLiteral("typed before"));
+        QVERIFY(answers.property("luksPassphrase").toString().isEmpty());
+        QVERIFY(answers.property("root").toString().isEmpty());
+    }
+
+    /* Welcome's Repair turns the wizard into the repair's steps, whose last
+     * button starts it, and Back turns it into the install's again. */
+    void wizardRepairSteps()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        writeWizard(dir);
+        QQmlApplicationEngine engine;
+        PageStrings strings;
+        engine.rootContext()->setContextObject(&strings);
+        engine.addImportPath(dir.path());
+        engine.load(QUrl::fromLocalFile(dir.filePath(QStringLiteral("main.qml"))));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        QObject *window = engine.rootObjects().constFirst();
+        const auto item = [window](const char *name) {
+            return window->findChild<QQuickItem *>(QLatin1String(name));
+        };
+        const auto steps = [window]() {
+            return window->property("steps").value<QJSValue>().property(QStringLiteral("length")).toInt();
+        };
+        const int installSteps = steps();
+        QVERIFY(item("WelcomePage")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(item("WelcomePage"), "repair"));
+        QTRY_VERIFY(item("RepairPage")->isVisible());
+        QCOMPARE(steps(), 4);
+        QCOMPARE(item("nextButton")->property("text").toString(), QStringLiteral("Repair"));
+        QVERIFY(!window->property("canGoNext").toBool());
+        QVERIFY(QMetaObject::invokeMethod(window, "stepBack"));
+        QTRY_VERIFY(item("WelcomePage")->isVisible());
+        QCOMPARE(steps(), installSteps);
+
+        QVERIFY(QMetaObject::invokeMethod(item("WelcomePage"), "repair"));
+        QTRY_VERIFY(item("RepairPage")->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(item("nextButton"), "clicked"));
+        QTRY_VERIFY(item("InstallPage")->isVisible());
+        QVERIFY(window->property("locked").toBool());
     }
 
     /* Two slots' need, on a disk that holds one: kinstall counts a kept

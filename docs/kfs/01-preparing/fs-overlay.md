@@ -4,7 +4,7 @@ Read this chapter before you add or change a file under `fs/`. It says what is i
 build does with it, and what does not belong there.
 
 Packages install most of a KDOS root, the directory tree the system runs from. Some 260 files and
-links belong to no package: the boot scripts, the account databases, the shell profile, the
+links come from no upstream and from no program's own port: the boot scripts, the account databases, the shell profile, the
 skeleton of a new user's home, the firewall rules, the desktop's default settings. These are kept
 in the repository under `fs/`, laid out as they sit in the root.
 
@@ -130,16 +130,17 @@ without re-running the rest of the bootstrap. You do that with a build plan, whi
 part of the build on the tree already in place. From the top of the repository on your machine:
 
 ```bash
-make build BUILD_ARGS="--phases 10_bootstrap,70_image --steps 10_bootstrap:000_file_system.sh"
+make build BUILD_ARGS="--phases 10_bootstrap,41_system,70_image --steps 10_bootstrap:000_file_system.sh"
 ```
 
-`--phases` runs only `10_bootstrap` and `70_image`. `--steps` limits `10_bootstrap` to this one
-script; the image phase runs whole.
+`--phases` runs only the three phases named. `--steps` limits `10_bootstrap` to this one script.
+`41_system` rebuilds [kdos-base-files](#port-kdos-base-files), the package that carries `fs/` to
+machines updated by packages, and the image phase runs whole.
 [Narrowing a build](kdosbuild.md#narrowing-a-build) explains both.
 
 ## What does not belong in fs/
 
-`fs/` holds what no package installs. A few rules follow from how the copy works and from the
+`fs/` holds what no other package installs. A few rules follow from how the copy works and from the
 system's own principles:
 
 - **No file a package installs.** The copy writes over whatever is at a path. A file both in
@@ -151,6 +152,8 @@ system's own principles:
   see [No Xorg server](../../kdos/01-philosophy/principles.md#no-xorg-server-and-one-carve-out).
 - **Nothing for systemd.** No unit files and no `systemd-*` configuration; services are started by
   the scripts in `fs/etc/init.d/`. See [No systemd](../../kdos/01-philosophy/principles.md#no-systemd).
+- **No link under `fs/etc` or `fs/usr`.** The package places files only, and its build stops on a
+  link. `etc/mtab` and `usr/lib64`, which the bootstrap makes, are the two exceptions.
 - **No mode or owner git cannot carry,** unless it is added to the step's table as well. Without
   that entry the copy sets the file to 755 or 644.
 

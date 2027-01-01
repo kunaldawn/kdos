@@ -694,6 +694,20 @@ share_kdos() {        # <port name> <pkg root>
     fi
 }
 
+# The import paths of a build tree: for each module's qmldir, the directory
+# its dotted name starts in. ECM puts a module under bin/, and a port that
+# gives qt_add_qml_module an OUTPUT_DIRECTORY puts it elsewhere.
+qml_roots() {         # <builddir>
+    local q m d
+    find "$1" -name qmldir -type f 2>/dev/null | while read -r q; do
+        m=$(sed -n 's/^module[[:space:]]\{1,\}\([A-Za-z0-9_.]*\).*/\1/p' "$q" | head -1)
+        d=$(dirname "$q")
+        case $d in
+        */"${m//.//}") [ -n "$m" ] && printf '%s\n' "${d%/"${m//.//}"}" ;;
+        esac
+    done | sort -u
+}
+
 declare -A BUILT ATTEMPTED
 run_ports() {         # <portdir>... ; builds, tests, loads, installs
     local d n pkg rc bd r=0
@@ -708,8 +722,9 @@ run_ports() {         # <portdir>... ; builds, tests, loads, installs
         # plasma.applet.<id>, a KCM's) installs no qmldir; its build tree's
         # does, and its source files import it to read the types it registers.
         for bd in $(sort -u "$W/ports/$n/builddirs" 2>/dev/null); do
-            [ -n "$(find "$bd/bin" -name qmldir -type f 2>/dev/null | head -1)" ] &&
-                PT_BUILDQML="${PT_BUILDQML:+$PT_BUILDQML:}$bd/bin"
+            while read -r p; do
+                PT_BUILDQML="${PT_BUILDQML:+$PT_BUILDQML:}$p"
+            done < <(qml_roots "$bd")
         done
         pkg=$W/ports/$n/pkg
         [ -d "$pkg/usr" ] || continue

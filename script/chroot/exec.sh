@@ -199,6 +199,7 @@ _release=
 #   KDOS_JOBS          the job count; empty lets common.env compute it inside
 #                      the chroot the way it does on the host
 #   KDOS_ISO_SOURCES,  opt-in packaging, read by 70_image
+#   KDOS_ISO_OFFLINE,
 #   KDOS_PACK_KDOS,
 #   KDOS_MAKE_BINHOST,
 #   KDOS_SDK_IMAGE
@@ -258,6 +259,7 @@ exec chroot "$CHROOT_DIR" /usr/bin/env -i \
     KDOS_REPLAY="${KDOS_REPLAY:-0}" \
     KDOS_JOBS="${KDOS_JOBS:-}" \
     KDOS_ISO_SOURCES="${KDOS_ISO_SOURCES:-0}" \
+    KDOS_ISO_OFFLINE="${KDOS_ISO_OFFLINE:-0}" \
     KDOS_PACK_KDOS="${KDOS_PACK_KDOS:-0}" \
     KDOS_MAKE_BINHOST="${KDOS_MAKE_BINHOST:-0}" \
     KDOS_SDK_IMAGE="${KDOS_SDK_IMAGE:-0}" \

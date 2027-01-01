@@ -28,6 +28,12 @@
  * Readout, its processor, memory, disks, how it boots and the install size.
  * A page with less than 24 grid units beside the banner puts the readout
  * under it, and a window too narrow for the banner shows the readout alone.
+ *
+ * Under them a second readout says what works here before the disk is
+ * touched: `kdos hardware`, a row for each kind of device that works and one
+ * for each device that does not (Backend.hardwareRows). Missing firmware
+ * adds how to get it. Neither stops the page, and neither is shown when the
+ * report could not be read.
  */
 
 import QtQuick
@@ -38,6 +44,9 @@ import org.kdos.installer
 
 WizardPage {
     id: page
+
+    /* The way to the Repair page. */
+    signal repair()
 
     heading: i18nc("@title", "Welcome to KDOS")
     readonly property var disks: Backend.probe.disks || []
@@ -143,10 +152,40 @@ WizardPage {
         }
     }
 
+    Readout {
+        objectName: "hardware"
+        Layout.fillWidth: true
+        visible: rows.length > 0
+        title: i18nc("@title:group", "What works on this computer")
+        rows: Backend.hardware
+    }
+    Kirigami.InlineMessage {
+        objectName: "hardwareAdvice"
+        Layout.fillWidth: true
+        type: Kirigami.MessageType.Warning
+        visible: Backend.hardwareAdvice.length > 0
+        text: Backend.hardwareAdvice
+    }
+
     QQC2.Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: i18n("This puts KDOS on a disk of this computer. Nothing is written until the last page, which shows everything that will happen and asks before it starts.")
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: i18n("KDOS is already here and does not start, or its password is lost? Nothing needs installing again.")
+        }
+        QQC2.Button {
+            objectName: "repairButton"
+            text: i18nc("@action:button", "Repair…")
+            icon.name: "tools-wizard"
+            onClicked: page.repair()
+        }
     }
 
     Kirigami.InlineMessage {

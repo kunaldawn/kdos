@@ -71,10 +71,8 @@ Like LFS's temporary tools, almost nothing here is meant to last:
 
 - `20_selfhost` and `30_foundation` rebuild the toolchain and the userland as ports.
 - The `linux` port in `60_kernel` takes over the API headers.
-- kpkg is the exception. No phase builds it again, and the copy made here is the one the image
-  ships.
-- kinstall lasts until `41_system`, whose [kdos-installer](#port-kdos-installer) package adopts
-  its file.
+- kpkg and kinstall last until `41_system`, whose [kdos-kpkg](#port-kdos-kpkg) and
+  [kdos-installer](#port-kdos-installer) packages adopt their files.
 
 Each page of this part ends with a section saying how the later build differs, or why there is
 none.
@@ -252,7 +250,7 @@ The image phase does two more things. It removes any such catalogue or manual th
 unowned (see
 [Unowned documentation and catalogues](../15-image/020-cleanup.md#unowned-documentation-and-catalogues)).
 It also stops on any unowned file left under `/usr/share/locale`, `man`, `doc` or `info` (see
-[The five checks](../15-image/087-gates.md#the-five-checks)).
+[The six checks](../15-image/087-gates.md#the-six-checks)).
 
 ## See also
 

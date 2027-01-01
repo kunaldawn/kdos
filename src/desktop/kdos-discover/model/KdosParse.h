@@ -272,8 +272,8 @@ bool installsFromSource(const QByteArray &updateConf);
 // line whose release is `-` is fetched beside the index, at ORIGIN; one
 // naming a release is fetched under the `releases` URL. True only when there
 // is at least one `binhost/` line and each of them resolves to a file://
-// URL: the full offline ISO's medium, a stick or a directory `binhost =`
-// names. A published release's index names GitHub releases, so it is false
+// URL: the offline ISO, a stick with the release's application volumes or a
+// directory `binhost =` names. A published release's index names GitHub releases, so it is false
 // wherever it was copied to.
 bool binhostIsLocal(const QByteArray &origin, const QByteArray &index);
 

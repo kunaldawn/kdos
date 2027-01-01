@@ -10,7 +10,7 @@
 
 name        = dnsmasq
 version     = 2.93
-release     = 1
+release     = 2
 source      = https://thekelleys.org.uk/dnsmasq/dnsmasq-$version.tar.xz
 sha256      = 0c00d4e5c97c8306e5fb932b348b34269c9c29a0e7df0e8e82958b407092bc19  dnsmasq-2.93.tar.xz
 description = DNS forwarder, DHCP server and TFTP server (NetworkManager hotspot mode)

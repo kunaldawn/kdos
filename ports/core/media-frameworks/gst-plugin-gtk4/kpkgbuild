@@ -1,0 +1,21 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = gst-plugin-gtk4
+version     = 0.15.2
+release     = 1
+source      = $name-$version.tar.gz::https://static.crates.io/crates/$name/$name-$version.crate
+sha256      = 9d22a27972c25e706b428e78356458446314c70eb31aef07d4a32b843a6dea94  gst-plugin-gtk4-0.15.2.tar.gz
+sha256      = f002032f0848fabccba58ad581a7bc222aa1ab8eb85e26971ffb6675484fac03  gst-plugin-gtk4-vendor-0.15.2.tar.xz
+description = GStreamer video sink that draws into a GTK 4 widget
+homepage    = https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs
+license     = MPL-2.0
+depends     = rust cargo-c pkgconf glib gtk4 gstreamer gst-plugins-base gst-plugins-bad
+vendoring   = rust

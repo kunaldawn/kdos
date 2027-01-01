@@ -1,0 +1,48 @@
+Subject: discover: open without the "Discover is Offline" sheet
+
+Upstream opens this sheet whenever the computer has no network. The KDOS
+backend installs from an offline medium with none, and refuses each step
+that does need one with its own reason.
+
+KDOS-only: other distributions' backends have no offline medium.
+
+--- a/discover/qml/DiscoverWindow.qml
++++ b/discover/qml/DiscoverWindow.qml
+@@ -2,7 +2,6 @@
+ 
+ import QtQml.Models
+ import QtQuick
+-import QtNetwork
+ import QtQuick.Controls as QQC2
+ import QtQuick.Layouts
+ import org.kde.discover as Discover
+@@ -50,10 +49,6 @@
+         if (app.isRoot) {
+             messagesSheet.addMessage(i18n("Running as <em>root</em> is discouraged and unnecessary."));
+         }
+-
+-        if (NetworkInformation.reachability !== NetworkInformation.Reachability.Online) {
+-            connectionDialog.open();
+-        }
+     }
+ 
+     // This property is queried from C++, do not remove it
+@@ -343,18 +338,6 @@
+         }
+     }
+ 
+-    Kirigami.PromptDialog {
+-        id: connectionDialog
+-
+-        dialogType: Kirigami.PromptDialog.Warning
+-
+-        title: i18nc("@title:dialog", "Discover is Offline")
+-        subtitle: i18nc("@info", "Please connect to a network to install applications and update the system.")
+-
+-        standardButtons: Kirigami.Dialog.Ok
+-
+-    }
+-
+     Kirigami.Dialog {
+         id: messagesSheet
+ 

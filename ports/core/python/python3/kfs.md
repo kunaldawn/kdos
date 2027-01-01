@@ -126,6 +126,11 @@ used it, run `readelf -d` on `_decimal`'s `.so` under `lib-dynload`: it shows a 
 `libmpdec` when it did. `--with-system-expat` has no such fallback. configure links `pyexpat` with
 `-lexpat` without checking, so a missing expat fails the build.
 
+`ctypes.util.find_library()` looks in the directories musl's loader searches when ldconfig, a C
+compiler and `ld` have given it nothing, which is every call on a machine with no compiler.
+Without that, a module that loads a C library by name, such as pyudev or pyusb, does not import
+there, while the same import works in the build tree. Test such a module on the image.
+
 After the install, `build.sh` does three things:
 
 - It removes `tkinter`, `idlelib`, `turtledemo`, `turtle.py` with its bytecode in `__pycache__`

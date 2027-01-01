@@ -1,0 +1,56 @@
+Subject: mark GDK's EGL display as foreign, so GStreamer never terminates it
+
+GStreamer derives an EGLDisplay from the wl_display it is handed, which is
+the display GDK draws every window with. Without the mark, GStreamer calls
+eglTerminate() on it when the last video of the process is closed, and GTK's
+next frame draws on a dead display.
+
+Upstream has this in the gst-plugins-rs 0.15.4 release, which is not
+published on crates.io.
+
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -78,7 +78,9 @@
+     "gtk_v4_18",
+ ]
+ static = []
++v1_26 = ["gst-gl-egl?/v1_26"]
+ v1_28 = [
++    "v1_26",
+     "gst-allocators/v1_28",
+     "gst-video/v1_28",
+ ]
+@@ -86,6 +88,7 @@
+ waylandegl = [
+     "gdk-wayland",
+     "gst-gl-wayland",
++    "gst-gl-egl",
+ ]
+ winegl = [
+     "gdk-win32/egl",
+--- a/src/sink/imp.rs
++++ b/src/sink/imp.rs
+@@ -24,6 +24,9 @@
+ use gst_gl::prelude::{GLContextExt as _, *};
+ use gst_video::subclass::prelude::*;
+ 
++#[cfg(all(feature = "waylandegl", feature = "v1_26"))]
++use gst_gl_egl::prelude::GLDisplayEGLExt as _;
++
+ use std::sync::LazyLock;
+ use std::sync::{
+     Mutex,
+@@ -1347,6 +1350,13 @@
+             let gst_display =
+                 gst_gl::GLDisplay::from_glib_full(gst_display as *mut gst_gl::ffi::GstGLDisplay);
+ 
++            // The EGLDisplay GStreamer derives from this wl_display is GDK's own, so GStreamer
++            // must not eglTerminate() it when the last GL user of the display goes away.
++            #[cfg(feature = "v1_26")]
++            if let Some(egl_display) = gst_gl_egl::GLDisplayEGL::from_gl_display(&gst_display) {
++                egl_display.set_foreign(true);
++            }
++
+             let wrapped_context =
+                 gst_gl::GLContext::new_wrapped(&gst_display, gl_ctx, platform, gl_api);
+ 

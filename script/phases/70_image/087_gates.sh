@@ -30,6 +30,13 @@
 #                          wrote into the build chroot; a system account
 #                          (below uid 1000, but root and plasma-setup) with a
 #                          login shell or an unlocked /etc/shadow hash.
+#   testing/firmwarecheck.py
+#                          a firmware file a network, Bluetooth or WWAN
+#                          module requests, which a firmware-* port ships
+#                          and the image does not hold, unless
+#                          testing/firmware.allow excuses it. A machine
+#                          whose only link is that card has no network to
+#                          fetch the file with.
 #   script/lib/imageset.py --verify
 #                          under KDOS_IMAGE=base, a kept package whose
 #                          recorded run-time needs (`kpkg needs`: sonames,
@@ -64,7 +71,7 @@
 #
 # EVERY CHECK RUNS BEFORE THE STEP DECIDES, so one build prints every finding
 # instead of the first check's. A finding of linkcheck, entrycheck,
-# accountcheck or the base's needs, a binhost stanza with no N:, or an unowned
+# accountcheck, firmwarecheck or the base's needs, a binhost stanza with no N:, or an unowned
 # file under those four directories, stops the build here: the ISO is not
 # written from a tree that fails them. Each needs only this phase to re-run
 # once the recipe or ports/base is fixed, and an unrecorded account once it is
@@ -103,6 +110,9 @@ python3 testing/entrycheck.py --root / || rc=1
 
 echo "[gates] accounts and groups"
 python3 testing/accountcheck.py --root / --tree /kdos || rc=1
+
+echo "[gates] the network drivers' firmware"
+python3 testing/firmwarecheck.py --root / || rc=1
 
 if [ "${KDOS_IMAGE:-base}" = full ]; then
     echo "[gates] the base's run-time needs: KDOS_IMAGE=full drops nothing"
@@ -154,7 +164,7 @@ echo "[gates] debug information"
 python3 testing/debuginfo.py --root / || echo "  a report: the image is not stopped on it"
 
 if [ "$rc" != 0 ]; then
-    echo "FATAL: the tree fails unowned, linkcheck, entrycheck, accountcheck, the base's run-time needs or the binhost's N: lines; see the FAIL and finding lines above." >&2
+    echo "FATAL: the tree fails unowned, linkcheck, entrycheck, accountcheck, firmwarecheck, the base's run-time needs or the binhost's N: lines; see the FAIL and finding lines above." >&2
     exit 1
 fi
 echo "[gates] clean"

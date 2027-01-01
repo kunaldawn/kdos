@@ -418,7 +418,7 @@ virtio-fs lets a guest mount a directory of the host.
 A KDOS image runs under QEMU on any host with [KVM]{.idx}. The build tree's `make run` target is
 the command line KDOS is developed against; it is in the repository's `Makefile`:
 
-<!-- kfs:include Makefile lines=406-411 pin=f6593b8c0706 lang=make -->
+<!-- kfs:include Makefile lines=423-428 pin=f6593b8c0706 lang=make -->
 
 That target runs on the build machine and expects its OVMF (a UEFI firmware image for guests) at
 `/usr/share/ovmf/OVMF.fd`. On a KDOS host, use the firmware paths from
@@ -665,4 +665,4 @@ only root. That is a known gap; use user-mode networking, or a libvirt network.
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 438.* Previous: [437. Containers](containers.md) · [Contents](../README.md) · Next: [439. Session and environment](session-and-environment.md)
+*Part XVI. System administration, chapter 440.* Previous: [439. Containers](containers.md) · [Contents](../README.md) · Next: [441. Session and environment](session-and-environment.md)

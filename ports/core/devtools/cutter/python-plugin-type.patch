@@ -1,0 +1,19 @@
+Subject: look up the CutterPlugin type the way Shiboken 6 stores it
+
+Shiboken's type table holds a type and its name per entry. Read as an array of
+types, the index lands on another entry, so every Python plug-in is refused as
+"not an instance of CutterPlugin".
+
+diff --git a/src/plugins/PluginManager.cpp b/src/plugins/PluginManager.cpp
+index 321d4ee..5b98efa 100644
+--- a/src/plugins/PluginManager.cpp
++++ b/src/plugins/PluginManager.cpp
+@@ -221,7 +221,7 @@ CutterPlugin *PluginManager::loadPythonPlugin(const char *moduleName)
+ #    elif QT_VERSION < QT_VERSION_CHECK(6, 2, 0)
+             reinterpret_cast<SbkObjectType *>(SbkCutterBindingsTypes[SBK_CutterPlugin_IDX]),
+ #    else
+-            reinterpret_cast<PyTypeObject **>(SbkCutterBindingsTypeStructs)[SBK_CutterPlugin_IDX],
++            Shiboken::Module::get(SbkCutterBindingsTypeStructs[SBK_CutterPlugin_IDX]),
+ #    endif
+             pluginObject);
+     if (!pythonToCpp) {

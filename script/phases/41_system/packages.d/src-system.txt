@@ -21,6 +21,15 @@
 # testing/phaseclosure.py fails when a dependency pulls a port in from outside
 # them, or when a shelf file names a port an earlier phase installs.
 
+# kpkg as a package, and what puts a package's new /etc defaults in place.
+# 10_bootstrap compiles the same sources first, for the trees before kpkg can
+# install anything; this package adopts those files.
+kdos-kpkg
+
+# What 10_bootstrap copies from fs/: the files under /usr as they are, the
+# defaults of /etc beside them, which a machine updated in place merges.
+kdos-base-files
+
 kdos-pack
 
 # pid 1 inside a pack box, in place of distrobox-init: it creates the user and

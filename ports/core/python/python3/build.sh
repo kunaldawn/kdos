@@ -9,6 +9,8 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
+patch -p1 -i "$PORT_SRC/find-library-musl.patch"
+
 ./configure \
 	--prefix=/usr \
 	--enable-ipv6 \

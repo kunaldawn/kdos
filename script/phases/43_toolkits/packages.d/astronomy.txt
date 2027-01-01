@@ -23,3 +23,6 @@
 # them, or when a shelf file names a port an earlier phase installs.
 
 celestia-content
+
+# Names the patch of sky in a photograph from the stars in it.
+stellarsolver

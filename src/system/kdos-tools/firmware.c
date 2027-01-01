@@ -48,6 +48,9 @@
  * names a port, an install that failed, or a sync without root; 2 usage;
  * 3 no firmware map in DIR or on this system, so nothing could be decided.
  *
+ * THE WALK IS SHARED. `kdos hardware` (hardware.c) reads the same map,
+ * kernel log, aliases and module lists through firmware.h.
+ *
  * $KDOS_FIRMWARE_SYSROOT moves /sys, /lib/modules and /dev/kmsg for a test
  * and $KDOS_FIRMWARE_KVER the kernel release; modinfo is found on $PATH,
  * which is where a test puts its stand-in.
@@ -64,20 +67,8 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#include "firmware.h"
 #include "kdos-tools.h"
-
-#define FW_MAP "/usr/share/kdos/firmware-map"
-
-typedef struct {
-	char *path;		/* relative to /lib/firmware, no .zst */
-	char *port;
-} FwEntry;
-
-typedef struct {
-	FwEntry *v;
-	int n;
-	char *text;
-} FwMap;
 
 typedef struct {
 	char *pat;
@@ -95,19 +86,26 @@ typedef struct {
 	char dev[160];		/* "pci 0000:01:00.0" */
 } FwMod;
 
-static const char *fw_sysroot(void)
+const char *kdt_fw_sysroot(void)
 {
 	const char *e = getenv("KDOS_FIRMWARE_SYSROOT");
 	return e && *e ? e : "";
 }
 
+void kdt_fw_kver(char *out, size_t n)
+{
+	struct utsname u;
+	const char *e = getenv("KDOS_FIRMWARE_KVER");
+	kb_strlcpy(out, e && *e ? e : uname(&u) == 0 ? u.release : "", n);
+}
+
 static int fw_entry_cmp(const void *a, const void *b)
 {
-	return strcmp(((const FwEntry *)a)->path, ((const FwEntry *)b)->path);
+	return strcmp(((const KdtFwEntry *)a)->path, ((const KdtFwEntry *)b)->path);
 }
 
 /* `<port> <path>` lines; the path is the rest of the line, spaces and all. */
-static int fw_map_load(FwMap *m, const char *path)
+int kdt_fw_map_load(KdtFwMap *m, const char *path)
 {
 	memset(m, 0, sizeof(*m));
 	m->text = kb_read_whole(path, NULL);
@@ -134,7 +132,7 @@ static int fw_map_load(FwMap *m, const char *path)
 	return 0;
 }
 
-static void fw_map_free(FwMap *m)
+void kdt_fw_map_free(KdtFwMap *m)
 {
 	free(m->v);
 	free(m->text);
@@ -142,7 +140,7 @@ static void fw_map_free(FwMap *m)
 
 /* The port that ships `name`, or NULL. A name with a wildcard (a few
  * drivers declare one) is the first map path it matches. */
-static const char *fw_map_port(const FwMap *m, const char *name)
+const char *kdt_fw_map_port(const KdtFwMap *m, const char *name)
 {
 	if (strpbrk(name, "*?[")) {
 		for (int i = 0; i < m->n; i++)
@@ -150,13 +148,13 @@ static const char *fw_map_port(const FwMap *m, const char *name)
 				return m->v[i].port;
 		return NULL;
 	}
-	FwEntry key = { .path = (char *)name };
-	FwEntry *e = bsearch(&key, m->v, (size_t)m->n, sizeof(*m->v),
+	KdtFwEntry key = { .path = (char *)name };
+	KdtFwEntry *e = bsearch(&key, m->v, (size_t)m->n, sizeof(*m->v),
 			     fw_entry_cmp);
 	return e ? e->port : NULL;
 }
 
-static int fw_safe_name(const char *s)
+int kdt_fw_safe_name(const char *s)
 {
 	if (!*s || *s == '/' || strstr(s, "..") || strlen(s) > 255)
 		return 0;
@@ -168,7 +166,7 @@ static int fw_safe_name(const char *s)
 
 /* The kernel looks in updates/ before the tree, and takes each name as it is
  * or with the compressed suffix its loader was built for. */
-static int fw_present(const char *root, const char *name)
+int kdt_fw_present(const char *root, const char *name)
 {
 	static const char *const dirs[] = { "/lib/firmware/updates/",
 					    "/lib/firmware/" };
@@ -187,7 +185,7 @@ static int fw_present(const char *root, const char *name)
 	return 0;
 }
 
-static int fw_installed(const char *root, const char *port)
+int kdt_fw_installed(const char *root, const char *port)
 {
 	char p[512];
 	snprintf(p, sizeof(p), "%s/var/lib/kpkg/db/%s", root, port);
@@ -222,7 +220,9 @@ static void fw_unshipped_add(const char *path)
 
 /* ── the kernel log ────────────────────────────────────────────────────── */
 
-static void fw_klog_line(const FwMap *m, const char *root, char *line)
+/* One record: `<driver> <device>: Direct firmware load for <path> failed …`,
+ * its device the word before the colon. */
+static void fw_klog_line(char *line, KdtFwLogFn fn, void *arg)
 {
 	static const char *const pre[] = { "Direct firmware load for ",
 					   "firmware: failed to load " };
@@ -239,32 +239,28 @@ static void fw_klog_line(const FwMap *m, const char *root, char *line)
 		char *at = strstr(msg, pre[i]);
 		if (!at)
 			continue;
+		char *head = at;
 		at += strlen(pre[i]);
 		char *end = strstr(at, i ? " (" : " failed");
 		if (!end)
 			continue;
 		*end = 0;
-		if (!fw_safe_name(at) || fw_present(root, at))
-			return;
-		const char *port = fw_map_port(m, at);
-		if (!port)
-			fw_unshipped_add(at);
-		else if (!fw_installed(root, port)) {
-			char why[512];
-			snprintf(why, sizeof(why),
-				 "the kernel could not load %s", at);
-			fw_need_add(port, why);
-		}
+		while (head > msg && (head[-1] == ' ' || head[-1] == ':'))
+			head--;
+		*head = 0;
+		char *dev = strrchr(msg, ' ');
+		if (kdt_fw_safe_name(at))
+			fn(dev ? dev + 1 : msg, at, arg);
 		return;
 	}
 }
 
 /* 1 when the log was read. As a user under kernel.dmesg_restrict the open
  * fails, and the devices alone decide. */
-static int fw_klog(const FwMap *m, const char *root)
+int kdt_fw_klog(KdtFwLogFn fn, void *arg)
 {
 	char path[512];
-	snprintf(path, sizeof(path), "%s/dev/kmsg", fw_sysroot());
+	snprintf(path, sizeof(path), "%s/dev/kmsg", kdt_fw_sysroot());
 	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0)
 		return 0;
@@ -281,7 +277,7 @@ static int fw_klog(const FwMap *m, const char *root)
 				break;
 			rec[r] = 0;
 			rec[strcspn(rec, "\n")] = 0;
-			fw_klog_line(m, root, rec);
+			fw_klog_line(rec, fn, arg);
 		}
 		close(fd);
 		return 1;
@@ -294,23 +290,47 @@ static int fw_klog(const FwMap *m, const char *root)
 		nl = strchr(l, '\n');
 		if (nl)
 			*nl++ = 0;
-		fw_klog_line(m, root, l);
+		fw_klog_line(l, fn, arg);
 	}
 	free(text);
 	return 1;
 }
 
+typedef struct {
+	const KdtFwMap *map;
+	const char *root;
+} FwLogCtx;
+
+/* A failed load names the port that ships the file; one no port ships is
+ * reported. */
+static void fw_log_need(const char *dev, const char *file, void *arg)
+{
+	const FwLogCtx *c = arg;
+	(void)dev;
+	if (kdt_fw_present(c->root, file))
+		return;
+	const char *port = kdt_fw_map_port(c->map, file);
+	if (!port) {
+		fw_unshipped_add(file);
+	} else if (!kdt_fw_installed(c->root, port)) {
+		char why[512];
+		snprintf(why, sizeof(why), "the kernel could not load %s",
+			 file);
+		fw_need_add(port, why);
+	}
+}
+
 /* ── the devices and their modules ─────────────────────────────────────── */
 
 static FwAlias *g_alias;
-static int g_nalias;
+static int g_nalias, g_aliascap;
 
 static void fw_alias_add(const char *pat, const char *mod)
 {
-	static int cap;
-	if (g_nalias == cap) {
-		cap = cap ? cap * 2 : 8192;
-		g_alias = kb_realloc(g_alias, (size_t)cap * sizeof(*g_alias));
+	if (g_nalias == g_aliascap) {
+		g_aliascap = g_aliascap ? g_aliascap * 2 : 8192;
+		g_alias = kb_realloc(g_alias, (size_t)g_aliascap *
+				     sizeof(*g_alias));
 	}
 	FwAlias *a = &g_alias[g_nalias++];
 	a->pat = kb_strdup(pat);
@@ -320,7 +340,7 @@ static void fw_alias_add(const char *pat, const char *mod)
 
 /* modules.alias, and the built-in drivers' `<mod>.alias=` entries, which
  * modules.alias does not carry. 0 when neither could be read. */
-static int fw_aliases(const char *kdir)
+int kdt_fw_aliases(const char *kdir)
 {
 	char p[800];
 	int got = 0;
@@ -359,11 +379,33 @@ static int fw_aliases(const char *kdir)
 	return got;
 }
 
+void kdt_fw_match(const char *modalias, KdtFwModFn fn, void *arg)
+{
+	for (int i = 0; i < g_nalias; i++) {
+		const FwAlias *a = &g_alias[i];
+		if (strncmp(a->pat, modalias, a->lit) ||
+		    fnmatch(a->pat, modalias, 0))
+			continue;
+		fn(a->mod, arg);
+	}
+}
+
+void kdt_fw_aliases_free(void)
+{
+	for (int i = 0; i < g_nalias; i++) {
+		free(g_alias[i].pat);
+		free(g_alias[i].mod);
+	}
+	free(g_alias);
+	g_alias = NULL;
+	g_nalias = g_aliascap = 0;
+}
+
 static FwMod *g_mods;
 static int g_nmods;
 
 /* Module names are compared with '-' and '_' as one, as the kernel does. */
-static int fw_mod_eq(const char *a, const char *b)
+int kdt_fw_mod_eq(const char *a, const char *b)
 {
 	for (; *a && *b; a++, b++)
 		if (*a != *b && !((*a == '-' || *a == '_') &&
@@ -375,7 +417,7 @@ static int fw_mod_eq(const char *a, const char *b)
 static void fw_mod_add(const char *mod, const char *dev)
 {
 	for (int i = 0; i < g_nmods; i++)
-		if (fw_mod_eq(g_mods[i].mod, mod))
+		if (kdt_fw_mod_eq(g_mods[i].mod, mod))
 			return;
 	g_mods = kb_realloc(g_mods, (size_t)(g_nmods + 1) * sizeof(*g_mods));
 	kb_strlcpy(g_mods[g_nmods].mod, mod, sizeof(g_mods[0].mod));
@@ -383,10 +425,15 @@ static void fw_mod_add(const char *mod, const char *dev)
 	g_nmods++;
 }
 
+static void fw_mod_match(const char *mod, void *arg)
+{
+	fw_mod_add(mod, arg);
+}
+
 static void fw_devices(void)
 {
 	char bdir[512];
-	snprintf(bdir, sizeof(bdir), "%s/sys/bus", fw_sysroot());
+	snprintf(bdir, sizeof(bdir), "%s/sys/bus", kdt_fw_sysroot());
 	char **buses = kb_listdir(bdir, NULL);
 
 	for (char **b = buses; b && *b; b++) {
@@ -406,59 +453,73 @@ static void fw_devices(void)
 			snprintf(p, sizeof(p), "%s/%s/modalias", ddir, *d);
 			if (kb_read_line_file(p, alias, sizeof(alias)) <= 0)
 				continue;
-			for (int i = 0; i < g_nalias; i++) {
-				const FwAlias *a = &g_alias[i];
-				if (strncmp(a->pat, alias, a->lit) ||
-				    fnmatch(a->pat, alias, 0))
-					continue;
-				fw_mod_add(a->mod, label);
-			}
+			kdt_fw_match(alias, fw_mod_match, label);
 		}
 		kb_strv_free(devs);
 	}
 	kb_strv_free(buses);
 }
 
-/* Each module's firmware list, through modinfo. 1 when modinfo ran. */
-static int fw_modules(const FwMap *m, const char *root, const char *kver)
+int kdt_fw_module_files(const char *kver, const char *mod, KdtFwFileFn fn,
+			void *arg)
 {
-	const char *prog = kb_have_prog("modinfo") ? "modinfo"
-						   : "/usr/sbin/modinfo";
+	KbArgv a = { 0 };
+	KbBuf out = { 0 };
+
+	kb_argv_add(&a, kb_have_prog("modinfo") ? "modinfo"
+						: "/usr/sbin/modinfo");
+	if (*kdt_fw_sysroot()) {
+		kb_argv_add(&a, "-b");
+		kb_argv_add(&a, kdt_fw_sysroot());
+	}
+	kb_argv_add(&a, "-k");
+	kb_argv_add(&a, kver);
+	kb_argv_add(&a, "-F");
+	kb_argv_add(&a, "firmware");
+	kb_argv_add(&a, "--");
+	kb_argv_add(&a, mod);
+	kb_argv_end(&a);
+	int st = kb_run_capture_buf(&a, &out);
+	for (char *l = out.p, *nl; st == 0 && l && *l; l = nl) {
+		nl = strchr(l, '\n');
+		if (nl)
+			*nl++ = 0;
+		if (kdt_fw_safe_name(l))
+			fn(l, arg);
+	}
+	kb_buf_free(&out);
+	return st >= 0 && st < 126;
+}
+
+typedef struct {
+	const KdtFwMap *map;
+	const char *root;
+	const FwMod *mod;
+} FwModCtx;
+
+static void fw_mod_need(const char *file, void *arg)
+{
+	const FwModCtx *c = arg;
+	if (kdt_fw_present(c->root, file))
+		return;
+	const char *port = kdt_fw_map_port(c->map, file);
+	if (port && !kdt_fw_installed(c->root, port)) {
+		char why[512];
+		snprintf(why, sizeof(why), "module %s, %s", c->mod->mod,
+			 c->mod->dev);
+		fw_need_add(port, why);
+	}
+}
+
+/* Every module's firmware list. 1 when modinfo ran. */
+static int fw_modules(const KdtFwMap *m, const char *root, const char *kver)
+{
 	int ran = 0;
 
 	for (int i = 0; i < g_nmods; i++) {
-		KbArgv a = { 0 };
-		KbBuf out = { 0 };
-		kb_argv_add(&a, prog);
-		if (*fw_sysroot()) {
-			kb_argv_add(&a, "-b");
-			kb_argv_add(&a, fw_sysroot());
-		}
-		kb_argv_add(&a, "-k");
-		kb_argv_add(&a, kver);
-		kb_argv_add(&a, "-F");
-		kb_argv_add(&a, "firmware");
-		kb_argv_add(&a, "--");
-		kb_argv_add(&a, g_mods[i].mod);
-		kb_argv_end(&a);
-		int st = kb_run_capture_buf(&a, &out);
-		if (st >= 0 && st < 126)
-			ran = 1;
-		for (char *l = out.p, *nl; st == 0 && l && *l; l = nl) {
-			nl = strchr(l, '\n');
-			if (nl)
-				*nl++ = 0;
-			if (!fw_safe_name(l) || fw_present(root, l))
-				continue;
-			const char *port = fw_map_port(m, l);
-			if (port && !fw_installed(root, port)) {
-				char why[512];
-				snprintf(why, sizeof(why), "module %s, %s",
-					 g_mods[i].mod, g_mods[i].dev);
-				fw_need_add(port, why);
-			}
-		}
-		kb_buf_free(&out);
+		FwModCtx c = { m, root, &g_mods[i] };
+		ran |= kdt_fw_module_files(kver, g_mods[i].mod, fw_mod_need,
+					   &c);
 	}
 	return ran;
 }
@@ -506,11 +567,11 @@ static int fw_sync(int argc, char **argv)
 
 	/* The map of the root being filled; the running system's when that
 	 * root has none yet. */
-	FwMap map;
+	KdtFwMap map;
 	char mpath[1100];
-	snprintf(mpath, sizeof(mpath), "%s%s", rbuf, FW_MAP);
-	if (fw_map_load(&map, mpath) != 0 &&
-	    (!*rbuf || fw_map_load(&map, FW_MAP) != 0)) {
+	snprintf(mpath, sizeof(mpath), "%s%s", rbuf, KDT_FW_MAP);
+	if (kdt_fw_map_load(&map, mpath) != 0 &&
+	    (!*rbuf || kdt_fw_map_load(&map, KDT_FW_MAP) != 0)) {
 		fprintf(stderr, "kdos firmware: no %s: install firmware-map, "
 				"or name every vendor port with --all from "
 				"a system that has it\n", mpath);
@@ -520,18 +581,16 @@ static int fw_sync(int argc, char **argv)
 	int klog = 0, mods = 0;
 	if (all) {
 		for (int i = 0; i < map.n; i++)
-			if (!fw_installed(rbuf, map.v[i].port))
+			if (!kdt_fw_installed(rbuf, map.v[i].port))
 				fw_need_add(map.v[i].port, "--all");
 	} else {
-		klog = fw_klog(&map, rbuf);
-		struct utsname u;
-		const char *kver = getenv("KDOS_FIRMWARE_KVER");
-		if ((!kver || !*kver) && uname(&u) == 0)
-			kver = u.release;
-		char kdir[700];
-		snprintf(kdir, sizeof(kdir), "%s/lib/modules/%s", fw_sysroot(),
-			 kver ? kver : "");
-		if (kver && fw_aliases(kdir)) {
+		FwLogCtx lc = { &map, rbuf };
+		klog = kdt_fw_klog(fw_log_need, &lc);
+		char kver[128], kdir[700];
+		kdt_fw_kver(kver, sizeof(kver));
+		snprintf(kdir, sizeof(kdir), "%s/lib/modules/%s",
+			 kdt_fw_sysroot(), kver);
+		if (*kver && kdt_fw_aliases(kdir)) {
 			fw_devices();
 			mods = fw_modules(&map, rbuf, kver);
 		}
@@ -618,13 +677,9 @@ static int fw_sync(int argc, char **argv)
 		free(g_unshipped[i]);
 	free(g_unshipped);
 	free(g_need);
-	for (int i = 0; i < g_nalias; i++) {
-		free(g_alias[i].pat);
-		free(g_alias[i].mod);
-	}
-	free(g_alias);
+	kdt_fw_aliases_free();
 	free(g_mods);
-	fw_map_free(&map);
+	kdt_fw_map_free(&map);
 	return rc;
 }
 

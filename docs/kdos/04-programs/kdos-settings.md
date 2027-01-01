@@ -1,8 +1,8 @@
 # KDOS settings pages
 
 System Settings is the program where you configure a KDOS machine. Almost every page in it is
-KDE's own. KDOS adds five pages for the things only KDOS has:
-[boxes](../06-reference/glossary.md#box), the firewall, the health check, the
+KDE's own. KDOS adds six pages for the things only KDOS has:
+[boxes](../06-reference/glossary.md#box), the firewall, encrypted DNS, the health check, the
 [accent](../06-reference/glossary.md#accent) and the two system slots. It also gives one KDE
 page, Backups, a backend of its own.
 
@@ -31,12 +31,13 @@ to call the root daemons.
 |---|---|---|---|
 | [Boxes](#boxes) | Security & Privacy → Application Permissions | `kcm-kdos-boxes` | `kdos-box` and `kdos-appbox`, as the user |
 | [Firewall](#firewall) | Networking | `kcm-kdos-firewall` | `io.kdos.Power1` on the system bus, served by `kdos-powerd` |
-| [Health](#health) | System, and Info Center | `kcm-kdos-health` | nothing; it runs `kdos doctor --json`, and `kdos report` when asked |
+| [Encrypted DNS](#encrypted-dns) | Networking | `kcm-kdos-firewall` | `io.kdos.Dns1` on the system bus, served by `kdos-settingsd` |
+| [Health](#health) | System, and Info Center | `kcm-kdos-health` | nothing; it runs `kdos doctor --json` and `kdos hardware --json`, and `kdos report` when asked |
 | [KDOS Look](#kdos-look) | Appearance & Style → Colors & Themes | `kcm-kdos-look` | `kdos theme` and `kdos phosphor`, as the user |
 | [System Versions](#system-versions) | System | `kcm-kdos-system` | `io.kdos.Slots1` on the system bus, served by `kdos-sysupdated` |
 | [Backups](#backups) | System | `kup`, with a KDOS backend | Kup's daemon, as the user |
 
-The first five are KDOS's own code. Each is a Qt Quick page, which is the part you see, over a
+The first six are KDOS's own code. Each is a Qt Quick page, which is the part you see, over a
 small C++ controller, which does the work. They are built with CMake against KCMUtils, the KDE
 Frameworks library for settings pages. Three rules hold for all of them:
 
@@ -334,23 +335,50 @@ An administrator turns the notification off for everyone with a `kdos-fwask.desk
 It stops on SIGTERM or SIGINT, as at logout. A signal that arrives while it waits on a daemon's
 answer takes effect when the answer comes or the two seconds it waits run out.
 
+## Encrypted DNS
+
+The Encrypted DNS page decides who answers this computer's name lookups: the network you are on, or
+a service asked over an encrypted connection. It holds one choice, Off, Automatic or one service,
+until you press Apply. What each choice means for you, and what to do on a network with a sign-in
+page, is in [Encrypted DNS](../02-user-guide/administration.md#encrypted-dns) in the user guide.
+
+**How the page works.** It reads `Provider`, `Unavailable` and `ListProviders` from `kdos-settingsd`
+over `io.kdos.Dns1`, and Apply sends one `SetProvider`. After the answer, a refusal included, it
+reads the state back and shows that. A service that did not start is therefore never shown as
+chosen. A change made elsewhere is shown at once, unless the page holds a choice you have not
+applied.
+
+**When it is locked.** The page asks polkit, without interaction, about `io.kdos.dns.set`, as the
+[Firewall](#firewall) page does about its own action. Where `dnscrypt-proxy` is not installed or
+NetworkManager is turned off, the page says so instead of offering the choices. When encrypted DNS is
+already on, the choices stay, because Off is then the way back.
+
+The daemon's half is in [The daemons](daemons.md#encrypted-dns).
+
 ## Health
 
 The Health page tells you whether anything on this machine needs attention. It runs
 `kdos doctor --json`, the KDOS command that checks the machine, and shows one row per check, under
-doctor's own section headings. Each row is one of:
+doctor's own section headings. Then it runs
+[`kdos hardware --json`](kdos-command.md#kdos-hardware) and adds a last section, **Devices**, with
+one row per device: what it is and whether it works. Each row is one of:
 
 - **passed**;
 - **not checked on this machine**, a grey row that does not count toward "checks need attention".
   On the live [medium](../06-reference/glossary.md#medium) the Boxes check is one, since a `$HOME`
   on [overlayfs](../06-reference/glossary.md#overlay) keeps a box's writes only until the session
   ends;
+- **a note**, for a device that works in part or is switched off, which is no fault;
 - **needs attention**, in the negative colour and named "Needs attention" to a screen reader.
+
+When a device lacks firmware, a message above the list says how to get it. The page runs as you,
+who cannot read the kernel log; `sudo kdos hardware` in a terminal reads it too.
 
 The page has four controls:
 
-- **Check Again** (F5) runs doctor again.
-- **Copy to Clipboard** copies the report as `kdos doctor` prints it in a terminal.
+- **Check Again** (F5) runs both again.
+- **Copy to Clipboard** copies the checks as `kdos doctor` prints them in a terminal, and the
+  devices under them.
 - A filter narrows the rows.
 - **Save Bug Report** runs [`kdos report`](kdos-command.md#kdos-report), which writes one redacted
   file into your home to attach to an issue. A message names the file, with Show in Folder, or
@@ -360,7 +388,8 @@ The page changes nothing on the machine, so it has no Apply.
 
 Doctor exits 1 when a check warned, and the page shows that as a report like any other. It shows an
 error only for another exit status, output that is not a report, or a `kdos` command that cannot
-be started. What doctor checks is in [The kdos command](kdos-command.md#kdos-doctor).
+be started. Devices that could not be read are one row saying why, and never hide the checks.
+What doctor checks is in [The kdos command](kdos-command.md#kdos-doctor).
 
 ### About this System
 

@@ -1,0 +1,58 @@
+Subject: keep the duration colours readable on a dark colour scheme
+
+To offer upstream: multimedia/subtitlecomposer
+
+A line shown for longer or shorter than ideal has its duration mixed with
+pure blue or red. On a dark background that text cannot be read, so light
+text is mixed with a light blue or red instead. The line under the video
+sets its text while it is still disabled, so it asks for the active colour:
+the dimmed one would count as dark text.
+
+--- a/src/core/subtitleline.cpp
++++ b/src/core/subtitleline.cpp
+@@ -422,23 +422,24 @@
+ 	const int maxD = textLen * SCConfig::maxDurationPerCharacter();
+ 	const int avgD = textLen * SCConfig::idealDurationPerCharacter();
+ 	const int curD = durationTime().toMillis();
++	// light text means a dark background, where pure red and blue are unreadable
++	const bool light = textColor.lightness() > 127;
++	const auto mix = [&textColor](const QColor &to, int r) {
++		return QColor(
++			(textColor.red() * (255 - r) + to.red() * r) / 255,
++			(textColor.green() * (255 - r) + to.green() * r) / 255,
++			(textColor.blue() * (255 - r) + to.blue() * r) / 255,
++			textColor.alpha());
++	};
+ 	if(curD < avgD) {
+ 		// duration is too short - mix red
+ 		const int r = qMin(255, 255 * (curD - avgD) / qMin(minD - avgD, -1));
+-		return QColor(
+-			textColor.red() * (255 - r) / 255 + r,
+-			textColor.green() * (255 - r) / 255,
+-			textColor.blue() * (255 - r) / 255,
+-			textColor.alpha());
++		return mix(light ? QColor(255, 110, 110) : QColor(255, 0, 0), r);
+ 	}
+ 	if(curD > avgD) {
+ 		// duration is too long - mix blue
+ 		const int r = qMin(255, 255 * (curD - avgD) / qMax(maxD - avgD, 1));
+-		return QColor(
+-			textColor.red() * (255 - r) / 255,
+-			textColor.green() * (255 - r) / 255,
+-			textColor.blue() * (255 - r) / 255 + r,
+-			textColor.alpha());
++		return mix(light ? QColor(120, 170, 255) : QColor(0, 0, 255), r);
+ 	}
+ 	return textColor;
+ }
+--- a/src/gui/currentlinewidget.cpp
++++ b/src/gui/currentlinewidget.cpp
+@@ -528,7 +528,7 @@
+ 	res += blkSep;
+ 
+ 	// characters/duration
+-	const QColor textColor = m_currentLine->durationColor(m_textLabels[0]->palette().color(QPalette::WindowText), primary);
++	const QColor textColor = m_currentLine->durationColor(m_textLabels[0]->palette().color(QPalette::Active, QPalette::WindowText), primary);
+ 	const QString colorDur = $("<font color=\"#%1\">").arg(textColor.rgb(), 6, 16, QLatin1Char(' '));
+ 	const double chrDur = m_currentLine->durationTime().toMillis() / text.length();
+ 	res += colorDur % QString::number(chrDur, 'f', 1) % colorTagEnd % QLatin1Char(' ') % i18n("ms/char")

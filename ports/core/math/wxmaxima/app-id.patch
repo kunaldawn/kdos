@@ -1,0 +1,44 @@
+Subject: name the window after the desktop entry
+
+wxWidgets 3.2 has no call for the app id, so GTK uses the name of the binary and
+a panel cannot match the window to io.github.wxmaxima_developers.wxMaxima.desktop.
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 2508e18..c3ff604 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -508,6 +508,8 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/wxmaxima-local.in" ../wxmaxima-local
+ 
+ target_link_libraries(wxmaxima ${wxWidgets_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT})
+ 
++target_link_libraries(wxmaxima glib-2.0)
++
+ if(FRIBIDI_FOUND)
+     target_link_libraries(wxmaxima ${Fribidi_LIBRARIES} ${wxWidgets_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT})
+ else()
+diff --git a/src/main.cpp b/src/main.cpp
+index 5e8cd72..d0c5978 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -100,6 +100,10 @@
+ #include "EmbeddedHelp.h"
+ #include "EmbeddedTranslations.h"
+ 
++#ifdef __WXGTK__
++extern "C" void g_set_prgname(const char *prgname);
++#endif
++
+ // On wxGTK2 we support printing only if wxWidgets is compiled with gnome_print.
+ // We have to force gnome_print support to be linked in static builds of
+ // wxMaxima.
+@@ -549,6 +553,10 @@ void RequestScreenshot(const wxString &file) {
+ } // namespace
+ 
+ bool MyApp::OnInit() {
++#ifdef __WXGTK__
++  // GTK 3 takes a Wayland window's app id from the program name.
++  g_set_prgname("io.github.wxmaxima_developers.wxMaxima");
++#endif
+   // Collect whatever is logged before the log window exists, instead of
+   // letting wxWidgets create its default wxLogGui for it: that one shows its
+   // messages in a modal message box the moment the log window is created,

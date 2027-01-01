@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libindi
+version     = 2.2.6.1
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/indilib/indi/archive/refs/tags/v$version.tar.gz
+sha256      = d256c88cf0fb8e44d378fe29adbc994444759b93d1c2ce3543fb9aece92b0ebc  libindi-2.2.6.1.tar.gz
+description = INDI: telescope, camera and focuser control over a network protocol, with its server, drivers and simulators
+homepage    = https://www.indilib.org/
+license     = LGPL-2.1-or-later AND GPL-2.0-or-later AND BSD-3-Clause
+depends     = cmake ninja pkgconf cfitsio curl erfa fftw gsl libev libjpeg-turbo libnova libogg libtheora libusb rtl-sdr nlohmann-json hidapi eudev zlib
