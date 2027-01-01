@@ -30,8 +30,7 @@
 #     exits 2, so a pipeline never reads a usage text as an answer;
 #   - kpkg's install, remove, fetch and binhost keep exit 1 for a missing
 #     operand. They are what an installed release's `kdos update` runs, and
-#     the statuses it reads are a contract with every machine in the field
-#     (plan.v0.3.md, "the v0.2 client contract").
+#     the statuses it reads are a contract with every machine in the field.
 #
 # `kdos <unknown>` is not held to it: its documented status is 1, and only
 # the subcommands' own usage errors are 2 (kdos-command.md, Synopsis).

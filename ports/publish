@@ -283,8 +283,9 @@
 # changing and deleting calls, which holds a long run under 75 per minute and
 # 480 per hour. A 403 or 429 carrying retry-after or x-ratelimit-reset waits
 # and retries; a bare 429, or a 403 naming a secondary rate limit, waits 60
-# seconds. An upload meeting a 5xx or a dropped connection is retried twice. A
-# run that stops is resumed by running it again: presence is checked first,
+# seconds. An upload meeting a 5xx or a dropped connection is retried twice,
+# and a read of the API five times, $KDOS_LINK_WAIT (default 5) seconds longer
+# before each. A run that stops is resumed by running it again: presence is checked first,
 # and an asset already holding the right bytes is adopted, not sent again.
 #
 # DELETION. The archive is append-only. An asset is deleted only when it is an
@@ -867,9 +868,15 @@ retry_wait() {
 }
 
 # gh <method> <url> [curl args…] — sets HTTP; body in $TMP/body.
+#
+# A GET that ends in a dropped connection or a 5xx is tried six times,
+# because the release listing carries every asset of every release, tens of
+# megabytes, and GitHub cuts some of those answers short. Nothing else is
+# retried here: a POST whose answer was lost may have created its release,
+# and sending it again would create a second one.
 HTTP=000
 gh() {
-    local method=$1 url=$2 tries=0 wait
+    local method=$1 url=$2 tries=0 drops=0 wait
     shift 2
     while :; do
         HTTP=$(curl -sS -X "$method" -H @"$TMP/auth" \
@@ -877,7 +884,16 @@ gh() {
                     -H 'X-GitHub-Api-Version: 2022-11-28' -H 'Expect:' \
                     --connect-timeout 20 -D "$TMP/hdr" -o "$TMP/body" \
                     -w '%{http_code}' "$@" "$url") || HTTP=000
-        case $HTTP in 403|429) ;; *) return 0 ;; esac
+        case $HTTP in
+            403|429) ;;
+            000|5??)
+                [ "$method" = GET ] && [ "$drops" -lt 5 ] || return 0
+                drops=$((drops + 1))
+                echo "  GET failed (HTTP $HTTP); try $((drops + 1)) of 6" >&2
+                sleep $((drops * ${KDOS_LINK_WAIT:-5}))
+                continue ;;
+            *) return 0 ;;
+        esac
         wait=$(retry_wait)
         [ -n "$wait" ] && [ "$tries" -lt 6 ] || return 0
         echo "  throttled (HTTP $HTTP); waiting ${wait}s" >&2

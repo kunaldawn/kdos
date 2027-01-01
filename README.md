@@ -84,7 +84,7 @@ KDOS 0.4 is an early release made by one person and tested in virtual machines. 
 
 ## Latest release
 
-**[KDOS 0.4](https://kdos.dev/news/v0.4/)**, 30 December 2026. More networks from the live ISO, installing beside Windows, a repair mode, hibernation, ten more applications and offline installs.
+**[KDOS 0.4](https://kdos.dev/news/v0.4/)**, 1 January 2027. More networks from the live ISO, installing beside Windows, a repair mode, hibernation, ten more applications and offline installs.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 

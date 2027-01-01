@@ -23190,6 +23190,35 @@ RC=0; release_links v8 SHA256SUMS kdos-update.idx > /dev/null 2> "$D/links.err"
 rm -rf "$_pa"
 echo "  65 assets over three pages of 30, 30 and 5; another release's draft warns; this one's, a public untagged one and a dead address fail"
 
+echo "==> ports/publish reads the API again after a dropped connection, and never sends a create twice"
+# gh tries a GET six times when curl fails or GitHub answers a 5xx. A POST
+# is sent once: its release may exist although the answer was lost.
+_pg=$(mktemp -d)
+awk '/^gh\(\) \{/,/^\}/ { print } /^retry_wait\(\) \{/,/^\}/ { print }' ports/publish > "$_pg/fns.sh"
+bash -c '
+. "$1/fns.sh"
+TMP=$1 KDOS_LINK_WAIT=0
+# curl runs in a command substitution, so the count is kept in a file.
+curl() {
+    echo x >> "$TMP/calls"
+    [ "$(wc -l < "$TMP/calls")" -gt "$DROP" ] || { printf "%s" "$CODE"; [ "$CODE" != 000 ]; return; }
+    printf 200
+}
+try() {   # try <method> <failures> <their code> <HTTP wanted> <calls wanted>
+    DROP=$2 CODE=$3; : > "$TMP/calls"; : > "$TMP/hdr"; : > "$TMP/body"
+    gh "$1" http://api/x 2> "$TMP/err"
+    [ "$HTTP" = "$4" ] && [ "$(wc -l < "$TMP/calls")" = "$5" ] \
+        || { echo "  $1 after $2 x $3: HTTP $HTTP in $(wc -l < "$TMP/calls") calls, not $4 in $5"; exit 1; }
+}
+try GET 2 000 200 3
+try GET 1 502 200 2
+try GET 99 000 000 6
+try POST 1 000 000 1
+try POST 1 502 502 1
+' _ "$_pg" || { rm -rf "$_pg"; exit 1; }
+rm -rf "$_pg"
+echo "  a GET is tried six times, a POST once"
+
 echo "==> ports/publish splits the live ISO only at GitHub's 2 GiB asset limit"
 # A live ISO at the 2,040 MiB size gate is larger than one 1,900 MiB part and
 # still one asset; from 2 GiB it goes up as parts of KDOS_PART_SIZE.

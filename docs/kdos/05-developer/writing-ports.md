@@ -4501,12 +4501,19 @@ eight, which holds a long run under 75 a minute and 480 an hour. A 403 or 429 wa
 rate limit, and retries. An upload that meets a 5xx or a dropped connection is retried twice; the
 partial `starter` asset it may leave is deleted and replaced.
 
+A read of the API that meets a 5xx or a dropped connection is tried six times. The wait before
+each new try is `KDOS_LINK_WAIT` seconds longer than the last. GitHub's listing of releases names
+every asset of every release, tens of megabytes, and GitHub cuts some of those answers short. A
+call that creates or changes something is never sent twice this way, because its release may exist
+although the answer was lost. Run the command again instead: it finds what is already there.
+
 The environment variables below change the defaults `ports/publish` works with:
 
 | Variable | Default | Effect |
 |---|---|---|
 | `KDOS_SOURCES_TOKEN` | `~/.config/kdos/sources-token` | The upload token |
 | `KDOS_PUBLISH_DELAY` | `8` | Seconds between creating, changing and deleting calls |
+| `KDOS_LINK_WAIT` | `5` | Seconds between tries of a release's public download, and the step by which the wait grows between tries of an API read |
 | `KDOS_PUBLISH_JOBS` | `16` | Presence `HEAD`s run at once |
 | `KDOS_SOURCES_INDEX` | `ports/sources.idx` | The index read and written |
 | `KDOS_RELEASE_CAP` | `1000` | Assets per archive release, parts counted; a file whose volume would pass it spills into another volume, and `--release` cuts a binhost into releases of at most this many. GitHub's limit is 1000 |
