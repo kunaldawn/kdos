@@ -84,7 +84,7 @@ KDOS 0.5 is an early release made by one person and tested in virtual machines. 
 
 ## Latest release
 
-**[KDOS 0.4](https://kdos.dev/news/v0.4/)**, 1 January 2027. More networks from the live ISO, installing beside Windows, a repair mode, hibernation, ten more applications and offline installs.
+**[KDOS 0.5](https://kdos.dev/news/v0.5/)**, 3 January 2027. Twenty-five more applications, Flatpak and AppImage, a Boxes application, About KDOS, a tidier look, Linux 7.4 and two shorter books.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 

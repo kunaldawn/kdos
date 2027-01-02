@@ -47,7 +47,7 @@ marked **Latest**. You need the ISO and `SHA256SUMS`, the list you check it agai
 
 | File | What it is |
 |---|---|
-| `kdos-<tag>.iso`, or `kdos-<tag>.iso.part01`, `.part02`, … | The ISO, for example `kdos-v0.4.iso`. GitHub holds no file of 2 GiB or more, so a larger ISO is cut into parts |
+| `kdos-<tag>.iso`, or `kdos-<tag>.iso.part01`, `.part02`, … | The ISO, for example `kdos-v0.5.iso`. GitHub holds no file of 2 GiB or more, so a larger ISO is cut into parts |
 | `SHA256SUMS`, `SHA256SUMS.sig` | The checksums of the ISO and its parts, `sources.sha256`, the recipe tree and the update index, and that list's signature |
 | `kdos-release.pub` | The public half of the release key, key id `ccb53bac7fdba3cd` |
 | `kdos-ports.tar.xz`, `kdos-ports.tar.xz.sig` | The release's recipe tree, which `kdos update fetch` installs as `/ports` |

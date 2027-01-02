@@ -6,7 +6,7 @@ work.
 
 ## Release line
 
-The latest release is **v0.4**. This tree builds the next one, 0.5. The system reads its version from
+The latest release is **v0.5**. The system reads its version from
 `/etc/os-release`, and a build that is not a release calls itself `0.5+<commit>`. What a release carries
 is in [Publishing a release](../03-architecture/packaging.md#publishing-a-release).
 

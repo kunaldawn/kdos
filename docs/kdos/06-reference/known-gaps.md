@@ -1506,7 +1506,7 @@ although a port provides them.
 
 ### The base ISO is close to its size limit
 
-The base ISO must be at most 2,040 MiB. The KDOS 0.4 ISO is 2,030 MiB, 10 MiB under. If yours is too
+The base ISO must be at most 2,040 MiB. The KDOS 0.5 ISO is 1,980 MiB, 60 MiB under. If yours is too
 large, look in the ledger the build writes for the largest packages, or build with
 `KDOS_ISO_COMP=xz-bcj`, which saves about 100 MiB. How much slower that image starts has not been
 measured. `KDOS_ISO_GATE=0` builds a larger developer image.
