@@ -8,11 +8,12 @@ _kdos_bootctl() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "status select mark-good cancel list crypt set-slot try unfill deploy settle carry-services hibernate loaders palette splash theme" -- "$cur"))
+        COMPREPLY=($(compgen -W "status select mark-good cancel list crypt set-slot try unfill deploy settle carry-services carry-data hibernate loaders palette splash theme" -- "$cur"))
         return
     fi
 
     case "${COMP_WORDS[1]}" in
+        carry-data) [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "--rescue" -- "$cur")) ;;
         status) [ "$COMP_CWORD" -eq 2 ] && COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
         list)
             # bash splits --json=short at the `=`: right after the `=` the

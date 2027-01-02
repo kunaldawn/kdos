@@ -160,7 +160,8 @@ KCM.SimpleKCM {
             position: Kirigami.InlineMessage.Position.Header
             visible: page.box.appMissing === true
             type: Kirigami.MessageType.Information
-            text: i18nc("@info", "Its application is not installed. Installing it again from Discover makes this box with these settings; Delete Settings removes them.")
+            text: page.box.appImage === true ? i18nc("@info", "Its application is not installed. Open its AppImage file again to install it, and this box is made with these settings; Delete Settings removes them.")
+                : i18nc("@info", "Its application is not installed. Installing it again from Discover makes this box with these settings; Delete Settings removes them.")
         }
 
         Kirigami.InlineMessage {
@@ -304,7 +305,7 @@ KCM.SimpleKCM {
                     onClicked: recreateDialog.open()
                 }
                 QQC2.Button {
-                    visible: page.created || kcm.profile.described
+                    visible: page.created || (kcm.profile.described && page.box.settingsNeeded !== true)
                     enabled: page.idle && !kcm.needsSave
                     text: page.created ? i18nc("@action:button", "Remove…") : i18nc("@action:button", "Delete Settings…")
                     icon.name: "edit-delete"
@@ -329,6 +330,7 @@ KCM.SimpleKCM {
             AccentPicker {
                 Kirigami.FormData.label: i18nc("@label", "Title bar:")
                 current: page.values.accent ?? "session"
+                accents: kcm?.accents ?? null
                 onPicked: accentId => page.values.accent = accentId
             }
 
@@ -602,6 +604,10 @@ KCM.SimpleKCM {
                         required property var modelData
                         readonly property bool granted: (page.values.grant ?? []).indexOf(modelData.id) >= 0
 
+                        /* Hidden rather than left out of the model: a
+                         * delegate the Repeater destroys on a reload is
+                         * still in this layout while its size is read. */
+                        visible: modelData.noEffect !== true || (kcm?.profile.savedGrants ?? []).includes(modelData.id)
                         Layout.fillWidth: true
                         spacing: 0
 
@@ -726,7 +732,7 @@ KCM.SimpleKCM {
             : i18nc("@title:window %1 box name", "Delete the settings of %1?", kcm.currentBox)
         subtitle: !page.created
             ? (page.box.kept === true
-               ? i18nc("@info", "The box was removed, and these settings are all that is left of it.")
+               ? i18nc("@info", "The box was removed and its settings were kept. Snapshots and a home folder of its own, if it has them, stay on the disk: to delete those too, use Delete in the Boxes application.")
                : i18nc("@info", "The box has never been created, so these settings are all there is of it."))
             : page.box.writesInside
             ? i18nc("@info %1 an optional clause naming exported launchers, %2 how the box comes back",

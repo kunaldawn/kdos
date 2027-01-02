@@ -2992,6 +2992,17 @@ else
     bad "firmware gate" "$_fwc"
 fi
 
+# ── a new kernel's silent option changes are told apart ─────────────────
+#
+# kconfigdiff.py needs two unpacked kernels and the chroot, so only its
+# comparison is tested here: an option gone, one split off and left off, a
+# changed value, and a new driver nobody need look at.
+if _kcd=$(python3 testing/kconfigdiff.py --self-test 2>&1); then
+    note "kernel options" "${_kcd#kconfigdiff: }"
+else
+    bad "kernel options" "$_kcd"
+fi
+
 # ── no system account can log in, and every useradd hook says so ─────────
 #
 # useradd's default shell is /bin/bash, so a port hook's `useradd -r` with no
@@ -3842,8 +3853,9 @@ fi
 # on an app row that is a port's directory name is that program; the allowed
 # names are libraries, firmware and GSettings schemas a row pulls into its
 # box, zstd, which a `bin` row's build runs to unpack its publisher's
-# .tar.zst, and bubblewrap, which Steam's steamdeps requires before its
-# client starts: never a program a person launches. The lint runs first on two fixtures, a clean row that must
+# .tar.zst, bubblewrap, which Steam's steamdeps requires before its
+# client starts, and qt5ct, the platform theme a Qt 5 row takes its palette
+# from: never a program a person launches. The lint runs first on two fixtures, a clean row that must
 # pass and a kcalc row that must fail: an empty port-name walk would otherwise
 # pass every catalogue. KDOS_PREFLIGHT_CATALOGUE points the real run at
 # another file.
@@ -3852,7 +3864,7 @@ catalogue_dups() {
 import os
 
 allowed = {"bubblewrap", "ca-certificates", "curl", "gsettings-desktop-schemas",
-           "sigrok-firmware-fx2lafw", "zstd"}
+           "qt5ct", "sigrok-firmware-fx2lafw", "zstd"}
 names = set()
 for top in ("ports/core", "src"):
     if not os.path.isdir(top):

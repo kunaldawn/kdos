@@ -64,6 +64,12 @@ if(BUILD_TESTING)
     ecm_add_test(tests/logictest.cpp
         TEST_NAME logictest
         LINK_LIBRARIES kdedkdoslogic Qt6::Test)
+    # The accent's own source, and the category declared above, built into the
+    # test: a MODULE cannot be linked.
+    ecm_add_test(tests/accentsynctest.cpp src/accentsync.cpp ${CMAKE_CURRENT_BINARY_DIR}/debug.cpp
+        TEST_NAME accentsynctest
+        LINK_LIBRARIES kdedkdoslogic Qt6::Test Qt6::DBus KF6::ConfigCore KF6::I18n KF6::Notifications)
+    target_include_directories(accentsynctest PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 endif()
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

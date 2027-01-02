@@ -132,16 +132,18 @@ int kxdg_exec_quote(const char *arg, char *out, size_t n);
  * backwards and every `.tar.gz` opens in a decompressor. One copy, so every
  * program that opens a file gives the same answer.
  *
- * KXDG_MIME_GLOBS is overridable so the selftest can point it at a fixture;
- * it is never read from the environment, because a program that resolved
- * types differently under one user's $MIMEGLOBS would open different
- * applications for the same double-click.
+ * The user's table, each $XDG_DATA_DIRS directory's and the system's are all
+ * read, as Plasma and xdg-mime read them, so a type a boxed application brings
+ * means the same to every opener.
  * ──────────────────────────────────────────────────────────────────────── */
 
 #ifndef KXDG_MIME_GLOBS
 #define KXDG_MIME_GLOBS "/usr/share/mime/globs"
 #endif
 
+/* XDG_DATA_HOME, then XDG_DATA_DIRS, each with its default when it is unset.
+ * Returns how many of the `max` it filled. */
+int kxdg_data_dirs(char out[][512], int max);
 /* Returns 1 when a type was found for this BASENAME. */
 int kxdg_mime_from_globs(const char *base, char *out, size_t n);
 /* A path's type, with `inode/directory` for a directory and

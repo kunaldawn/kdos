@@ -24,7 +24,10 @@
 #              flag with any value), and
 #              every `## Patches` bullet with a backquoted file that is in
 #              the port's directory. A note about a flag the recipe dropped
-#              is a page explaining a build that does not happen.
+#              is a page explaining a build that does not happen. A kfs.md
+#              also has at most as many words as testing/bookbudget.py
+#              allows it: 100, 250 for a port meeting a Tier B criterion,
+#              600 under src/, or its line in testing/bookbudget.tsv.
 #   notes      a NEW OR CHANGED port that meets a Tier B criterion (a patch,
 #              vendored dependencies, a build.sh of more than 30 lines, 20 or
 #              more reverse dependencies: script/book/kfsgen.py's
@@ -110,6 +113,8 @@ import re
 import subprocess
 import sys
 import tempfile
+
+import bookbudget
 
 SECTIONS = {"about", "flags", "patches", "notes"}
 CHECKS = ["sidecars", "notes", "patches", "upstream", "snapshot", "stamp", "includes", "kernel", "render"]
@@ -217,8 +222,13 @@ def first_code(bullet):
     return m.group(1) if m else None
 
 
-def check_sidecars(root, kg, ports, rep):
+def check_sidecars(root, kg, ports, data, rep):
     n = 0
+    kg.assign_tiers(ports, data)
+    budget, bad = bookbudget.read(root)
+    for b in bad:
+        if "/kfs.md" in b:
+            rep.fail("BUDGET", b)
     for p in sorted(ports.values(), key=lambda p: p.rel):
         path = os.path.join(p.dir, "kfs.md")
         if not os.path.isfile(path):
@@ -227,6 +237,11 @@ def check_sidecars(root, kg, ports, rep):
         rel = p.rel + "/kfs.md"
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
+        most = budget[rel][0] if rel in budget else bookbudget.note_limit(p)
+        size = bookbudget.words(path, rel)
+        if size > most:
+            rep.fail("BUDGET", "%s: %d words, and its limit is %d: keep what a reader needs to "
+                     "change the build" % (rel, size, most))
         sect, fen, seen = None, False, set()
         for ln, line in enumerate(text.split("\n"), 1):
             if kg.FENCE_RE.match(line):
@@ -623,7 +638,7 @@ def main():
         changed, against = changed_paths(root, a.base)
     for c in only:
         if c == "sidecars":
-            check_sidecars(root, kg, ports, rep)
+            check_sidecars(root, kg, ports, data, rep)
         elif c == "notes":
             check_notes(root, kg, ports, data, changed, against, rep)
         elif c == "patches":

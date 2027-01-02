@@ -25,9 +25,12 @@ namespace Kdos
 namespace
 {
 constexpr int KnownVersion = 1;
-/* The probe asks fwupd and lsblk, which it caches; a run that takes this
- * long has hung on something else and is given up. */
+/* The probe reads files and asks the session bus; a run that takes this long
+ * has hung and is given up. */
 constexpr int ProbeTimeoutMs = 20 * 1000;
+/* fwupd starts for the check and looks at every device it knows. */
+constexpr int CheckTimeoutMs = 2 * 60 * 1000;
+constexpr int HiddenIntervalSeconds = 60;
 constexpr qint64 MaxReply = 256 * 1024;
 
 const char *Domain = "kdos-plasmoid-checklist";
@@ -67,10 +70,10 @@ ChecklistText kdosChecklistText(const QString &id)
         t.command = {QStringLiteral("systemsettings"), QStringLiteral("kcm_regionandlang")};
     } else if (id == QLatin1String("box")) {
         t.title = i18ndc(Domain, "@title checklist item", "Create your first box");
-        t.explanation = i18ndc(Domain, "@info", "A box runs an application apart from your files and the rest of the system, with only what you give it.");
-        t.actionText = i18ndc(Domain, "@action:button", "Open Boxes…");
+        t.explanation = i18ndc(Domain, "@info", "A box holds other software, such as a whole Debian or Fedora, beside this system and apart from it.");
+        t.actionText = i18ndc(Domain, "@action:button", "New Box…");
         t.icon = QStringLiteral("preferences-security-symbolic");
-        t.command = {QStringLiteral("systemsettings"), QStringLiteral("kcm_kdos_boxes")};
+        t.command = {QStringLiteral("kdos-boxes"), QStringLiteral("--new")};
     } else if (id == QLatin1String("firmware")) {
         t.title = i18ndc(Domain, "@title checklist item", "Check firmware");
         t.explanation = i18ndc(Domain, "@info", "See whether this machine's devices have firmware updates waiting.");
@@ -115,6 +118,7 @@ bool kdosParseChecklist(const QByteArray &json, QList<ChecklistEntry> *out)
         }
         e.done = o.value(QLatin1String("done")).toBool();
         e.dismissed = o.value(QLatin1String("dismissed")).toBool();
+        e.known = o.value(QLatin1String("known")).toBool(true);
         out->append(e);
     }
     std::sort(out->begin(), out->end(), [&order](const ChecklistEntry &a, const ChecklistEntry &b) {
@@ -128,6 +132,9 @@ ChecklistModel::ChecklistModel(QObject *parent)
 {
     m_timer.setSingleShot(true);
     connect(&m_timer, &QTimer::timeout, this, &ChecklistModel::refresh);
+    m_checkTimer.setSingleShot(true);
+    connect(&m_checkTimer, &QTimer::timeout, this, &ChecklistModel::maybeCheck);
+    m_age.start();
     QTimer::singleShot(0, this, &ChecklistModel::refresh);
 }
 
@@ -137,6 +144,11 @@ ChecklistModel::~ChecklistModel()
         m_probe->disconnect(this);
         m_probe->kill();
         m_probe->waitForFinished(1000);
+    }
+    if (m_check) {
+        m_check->disconnect(this);
+        m_check->kill();
+        m_check->waitForFinished(1000);
     }
 }
 
@@ -179,6 +191,8 @@ QVariant ChecklistModel::data(const QModelIndex &index, int role) const
         return e.dismissed;
     case OptionalRole:
         return t.optional;
+    case KnownRole:
+        return e.known;
     }
     return {};
 }
@@ -194,6 +208,7 @@ QHash<int, QByteArray> ChecklistModel::roleNames() const
         {DoneRole, "done"},
         {DismissedRole, "dismissed"},
         {OptionalRole, "optional"},
+        {KnownRole, "known"},
     };
 }
 
@@ -238,6 +253,108 @@ void ChecklistModel::setInterval(int seconds)
     m_interval = seconds;
     Q_EMIT intervalChanged();
     schedule();
+}
+
+bool ChecklistModel::shown() const
+{
+    return m_shown;
+}
+
+void ChecklistModel::setShown(bool shown)
+{
+    if (shown == m_shown) {
+        return;
+    }
+    m_shown = shown;
+    Q_EMIT shownChanged();
+    if (m_shown) {
+        m_checked = false;
+        if (!finished()) {
+            refresh();
+        }
+        maybeCheck();
+    } else {
+        m_checkTimer.stop();
+        schedule();
+    }
+    Q_EMIT changed();
+}
+
+bool ChecklistModel::checking() const
+{
+    return m_shown && !m_checked && std::any_of(m_entries.cbegin(), m_entries.cend(), [](const ChecklistEntry &e) {
+        return !e.known && !e.dismissed;
+    });
+}
+
+int ChecklistModel::checkDelay() const
+{
+    return m_checkDelay;
+}
+
+void ChecklistModel::setCheckDelay(int seconds)
+{
+    seconds = qMax(0, seconds);
+    if (seconds == m_checkDelay) {
+        return;
+    }
+    m_checkDelay = seconds;
+    Q_EMIT checkDelayChanged();
+    maybeCheck();
+}
+
+/* `kdos checklist check` returns at once while fwupd's last answer is fresh,
+ * so this does not ask how old the answer is. */
+void ChecklistModel::maybeCheck()
+{
+    m_checkTimer.stop();
+    if (!m_shown || m_checked || m_check || !m_ready) {
+        return;
+    }
+    const bool wanted = std::any_of(m_entries.cbegin(), m_entries.cend(), [](const ChecklistEntry &e) {
+        return e.id == QLatin1String("firmware") && !e.dismissed;
+    });
+    if (!wanted) {
+        return;
+    }
+    const qint64 wait = m_checkDelay * qint64(1000) - m_age.elapsed();
+    if (wait > 0) {
+        m_checkTimer.start(int(wait));
+        return;
+    }
+    const QString kdos = kdosProgram();
+    if (kdos.isEmpty()) {
+        return;
+    }
+    m_check = new QProcess(this);
+    m_check->setProgram(kdos);
+    m_check->setArguments({QStringLiteral("checklist"), QStringLiteral("check")});
+    m_check->setStandardInputFile(QProcess::nullDevice());
+    m_check->setStandardOutputFile(QProcess::nullDevice());
+    m_check->setStandardErrorFile(QProcess::nullDevice());
+    connect(m_check, &QProcess::finished, this, &ChecklistModel::checkFinished);
+    connect(m_check, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+            checkFinished();
+        }
+    });
+    QTimer::singleShot(CheckTimeoutMs, m_check, [check = m_check]() {
+        check->kill();
+    });
+    m_check->start();
+}
+
+/* A check that got no answer leaves the item as it was; the next time the
+ * list is shown asks again. */
+void ChecklistModel::checkFinished()
+{
+    if (!m_check) {
+        return;
+    }
+    m_check->deleteLater();
+    m_check = nullptr;
+    m_checked = true;
+    refresh();
 }
 
 void ChecklistModel::refresh()
@@ -298,6 +415,7 @@ void ChecklistModel::probeFinished(int code, QProcess::ExitStatus status)
         return;
     }
     schedule();
+    maybeCheck();
 }
 
 void ChecklistModel::apply(const QList<ChecklistEntry> &entries)
@@ -312,10 +430,11 @@ void ChecklistModel::apply(const QList<ChecklistEntry> &entries)
         endResetModel();
     } else {
         for (qsizetype i = 0; i < entries.size(); ++i) {
-            if (entries[i].done != m_entries[i].done || entries[i].dismissed != m_entries[i].dismissed) {
+            if (entries[i].done != m_entries[i].done || entries[i].dismissed != m_entries[i].dismissed
+                || entries[i].known != m_entries[i].known) {
                 m_entries[i] = entries[i];
                 const QModelIndex at = index(int(i));
-                Q_EMIT dataChanged(at, at, {DoneRole, DismissedRole});
+                Q_EMIT dataChanged(at, at, {DoneRole, DismissedRole, KnownRole});
             }
         }
     }
@@ -326,7 +445,7 @@ void ChecklistModel::schedule()
 {
     m_timer.stop();
     if (m_interval > 0 && !finished() && !m_probe) {
-        m_timer.start(m_interval * 1000);
+        m_timer.start((m_shown ? m_interval : qMax(m_interval, HiddenIntervalSeconds)) * 1000);
     }
 }
 

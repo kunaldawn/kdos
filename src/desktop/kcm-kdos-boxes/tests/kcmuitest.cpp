@@ -28,6 +28,7 @@
 #include <QDir>
 #include <QFile>
 #include <QQmlEngine>
+#include <QQmlListReference>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -377,6 +378,79 @@ private Q_SLOTS:
         const QPointF centre = hostItem->mapToScene(QPointF(hostItem->width() / 2, hostItem->height() / 2));
         QTest::mouseClick(&window, Qt::LeftButton, {}, centre.toPoint());
         QTRY_COMPARE(values->property("network").toString(), u"private"_s);
+    }
+
+    /* The input-method grant does nothing, so a box is not offered it. One
+     * whose profile names it already keeps the row, which says so and is the
+     * way to take it out. */
+    void inputMethodGrantOnlyWhereItIsNamed_data()
+    {
+        QTest::addColumn<QString>("profileText");
+        QTest::addColumn<bool>("there");
+        QTest::newRow("default") << u"base=image:ubuntu:24.04\n"_s << false;
+        QTest::newRow("another grant") << u"base=image:ubuntu:24.04\ngrant=window-list\n"_s << false;
+        QTest::newRow("named") << u"base=image:ubuntu:24.04\ngrant=input-method\n"_s << true;
+    }
+
+    void inputMethodGrantOnlyWhereItIsNamed()
+    {
+        QFETCH(QString, profileText);
+        QFETCH(bool, there);
+        QTest::failOnWarning(QRegularExpression(u"\\.qml:\\d+"_s));
+        const QString conf = m_root.path() + u"/home/.config/kdos/boxes/devrun.conf"_s;
+        put(conf, profileText);
+
+        const KPluginMetaData md(QStringLiteral(KCM_PLUGIN_PATH));
+        auto engine = std::make_shared<QQmlEngine>();
+        const auto result = KQuickConfigModuleLoader::loadModule(md, nullptr, {QVariant(u"devrun"_s)}, engine);
+        QVERIFY2(result.plugin, qPrintable(result.errorText));
+        std::unique_ptr<KQuickConfigModule> kcm(result.plugin);
+        kcm->load();
+        QQuickWindow window;
+        QQuickItem *page = openPage(kcm.get(), &window, u"devrun"_s);
+        QVERIFY(page);
+        QObject *profile = kcm->property("profile").value<QObject *>();
+        QVERIFY(profile);
+        QTRY_VERIFY(profile->property("notesLoaded").toBool());
+        QTRY_VERIFY(named(page, u"See and manage other windows"_s));
+        QTest::qWait(200);
+        QCOMPARE(named(page, u"Act as an input method"_s) != nullptr, there);
+        QCOMPARE(shows(page, u"This has no effect"_s), there);
+        if (there) {
+            /* Turned off, the row stays until the box is opened again, so the
+             * change can be taken back. */
+            named(page, u"Act as an input method"_s)->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
+            QTRY_VERIFY(kcm->needsSave());
+            QVERIFY(named(page, u"Act as an input method"_s));
+        }
+        put(conf, u"base=image:ubuntu:24.04\n"_s);
+    }
+
+    /* The page sends whoever wants a new box to the Boxes application, and
+     * says so when that does not start. */
+    void newBoxIsOffered()
+    {
+        QTest::failOnWarning(QRegularExpression(u"\\.qml:\\d+"_s));
+        const KPluginMetaData md(QStringLiteral(KCM_PLUGIN_PATH));
+        auto engine = std::make_shared<QQmlEngine>();
+        const auto result = KQuickConfigModuleLoader::loadModule(md, nullptr, {}, engine);
+        QVERIFY2(result.plugin, qPrintable(result.errorText));
+        std::unique_ptr<KQuickConfigModule> kcm(result.plugin);
+        kcm->load();
+        QQuickItem *ui = kcm->mainUi();
+        QVERIFY2(ui, qPrintable(kcm->errorString()));
+        QQuickWindow window;
+        window.resize(500, 900);
+        ui->setParentItem(window.contentItem());
+        ui->setSize(QSizeF(500, 900));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QQmlListReference actions(ui, "actions");
+        QCOMPARE(actions.count(), 1);
+        QCOMPARE(actions.at(0)->property("text").toString(), u"New Box…"_s);
+        QMetaObject::invokeMethod(actions.at(0), "trigger");
+        QTRY_VERIFY(!kcm->property("message").toString().isEmpty());
+        QTRY_VERIFY(shows(ui, kcm->property("message").toString()));
     }
 
     /* A kept profile with no container says it was removed, and offers

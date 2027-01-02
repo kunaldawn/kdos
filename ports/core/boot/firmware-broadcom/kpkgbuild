@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = firmware-broadcom
-version     = 20261124
-release     = 2
+version     = 20261224
+release     = 1
 source      = linux-firmware-$version.tar.xz::https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$version.tar.xz
-sha256      = 2cabe10253005f55bf4bbc0ebb25c0964d66f7c4121ffa47853ff1e70ea1aa54  linux-firmware-20261124.tar.xz
+sha256      = c87e3991a53c78308c1eaa96d2ccf546980593eb09831fdba0a100acde37500c  linux-firmware-20261224.tar.xz
 description = Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet
 homepage    = https://gitlab.com/kernel-firmware/linux-firmware
 license     = LicenseRef-linux-firmware

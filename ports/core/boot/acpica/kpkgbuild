@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = acpica
-version     = 20260930
-release     = 2
+version     = 20261217
+release     = 1
 source      = https://github.com/open-acpica/acpica/releases/download/$version/$name-unix-$version.tar.gz
-sha256      = aa18901b92e30749be0edc3081c8d550c61fce4fa37546fc6a65d367a4ae71a5  acpica-20260930.tar.gz
+sha256      = 4befda42e8b2bcce932b144727bf9f77228b49ca5329bf24d5f271966fb7bac2  acpica-20261217.tar.gz
 description = ACPI Component Architecture tools — the iasl ASL compiler, acpidump and acpixtract
 homepage    = https://www.intel.com/content/www/us/en/developer/topic-technology/open/acpica/overview.html
 license     = BSD-3-Clause OR GPL-2.0-only

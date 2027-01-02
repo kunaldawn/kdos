@@ -1,0 +1,28 @@
+Subject: Name the POSIX semaphore of a QSharedMemory apart from its block
+
+QSharedMemory gives the memory block and the semaphore that guards it the
+same native key. glibc files a semaphore as /dev/shm/sem.NAME, apart from
+the block; musl files both as /dev/shm/NAME. initKey() opens the semaphore
+first, so create() then finds the name taken and fails with AlreadyExists,
+and attach() maps the 32-byte semaphore as the block. With this change the
+semaphore's key ends in _sem, as it does on Windows and HarmonyOS. Under
+glibc the names stay as they are, so programs built with different Qt
+versions still share a block.
+
+To offer upstream: qt/qtbase
+
+--- a/src/corelib/ipc/qsharedmemory.cpp
++++ b/src/corelib/ipc/qsharedmemory.cpp
+@@ -67,6 +67,12 @@
+     }
+ #endif
+ 
++#if defined(Q_OS_LINUX) && !defined(__GLIBC__)
++    // musl keeps POSIX semaphores and shared memory in one namespace
++    if (nativeKey.type() == QNativeIpcKey::Type::PosixRealtime)
++        return { nativeKey.nativeKey() + "_sem"_L1, nativeKey.type() };
++#endif
++
+     // System V and POSIX keys appear to operate in different namespaces, so we
+     // can just use the same native key
+     return nativeKey;

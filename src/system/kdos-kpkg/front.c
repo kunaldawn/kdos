@@ -87,7 +87,9 @@ static void usage(FILE *o)
 	       "Commands:\n"
 	       "  install <pkg>...   Install package(s) with dependencies\n"
 	       "  remove <pkg>...    Remove package(s)\n"
-	       "  list               List installed packages\n"
+	       "  list               List installed packages; --json prints\n"
+	       "                     them as JSON, --json --long with each\n"
+	       "                     recipe's licence, homepage and description\n"
 	       "  info <pkg>         Show package information\n"
 	       "  check [<pkg>...|--all]  Compare installed files with what\n"
 	       "                     was installed: missing, changed,\n"
@@ -1113,8 +1115,30 @@ static int cmd_verify(const KpConf *c, const char *name, int repro)
  * flag someone eventually passes. These two commands are the ones that only
  * ever report to a person, so they are the two that can safely gain a second
  * shape.
+ *
+ * `list --json --long` adds what each package's recipe says: its `license`,
+ * `homepage` and `description`, each null when the repositories hold no
+ * recipe for it (or hold it twice) or the recipe has no such key. They come
+ * from the tree in place, so a tree newer than the packages answers with the
+ * newer recipe. The plain `--json` shape is read by Discover and stays as it
+ * is.
  */
-static int cmd_list(const KpConf *c, int json)
+static void list_recipe_key(KbBuf *b, const char *dir, const char *key)
+{
+	/* Wider than any recipe's line: a value cut in the middle of a UTF-8
+	 * sequence would make the whole document unreadable. */
+	char v[4096] = "";
+
+	if (dir)
+		kp_recipe_key(dir, key, v, sizeof(v));
+	kb_buf_printf(b, ", \"%s\": ", key);
+	if (v[0])
+		kb_json_str(b, v);
+	else
+		kb_buf_str(b, "null");
+}
+
+static int cmd_list(const KpConf *c, int json, int recipe)
 {
 	/* A root with no database is a fresh sysroot and lists nothing; a root
 	 * that is not a directory at all is a mistyped path, and listing it as
@@ -1171,6 +1195,15 @@ static int cmd_list(const KpConf *c, int json)
 			kb_json_str(&b, ver);
 			kb_buf_str(&b, ", \"release\": ");
 			kb_json_str(&b, rel);
+			if (recipe) {
+				char *dir = NULL, err[1600];
+
+				kp_port_find(c, *p, &dir, err, sizeof(err));
+				list_recipe_key(&b, dir, "license");
+				list_recipe_key(&b, dir, "homepage");
+				list_recipe_key(&b, dir, "description");
+				free(dir);
+			}
 			kb_buf_str(&b, "}");
 			first = 0;
 		}
@@ -1430,14 +1463,20 @@ int front_main(int argc, char **argv)
 	}
 
 	if (!strcmp(cmd, "list") || !strcmp(cmd, "l")) {
-		int json = 0;
+		int json = 0, recipe = 0;
 		for (int i = 0; i < rest; i++) {
 			if (!strcmp(restv[i], "--root") && i + 1 < rest)
 				kb_strlcpy(c.root, restv[++i], sizeof(c.root));
 			else if (!strcmp(restv[i], "--json"))
 				json = 1;
+			else if (!strcmp(restv[i], "--long"))
+				recipe = 1;
 		}
-		return cmd_list(&c, json);
+		if (recipe && !json) {
+			fprintf(stderr, "Usage: kpkg list [--json [--long]]\n");
+			return 2;
+		}
+		return cmd_list(&c, json, recipe);
 	}
 
 	if (!strcmp(cmd, "check"))

@@ -1,19 +1,9 @@
 ## About
+Intel's share of [linux-firmware](#port-linux-firmware): graphics (`i915` and `xe`), Wi-Fi, Bluetooth,
+cameras and sensors. It is on the installation medium. Without it Intel graphics from Gen12 on draw
+nothing on the GPU, and Intel Wi-Fi does not come up. The SOF audio firmware is in
+[sof-firmware](#port-sof-firmware).
 
-Firmware is code that a device driver loads into the hardware it drives. This port is Intel's
-share of [linux-firmware](#port-linux-firmware), the collection of such files. It holds:
-
-- the GuC, HuC and DMC firmware that the graphics drivers `i915` and `xe` load;
-- the `iwlwifi` Wi-Fi firmware with its top-level links;
-- the Bluetooth `ibt-*` files;
-- the IPU camera, VPU, ISH sensor-hub, QAT, `ice` and audio DSP firmware under `intel/`.
-
-That is 825 files and links, 161,756,731 bytes. The installation medium carries this port.
-Without it Intel graphics from Gen12 on run nothing on the GPU and Intel Wi-Fi does not come up.
-The SOF audio firmware is a separate upstream, [sof-firmware](#port-sof-firmware).
-
-## Flags
-
-- `--zstd` — Makes upstream's `copy-firmware.sh` compress every `File:` entry of `WHENCE`,
-  upstream's list of the firmware files, as it copies it. Every port of the set shares this build,
-  and the [linux-firmware](#port-linux-firmware) note describes it.
+## Notes
+`build.sh` is the same file in every port of the set. Read the [linux-firmware](#port-linux-firmware)
+note before you change it.

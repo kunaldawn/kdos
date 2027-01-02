@@ -10,7 +10,7 @@
 
 name        = kdos-migrate
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Move from Windows — files, bookmarks and Firefox profiles, and an answer to a Windows program
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

@@ -2,8 +2,8 @@ title: longest matching suffix wins, or every .tar.gz opens in a decompressor
 cite: kdos-appbox open
 port: kdos-appbox
 
-/usr/share/mime/globs is scanned for the type, and the freedesktop rule is
-longest-match. Take the first hit instead and a .tar.gz resolves as .gz.
+mime/globs of every data directory is scanned for the type, and the
+freedesktop rule is longest-match. Take the first hit instead and a .tar.gz resolves as .gz.
 
 The rest of the resolution is the freedesktop one and nothing clever:
 mimeapps.list [Default Applications], [Added Associations], then each

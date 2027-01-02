@@ -10,6 +10,12 @@
  * Shared by the tray entry and the welcome tour's last page, so both show
  * the same list from the same probe. Each row ticks itself when the probe
  * finds the thing done; "Not Now" dismisses it everywhere.
+ *
+ * The model is told while the list is on screen, which is when it probes
+ * every few seconds and may ask fwupd. A popup that is closed keeps its
+ * items visible in a hidden window, and a page of the tour that is not the
+ * current one is visible but disabled by its column view, so all three are
+ * read.
  */
 
 pragma ComponentBehavior: Bound
@@ -32,6 +38,21 @@ ColumnLayout {
         id: own
         active: view.checklist === null || view.checklist === own.object
         delegate: ChecklistModel {}
+    }
+
+    readonly property bool onScreen: view.visible && view.enabled && (view.Window.window?.visible ?? false)
+
+    Binding {
+        target: view.checklist
+        property: "shown"
+        value: view.onScreen
+        when: view.checklist !== null
+    }
+    /* A Binding that goes with its view leaves the last value behind. */
+    Component.onDestruction: {
+        if (view.checklist) {
+            view.checklist.shown = false;
+        }
     }
 
     spacing: Kirigami.Units.largeSpacing
@@ -67,6 +88,11 @@ ColumnLayout {
             required property bool done
             required property bool dismissed
             required property bool optional
+            required property bool known
+
+            readonly property string detail: row.known ? row.explanation
+                : view.checklist?.checking ? i18ndc("kdos-plasmoid-checklist", "@info an item whose state is being looked up", "%1 Checking now…", row.explanation)
+                : i18ndc("kdos-plasmoid-checklist", "@info an item whose state could not be looked up", "%1 Not checked yet.", row.explanation)
 
             Layout.fillWidth: true
             visible: !row.dismissed || row.done
@@ -90,7 +116,7 @@ ColumnLayout {
                 Accessible.checkable: true
                 Accessible.checked: row.done
                 Accessible.name: row.title
-                Accessible.description: row.done ? i18ndc("kdos-plasmoid-checklist", "@info:accessible", "Done") : row.explanation
+                Accessible.description: row.done ? i18ndc("kdos-plasmoid-checklist", "@info:accessible", "Done") : row.detail
 
                 Rectangle {
                     anchors.fill: parent
@@ -128,7 +154,7 @@ ColumnLayout {
                 QQC2.Label {
                     Layout.fillWidth: true
                     visible: !row.done
-                    text: row.explanation
+                    text: row.detail
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                 }

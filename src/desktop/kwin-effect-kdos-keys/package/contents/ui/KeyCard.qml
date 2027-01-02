@@ -247,7 +247,7 @@ FocusScope {
 
                                                 Layout.fillWidth: true
                                                 level: 3
-                                                color: Kirigami.Theme.linkColor
+                                                color: Kirigami.Theme.activeTextColor
                                                 text: root.groupTitle(section.modelData.group)
                                             }
 

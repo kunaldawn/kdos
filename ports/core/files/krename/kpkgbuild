@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = krename
+version     = 5.0.2.git20261231
+release     = 1
+_commit     = 734061ed5143523bf2fbfc5d31e4abb35484b20c
+source      = $name-$version.tar.gz::https://invent.kde.org/utilities/krename/-/archive/$_commit/krename-$_commit.tar.gz
+sha256      = 401e44c928d517ae533385594d9074a8a2f6b718ed5603b6109a9e10466c4782  krename-5.0.2.git20261231.tar.gz
+description = Batch file renamer — counters, find and replace, photo dates, audio tags and PDF details in the new names
+homepage    = https://apps.kde.org/krename/
+license     = GPL-2.0-or-later
+depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtdeclarative qt6-qt5compat karchive kcompletion kconfig kcoreaddons kcrash ki18n kiconthemes kitemviews kjobwidgets kio kservice kwidgetsaddons kxmlgui taglib exiv2 podofo freetype2

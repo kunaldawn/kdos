@@ -10,7 +10,10 @@ colours for both GTK versions, and for GTK 4 as the CSS custom properties
 (--accent-bg-color and the rest) that libadwaita 1.6 and later reads instead.
 GTK 3 cannot parse custom properties, so its colors.css gets the names only.
 A status colour that fills a button takes the view's background or its text
-on top, whichever has the higher contrast ratio against it.
+on top, whichever has the higher contrast ratio against it. accent_color is
+the scheme's active text, which a scheme may keep apart from its link colour;
+libadwaita draws small text in it, so a scheme whose active text is under
+4.5:1 on the view gives its link colour instead.
 
 To offer upstream: plasma/kde-gtk-config.
 
@@ -79,7 +82,7 @@ To offer upstream: plasma/kde-gtk-config.
  void disableCustomClientSideDecorations();
 --- a/kded/configvalueprovider.cpp
 +++ b/kded/configvalueprovider.cpp
-@@ -502,6 +502,75 @@
+@@ -502,6 +502,79 @@
      return result;
  }
  
@@ -102,6 +105,10 @@ To offer upstream: plasma/kde-gtk-config.
 +    const QColor negative = view.foreground(KCS::NegativeText).color();
 +    const QColor neutral = view.foreground(KCS::NeutralText).color();
 +    const QColor positive = view.foreground(KCS::PositiveText).color();
++    const QColor active = view.foreground(KCS::ActiveText).color();
++
++    // libadwaita draws text, links, focus rings and tab indicators in accent_color
++    const QColor accent = KColorUtils::contrastRatio(active, viewBackground) >= 4.5 ? active : view.foreground(KCS::LinkText).color();
 +
 +    // A status colour that fills a button carries the view's background or
 +    // its text on top, whichever of the two reads better on it
@@ -112,7 +119,7 @@ To offer upstream: plasma/kde-gtk-config.
 +    return {
 +        {QStringLiteral("accent_bg_color"), selection.background(KCS::NormalBackground).color()},
 +        {QStringLiteral("accent_fg_color"), selection.foreground(KCS::NormalText).color()},
-+        {QStringLiteral("accent_color"), view.foreground(KCS::LinkText).color()},
++        {QStringLiteral("accent_color"), accent},
 +
 +        {QStringLiteral("destructive_bg_color"), negative},
 +        {QStringLiteral("destructive_fg_color"), textOn(negative)},

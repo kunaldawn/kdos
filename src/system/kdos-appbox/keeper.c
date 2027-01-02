@@ -185,8 +185,16 @@ static int box_owned(const char *box, char ids[][128], int max)
 	 * it was made from, and that launcher's name is the one it owns. */
 	if (nl == 0 && throwaway_launcher(box, &bl[0]))
 		nl = 1;
+	/* An AppImage tried once has a launcher nowhere, and its id beside its
+	 * state. */
+	if (nl == 0 && box_ownid_read(box, bl[0].upstream,
+				      sizeof(bl[0].upstream)))
+		nl = 1;
 	for (int i = 0; i < nl && n < max; i++)
-		if (own_ok(bl[i].upstream))
+		if (own_ok(bl[i].upstream) &&
+		    (strncmp(box, STORE_APPIMAGE_PREFIX,
+			     sizeof(STORE_APPIMAGE_PREFIX) - 1) ||
+		     appimage_bus_ok(bl[i].upstream, "/usr/share")))
 			kb_strlcpy(ids[n++], bl[i].upstream, 128);
 	free(bl);
 	return n;
@@ -212,6 +220,7 @@ static char g_owns[KEEPER_MAX_OWNS][128];
 static int g_nowns;
 static long g_owns_gen;
 static char g_scope[1024];
+static char g_bus_scope[1024];
 
 static void proxy_kill(pid_t pid, int sync)
 {
@@ -285,9 +294,40 @@ static void owns_write(const char *box)
  * (a scope that holds child cgroups holds no process itself). Only a scope
  * this program chose is used, and a refusal leaves the proxy where it is.
  * The scope is kept in g_scope for the keeper's end (scope_reap_at_stop).
+ *
+ * A CONTAINER WITH NO SCOPE LEAVES THE PROXY TO ONE OF ITS OWN
+ * (box_bus_scope): every store box, whose container is made without a parent,
+ * and a pack box made in a login that could hold none. The portal looks the
+ * name up as a desktop entry, so it names a box with one launcher, whose
+ * launcher id is the box's name, and one with several stays unnamed. A
+ * development box is given none: the programs in it are not one application.
  */
-static void proxy_into_scope(const char *box, long pid)
+static void proxy_own_scope(const Profile *p, long pid)
 {
+	char cg[1024], *self, *nl;
+
+	if (box_lane(p) == BOX_LANE_DISTROBOX)
+		return;
+	/* One scope a keeper: a proxy that replaces another joins it. */
+	if (!g_bus_scope[0] &&
+	    !box_bus_scope(p->name, g_bus_scope, sizeof(g_bus_scope)))
+		return;
+	self = kb_read_file("/proc/self/cgroup", cg, sizeof(cg)) > 0
+	     ? strstr(cg, "0::") : NULL;
+	if (self && (nl = strchr(self, '\n')))
+		*nl = '\0';
+	if (!self || !box_cgroup_movable("/sys/fs/cgroup", self + 3, g_bus_scope) ||
+	    box_bus_scope_enter("/sys/fs/cgroup", g_bus_scope, pid) != 0) {
+		tracef("keeper %s: the proxy stays in the login's cgroup: %s",
+		       p->name, self ? strerror(errno) : "it cannot be read");
+		return;
+	}
+	box_bus_scope_sweep("/sys/fs/cgroup", p->name, g_bus_scope);
+}
+
+static void proxy_into_scope(const Profile *p, long pid)
+{
+	const char *box = p->name;
 	KbArgv a = {0};
 	char parent[1024] = "", dir[1200], procs[1300], num[32];
 	int w;
@@ -303,8 +343,10 @@ static void proxy_into_scope(const char *box, long pid)
 	if (kb_run_capture(&a, parent, sizeof(parent)) != 0)
 		return;
 	parent[strcspn(parent, "\r\n")] = '\0';
-	if (!strstr(parent, "/delegated/app-kdos-") || strstr(parent, ".."))
+	if (!strstr(parent, "/delegated/app-kdos-") || strstr(parent, "..")) {
+		proxy_own_scope(p, pid);
 		return;
+	}
 	kb_strlcpy(g_scope, parent, sizeof(g_scope));
 	w = snprintf(dir, sizeof(dir), "/sys/fs/cgroup%s/kdos-dbus-proxy", parent);
 	if (w < 0 || (size_t)w >= sizeof(dir))
@@ -401,7 +443,7 @@ static int proxy_start(const Profile *p, const char *pdir)
 			for (int i = 0; i < nl; i++)
 				kb_strlcpy(g_owns[i], ids[i], sizeof(g_owns[i]));
 			owns_write(p->name);
-			proxy_into_scope(p->name, (long)pid);
+			proxy_into_scope(p, (long)pid);
 			tracef("keeper %s: proxy %ld listening (%d policy words)",
 			       p->name, (long)pid, np);
 			return 0;
@@ -424,12 +466,15 @@ static int proxy_start(const Profile *p, const char *pdir)
  * listing. So once the keeper has let go of its lock, the scope of a box
  * that is ephemeral or whose container is gone is removed when it is empty
  * (box_scope_reap). A kept box's scope stays: its container is started in
- * it again.
+ * it again. The proxy's own scope goes with the keeper whatever the box is.
  */
 static void scope_reap_at_stop(const Profile *p, const char *box)
 {
 	char state[64];
 
+	if (g_bus_scope[0] &&
+	    box_scope_reap("/sys/fs/cgroup", g_bus_scope, BOX_SCOPE_WAIT_MS) != 0)
+		tracef("keeper %s: %s is left as it is", box, g_bus_scope);
 	if (!g_scope[0])
 		return;
 	if (p->persist != PERSIST_EPHEMERAL) {
@@ -706,6 +751,9 @@ int cmd_keeper(const char *box)
 
 		tracef("keeper %s: the box never ran", box);
 		proxy_stop();
+		if (g_bus_scope[0])
+			box_scope_reap("/sys/fs/cgroup", g_bus_scope,
+				       BOX_SCOPE_WAIT_MS);
 		if (keeper_ownspath(box, op, sizeof(op)) == 0)
 			unlink(op);
 		close(lock);

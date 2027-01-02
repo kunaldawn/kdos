@@ -13,7 +13,7 @@
  *   kdos status   packages, boxes, exported apps, the session
  *   kdos doctor   the checks that have actually caught something on this distro
  *   kdos app      install an application into a box
- *   kdos version
+ *   kdos version  the release, its build and what it runs on
  *
  * The palette is libkcolor's and nothing else's. A second copy of the scheme
  * table here would be eight schemes and nine colours hand-kept in step with
@@ -166,7 +166,7 @@ static void help_body(FILE *o)
 		{ "kdos backup run", "one restic snapshot from ~/.config/kdos/backup.conf" },
 		{ "kdos privacy", "who has the microphone, the camera, the screen" },
 		{ "kdos oracle", "one recorded lesson, picked for today" },
-		{ "kdos version", "the release and its build — also --version and -V" },
+		{ "kdos version", "the release and its build — also --json, --version" },
 		{ "kdos trash <file>", "the desktop's trash, from a prompt — also --restore" },
 		{ "kdos verify <file>", "against its .sha256, SHA256SUMS and KDOS signature" },
 		{ "kdos places", "Dolphin's Places — also `add DIR`" },
@@ -1853,6 +1853,17 @@ static void check_accent(void)
 }
 
 
+/* flatpak.c's findings, through doctor's own funnels. */
+static void flatpak_say(int level, const char *msg)
+{
+	if (level == KDT_OK)
+		ok("%s", msg);
+	else if (level == KDT_WARN)
+		warn_("%s", msg);
+	else
+		skip_("%s", msg);
+}
+
 static int cmd_doctor(int argc, char **argv)
 {
 	for (int i = 0; i < argc; i++) {
@@ -1904,6 +1915,10 @@ static int cmd_doctor(int argc, char **argv)
 	doctor_head("Boxes");
 	check_packs();
 	check_box_plumbing();
+	doctor_gap();
+
+	doctor_head("Flatpak");
+	kdt_flatpak_check(flatpak_say);
 	doctor_gap();
 
 	doctor_head("Boot");
@@ -2171,13 +2186,190 @@ static int cmd_doctor(int argc, char **argv)
 
 /* kdos-bootctl's reading of a root's identity (bootctl.c). */
 void bootctl_root_version(const char *root, char *out, size_t n);
+void bootctl_root_build(const char *root, char build[64], char date[32],
+			char tree[64]);
 
-static int cmd_version(void)
+/* `key`'s value in the os-release text `doc`, the quotes taken off and a
+ * backslash escape undone; "" when it is absent. Unlike bootctl.c's reader it
+ * keeps bytes past ASCII: an edition is set off by an em dash. */
+static void osrel_value(const char *doc, const char *key, char *out, size_t n)
+{
+	size_t kl = strlen(key), o = 0;
+
+	out[0] = 0;
+	for (const char *l = doc; l && *l;) {
+		if (!strncmp(l, key, kl) && l[kl] == '=') {
+			const char *v = l + kl + 1;
+			char q = *v == '"' || *v == '\'' ? *v++ : 0;
+
+			for (; *v && *v != '\n' && *v != q && o + 1 < n; v++) {
+				if (*v == '\\' && q == '"' && v[1] && v[1] != '\n')
+					v++;
+				out[o++] = *v;
+			}
+			while (!q && o && (out[o - 1] == ' ' || out[o - 1] == '\r'))
+				o--;
+			out[o] = 0;
+			return;
+		}
+		l = strchr(l, '\n');
+		l = l ? l + 1 : NULL;
+	}
+}
+
+/* One member of `kdos version --json`: null for what is not known, never ""
+ * and never a word such as "unknown" a reader would have to compare with. */
+static void version_field(KbBuf *b, const char *key, const char *v)
+{
+	kb_buf_printf(b, "%s\n  \"%s\": ", b->n > 1 ? "," : "", key);
+	if (v && *v)
+		kb_json_str(b, v);
+	else
+		kb_buf_str(b, "null");
+}
+
+/* The installed version of `pkg` under `root`: the first word of its record
+ * in the package database, as About this System's rows read it. */
+static void version_pkg(const char *root, const char *pkg, char *out, size_t n)
+{
+	char p[1200], line[256];
+
+	out[0] = 0;
+	snprintf(p, sizeof(p), "%s/var/lib/kpkg/db/%s", root, pkg);
+	if (kb_read_line_file(p, line, sizeof(line)) <= 0)
+		return;
+	line[strcspn(line, " \t")] = 0;
+	kb_strlcpy(out, line, n);
+}
+
+/* The processor's name from `root`'s /proc/cpuinfo, its runs of blanks made one. */
+static void version_cpu(const char *root, char *out, size_t n)
+{
+	char p[512];
+	size_t o = 0;
+
+	out[0] = 0;
+	snprintf(p, sizeof(p), "%s/proc/cpuinfo", root);
+	char *d = kb_read_all(p, NULL);
+	const char *v = d ? strstr(d, "model name") : NULL;
+	const char *nl = v ? strchr(v, '\n') : NULL;
+	v = v ? strchr(v, ':') : NULL;
+	if (v && (!nl || v < nl))
+		for (v++; *v && *v != '\n' && o + 1 < n; v++) {
+			if (*v == ' ' && (!o || out[o - 1] == ' '))
+				continue;
+			out[o++] = *v;
+		}
+	while (o && out[o - 1] == ' ')
+		o--;
+	out[o] = 0;
+	free(d);
+}
+
+/*
+ * `kdos version --json`: one object saying what this system is, which About
+ * KDOS draws (src/desktop/kdos-about) and a script reads. Every member is
+ * always there and is null when its file is missing, so a fresh root, a root
+ * with no record and a boot with no slots all print the same keys and exit 0.
+ * `memory` is a count of bytes and `live` a boolean; every other value is a
+ * string. The release files, the package database, the published slot state,
+ * the processor and the memory are read under `root`.
+ */
+static int version_json(const char *root)
+{
+	static const struct {
+		const char *key, *var;
+	} URL[] = {
+		{ "home_url", "HOME_URL" },
+		{ "documentation_url", "DOCUMENTATION_URL" },
+		{ "support_url", "SUPPORT_URL" },
+		{ "bug_report_url", "BUG_REPORT_URL" },
+	};
+	static const char *const SLOT[][2] = {
+		{ "slot", "slot" },
+		{ "slot_state", "state" },
+		{ "previous_slot", "previous_slot" },
+		{ "previous_version", "previous_version" },
+	};
+	struct utsname u;
+	char p[1200], v[512], build[64], date[32], tree[64];
+	const char *dash;
+	char *d;
+	KbBuf b = { 0 };
+
+	if (!strcmp(root, "/"))
+		root = "";
+	kb_buf_str(&b, "{");
+
+	snprintf(p, sizeof(p), "%s/etc/os-release", root);
+	d = kb_read_all(p, NULL);
+	osrel_value(d, "NAME", v, sizeof(v));
+	version_field(&b, "name", v);
+	osrel_value(d, "PRETTY_NAME", v, sizeof(v));
+	dash = strstr(v, " \xe2\x80\x94 ");
+	version_field(&b, "edition", dash ? dash + 5 : NULL);
+	bootctl_root_version(*root ? root : "/", v, sizeof(v));
+	version_field(&b, "version", v);
+	bootctl_root_build(*root ? root : "/", build, date, tree);
+	version_field(&b, "build", build);
+	version_field(&b, "build_date", date);
+	version_field(&b, "tree", tree);
+
+	snprintf(p, sizeof(p), "%s/run/kdos/slot.json", root);
+	char *slot = kb_read_all(p, NULL);
+	for (size_t i = 0; i < sizeof(SLOT) / sizeof(SLOT[0]); i++)
+		version_field(&b, SLOT[i][0],
+			      json_field(slot, SLOT[i][1], v, sizeof(v)) ? v
+									 : NULL);
+	free(slot);
+	kb_buf_printf(&b, ",\n  \"live\": %s",
+		      kdt_root_is_live() ? "true" : "false");
+
+	uname(&u);
+	version_field(&b, "kernel", u.release);
+	version_pkg(root, "musl", v, sizeof(v));
+	version_field(&b, "musl", v);
+	version_pkg(root, "plasma-workspace", v, sizeof(v));
+	version_field(&b, "plasma", v);
+	const char *ses = session_name();
+	version_field(&b, "session", strncmp(ses, "none", 4) ? ses : NULL);
+	version_field(&b, "accent", kdt_current_accent());
+	version_cpu(root, v, sizeof(v));
+	version_field(&b, "cpu", v);
+
+	unsigned long long kib = 0;
+	snprintf(p, sizeof(p), "%s/proc/meminfo", root);
+	char *mem = kb_read_all(p, NULL);
+	const char *mt = mem ? strstr(mem, "MemTotal:") : NULL;
+	if (mt && sscanf(mt, "MemTotal: %llu", &kib) == 1 && kib)
+		kb_buf_printf(&b, ",\n  \"memory\": %llu", kib * 1024);
+	else
+		kb_buf_str(&b, ",\n  \"memory\": null");
+	free(mem);
+
+	for (size_t i = 0; i < sizeof(URL) / sizeof(URL[0]); i++) {
+		osrel_value(d, URL[i].var, v, sizeof(v));
+		version_field(&b, URL[i].key, v);
+	}
+	free(d);
+	kb_buf_str(&b, "\n}\n");
+	fwrite(b.p, 1, b.n, stdout);
+	kb_buf_free(&b);
+	return 0;
+}
+
+static int cmd_version(int argc, char **argv)
 {
 	struct utsname u;
 	char rel[128] = "";
 	const char *root = getenv("KDOS_UPDATE_SYSROOT");
 
+	if (argc == 1 && !strcmp(argv[0], "--json"))
+		return version_json(root && *root ? root : "/");
+	if (argc) {
+		fprintf(stderr, "usage: kdos version [--json]\n");
+		return 2;
+	}
 	uname(&u);
 	/* The release in the one form every surface gives it, the boot menu,
 	 * the splash, the installer, the greeter and What's New: VERSION from
@@ -2243,7 +2435,7 @@ static const struct {
 	{ "dns", "kcm_kdos_dns" },
 	{ "boxes", "kcm_kdos_boxes" },
 	{ "health", "kcm_kdos_health" },
-	{ "about", "kcm_kdos_health" },
+	{ "about", "kcm_about-distro" },
 	{ "system", "kcm_kdos_system" },
 	{ "updates", "kcm_kdos_system" },
 	{ "backup", "kcm_kup" },
@@ -2531,8 +2723,8 @@ static const struct {
 	{ "why", "usage: kdos why <path|port>\n" },
 	{ "explain", "usage: kdos explain [topic]\n" },
 	{ "oracle", "usage: kdos oracle [--plain]\n" },
-	{ "version", "usage: kdos version\n" },
-	{ "--version", "usage: kdos version\n" },
+	{ "version", "usage: kdos version [--json]\n" },
+	{ "--version", "usage: kdos version [--json]\n" },
 	{ "settings", "usage: kdos settings [page|kcm_id]\n" },
 };
 
@@ -2648,7 +2840,7 @@ static int kdos_dispatch(const char *cmd, int argc, char **argv)
 		return kdt_hardware_main(rest, restv);
 	if (!strcmp(cmd, "version") || !strcmp(cmd, "--version") ||
 	    !strcmp(cmd, "-V"))
-		return cmd_version();
+		return cmd_version(rest, restv);
 	if (!strcmp(cmd, "app"))
 		return kdt_app(rest, restv);
 	if (!strcmp(cmd, "trash"))

@@ -1,0 +1,79 @@
+Subject: run the installed yt-dlp and qjs, and download no program at start
+
+The defaults change to the yt-dlp of the PATH and to showing the versions of the
+installed programs, without an update. The JavaScript runtime listed on Linux
+becomes the qjs of the PATH in place of deno: a missing deno is fetched at the
+first start, as a glibc binary.
+
+--- a/src/engines/quickjs_ng.cpp	2027-01-01 15:01:17.113417469 +0530
++++ b/src/engines/quickjs_ng.cpp	2027-01-01 15:01:17.990149649 +0530
+@@ -36,9 +36,9 @@
+ 		data.emplace_back( "aarch64","qjs-darwin" ) ;
+ 		data.emplace_back( "amd64","qjs-darwin" ) ;
+ 	}else{
+-		data.emplace_back( "x86","qjs-linux-x86" ) ;
+-		data.emplace_back( "aarch64","qjs-linux-aarch64" ) ;
+-		data.emplace_back( "amd64","qjs-linux-x86_64" ) ;
++		data.emplace_back( "x86","qjs" ) ;
++		data.emplace_back( "aarch64","qjs" ) ;
++		data.emplace_back( "amd64","qjs" ) ;
+ 	}
+ 
+ 	return data ;
+@@ -138,13 +138,13 @@
+ 	}else{
+ 		if( cpu.x86_64() ){
+ 
+-			return { "quickjs","qjs-linux-x86_64" } ;
++			return { "quickjs","qjs" } ;
+ 
+ 		}else if( cpu.aarch64() ){
+ 
+-			return { "quickjs","qjs-linux-aarch64" } ;
++			return { "quickjs","qjs" } ;
+ 		}else{
+-			return { "quickjs","qjs-linux-x86" } ;
++			return { "quickjs","qjs" } ;
+ 		}
+ 	}
+ }
+--- a/src/engines.cpp	2027-01-01 15:01:17.113271631 +0530
++++ b/src/engines.cpp	2027-01-01 15:01:17.977168330 +0530
+@@ -539,7 +539,7 @@
+ 
+ 			this->engineAdd( this->getSupportingEngineByName( "deno" ),id ) ;
+ 
+-		}else if( utility::platformIsLinux() && utility::CPU().x86_32() ){
++		}else if( utility::platformIsLinux() ){
+ 
+ 			this->engineAdd( this->getSupportingEngineByName( "quickjs-ng" ),id ) ;
+ 		}else{
+--- a/src/settings.cpp	2027-01-01 15:01:17.113176731 +0530
++++ b/src/settings.cpp	2027-01-01 15:01:17.975997905 +0530
+@@ -247,7 +247,7 @@
+ 
+ bool settings::useSystemEngine()
+ {
+-	return this->getOption( "UseSystemEngine",false ) ;
++	return this->getOption( "UseSystemEngine",true ) ;
+ }
+ 
+ void settings::setUseSystemSupportingEngine( bool e )
+@@ -788,7 +788,7 @@
+ 
+ bool settings::showVersionInfoAndAutoDownloadUpdates()
+ {
+-	return this->getOption( "ShowVersionInfoAndAutoDownloadUpdates",true ) ;
++	return this->getOption( "ShowVersionInfoAndAutoDownloadUpdates",false ) ;
+ }
+ 
+ bool settings::showLocalAndLatestVersionInformation()
+@@ -798,7 +798,7 @@
+ 
+ bool settings::showLocalVersionInformationOnly()
+ {
+-	return this->getOption( "ShowLocalVersionInformationOnly",false ) ;
++	return this->getOption( "ShowLocalVersionInformationOnly",true ) ;
+ }
+ 
+ bool settings::concurrentDownloading()

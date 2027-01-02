@@ -316,12 +316,39 @@ int kdt_image_room(const KdtImage *m, const char *target, long long extra,
 		   long long *size, long long *avail, char *why, size_t wcap);
 /* 1 when the image holds a file at `rel`, a path with no leading slash. */
 int kdt_image_has(const KdtImage *m, const char *rel);
+/* 1 when the image names `rel`, whatever it is there. */
+int kdt_image_names(const KdtImage *m, const char *rel);
+
+/*
+ * The data of a two-slot machine outside /etc and /home (data.c): the trees
+ * /usr/share/kdos/shared-data lists. kdt_data_boot puts them in place at every
+ * start, after copying out of the other slot what only it holds;
+ * kdt_data_rescue copies all of that now; kdt_data_carry is the arm's part.
+ * kdt_data_check is 1 when writing an image into `target` would erase files
+ * nothing else holds, named in `why`. kdt_data_busy is 1 while a start's copy
+ * reads the other slot, 2 when a copied tree waits for the next start. kdt_data_notes is what the last start left for a
+ * person to do, NULL for nothing. kdt_data_shared is 1 for a path `root` binds
+ * from the store, which no arm copies.
+ */
+int kdt_data_boot(const char *root, int me, const char *other_uuid, int trial,
+		  int torn);
+int kdt_data_rescue(const char *root, int me, const char *other_uuid);
+int kdt_data_carry(const char *run, const char *slot, const char *db, char *why,
+		   size_t wcap);
+int kdt_data_check(const char *run, const char *target, const char *uuid,
+		   const KdtImage *m, char *why, size_t wcap);
+int kdt_data_busy(const char *run);
+char *kdt_data_notes(const char *root);
+int kdt_data_shared(const char *root, const char *rel);
 
 /* The services switched on in `run` switched on in `slot`: how many markers of
  * /etc/service.disabled went, -1 failed. kdt_services_done is 1 once `slot`
  * records that it was done. */
 int kdt_services_carry(const char *run, const char *slot);
 int kdt_services_done(const char *slot);
+/* The state under /var that 0.4's arm does not carry, out of `run` into `slot`
+ * where the slot has none. */
+void kdt_state_late(const char *run, const char *slot);
 /* The running root's configuration and machine state into a slot; `db` is
  * the running root's package database directory, `root_dev` the slot's own
  * fstab root device or NULL to keep the slot fstab's. */
@@ -345,6 +372,10 @@ char *kdt_cache_home(const char *rest);
 /* The first <dir>/<rel> that exists along $XDG_DATA_DIRS, or NULL. */
 char *kdt_data_find(const char *rel);
 void kdt_mkparent(const char *path);
+
+/* ── doctor's Flatpak section (flatpak.c) ─────────────────────────────── */
+enum { KDT_OK, KDT_WARN, KDT_SKIP };
+void kdt_flatpak_check(void (*say)(int level, const char *msg));
 
 /* ── the session bus (bus.c) ──────────────────────────────────────────────
  *
@@ -485,6 +516,12 @@ int kdt_theme_main(int argc, char **argv);	/* kdos theme               */
 const char *kdt_current_accent(void);
 const char *kdt_accent_title(const KcolScheme *sc);	/* "Bone"   */
 int kdt_accent_light(const KcolScheme *sc);
+/* The dimmed lock-screen picture of an accent, as the URL kscreenlockerrc
+ * holds, and whose picture a value is: 0 is the person's own. */
+#define KDT_LOCK_KDOS 1
+#define KDT_LOCK_WINTER 2
+void kdt_lock_url(char *out, size_t n, const char *accent, int winter);
+int kdt_lock_owner(const char *value);
 /* The switch itself, for a caller already holding the scheme (`kdos
  * phosphor` pairs the accent through it). KDT_THEME_FROM_PLASMA is kded-kdos's
  * run: the global theme is already applied, so it is not applied again.

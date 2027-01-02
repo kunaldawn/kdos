@@ -1,18 +1,9 @@
 ## About
-
-execline is skarnet's scripting language with no interpreter loop: a script is one command line,
-and each program in it does its one job and then executes the rest of the line. Its library is
-what [s6](#port-s6) links. KDOS runs one of its programs at every boot: `06_utmps` starts the
-login-record daemon through execline's `cd`, which sets the directory the daemon finds its
-`utmp` in (see [Login records](../../../../docs/kdos/03-architecture/boot-and-init.md#login-records)).
+execline is skarnet's scripting language: each program does one job, then runs the rest of the line.
+[s6](#port-s6) links its library, and the `06_utmps` boot script uses its `cd`.
 
 ## Notes
-
-**`execline-cd` is a link to `cd`.** execline 2.10 installs as `cd` the program earlier releases
-installed as `execline-cd`, and installs no `execline-cd`. KDOS 0.2's `06_utmps` runs
-`/usr/bin/execline-cd`. A machine with one slot updates in place and keeps the service scripts
-it was installed with, and an upgrade of this package removes every file the new package does
-not list. Without the link, such a machine's `utmpd` exits 127 every five seconds after the
-update and nothing writes `utmp`. `testing/updatecompat.sh` fails a release candidate that drops
-a program 0.2's `fs/` runs (see
-[Testing](../../../../docs/kdos/05-developer/testing.md#updatecompatsh)).
+Keep the link `execline-cd`. The package now calls that program `cd`, but `06_utmps` of KDOS 0.2
+runs the old name, and a one-slot machine keeps its old scripts after an update. Without the link it
+records no logins; [updatecompat.sh](../../../../docs/kdos/05-developer/testing.md#updatecompatsh)
+fails the release.

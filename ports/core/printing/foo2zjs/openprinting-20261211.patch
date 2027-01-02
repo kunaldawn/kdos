@@ -1,0 +1,3972 @@
+Subject: the sources of OpenPrinting/foo2zjs 20261211, over the archive without HP binaries
+
+Upstream commit 3bab462024694eb292d9f6a9ea8db97c9db9a342 and the 2018 to 2020 releases before it:
+the Makefile, the drivers and decoders, the wrappers, the firmware upload script, its udev rules, the
+PPDs of the LaserJet P1005 to P1008, M1132s and Samsung ML-1670 and ML-1675, and the device IDs of
+the other PPDs.
+
+--- a/command2foo2lava-pjl.c
++++ b/command2foo2lava-pjl.c
+@@ -20,8 +20,8 @@
+  *   for more details.
+  *
+  *   You should have received a copy of the GNU General Public License
+- *   along with this program; if not, write to the Free Software
+- *   Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
++ *   along with this program; if not, see
++ *   <https://www.gnu.org/licenses/>.
+  *
+  * Contents:
+  *
+@@ -410,7 +410,7 @@
+ 	// Marker types:
+ 	strcpy(buffer, supplies[0].type);
+ 	for (k = 1; k < num_supplies; ++k)
+-	    sprintf(buffer, "%s,%s", buffer, supplies[k].type);
++	    sprintf(buffer+strlen(buffer), ",%s", supplies[k].type);
+ 	fprintf(stderr, "ATTR: marker-types=%s\n", buffer);
+ 
+ 	// Marker names
+@@ -420,23 +420,23 @@
+ 	    if (k > 0)
+ 		strcat(buffer, ",");
+ 	    if (supplies[k].capacity > 0)
+-		sprintf(buffer, "%s\"%s (Max %d)\"", buffer, supplies[k].name,
+-			supplies[k].capacity);
++		sprintf(buffer+strlen(buffer), "\"%s (Max %d)\"",
++			supplies[k].name, supplies[k].capacity);
+ 	    else
+-		sprintf(buffer, "%s\"%s\"", buffer, supplies[k].name);
++		sprintf(buffer+strlen(buffer), "\"%s\"", supplies[k].name);
+ 	}
+ 	fprintf(stderr, "ATTR: marker-names=%s\n", buffer);
+ 
+ 	// Marker colors
+ 	strcpy(buffer, supplies[0].color);
+ 	for (k = 1; k < num_supplies; ++k)
+-	    sprintf(buffer, "%s,%s", buffer, supplies[k].color);
++	    sprintf(buffer+strlen(buffer), ",%s", supplies[k].color);
+ 	fprintf(stderr, "ATTR: marker-colors=%s\n", buffer);
+ 
+ 	// Marker levels
+ 	sprintf(buffer, "%d", supplies[0].level);
+ 	for (k = 1; k < num_supplies; ++k)
+-	    sprintf(buffer, "%s,%d", buffer, supplies[k].level);
++	    sprintf(buffer+strlen(buffer), ",%d", supplies[k].level);
+ 	fprintf(stderr, "ATTR: marker-levels=%s\n", buffer);
+ 
+     }
+--- a/foo2ddst.c
++++ b/foo2ddst.c
+@@ -479,7 +479,7 @@
+     char		*strsource[] =
+ 			{
+ 			    "",
+-			    "TRAY1", "MANUALFEED",
++			    "TRAY1", "MANUALFEED", "AUTO"
+ 			};
+     char		*strmedia[] =
+ 			{
+@@ -492,6 +492,7 @@
+ 			    "LETTER", "LEGAL", "EXECUTIVE", "INVOICE",
+ 			    "A4", "A5", "A6", "JISB5", "JISB6",
+ 			    "16K_197x273", "16K_184x260", "16K_195x270",
++			    "A3"
+ 			};
+ 
+     fprintf(ofp, "@PJL SET PAGESTATUS=START\r\n");
+@@ -1428,7 +1429,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1439,7 +1440,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2ddst-wrapper.in
++++ b/foo2ddst-wrapper.in
+@@ -62,7 +62,7 @@
+ -n copies         Number of copies [$COPIES]
+ -r <xres>x<yres>  Set device resolution in pixels/inch [$RES]
+ -s source         Source code to send to printer [$SOURCE]
+-                    1=tray1 2=manual
++                    1=tray1 2=manual 3=auto
+ 		    Code numbers may vary with printer model.
+ -t                Draft mode.  Every other pixel is white.
+ -T density        Print density (1-5) [$DENSITY]
+@@ -291,8 +291,8 @@
+ #
+ case "$SOURCE" in
+ 1|upper)	SOURCE=1;;
+-4|manual)	SOURCE=4;;
+-7|auto)		SOURCE=7;;
++2|manual)	SOURCE=2;;
++3|auto)		SOURCE=3;;
+ [0-9]*)		;;
+ *)		error "Unknown source code $SOURCE";;
+ esac
+@@ -446,6 +446,9 @@
+ 12|16k195x270) PAPER=12;      paper=executive;XDIM="9212";  YDIM="6378"
+                 #set_clipping 126 87     126 87
+                 ;;
++13|a3|A3)       PAPER=13;       paper=a3;        XDIM="19842"; YDIM="7014"
++                #set_clipping 160 100    160 100
++                ;;
+ 20|"env#10")	PAPER=20;	paper=env10;     XDIM="4950";  YDIM="5700"
+ 		#set_clipping 171 78	171 78
+ 		;;
+@@ -470,6 +473,11 @@
+ 1200x600)	;;
+ 2400x600)	XDIM=`expr $XDIM \* 2`;;
+ esac
++if [ $paper = a3 ]; then
++    tmp=$XDIM
++    XDIM=$YDIM
++    YDIM=$tmp
++fi
+ DIM="${XDIM}x${YDIM}"
+ 
+ #
+--- a/foo2hbpl2.c
++++ b/foo2hbpl2.c
+@@ -59,7 +59,7 @@
+ 
+ */
+ 
+-static char Version[] = "$Id: foo2hbpl2.c,v 1.36 2016/09/02 19:21:11 rick Exp $";
++static char Version[] = "$Id: foo2hbpl2.c,v 1.38 2020/05/05 09:45:11 rick Exp $";
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -837,6 +837,22 @@
+ 	    }
+ 	}
+ 
++	if (SaveToner)
++	{
++	    int     x, y;
++	    int     bpl, bpl16;
++
++	    bpl = (w + 7) / 8;
++	    bpl16 = (bpl + 15) & ~15;
++
++	    for (y = 0; y < h; y += 2)
++	    	for (x = 0; x < bpl16; ++x)
++		    plane[i][y*bpl16 + x] &= 0x55;
++            for (y = 1; y < h; y += 2)
++            	for (x = 0; x < bpl16; ++x)
++                plane[i][y*bpl16 + x] &= 0xaa;
++	}
++
+ 	Dots[i] = compute_image_dots(w, h, plane[i]);
+ 
+ 	*bitmaps[i] = plane[i];
+@@ -877,6 +893,22 @@
+ 
+     for (i = 0; i < 4; ++i)
+     {
++	if (SaveToner)
++        {
++            int     x, y;
++            int     bpl, bpl16;
++
++            bpl = (w + 7) / 8;
++            bpl16 = (bpl + 15) & ~15;
++
++            for (y = 0; y < h; y += 2)
++                for (x = 0; x < bpl16; ++x)
++                    plane[i][y*bpl16 + x] &= 0x55;
++            for (y = 1; y < h; y += 2)
++                for (x = 0; x < bpl16; ++x)
++                plane[i][y*bpl16 + x] &= 0xaa;
++        }
++
+ 	Dots[i] = compute_image_dots(w, h, plane[i]);
+ 
+ 	*bitmaps[i] = plane[i];
+@@ -1478,7 +1510,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1489,7 +1521,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+@@ -1551,7 +1586,7 @@
+     // ResX = 600;
+     if (SaveToner)
+     {
+-	SaveToner = 0;
++	SaveToner = 1;	// need to be 1 otherwise Draft printing is not working.
+ 	EconoMode = 1;
+     }
+ 
+--- a/foo2hiperc.c
++++ b/foo2hiperc.c
+@@ -5,7 +5,7 @@
+ (both produced by ghostscript) to Zenographics ZJ-stream format. There
+ is some information about the ZJS format at http://ddk.zeno.com.
+ 
+-With this utility, you can print to some HP printers, such as these:
++With this utility, you can print to some Oki printers, such as these:
+     - Oki C310dn, C3100, C3200, C3300n, C3400n, C5100n, C5500n
+ 
+ AUTHORS
+@@ -48,7 +48,7 @@
+ 
+ */
+ 
+-static char Version[] = "$Id: foo2hiperc.c,v 1.36 2017/03/20 16:35:04 rick Exp $";
++static char Version[] = "$Id: foo2hiperc.c,v 1.37 2019/05/17 21:55:07 rick Exp $";
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -1584,7 +1584,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1595,7 +1595,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2hp.c
++++ b/foo2hp.c
+@@ -1697,7 +1697,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1708,7 +1708,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2lava.c
++++ b/foo2lava.c
+@@ -1544,7 +1544,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1559,7 +1559,10 @@
+ 			else
+ 			    MediaCode = atoi(optarg);
+ 			break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	if (strstr(optarg,"in") || strstr(optarg, "mm"))
+ 			    PaperStr = optarg;
+ 			else
+--- a/foo2oak.c
++++ b/foo2oak.c
+@@ -65,7 +65,7 @@
+  * TODO: Handle 2 bit mono and color output
+  */
+ 
+-static char Version[] = "$Id: foo2oak.c,v 1.69 2011/11/08 20:25:27 rick Exp $";
++static char Version[] = "$Id: foo2oak.c,v 1.70 2018/05/04 18:16:50 rick Exp $";
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -487,7 +487,8 @@
+     if (Model == MODEL_KM1635)
+     {
+ 	memset(&recdriver, 0, sizeof(recdriver));
+-	strncpy(recdriver.string, Version+5, 36);
++	strncpy(recdriver.string, Version+5, sizeof(recdriver.string) - 1);
++	recdriver.string[sizeof(recdriver.string) - 1] = 0;
+ 	oak_record(fp, OAK_TYPE_DRIVER, &recdriver, sizeof(recdriver));
+     }
+     memset(&recother, 0, sizeof(recother));
+@@ -1906,7 +1907,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg);
+ 			if (Duplex < 1 || Duplex > 3)
+@@ -1920,7 +1921,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2qpdl.c
++++ b/foo2qpdl.c
+@@ -17,6 +17,9 @@
+     - Samsung CLX-2160 (printer only)		(like CLP-300)
+     - Samsung CLX-3160 (printer only)		(like CLP-300)
+     - Samsung CLX-3175 (printer only)		(like CLP-315)
++    - Samsung CLX-3185 (printer only)		(like CLP-315)
++    - Samsung ML-1670	-z2			monochrome printer, white case
++    - Samsung ML-1675	-z2			monochrome printer, black case
+     - Xerox Phaser 6110				(like CLP-300)
+     - Xerox Phaser 6110MFP (printer only)	(like CLP-300)
+ 
+@@ -60,7 +63,7 @@
+ 
+ */
+ 
+-static char Version[] = "$Id: foo2qpdl.c,v 1.54 2014/01/27 02:23:29 rick Exp $";
++static char Version[] = "$Id: foo2qpdl.c,v 1.56 2019/09/06 15:13:36 rick Exp $";
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -1721,7 +1724,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1732,7 +1735,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2slx.c
++++ b/foo2slx.c
+@@ -1423,7 +1423,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1434,7 +1434,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+--- a/foo2xqx.1in
++++ b/foo2xqx.1in
+@@ -22,6 +22,7 @@
+ the HP LaserJet P2014,
+ the HP LaserJet M1005 MFP,
+ the HP LaserJet M1120 MFP,
++the HP LaserJet Pro M1132s MFP,
+ the HP LaserJet Pro M1212nf MFP,
+ and other XQX-based printers.
+ 
+@@ -110,7 +111,7 @@
+ lower right corner, in pixels [0x0].
+ .TP
+ .BI \-L\0 mask
+-Send logical clipping amounts implied by -u/-l in the ZjStream [3].
++Send logical clipping amounts implied by \-u/-l in the ZjStream [3].
+ .TS
+ l l.
+ 0	don't send any logical clipping amounts
+@@ -146,10 +147,10 @@
+ 
+ .RS
+ .nf
+-gs -q -dBATCH -dSAFER -dQUIET -dNOPAUSE \ 
+-    -sPAPERSIZE=letter -r1200x600 -sDEVICE=pbmraw \ 
+-    -sOutputFile=- - < testpage.ps \ 
+-| foo2xqx -r1200x600 -g10200x6600 -p1 >testpage.zm
++gs \-q \-dBATCH \-dSAFER \-dQUIET \-dNOPAUSE \ 
++    \-sPAPERSIZE=letter \-r1200x600 \-sDEVICE=pbmraw \ 
++    \-sOutputFile=- \- < testpage.ps \ 
++| foo2xqx \-r1200x600 \-g10200x6600 \-p1 >testpage.zm
+ .fi
+ .RE
+ 
+--- a/foo2xqx.c
++++ b/foo2xqx.c
+@@ -6,7 +6,13 @@
+ is some information about the ZJS format at http://ddk.zeno.com.
+ 
+ With this utility, you can print to some HP printers, such as these:
+-     - HP LaserJet M1005 MFP		B/W
++    - HP LaserJet P1005/P1006/P1007/P1008	B/W
++    - HP LaserJet P1505				B/W
++    - HP LaserJet P2014				B/W
++    - HP LaserJet M1005 MFP			B/W
++    - HP LaserJet M1120 MFP			B/W
++    - HP LaserJet Pro M1132s MFP		B/W
++    - HP LaserJet Pro M1212nf MFP		B/W
+ 
+ AUTHORS
+ This program began life as Robert Szalai's 'pbmtozjs' program.  It
+@@ -48,7 +54,7 @@
+ 
+ */
+ 
+-static char Version[] = "$Id: foo2xqx.c,v 1.25 2011/06/09 13:50:09 rick Exp $";
++static char Version[] = "$Id: foo2xqx.c,v 1.28 2019/02/24 02:17:25 rick Exp $";
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -89,6 +95,7 @@
+ int	AllIsBlack = 0;
+ int	OutputStartPlane = 1;
+ int	ExtraPad = 16;
++int	ReducedResolution = 0;
+ 
+ int	LogicalOffsetX = 0;
+ int	LogicalOffsetY = 0;
+@@ -122,7 +129,7 @@
+     /* L0 */
+     128,
+     /* MX */
+-    16,
++    0,
+     /* MY */
+     0
+ };
+@@ -168,6 +175,8 @@
+ "                    257=16k197x273, 263=16k184x260, 264=16k195x270\n"
+ "-n copies         Number of copies [%d]\n"
+ "-r <xres>x<yres>  Set device resolution in pixels/inch [%dx%d]\n"
++"-R                Enable special reduced resolution mode for draft printing\n"
++"                    on HP LaserJet P1005, P1006, P1007, P1008, P1009\n"
+ "-s source         Source code to send to printer [%d]\n"
+ "                    1=upper 2=lower 4=manual 7=auto\n"
+ "                    Code numbers may vary with printer model\n"
+@@ -481,10 +490,10 @@
+ 
+     chunk_write(XQX_START_PAGE, nitems, ofp);
+     item_uint32_write(0x80000000, (Duplex == DMDUPLEX_OFF) ? 180 : 192, ofp);
+-    item_uint32_write(0x20000005,              1,              ofp);
++    item_uint32_write(XQXI_COPIES,              Copies,         ofp);
+     item_uint32_write(XQXI_DMDEFAULTSOURCE,     SourceCode,     ofp);
+     item_uint32_write(XQXI_DMMEDIATYPE,         MediaCode,      ofp);
+-    item_uint32_write(0x20000007,              1,              ofp);
++    item_uint32_write(0x20000007,              1,               ofp);
+ 
+     item_uint32_write(XQXI_RESOLUTION_X,        ResX,           ofp);
+     item_uint32_write(XQXI_RESOLUTION_Y,        ResY,           ofp);
+@@ -1354,14 +1363,14 @@
+     int i, j;
+ 
+     while ( (c = getopt(argc, argv,
+-		    "cd:g:n:m:p:r:s:tT:u:l:L:ABPJ:S:U:X:D:V?h")) != EOF)
++		    "cd:g:n:m:p:r:Rs:tT:u:l:L:ABPJ:S:U:X:D:V?h")) != EOF)
+ 	switch (c)
+ 	{
+ 	case 'c':	Mode = MODE_COLOR; break;
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1372,11 +1381,15 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+ 			break;
++	case 'R':	ReducedResolution = 1; break;
+ 	case 's':	SourceCode = atoi(optarg); break;
+ 	case 't':	SaveToner = 1; break;
+ 	case 'T':	PrintDensity = atoi(optarg);
+@@ -1428,6 +1441,13 @@
+ 
+     Bpp = ResX / 600;
+     ResX = 600;
++
++    if (ReducedResolution)
++    {
++	Bpp = 2;
++	ResY = 400;
++    }
++
+     if (SaveToner)
+     {
+ 	SaveToner = 0;
+--- a/foo2xqx-wrapper.1in
++++ b/foo2xqx-wrapper.1in
+@@ -22,6 +22,7 @@
+ the HP LaserJet P2014,
+ the HP LaserJet M1005 MFP,
+ the HP LaserJet M1120 MFP,
++the HP LaserJet Pro M1132s MFP,
+ the HP LaserJet Pro M1212nf MFP,
+ and other XQX-based printers.
+ .P
+@@ -100,9 +101,9 @@
+ Orientation used for N-up.
+ .TS
+ l l l.
+-Portrait	-op	(normal)
+-Landscape	-ol	(rotated 90 degrees anticlockwise)
+-Seascape	-os	(rotated 90 degrees clockwise)
++Portrait	\-op	(normal)
++Landscape	\-ol	(rotated 90 degrees anticlockwise)
++Seascape	\-os	(rotated 90 degrees clockwise)
+ .TE
+ .SS Printer Tweaking Options
+ These are the options used to customize the operation of \fBfoo2xqx\fP
+@@ -121,13 +122,13 @@
+ been tested on any other printers.
+ .TP
+ .BI \-L\0 mask
+-Send the logical clipping values from -u/-l in the ZjStream.
++Send the logical clipping values from \-u/-l in the ZjStream.
+ \fBfoo2xqx-wrapper\fP always runs Ghostscript with the ideal page dimensions,
+ so that the scale of the image is correct,
+ regardless whether or not the printer has unprintable regions.
+ This option is used to move the position of the clipped image
+ back to where it belongs on the page.  The default is to send
+-the amount which was clipped by -u and -l, and should be
++the amount which was clipped by \-u and \-l, and should be
+ good in most cases.
+ .TS
+ l l.
+@@ -150,7 +151,7 @@
+ .nf
+ foo2xqx-wrapper testpage.ps > testpage.xqx
+ xqxdecode < testpage.xqx
+-lpr -P raw testpage.xqx
++lpr \-P raw testpage.xqx
+ .fi
+ .RE
+ 
+--- a/foo2xqx-wrapper.in
++++ b/foo2xqx-wrapper.in
+@@ -71,6 +71,8 @@
+ 		    257=16k197x273, 263=16k184x260, 264=16k195x270
+ -n copies         Number of copies [$COPIES]
+ -r <xres>x<yres>  Set device resolution in pixels/inch [$RES]
++-R                Enable special reduced resolution mode for draft printing
++                    on HP LaserJet P1005, P1006, P1007, P1008, P1009
+ -s source         Source code to send to printer [$SOURCE]
+                     1=upper, 2=lower, 4=manual, 7=auto
+ 		    Code numbers may vary with printer model.
+@@ -176,6 +178,7 @@
+ COPIES=1
+ PAPER=1
+ RES=1200x600
++REDUCEDRESOLUTION=
+ SOURCE=7
+ NUP=
+ CLIP_UL=
+@@ -199,7 +202,7 @@
+     QUALITY=1
+     ;;
+ esac
+-while getopts "1:23456789o:b:cC:d:g:l:u:L:m:n:p:q:r:s:tT:ABS:D:G:I:PX:Vh?" opt
++while getopts "1:23456789o:b:cC:d:g:l:u:L:m:n:p:q:r:Rs:tT:ABS:D:G:I:PX:Vh?" opt
+ do
+ 	case $opt in
+ 	b)	GSBIN="$OPTARG";;
+@@ -211,6 +214,7 @@
+ 	p)	PAPER="$OPTARG";;
+ 	q)	QUALITY="$OPTARG";;
+ 	r)	RES="$OPTARG";;
++	R)	REDUCEDRESOLUTION=-R;;
+ 	s)	SOURCE="$OPTARG";;
+ 	t)	SAVETONER="-t";;
+ 	T)	DENSITY="$OPTARG";;
+@@ -661,7 +665,7 @@
+ $PREFILTER \
+ | ($GS $PAPERSIZE -g$DIM -r$RES $GSDEV $GSOPTS \
+     -sOutputFile="|cat 1>&3" $GAMMAFILE -_ >/dev/null) 3>&1 \
+-| foo2xqx -r$RES -g$DIM -p$PAPER -m$MEDIA -n$COPIES -d$DUPLEX -s$SOURCE \
++| foo2xqx -r$RES $REDUCEDRESOLUTION -g$DIM -p$PAPER -m$MEDIA -n$COPIES -d$DUPLEX -s$SOURCE \
+ 	    $COLOR $CLIP_UL $CLIP_LR $CLIP_LOG $SAVETONER -T$DENSITY \
+ 	    -J "$LPJOB" -U "$USER" \
+ 	    $BC $AIB $COLOR2MONO $NOPLANES $EXTRAPAD -D$DEBUG
+@@ -673,7 +677,7 @@
+     logger -t "$BASENAME" -p lpr.info -- \
+ 	"$GSBIN $PAPERSIZE -g$DIM -r$RES $GSDEV $GSOPTS $GAMMAFILE"
+     logger -t "$BASENAME" -p lpr.info -- \
+-	"foo2xqx -r$RES -g$DIM -p$PAPER -m$MEDIA \
++	"foo2xqx -r$RES $REDUCEDRESOLUTION -g$DIM -p$PAPER -m$MEDIA \
+ -n$COPIES -d$DUPLEX -s$SOURCE $COLOR $CLIP_UL $CLIP_LR $CLIP_LOG \
+ $SAVETONER -T$DENSITY $BC $AIB $COLOR2MONO $NOPLANES $EXTRAPAD"
+ fi
+--- a/foo2zjs.c
++++ b/foo2zjs.c
+@@ -1790,7 +1790,7 @@
+ 	case 'S':	Color2Mono = atoi(optarg);
+ 			Mode = MODE_COLOR;
+ 			if (Color2Mono < 0 || Color2Mono > 4)
+-			    error(1, "Illegal value '%s' for -C\n", optarg);
++			    error(1, "Illegal value '%s' for -S\n", optarg);
+ 			break;
+ 	case 'd':	Duplex = atoi(optarg); break;
+ 	case 'g':	if (parse_xy(optarg, &PageWidth, &PageHeight))
+@@ -1801,7 +1801,10 @@
+ 			    error(1, "Illegal Y value '%s' for -g\n", optarg);
+ 			break;
+ 	case 'm':	MediaCode = atoi(optarg); break;
+-	case 'n':	Copies = atoi(optarg); break;
++	case 'n':	Copies = atoi(optarg);
++			if (Copies < 1 || Copies > 999)
++			    error(1, "Illegal value '%s' for Copies -n\n", optarg);
++			break;
+ 	case 'p':	PaperCode = atoi(optarg); break;
+ 	case 'r':	if (parse_xy(optarg, &ResX, &ResY))
+ 			    error(1, "Illegal format '%s' for -r\n", optarg);
+@@ -1870,10 +1873,9 @@
+ 	    SaveToner = 0;
+ 	    EconoMode = 1;
+ 	}
+-    }
+ 
+-    if (Model == MODEL_HP_PRO || Model == MODEL_HP_PRO_CP)
+ 	JbgOptions[3] = 0;	/* MX = 0 */
++    }
+ 
+     switch (Duplex)
+     {
+--- a/hplj1000
++++ b/hplj1000
+@@ -24,15 +24,18 @@
+ #		Mike Morgan (2004)
+ #
+ 
+-# udev calls us twice on FC4! Just want /dev/usb/lp<N>
+-case "$DEVNAME" in
+-/dev/usb/usb*)	exit;;	# Bug: FC4
+-/dev/bus/usb/*)	exit;;	# Bug: Ubuntu 14
+-esac
+-
+ PROGNAME="$0"
+ 
+ #
++# Wait some time before installing the firmware so that probing for
++# automatic printer setup which happens immediately after turning on
++# the printer does not interfere with the firmware transfer to the
++# printer
++# https://bugs.launchpad.net/ubuntu/+source/foo2zjs/+bug/543177
++#
++sleep 3
++
++#
+ # Set $DEV to, e.g. /dev/usb/lp0, to force the device you want
+ # Else, leave it null to automatically detect the device
+ #
+@@ -48,7 +51,7 @@
+ #
+ # Directory to find downloadable HP firmware files sihpMMMM.dl
+ #
+-FWDIR=/usr/share/foo2zjs/firmware
++FWDIR=/lib/firmware/hp
+ 
+ #
+ # Program used to determine USB printer id information
+@@ -60,7 +63,7 @@
+ #    [snip]
+ #    # Mount all other filesystems (except for NFS and /proc, which is already
+ #
+-PRINTERID=/bin/usb_printerid
++PRINTERID=`which usb_printerid`
+ 
+ #
+ #	Figure out how to log our messages
+@@ -90,37 +93,31 @@
+     MODEL=P1005; FWMODEL=$MODEL
+     USB1=0x03f0	#Vendor
+     USB2=0x3d17	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *P1006)
+     MODEL=P1006; FWMODEL=$MODEL
+     USB1=0x03f0	#Vendor
+     USB2=0x3e17	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *P1007)
+     MODEL=P1007; FWMODEL=P1005		# Alias
+     USB1=0x03f0	#Vendor
+     USB2=0x4817	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *P1008)
+     MODEL=P1008; FWMODEL=P1006		# Alias
+     USB1=0x03f0	#Vendor
+     USB2=0x4917	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *P1505)
+     MODEL=P1505; FWMODEL=$MODEL
+     USB1=0x03f0	#Vendor
+     USB2=0x3f17	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *P1505n)
+     MODEL=P1505n; FWMODEL=$MODEL
+     USB1=0x03f0	#Vendor
+     USB2=0x4017	#Model
+-    FWDIR=/usr/share/foo2xqx/firmware
+     ;;
+ *1000)
+     MODEL=1000; FWMODEL=$MODEL
+@@ -149,16 +146,6 @@
+ esac
+ 
+ #
+-#	Remove HPLIP proprietary rules!
+-#
+-model=` echo "$MODEL" | tr 'A-Z' 'a-z' `
+-rm -f /etc/udev/rules.d/*hpmud*laserjet_${model}*
+-rm -f /etc/udev/rules.d/*hpmud_support.rules
+-rm -f /etc/udev/rules.d/*hpmud_plugin.rules
+-rm -f /lib/udev/rules.d/*hpmud_support.rules
+-rm -f /lib/udev/rules.d/*hpmud_plugin.rules
+-
+-#
+ #	The special command line argument "install-usermap" will install
+ #	the proper entry into the /etc/hotplug/usb.usermap file
+ #
+@@ -268,12 +255,21 @@
+     #
+     # force downloading to a specific device
+     #
++    if [ "$SUBSYSTEM" != "usbmisc" ]; then exit; fi
+     load_usblp "$DEV"
+-elif [ -x $PRINTERID -o -x $USB_BACKEND ]; then
+-    if [ -x $PRINTERID ]; then
++elif [ -x $USB_BACKEND ]; then
++        #
++        # If we have CUPS installed, use the CUPS "usb" backend, as then we do
++        # not need to care whether the system uses the usblp kernel module or
++        # libusb 
++        #
++        if [ "$SUBSYSTEM" != "usb" ]; then exit; fi
++        load_cups
++elif [ -x $PRINTERID ]; then
+ 	#
+ 	# Sniff around for printers that need a firmware download
+ 	#
++	if [ "$SUBSYSTEM" != "usbmisc" ]; then exit; fi
+ 	usblps=`find /dev/usb -type c -name 'lp*'`" "`find /dev -type c -name 'usblp*'`
+ 	for dev in $usblps; do
+ 	    status=`$PRINTERID $dev 2>/dev/null | grep -y "hp LaserJet $MODEL"`
+@@ -289,20 +285,6 @@
+ 		fi
+ 	    fi
+ 	done
+-	if [ "$usblps" != " " ]; then
+-	    # All done!
+-	    exit
+-	fi
+-    fi
+-
+-    if [ -x $USB_BACKEND ]; then
+-	#
+-	# If we have CUPS installed, use the CUPS "usb" backend, as then we do
+-	# not need to care whether the system uses the usblp kernel module or
+-	# libusb
+-	#
+-	load_cups
+-    fi
+ else
+     log "HP LaserJet $MODEL firmware was not downloaded..."
+     log "...couldn't find $PRINTERID, DEV is not set, and CUPS not installed."
+--- a/hplj10xx.rules
++++ b/hplj10xx.rules
+@@ -2,38 +2,42 @@
+ #       hplj10xx.rules.old: udev equal or after 1.30
+ #
+ #Own udev rule for HP Laserjet 1000
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="hp LaserJet 1000", NAME="usb/%k", \
+-	SYMLINK+="hplj1000-%n", MODE="0666", RUN+="/etc/hotplug/usb/hplj1000" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="hp LaserJet 1000", \
++	SYMLINK+="hplj1000-%n", RUN+="hplj1000" 
+ #Own udev rule for HP Laserjet 1005
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="hp LaserJet 1005 series", NAME="usb/%k", \
+-	SYMLINK+="hplj1005-%n", MODE="0666", RUN+="/etc/hotplug/usb/hplj1005" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="hp LaserJet 1005 series", \
++	SYMLINK+="hplj1005-%n", RUN+="hplj1005" 
+ #Own udev rule for HP Laserjet 1018
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet 1018", NAME="usb/%k", \
+-	SYMLINK+="hplj1018-%n", MODE="0666", RUN+="/etc/hotplug/usb/hplj1018" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet 1018", \
++	SYMLINK+="hplj1018-%n", RUN+="hplj1018" 
+ #Own udev rule for HP Laserjet 1020
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet 1020", NAME="usb/%k", \
+-	SYMLINK+="hplj1020-%n", MODE="0666", RUN+="/etc/hotplug/usb/hplj1020" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet 1020", \
++	SYMLINK+="hplj1020-%n", RUN+="hplj1020" 
+ #Own udev rule for HP Laserjet P1005
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet P1005", NAME="usb/%k", \
+-	SYMLINK+="hpljP1005-%n", MODE="0666", RUN+="/etc/hotplug/usb/hpljP1005" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1005", \
++	SYMLINK+="hpljP1005-%n", RUN+="hpljP1005" 
+ #Own udev rule for HP Laserjet P1006
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet P1006", NAME="usb/%k", \
+-	SYMLINK+="hpljP1006-%n", MODE="0666", RUN+="/etc/hotplug/usb/hpljP1006" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1006", \
++	SYMLINK+="hpljP1006-%n", RUN+="hpljP1006" 
+ #Own udev rule for HP Laserjet P1007
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet P1007", NAME="usb/%k", \
+-	SYMLINK+="hpljP1007-%n", MODE="0666", RUN+="/etc/hotplug/usb/hpljP1007" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1007", \
++	SYMLINK+="hpljP1007-%n", RUN+="hpljP1007" 
+ #Own udev rule for HP Laserjet P1008
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet P1008", NAME="usb/%k", \
+-	SYMLINK+="hpljP1008-%n", MODE="0666", RUN+="/etc/hotplug/usb/hpljP1008" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1008", \
++	SYMLINK+="hpljP1008-%n", RUN+="hpljP1008" 
+ #Own udev rule for HP Laserjet P1505
+-KERNEL=="lp*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
+-	ATTRS{product}=="HP LaserJet P1505", NAME="usb/%k", \
+-	SYMLINK+="hpljP1505-%n", MODE="0666", RUN+="/etc/hotplug/usb/hpljP1505" 
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1505", \
++	SYMLINK+="hpljP1505-%n", RUN+="hpljP1505" 
++#Own udev rule for HP Laserjet P1505n
++ACTION=="add", SUBSYSTEMS=="usb", ATTRS{idVendor}=="03f0", \
++	ATTRS{product}=="HP LaserJet P1505n", \
++	SYMLINK+="hpljP1505n-%n", RUN+="hpljP1505n" 
+--- a/Makefile
++++ b/Makefile
+@@ -17,9 +17,7 @@
+ VERSION=0.0
+ 
+ # Installation prefix...
+-PREFIX=/usr/local
+ PREFIX=/usr
+-PREFIX=$(DESTDIR)/usr
+ 
+ # Pathnames for this package...
+ BIN=$(PREFIX)/bin
+@@ -39,7 +37,7 @@
+ ROOT=root
+ 
+ # Pathnames for referenced packages...
+-FOODB=$(DESTDIR)/usr/share/foomatic/db/source
++FOODB=$(DESTDIR)/share/foomatic/db/source
+ 
+ # User ID's
+ LPuid=-oroot
+@@ -82,6 +80,8 @@
+ ifeq ($(UNAME),SunOS)
+     MODTIME= `ls -e $$1 | cut -c42-61`
+ endif
++# Define modtime from the debian changelog, for all files
++MODTIME= LC_ALL=C.UTF-8 TZ=UTC date -d "$$(dpkg-parsechangelog -SDate)" "+%a %b %d %T %Y"
+ 
+ #
+ # Files for tarball
+@@ -128,10 +128,6 @@
+ 		Makefile \
+ 		foo2zjs.c \
+ 		foo2zjs.1in \
+-		jbig.c \
+-		jbig.h \
+-		jbig_ar.c \
+-		jbig_ar.h \
+ 		zjsdecode.c \
+ 		zjsdecode.1in \
+ 		zjs.h \
+@@ -198,13 +194,6 @@
+ 		foomatic-db/*/*.xml \
+ 		foomatic-test \
+ 		getweb.in \
+-		icc2ps/*.[ch] \
+-		icc2ps/*.1in \
+-		icc2ps/Makefile \
+-		icc2ps/AUTHORS \
+-		icc2ps/COPYING \
+-		icc2ps/README \
+-		icc2ps/README.foo2zjs \
+ 		osx-hotplug/Makefile \
+ 		osx-hotplug/*.m \
+ 		osx-hotplug/*.1in \
+@@ -249,6 +238,7 @@
+ 		modify-ppd \
+ 		command2foo2lava-pjl.c \
+ 		myftpput \
++		SmartInstallDisable-Tool.run \
+ 		$(NULL)
+ 
+ # CUPS vars
+@@ -295,7 +285,7 @@
+ MANPAGES+=	gipddecode.1
+ MANPAGES+=	foo2zjs-pstops.1 arm2hpdl.1 usb_printerid.1
+ MANPAGES+=	printer-profile.1
+-LIBJBG	=	jbig.o jbig_ar.o
++LIBJBG =       -ljbig
+ BINPROGS=
+ 
+ ifeq ($(UNAME),Linux)
+@@ -395,9 +385,11 @@
+ # The usual build rules
+ #
+ all:	all-test $(PROGS) $(BINPROGS) $(SHELLS) getweb \
+-	all-icc2ps all-osx-hotplug man doc \
++	all-osx-hotplug man doc \
+ 	all-done
+ 
++MACOSX_stdio=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/stdio.h
++
+ all-test:
+ 	#
+ 	# Dependencies...
+@@ -410,15 +402,6 @@
+ 	    echo "      ***"; \
+ 	    exit 1; \
+ 	fi
+-	@if ! test -f /usr/include/stdio.h; then \
+-	    echo "      ***"; \
+-	    echo "      *** Error: /usr/include/stdio.h is not installed!"; \
+-	    echo "      ***"; \
+-	    echo "      *** Install Software Development (gcc) package"; \
+-	    echo "      *** for Ubuntu: sudo apt-get install build-essential"; \
+-	    echo "      ***"; \
+-	    exit 1; \
+-	fi
+ 	@if ! type gs >/dev/null 2>&1; then \
+ 	    echo "      ***"; \
+ 	    echo "      *** Error: gs is not installed!"; \
+@@ -467,35 +450,35 @@
+ 	@echo "yourself."
+ 
+ 
+-foo2ddst: foo2ddst.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2ddst.o $(LIBJBG)
++foo2ddst: foo2ddst.o
++	$(CC) $(CFLAGS) -o $@ foo2ddst.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2hbpl2: foo2hbpl2.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2hbpl2.o $(LIBJBG)
++foo2hbpl2: foo2hbpl2.o
++	$(CC) $(CFLAGS) -o $@ foo2hbpl2.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2hp: foo2hp.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2hp.o $(LIBJBG)
++foo2hp: foo2hp.o
++	$(CC) $(CFLAGS) -o $@ foo2hp.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2hiperc: foo2hiperc.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2hiperc.o $(LIBJBG)
++foo2hiperc: foo2hiperc.o
++	$(CC) $(CFLAGS) -o $@ foo2hiperc.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2lava: foo2lava.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2lava.o $(LIBJBG)
++foo2lava: foo2lava.o
++	$(CC) $(CFLAGS) -o $@ foo2lava.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2oak: foo2oak.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2oak.o $(LIBJBG)
++foo2oak: foo2oak.o
++	$(CC) $(CFLAGS) -o $@ foo2oak.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2qpdl: foo2qpdl.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2qpdl.o $(LIBJBG)
++foo2qpdl: foo2qpdl.o
++	$(CC) $(CFLAGS) -o $@ foo2qpdl.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2slx: foo2slx.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2slx.o $(LIBJBG)
++foo2slx: foo2slx.o
++	$(CC) $(CFLAGS) -o $@ foo2slx.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2xqx: foo2xqx.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2xqx.o $(LIBJBG)
++foo2xqx: foo2xqx.o
++	$(CC) $(CFLAGS) -o $@ foo2xqx.o $(LIBJBG) $(LDFLAGS)
+ 
+-foo2zjs: foo2zjs.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -o $@ foo2zjs.o $(LIBJBG)
++foo2zjs: foo2zjs.o
++	$(CC) $(CFLAGS) -o $@ foo2zjs.o $(LIBJBG) $(LDFLAGS)
+ 
+ 
+ foo2ddst-wrapper: foo2ddst-wrapper.in Makefile
+@@ -580,58 +563,58 @@
+ 	cd osx-hotplug; $(MAKE) all
+ endif
+ 
+-ok: ok.o $(LIBJBG)
+-	$(CC) $(CFLAGS) ok.o $(LIBJBG) -o $@
++ok: ok.o
++	$(CC) $(CFLAGS) ok.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-ddstdecode: ddstdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) ddstdecode.o $(LIBJBG) -o $@
++ddstdecode: ddstdecode.o
++	$(CC) $(CFLAGS) ddstdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-gipddecode: gipddecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) gipddecode.o $(LIBJBG) -o $@
++gipddecode: gipddecode.o
++	$(CC) $(CFLAGS) gipddecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-hbpldecode: hbpldecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) hbpldecode.o $(LIBJBG) -o $@
++hbpldecode: hbpldecode.o
++	$(CC) $(CFLAGS) hbpldecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-hipercdecode: hipercdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) hipercdecode.o $(LIBJBG) -o $@
++hipercdecode: hipercdecode.o
++	$(CC) $(CFLAGS) hipercdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-lavadecode: lavadecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) lavadecode.o $(LIBJBG) -o $@
++lavadecode: lavadecode.o
++	$(CC) $(CFLAGS) lavadecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-oakdecode: oakdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -g oakdecode.o $(LIBJBG) -o $@
++oakdecode: oakdecode.o
++	$(CC) $(CFLAGS) -g oakdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-opldecode: opldecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) -g opldecode.o $(LIBJBG) -o $@
++opldecode: opldecode.o
++	$(CC) $(CFLAGS) -g opldecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-qpdldecode: qpdldecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) qpdldecode.o $(LIBJBG) -o $@
++qpdldecode: qpdldecode.o
++	$(CC) $(CFLAGS) qpdldecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-splcdecode: splcdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) splcdecode.o $(LIBJBG) -lz -o $@
++splcdecode: splcdecode.o
++	$(CC) $(CFLAGS) splcdecode.o $(LIBJBG) -lz -o $@ $(LDFLAGS)
+ 
+-slxdecode: slxdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) slxdecode.o $(LIBJBG) -o $@
++slxdecode: slxdecode.o
++	$(CC) $(CFLAGS) slxdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-xqxdecode: xqxdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) xqxdecode.o $(LIBJBG) -o $@
++xqxdecode: xqxdecode.o
++	$(CC) $(CFLAGS) xqxdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+-zjsdecode: zjsdecode.o $(LIBJBG)
+-	$(CC) $(CFLAGS) zjsdecode.o $(LIBJBG) -o $@
++zjsdecode: zjsdecode.o
++	$(CC) $(CFLAGS) zjsdecode.o $(LIBJBG) -o $@ $(LDFLAGS)
+ 
+ command2foo2lava-pjl: command2foo2lava-pjl.o
+-	$(CC) $(CFLAGS) -L/usr/local/lib command2foo2lava-pjl.o -lcups -o $@
++	$(CC) $(CFLAGS) -L/usr/local/lib command2foo2lava-pjl.o -lcups -o $@ $(LDFLAGS)
+ 
+ command2foo2lava-pjl.o: command2foo2lava-pjl.c
+-	$(CC) $(CFLAGS) -I/usr/local/include -c command2foo2lava-pjl.c
++	$(CC) $(CPPFLAGS) $(CFLAGS) -I/usr/local/include -c command2foo2lava-pjl.c
+ 
+ #
+ # Installation rules
+ #
+-install: all install-test install-prog install-icc2ps install-osx-hotplug \
++install: all install-test install-prog install-osx-hotplug \
+ 	    install-extra install-crd install-foo install-ppd \
+ 	    install-gui install-desktop install-filter \
+-	    install-man install-doc
++	    install-man install-doc install-aa
+ 	#
+ 	# If you use CUPS, then restart the spooler:
+ 	#	make cups
+@@ -639,11 +622,11 @@
+ 	# Now use your printer configuration GUI to create a new printer.
+ 	#
+ 	# On Redhat 7.2/7.3/8.0/9.0 and Fedora Core 1-5, run "printconf-gui".
+-	# On Fedora 6/7/8/9/10/11/12, run "system-config-printer".
++	# On Fedora 6/7/.../28, run "system-config-printer".
+ 	# On Mandrake, run "printerdrake"
+ 	# On Suse 9.x/10.x/11.x, run "yast"
+ 	# On Ubuntu 5.10/6.06/6.10/7.04, run "gnome-cups-manager"
+-	# On Ubuntu 7.10/8.x/9.x, run "system-config-printer".
++	# On Ubuntu 7.10/8.x/.../18.x, run "system-config-printer".
+ 
+ install-test:
+ 	#
+@@ -669,8 +652,6 @@
+ 	#
+     
+ 
+-UDEVBIN=$(DESTDIR)/bin/
+-
+ install-prog:
+ 	#
+ 	# Install driver, wrapper, and development tools
+@@ -679,7 +660,7 @@
+ 	$(INSTALL) -c $(PROGS) $(SHELLS) $(BIN)/
+ 	if [ "$(BINPROGS)" != "" ]; then \
+ 	    $(INSTALL) -d $(UDEVBIN); \
+-	    $(INSTALL) -c $(BINPROGS) $(UDEVBIN); \
++	    $(INSTALL) -c $(BINPROGS) $(BIN); \
+ 	fi
+ 	#
+ 	# Install gamma correction files.  These are just templates,
+@@ -759,7 +740,7 @@
+ 	# Install prebuilt CRD files (from m2300w project)
+ 	#
+ 	$(INSTALL) -d $(SHAREZJS)/
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREZJS)/crd/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREZJS)/crd/
+ 	for i in crd/zjs/*.*; do \
+ 	    $(INSTALL) -c -m 644 $$i $(SHAREZJS)/crd/; \
+ 	done
+@@ -767,7 +748,7 @@
+ 	# Install prebuilt CRD files for CLP-300/CLP-600
+ 	#
+ 	$(INSTALL) -d $(SHAREQPDL)/
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREQPDL)/crd/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREQPDL)/crd/
+ 	for i in crd/qpdl/*cms* crd/qpdl/*.ps; do \
+ 	    $(INSTALL) -c -m 644 $$i $(SHAREQPDL)/crd/; \
+ 	done
+@@ -777,7 +758,7 @@
+ 	# Install prebuilt psfiles files (from m2300w project)
+ 	#
+ 	$(INSTALL) -d $(SHAREHP)/
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREHP)/psfiles/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREHP)/psfiles/
+ 	for i in psfiles/*.*; do \
+ 	    $(INSTALL) -c -m 644 $$i $(SHAREHP)/psfiles/; \
+ 	done
+@@ -791,14 +772,14 @@
+ 	#
+ 	$(INSTALL) -d $(SHAREZJS)/
+ 	# foo2zjs ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREZJS)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREZJS)/icm/
+ 	for i in DL*.icm CP*.icm km2430*.icm hp-cp1025*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREZJS)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2zjs Firmware files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREZJS)/firmware/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREZJS)/firmware/
+ 	for i in sihp1*.img; do \
+ 	    if [ -f $$i ]; then \
+ 		base=`basename $$i .img`; \
+@@ -807,7 +788,7 @@
+ 	    fi; \
+ 	done
+ 	# foo2xqx Firmware files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREXQX)/firmware/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREXQX)/firmware/
+ 	for i in sihpP*.img; do \
+ 	    if [ -f $$i ]; then \
+ 		base=`basename $$i .img`; \
+@@ -816,56 +797,56 @@
+ 	    fi; \
+ 	done
+ 	# foo2oak ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREOAK)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREOAK)/icm/
+ 	for i in hpclj2[56]*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREOAK)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2hp ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREHP)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREHP)/icm/
+ 	for i in hpclj26*.icm km2430*.icm hp1215*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREHP)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2lava ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHARELAVA)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHARELAVA)/icm/
+ 	for i in km-1600*.icm km2530*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHARELAVA)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2qpdl ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREQPDL)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREQPDL)/icm/
+ 	for i in samclp*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREQPDL)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2slx ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHARESLX)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHARESLX)/icm/
+ 	for i in lex*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHARESLX)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2hiperc ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREHC)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREHC)/icm/
+ 	for i in OK*.icm C3400*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREHC)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2hbpl ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREHBPL)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREHBPL)/icm/
+ 	for i in hbpl*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREHBPL)/icm/; \
+ 	    fi; \
+ 	done
+ 	# foo2ddst ICM files (if any)
+-	$(INSTALL) $(LPuid) $(LPgid) -m 775 -d $(SHAREDDST)/icm/
++	$(INSTALL) $(LPuid) $(LPgid) -m 755 -d $(SHAREDDST)/icm/
+ 	for i in ddst*.icm; do \
+ 	    if [ -f $$i ]; then \
+ 		$(INSTALL) -c -m 644 $$i $(SHAREDDST)/icm/; \
+@@ -873,7 +854,7 @@
+ 	done
+ 
+ MODEL=$(PREFIX)/share/cups/model
+-LOCALMODEL=$(DESTDIR)/usr/local/share/cups/model
++LOCALMODEL=$(DESTDIR)/local/share/cups/model
+ MACMODEL=/Library/Printers/PPDs/Contents/Resources
+ PPD=$(PREFIX)/share/ppd
+ VARPPD=/var/lp/ppd
+@@ -889,7 +870,7 @@
+ 		manuf=`echo "$$ppd" | sed 's/-.*//'`; \
+ 		$(INSTALL) $(LPgid) -d $(VARPPD)/user/$$manuf; \
+ 		modify-ppd <$$ppd | gzip > $(VARPPD)/user/$$manuf/$$ppd.gz; \
+-		chmod 664 $(VARPPD)/user/$$manuf/$$ppd.gz; \
++		chmod 644 $(VARPPD)/user/$$manuf/$$ppd.gz; \
+ 	    done; \
+ 	    ppdmgr -u; \
+ 	elif [ -d $(PPD) ]; then \
+@@ -906,7 +887,7 @@
+ 	    cd PPD; \
+ 	    for ppd in *.ppd; do \
+ 		modify-ppd <$$ppd | gzip > $(PPD)/foo2zjs/$$ppd.gz; \
+-		chmod 664 $(PPD)/foo2zjs/$$ppd.gz; \
++		chmod 644 $(PPD)/foo2zjs/$$ppd.gz; \
+ 	    done; \
+ 	fi
+ 	#
+@@ -916,27 +897,27 @@
+ 	    cd PPD; \
+ 	    for ppd in *.ppd; do \
+ 		modify-ppd <$$ppd | gzip > $(MODEL)/$$ppd.gz; \
+-		chmod 664 $(MODEL)/$$ppd.gz; \
++		chmod 644 $(MODEL)/$$ppd.gz; \
+ 	    done; \
+ 	elif [ -d $(LOCALMODEL) ]; then \
+ 	    rm -f $(LOCALMODEL)/KonicaMinolta*; \
+ 	    cd PPD; \
+ 	    for ppd in *.ppd; do \
+ 		modify-ppd <$$ppd | gzip > $(LOCALMODEL)/$$ppd.gz; \
+-		chmod 664 $(LOCALMODEL)/$$ppd.gz; \
++		chmod 644 $(LOCALMODEL)/$$ppd.gz; \
+ 	    done; \
+ 	elif [ -d $(MACMODEL) ]; then \
+ 	    rm -f $(MACMODEL)/KonicaMinolta*; \
+ 	    cd PPD; \
+ 	    for ppd in *.ppd; do \
+ 		modify-ppd <$$ppd | gzip > $(MACMODEL)/$$ppd.gz; \
+-		chmod 664 $(MACMODEL)/$$ppd.gz; \
++		chmod 644 $(MACMODEL)/$$ppd.gz; \
+ 	    done; \
+ 	fi
+ 
+-APPL=$(DESTDIR)/usr/share/applications
+-OLDAPPL=$(DESTDIR)/usr/share/gnome/apps/System
+-PIXMAPS=$(DESTDIR)/usr/share/pixmaps
++APPL=$(DESTDIR)/share/applications
++OLDAPPL=$(DESTDIR)/share/gnome/apps/System
++PIXMAPS=$(DESTDIR)/share/pixmaps
+ 
+ install-desktop:
+ 	#
+@@ -991,7 +972,7 @@
+ 	    echo "      *** Error: system-config-printer-udev is installed!"; \
+ 	    echo "      ***"; \
+ 	    echo "      *** Remove it with: (Fedora)"; \
+-	    echo "      *** 	# yum remove system-config-printer-udev"; \
++	    echo "      *** 	# dnf remove system-config-printer-udev"; \
+ 	    echo "      *** OR"; \
+ 	    echo "      *** 	# rpm -e --nodeps system-config-printer-udev"; \
+ 	    echo "      *** OR (Ubuntu, Debian)"; \
+@@ -1034,6 +1015,7 @@
+ 	    elif [ -x /usr/lib/systemd/systemd-udevd ]; then \
+ 		version=`/usr/lib/systemd/systemd-udevd --version 2>/dev/null`; \
+ 	    fi; \
++	    version=`echo $$version | sed -e 's/^v//' -e 's/-.*//' `; \
+ 	    if [ "$$version" = "" ]; then version=0; fi; \
+ 	    echo "***"; \
+ 	    echo "*** udev version $$version"; \
+@@ -1070,12 +1052,28 @@
+ 	$(USBDIR)/hplj1000 install-usblp
+ 
+ install-hotplug-osx:
++ifeq ($(UNAME),Darwin)
+ 	cd osx-hotplug; $(MAKE) PREFIX=$(PREFIX) install-hotplug
++endif
+ 
+ install-filter:
+ 	if [ "$(CUPS_SERVERBIN)" != "" ]; then \
+ 	    $(INSTALL) -d $(CUPS_SERVERBIN)/filter; \
+ 	    ln -sf $(BIN)/command2foo2lava-pjl $(CUPS_SERVERBIN)/filter/; \
++	fi; \
++	ln -sf $(BIN)/psicc $(BIN)/foo2zjs-icc2ps
++
++install-aa:
++	#
++	# openSUSE tumbleweed distro breaks ghostscript with pipes!
++	# 
++	if [ -f /etc/apparmor.d/ghostscript ]; then \
++	    aa-disable --no-reload ghostscript; \
++	fi
++
++uninstall-aa:
++	if [ -f /etc/apparmor.d/ghostscript ]; then \
++	    aa-enforce ghostscript; \
+ 	fi
+ 
+ CUPSDCONF=/etc/cups/cupsd.conf
+@@ -1137,11 +1135,9 @@
+ 	elif [ -x /usr/local/etc/rc.d/cups.sh.sample ]; then \
+ 	    cp /usr/local/etc/rc.d/cups.sh.sample /usr/local/etc/rc.d/cups.sh; \
+ 	    /usr/local/etc/rc.d/cups.sh restart; \
+-	elif [ -x /bin/systemctl ]; then \
+-	    systemctl restart cups.service; \
+-	    if [ $$? != 0 ]; then \
+-		systemctl restart org.cups.cupsd.service; \
+-	    fi \
++	elif [ -x /bin/systemctl -o -x /usr/bin/systemctl ]; then \
++	    systemctl restart cups.service \
++		|| systemctl restart org.cups.cupsd.service; \
+ 	elif [ -x /bin/launchctl ]; then \
+ 	    /bin/launchctl unload $(MACLOAD); \
+ 	    /bin/launchctl load $(MACLOAD); \
+@@ -1154,7 +1150,7 @@
+ #
+ # Uninstall
+ #
+-uninstall:
++uninstall: uninstall-aa
+ 	cd osx-hotplug; $(MAKE) PREFIX=$(PREFIX) uninstall
+ 	-rm -f /etc/hotplug/usb/hplj1000
+ 	-rm -f /etc/hotplug/usb/hplj1005
+@@ -1181,7 +1177,6 @@
+ 	-rm -f $(MANDIR)/man1/foo2ddst*.1 $(MANDIR)/man1/ddstdecode.1
+ 	-rm -f $(MANDIR)/man1/gipddecode.1
+ 	-rm -f $(MANDIR)/man1/arm2hpdl.1 $(MANDIR)/man1/usb_printerid.1
+-	-rm -f $(MANDIR)/man1/foo2zjs-icc2ps.1
+ 	-rm -rf /usr/share/foo2zjs/
+ 	-rm -rf /usr/share/foo2hp/
+ 	-rm -rf /usr/share/foo2oak/
+@@ -1208,7 +1203,6 @@
+ 	-rm -f /usr/bin/gipddecode
+ 	-rm -f /usr/bin/opldecode
+ 	-rm -f /usr/bin/rodecode
+-	-rm -f /usr/bin/foo2zjs-icc2ps
+ 	-rm -f /usr/bin/foo2zjs-pstops
+ 	-rm -f /usr/bin/command2foo2lava-pjl
+ 	-rm -f /usr/lib/cups/filter/command2foo2lava-pjl
+@@ -1227,7 +1221,7 @@
+ #
+ clean:
+ 	-rm -f $(PROGS) $(BINPROGS) $(SHELLS)
+-	-rm -f *.zc *.zm
++	-rm -f *.zc *.zm *.zm1
+ 	-rm -f xxx.* xxxomatic
+ 	-rm -f foo2zjs.o jbig.o jbig_ar.o zjsdecode.o foo2hp.o
+ 	-rm -f foo2oak.o oakdecode.o
+@@ -1253,7 +1247,6 @@
+ 	-rm -f *.zjs *.zm *.zc *.zc? *.zc?? *.oak *.pbm *.pksm *.cmyk
+ 	-rm -f pksm2bitcmyk
+ 	-rm -f *.icm.*.ps
+-	cd icc2ps; $(MAKE) $@
+ 	cd osx-hotplug; $(MAKE) $@
+ 
+ #
+@@ -1407,7 +1400,7 @@
+ #
+ #	icc2ps regression tests
+ #
+-ICC2PS=./icc2ps/foo2zjs-icc2ps
++ICC2PS=/usr/bin/psicc
+ icctest:
+ 	for g in *.icm; do \
+ 	    for i in 0 1 2 3; do \
+@@ -1447,12 +1440,15 @@
+ 	> foomatic-db/oldprinterids
+ 	cd foomatic-db; rm -f db; ln -sf . db
+ 	cd foomatic-db; rm -f source; ln -sf . source
++	# for i in foomatic-db/printer/Samsung-ML*xml;
+ 	for i in foomatic-db/printer/$(FOOPRINT); \
+ 	do \
+ 	    printer=`basename $$i .xml`; \
+ 	    case "$$printer" in \
+ 	    *"d-Color_P160"*)   driver=foo2hiperc;; \
+ 	    *M1005*|*M1120*)    driver=foo2xqx;; \
++	    *M1132*)		driver=foo2xqx;; \
++	    *M1136*)		driver=foo2xqx;; \
+ 	    *P1[05]0[5678]*)    driver=foo2xqx;; \
+ 	    *P2014*)            driver=foo2xqx;; \
+ 	    *M1212*)            driver=foo2xqx;; \
+@@ -1466,6 +1462,7 @@
+ 	    *P160*)		driver=foo2zjs-z2;; \
+ 	    *CP102*)		driver=foo2zjs-z3;; \
+ 	    *1635*|*2035*)      driver=foo2oak-z1;; \
++	    *TASKalfa*)         driver=foo2oak-z1;; \
+ 	    *1600W|*16[89]0*)   driver=foo2lava;; \
+ 	    *4690*)		driver=foo2lava;; \
+ 	    *2530*|*24[89]0*)   driver=foo2lava;; \
+@@ -1482,6 +1479,7 @@
+ 	    *C3530*)	        driver=foo2hiperc;; \
+ 	    *C5[12568][05]0*)   driver=foo2hiperc;; \
+ 	    *CLP*|*CLX*|*6110*) driver=foo2qpdl;; \
++	    *ML-167*)		driver=foo2qpdl;; \
+ 	    *6015*|*1355*)	driver=foo2hbpl2;; \
+ 	    *C1765*)		driver=foo2hbpl2;; \
+ 	    *CX17*)		driver=foo2hbpl2;; \
+@@ -1491,15 +1489,21 @@
+ 	    *M215*)		driver=foo2hbpl2;; \
+ 	    *M1400*)		driver=foo2hbpl2;; \
+ 	    *SP_*)		driver=foo2ddst;; \
++	    *bizhub*)		driver=foo2ddst;; \
+ 	    *)                  driver=foo2zjs;; \
+ 	    esac; \
+ 	    echo $$driver - $$printer; \
+-	    ENGINE=../foomatic/foomatic-db-engine; \
+-	    PERL5LIB=$$ENGINE/lib \
++	    if true; then \
+ 		FOOMATICDB=foomatic-db \
+-		$$ENGINE/foomatic-ppdfile \
+-		-d $$driver -p $$printer \
+-		> PPD/$$printer.ppd; \
++		foomatic-ppdfile -d $$driver -p $$printer > PPD/$$printer.ppd; \
++	    else \
++		# 09/06/18: Use the older foomatic??? \
++		PERL5LIB=$$ENGINE/lib \
++		    FOOMATICDB=foomatic-db \
++		    /usr/bin/foomatic-ppdfile \
++		    -d $$driver -p $$printer \
++		    > PPD/$$printer.ppd; \
++	    fi \
+ 	done
+ 
+ oldppd:
+@@ -1510,7 +1514,7 @@
+ # Manpage generation.  No, I am not interested in "info" files or
+ # HTML documentation.
+ #
+-man: $(MANPAGES) man-icc2ps man-osx-hotplug
++man: $(MANPAGES) man-osx-hotplug
+ 
+ $(MANPAGES): macros.man includer-man
+ 
+@@ -1518,7 +1522,9 @@
+ 	cd icc2ps; $(MAKE) man
+ 
+ man-osx-hotplug:
++ifeq ($(UNAME),Darwin)
+ 	cd osx-hotplug; $(MAKE) man
++endif
+ 
+ .1in.1: 
+ 	-rm -f $*.1
+@@ -1581,7 +1587,6 @@
+ 	$(INSTALL) -c -m 644 arm2hpdl.1 $(MANDIR)/man1/
+ 	$(INSTALL) -c -m 644 usb_printerid.1 $(MANDIR)/man1/
+ 	$(INSTALL) -c -m 644 printer-profile.1 $(MANDIR)/man1/
+-	cd icc2ps; $(MAKE) install-man
+ ifeq ($(UNAME),Darwin)
+ 	cd osx-hotplug; $(MAKE) install-man
+ endif
+@@ -1601,13 +1606,12 @@
+ 	$(INSTALL) -c -m 644 ChangeLog $(DOCDIR)
+ 
+ GROFF=/usr/local/test/bin/groff
+-GROFF=groff
+-manual.pdf: $(MANPAGES) icc2ps/foo2zjs-icc2ps.1 osx-hotplug/osx-hplj-hotplug.1
++GROFF=LC_ALL=C.UTF-8 TZ=UTC groff
++manual.pdf: $(MANPAGES) osx-hotplug/osx-hplj-hotplug.1
+ 	-$(GROFF) -t -man \
+ 	    `ls $(MANPAGES) \
+-		icc2ps/foo2zjs-icc2ps.1 \
+ 		osx-hotplug/osx-hplj-hotplug.1 \
+-		| sort` \
++		| LC_ALL=C.UTF-8 sort` \
+ 	    | ps2pdf - $@
+ 
+ README: README.in
+@@ -1955,7 +1959,7 @@
+ misc: pksm2bitcmyk phorum-logo.gif
+ 
+ pksm2bitcmyk: pksm2bitcmyk.c
+-	$(CC) $(CFLAGS) pksm2bitcmyk.c -lnetpbm -o $@
++	$(CC) $(CFLAGS) pksm2bitcmyk.c -lnetpbm -o $@ $(LDFLAGS)
+ 
+ phorum-logo.gif: archhp.fig
+ 	fig2dev -L gif -m.25 archhp.fig | giftrans -t "#ffffff" -o $@
+--- a/oakdecode.c
++++ b/oakdecode.c
+@@ -1,5 +1,5 @@
+ /*
+- * $Id: oakdecode.c,v 1.42 2014/01/24 19:25:47 rick Exp $
++ * $Id: oakdecode.c,v 1.43 2020/02/08 13:36:18 rick Exp $
+  *
+  * Work in progress decoder for Oak Tech. JBIG streams (HP1500)
+  *
+@@ -101,7 +101,7 @@
+ "Options:\n"
+ "       -d basename Basename of .pbm file for saving decompressed planes\n"
+ "       -r basename Basename of .jbg file for saving raw planes\n"
+-"       -i          Supress display of image records\n"
++"       -i          Suppress display of image records\n"
+ "       -o          Print file offsets\n"
+ "       -D lvl      Set Debug level [%d]\n"
+     , Debug
+@@ -307,6 +307,7 @@
+     int		height[4][2];
+     int		width[4][2];
+     char        *strpaper[300+1];
++    char        *strtype[15+1];
+     #define STRARY(X, A) \
+                             ((X) >= 0 && (X) < sizeof(A)/sizeof(A[0])) \
+                             ? A[X] : "UNK"
+@@ -336,6 +337,24 @@
+     strpaper[260] = "env6";
+     strpaper[296] = "CUSTOM";
+ 
++    for (i = 0; i < sizeof(strtype)/sizeof(strtype[0]); ++i)
++        strtype[i] = "unk";
++    strtype[0] = "AutoSelect";
++    strtype[1] = "Plain";
++    strtype[2] = "Preprinted";
++    strtype[3] = "Letterhead";
++    strtype[4] = "GrayscaleTransparency";
++    strtype[5] = "Prepunched";
++    strtype[6] = "Labels";
++    strtype[7] = "Bond";
++    strtype[8] = "Recycled";
++    strtype[9] = "Color";
++    strtype[10] = "Cardstock";
++    strtype[11] = "Heavy";
++    strtype[12] = "Envelope";
++    strtype[13] = "Light";
++    strtype[14] = "Tough";
++
+     for (;;)
+     {
+ 	static int	first3c = 1;
+@@ -440,13 +459,9 @@
+ 	    rc = fread(bytes, len = 17*4, 1, fp);
+ 	    if (rc != 1) goto out;
+ 	    curOff += len;
+-	    printf(" PaperType=%d UNK8=%d,%d,%d, str='%s'",
+-		    bytes[0],
++	    printf(" PaperType=%s(%d) UNK8=%d,%d,%d, str='%s'",
++		    STRARY(bytes[0], strtype), bytes[0],
+ 		    bytes[1], bytes[2], bytes[3], &bytes[4]);
+-	    // PaperType: 0=AutoSelect, 1=Plain, 2=Preprinted, 3=Letterhead
+-	    // 4=GrayscaleTransparency, 5=Prepunched, 6=Labels, 7=Bond
+-	    // 8=Recycled, 9=Color, 10=Cardstock, 11=Heavy, 12=Envelope
+-	    // 13=Light, 14=Tough
+ 	    break;
+ 	case 0x2a:
+ 	    rc = fread(dwords, len = 5*4, 1, fp);
+--- a/PPD/Dell-1355.ppd
++++ b/PPD/Dell-1355.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Dell;MDL:1355;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Dell-C1765.ppd
++++ b/PPD/Dell-C1765.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Dell;MDL:C1765;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Epson-AcuLaser_CX17NF.ppd
++++ b/PPD/Epson-AcuLaser_CX17NF.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Epson;MDL:AcuLaser CX17NF;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Epson-AcuLaser_M1400.ppd
++++ b/PPD/Epson-AcuLaser_M1400.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Epson;MDL:AcuLaser M1400;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Fuji_Xerox-DocuPrint_CM205.ppd
++++ b/PPD/Fuji_Xerox-DocuPrint_CM205.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Fuji Xerox;MDL:DocuPrint CM205;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Fuji_Xerox-DocuPrint_M215.ppd
++++ b/PPD/Fuji_Xerox-DocuPrint_M215.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Fuji Xerox;MDL:DocuPrint M215;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Fuji_Xerox-DocuPrint_P205.ppd
++++ b/PPD/Fuji_Xerox-DocuPrint_P205.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Fuji Xerox;MDL:DocuPrint P205;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Generic-OAKT_Printer.ppd
++++ b/PPD/Generic-OAKT_Printer.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2oak,R1,M0,TF;"
++*1284DeviceID: "MFG:Generic;MDL:OAKT Printer;DRV:Dfoo2oak,R1,M0,TF;"
+ 
+ *driverName foo2oak/foo2oak: ""
+ *driverType F/Filter: ""
+--- a/PPD/Generic-ZjStream_Printer.ppd
++++ b/PPD/Generic-ZjStream_Printer.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2zjs,R1,M0,TF;"
++*1284DeviceID: "MFG:Generic;MDL:ZjStream Printer;DRV:Dfoo2zjs,R1,M0,TF;"
+ 
+ *driverName foo2zjs/foo2zjs: ""
+ *driverType F/Filter: ""
+--- a/PPD/HP-LaserJet_P1005.ppd
++++ b/PPD/HP-LaserJet_P1005.ppd
+@@ -5,13 +5,13 @@
+ *%
+ *% This file is published under the GNU General Public License
+ *%
+-*% PPD-O-MATIC (3.0.0 or newer) generated this PPD file. It is for use with 
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
+ *% all programs and environments which use PPD files for dealing with
+ *% printer capability information. The printer must be configured with the
+-*% "foomatic-rip" backend filter script of Foomatic 3.0.0 or newer. This 
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
+ *% file and "foomatic-rip" work together to support PPD-controlled printer
+-*% driver option access with arbitrary free software printer drivers and
+-*% printing spoolers.
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
+ *%
+ *% To save this file on your disk, wait until the download has completed
+ *% (the animation of the browser logo must stop) and then use the
+@@ -33,7 +33,8 @@
+ *cupsVersion:	1.0
+ *cupsManualCopies: True
+ *cupsModelNumber:  2
+-*cupsFilter:	"application/vnd.cups-postscript 0 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
+ *%pprRIP:        foomatic-rip other
+ *ModelName:     "HP LaserJet P1005"
+ *ShortNickName: "HP LaserJet P1005 foo2xqx"
+@@ -45,6 +46,14 @@
+ *PSVersion:	"(3010.000) 704"
+ *PSVersion:	"(3010.000) 705"
+ *PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
+ *LanguageLevel:	"3"
+ *ColorDevice:	False
+ *DefaultColorSpace: Gray
+@@ -54,7 +63,7 @@
+ *TTRasterizer:	Type42
+ *1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet P1005;CMD:ACL;DES:HP LaserJet P1005;DRV:Dfoo2xqx,R1,M0,TF;"
+ 
+-*driverName foo2xqx/foo2xqx: ""
++*driverName foo2xqx: ""
+ *driverType F/Filter: ""
+ *driverUrl: "http://foo2xqx.rkkda.com/"
+ *driverObsolete: False
+@@ -96,8 +105,8 @@
+ *FoomaticRIPOption Resolution: enum CmdLine A
+ *OrderDependency: 130 AnySetup *Resolution
+ *DefaultResolution: 1200x600dpi
+-*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
+-*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 600x400dpi/600x400 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x400dpi"
++*FoomaticRIPOptionSetting Resolution=600x400dpi: "-r1200x600 -R "
+ *Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
+ *FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
+ *CloseUI: *Resolution
+@@ -382,6 +391,10 @@
+ *Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
+ *CloseUI: *Copies
+ 
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
+ *CloseGroup: General
+ 
+ *OpenGroup: Adjustment/Adjustment
+--- a/PPD/HP-LaserJet_P1006.ppd
++++ b/PPD/HP-LaserJet_P1006.ppd
+@@ -5,13 +5,13 @@
+ *%
+ *% This file is published under the GNU General Public License
+ *%
+-*% PPD-O-MATIC (3.0.0 or newer) generated this PPD file. It is for use with 
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
+ *% all programs and environments which use PPD files for dealing with
+ *% printer capability information. The printer must be configured with the
+-*% "foomatic-rip" backend filter script of Foomatic 3.0.0 or newer. This 
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
+ *% file and "foomatic-rip" work together to support PPD-controlled printer
+-*% driver option access with arbitrary free software printer drivers and
+-*% printing spoolers.
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
+ *%
+ *% To save this file on your disk, wait until the download has completed
+ *% (the animation of the browser logo must stop) and then use the
+@@ -33,7 +33,8 @@
+ *cupsVersion:	1.0
+ *cupsManualCopies: True
+ *cupsModelNumber:  2
+-*cupsFilter:	"application/vnd.cups-postscript 0 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
+ *%pprRIP:        foomatic-rip other
+ *ModelName:     "HP LaserJet P1006"
+ *ShortNickName: "HP LaserJet P1006 foo2xqx"
+@@ -45,6 +46,14 @@
+ *PSVersion:	"(3010.000) 704"
+ *PSVersion:	"(3010.000) 705"
+ *PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
+ *LanguageLevel:	"3"
+ *ColorDevice:	False
+ *DefaultColorSpace: Gray
+@@ -54,7 +63,7 @@
+ *TTRasterizer:	Type42
+ *1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet P1006;CMD:ACL;DES:HP LaserJet P1006;DRV:Dfoo2xqx,R1,M0,TF;"
+ 
+-*driverName foo2xqx/foo2xqx: ""
++*driverName foo2xqx: ""
+ *driverType F/Filter: ""
+ *driverUrl: "http://foo2xqx.rkkda.com/"
+ *driverObsolete: False
+@@ -96,8 +105,8 @@
+ *FoomaticRIPOption Resolution: enum CmdLine A
+ *OrderDependency: 130 AnySetup *Resolution
+ *DefaultResolution: 1200x600dpi
+-*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
+-*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 600x400dpi/600x400 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x400dpi"
++*FoomaticRIPOptionSetting Resolution=600x400dpi: "-r1200x600 -R "
+ *Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
+ *FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
+ *CloseUI: *Resolution
+@@ -382,6 +391,10 @@
+ *Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
+ *CloseUI: *Copies
+ 
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
+ *CloseGroup: General
+ 
+ *OpenGroup: Adjustment/Adjustment
+--- a/PPD/HP-LaserJet_P1007.ppd
++++ b/PPD/HP-LaserJet_P1007.ppd
+@@ -5,13 +5,13 @@
+ *%
+ *% This file is published under the GNU General Public License
+ *%
+-*% PPD-O-MATIC (3.0.0 or newer) generated this PPD file. It is for use with 
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
+ *% all programs and environments which use PPD files for dealing with
+ *% printer capability information. The printer must be configured with the
+-*% "foomatic-rip" backend filter script of Foomatic 3.0.0 or newer. This 
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
+ *% file and "foomatic-rip" work together to support PPD-controlled printer
+-*% driver option access with arbitrary free software printer drivers and
+-*% printing spoolers.
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
+ *%
+ *% To save this file on your disk, wait until the download has completed
+ *% (the animation of the browser logo must stop) and then use the
+@@ -33,7 +33,8 @@
+ *cupsVersion:	1.0
+ *cupsManualCopies: True
+ *cupsModelNumber:  2
+-*cupsFilter:	"application/vnd.cups-postscript 0 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
+ *%pprRIP:        foomatic-rip other
+ *ModelName:     "HP LaserJet P1007"
+ *ShortNickName: "HP LaserJet P1007 foo2xqx"
+@@ -45,6 +46,14 @@
+ *PSVersion:	"(3010.000) 704"
+ *PSVersion:	"(3010.000) 705"
+ *PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
+ *LanguageLevel:	"3"
+ *ColorDevice:	False
+ *DefaultColorSpace: Gray
+@@ -54,7 +63,7 @@
+ *TTRasterizer:	Type42
+ *1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet P1007;CMD:ACL;DES:HP LaserJet P1007;DRV:Dfoo2xqx,R1,M0,TF;"
+ 
+-*driverName foo2xqx/foo2xqx: ""
++*driverName foo2xqx: ""
+ *driverType F/Filter: ""
+ *driverUrl: "http://foo2xqx.rkkda.com/"
+ *driverObsolete: False
+@@ -96,8 +105,8 @@
+ *FoomaticRIPOption Resolution: enum CmdLine A
+ *OrderDependency: 130 AnySetup *Resolution
+ *DefaultResolution: 1200x600dpi
+-*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
+-*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 600x400dpi/600x400 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x400dpi"
++*FoomaticRIPOptionSetting Resolution=600x400dpi: "-r1200x600 -R "
+ *Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
+ *FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
+ *CloseUI: *Resolution
+@@ -382,6 +391,10 @@
+ *Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
+ *CloseUI: *Copies
+ 
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
+ *CloseGroup: General
+ 
+ *OpenGroup: Adjustment/Adjustment
+--- a/PPD/HP-LaserJet_P1008.ppd
++++ b/PPD/HP-LaserJet_P1008.ppd
+@@ -5,13 +5,13 @@
+ *%
+ *% This file is published under the GNU General Public License
+ *%
+-*% PPD-O-MATIC (3.0.0 or newer) generated this PPD file. It is for use with 
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
+ *% all programs and environments which use PPD files for dealing with
+ *% printer capability information. The printer must be configured with the
+-*% "foomatic-rip" backend filter script of Foomatic 3.0.0 or newer. This 
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
+ *% file and "foomatic-rip" work together to support PPD-controlled printer
+-*% driver option access with arbitrary free software printer drivers and
+-*% printing spoolers.
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
+ *%
+ *% To save this file on your disk, wait until the download has completed
+ *% (the animation of the browser logo must stop) and then use the
+@@ -33,7 +33,8 @@
+ *cupsVersion:	1.0
+ *cupsManualCopies: True
+ *cupsModelNumber:  2
+-*cupsFilter:	"application/vnd.cups-postscript 0 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
+ *%pprRIP:        foomatic-rip other
+ *ModelName:     "HP LaserJet P1008"
+ *ShortNickName: "HP LaserJet P1008 foo2xqx"
+@@ -45,6 +46,14 @@
+ *PSVersion:	"(3010.000) 704"
+ *PSVersion:	"(3010.000) 705"
+ *PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
+ *LanguageLevel:	"3"
+ *ColorDevice:	False
+ *DefaultColorSpace: Gray
+@@ -54,7 +63,7 @@
+ *TTRasterizer:	Type42
+ *1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet P1008;CMD:ACL;DES:HP LaserJet P1008;DRV:Dfoo2xqx,R1,M0,TF;"
+ 
+-*driverName foo2xqx/foo2xqx: ""
++*driverName foo2xqx: ""
+ *driverType F/Filter: ""
+ *driverUrl: "http://foo2xqx.rkkda.com/"
+ *driverObsolete: False
+@@ -96,8 +105,8 @@
+ *FoomaticRIPOption Resolution: enum CmdLine A
+ *OrderDependency: 130 AnySetup *Resolution
+ *DefaultResolution: 1200x600dpi
+-*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
+-*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 600x400dpi/600x400 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x400dpi"
++*FoomaticRIPOptionSetting Resolution=600x400dpi: "-r1200x600 -R "
+ *Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
+ *FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
+ *CloseUI: *Resolution
+@@ -382,6 +391,10 @@
+ *Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
+ *CloseUI: *Copies
+ 
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
+ *CloseGroup: General
+ 
+ *OpenGroup: Adjustment/Adjustment
+--- a/PPD/HP-LaserJet_Pro_M1132s_MFP.ppd
++++ b/PPD/HP-LaserJet_Pro_M1132s_MFP.ppd
+@@ -0,0 +1,503 @@
++*PPD-Adobe: "4.3"
++*%
++*% For information on using this, and to obtain the required backend
++*% script, consult http://www.openprinting.org/
++*%
++*% This file is published under the GNU General Public License
++*%
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
++*% all programs and environments which use PPD files for dealing with
++*% printer capability information. The printer must be configured with the
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
++*% file and "foomatic-rip" work together to support PPD-controlled printer
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
++*%
++*% To save this file on your disk, wait until the download has completed
++*% (the animation of the browser logo must stop) and then use the
++*% "Save as..." command in the "File" menu of your browser or in the 
++*% pop-up manu when you click on this document with the right mouse button.
++*% DO NOT cut and paste this file into an editor with your mouse. This can
++*% introduce additional line breaks which lead to unexpected results.
++*%
++*% You may save this file as 'HP-LaserJet_Pro_M1132s_MFP-foo2xqx.ppd'
++*%
++*%
++*FormatVersion:	"4.3"
++*FileVersion:	"1.1"
++*LanguageVersion: English 
++*LanguageEncoding: ISOLatin1
++*PCFileName:	"FOO2XQX.PPD"
++*Manufacturer:	"HP"
++*Product:	"(HP LaserJet M1132)"
++*cupsVersion:	1.0
++*cupsManualCopies: True
++*cupsModelNumber:  2
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
++*%pprRIP:        foomatic-rip other
++*ModelName:     "HP LaserJet Pro M1132s MFP"
++*ShortNickName: "HP Las.Jet Pro M1132s, foo2xqx"
++*NickName:      "HP LaserJet Pro M1132s MFP Foomatic/foo2xqx (recommended)"
++*PSVersion:	"(3010.000) 550"
++*PSVersion:	"(3010.000) 651"
++*PSVersion:	"(3010.000) 652"
++*PSVersion:	"(3010.000) 653"
++*PSVersion:	"(3010.000) 704"
++*PSVersion:	"(3010.000) 705"
++*PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
++*LanguageLevel:	"3"
++*ColorDevice:	False
++*DefaultColorSpace: Gray
++*FileSystem:	False
++*Throughput:	"1"
++*LandscapeOrientation: Plus90
++*TTRasterizer:	Type42
++*1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet M1132;CMD:ACL;DES:HP LaserJet M1132;DRV:Dfoo2xqx,R1,M0,TF;"
++
++*driverName foo2xqx: ""
++*driverType F/Filter: ""
++*driverUrl: "http://foo2xqx.rkkda.com/"
++*driverObsolete: False
++
++
++
++
++*HWMargins: 11.34 11.34 11.34 11.34
++*VariablePaperSize: True
++*MaxMediaWidth: 100000
++*MaxMediaHeight: 100000
++*NonUIOrderDependency: 135 AnySetup *CustomPageSize
++*CustomPageSize True: "pop pop pop pop pop
++%% FoomaticRIPOptionSetting: PageSize=Custom"
++*End
++*FoomaticRIPOptionSetting PageSize=Custom: "-pCustom.%0x%1 "
++*ParamCustomPageSize Width: 1 points 36 100000
++*ParamCustomPageSize Height: 2 points 36 100000
++*ParamCustomPageSize Orientation: 3 int 0 0
++*ParamCustomPageSize WidthOffset: 4 points 0 0
++*ParamCustomPageSize HeightOffset: 5 points 0 0
++
++*FoomaticIDs: HP-LaserJet_Pro_M1132s_MFP foo2xqx
++*FoomaticRIPCommandLine: "foo2xqx-wrapper %A"
++
++*OpenGroup: General/General
++
++*OpenUI *Quality/Printing Quality: PickOne
++*FoomaticRIPOption Quality: enum CmdLine A
++*OrderDependency: 110 AnySetup *Quality
++*DefaultQuality: normal
++*Quality draft/Draft: "%% FoomaticRIPOptionSetting: Quality=draft"
++*FoomaticRIPOptionSetting Quality=draft: " -t  "
++*Quality normal/Normal: "%% FoomaticRIPOptionSetting: Quality=normal"
++*FoomaticRIPOptionSetting Quality=normal: "  "
++*CloseUI: *Quality
++
++*OpenUI *Resolution/Resolution: PickOne
++*FoomaticRIPOption Resolution: enum CmdLine A
++*OrderDependency: 130 AnySetup *Resolution
++*DefaultResolution: 1200x600dpi
++*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
++*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
++*FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
++*CloseUI: *Resolution
++
++*OpenUI *PageSize/Page Size: PickOne
++*FoomaticRIPOption PageSize: enum CmdLine A
++*OrderDependency: 135 AnySetup *PageSize
++*DefaultPageSize: Letter
++*PageSize Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*FoomaticRIPOptionSetting PageSize=Letter: "-p1 "
++*PageSize A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*FoomaticRIPOptionSetting PageSize=A4: "-p9 "
++*PageSize A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*FoomaticRIPOptionSetting PageSize=A5: "-p11 "
++*PageSize B5/B5: "%% FoomaticRIPOptionSetting: PageSize=B5"
++*FoomaticRIPOptionSetting PageSize=B5: "-p13 "
++*PageSize Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*FoomaticRIPOptionSetting PageSize=Env10: "-p20 "
++*PageSize EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*FoomaticRIPOptionSetting PageSize=EnvC5: "-p28 "
++*PageSize EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*FoomaticRIPOptionSetting PageSize=EnvDL: "-p27 "
++*PageSize EnvISOB5/Env ISO B5: "%% FoomaticRIPOptionSetting: PageSize=EnvISOB5"
++*FoomaticRIPOptionSetting PageSize=EnvISOB5: "-p34 "
++*PageSize EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*FoomaticRIPOptionSetting PageSize=EnvMonarch: "-p37 "
++*PageSize Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*FoomaticRIPOptionSetting PageSize=Executive: "-p7 "
++*PageSize Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*FoomaticRIPOptionSetting PageSize=Legal: "-p5 "
++*PageSize w522h737/16k 184x260 mm: "%% FoomaticRIPOptionSetting: PageSize=w522h737"
++*FoomaticRIPOptionSetting PageSize=w522h737: "-p263 "
++*PageSize w553h765/16k 195x270 mm: "%% FoomaticRIPOptionSetting: PageSize=w553h765"
++*FoomaticRIPOptionSetting PageSize=w553h765: "-p264 "
++*PageSize w558h774/16k 197x273 mm: "%% FoomaticRIPOptionSetting: PageSize=w558h774"
++*FoomaticRIPOptionSetting PageSize=w558h774: "-p257 "
++*CloseUI: *PageSize
++
++*OpenUI *PageRegion: PickOne
++*OrderDependency: 135 AnySetup *PageRegion
++*DefaultPageRegion: Letter
++*PageRegion Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*PageRegion A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*PageRegion A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*PageRegion B5/B5: "%% FoomaticRIPOptionSetting: PageSize=B5"
++*PageRegion Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*PageRegion EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*PageRegion EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*PageRegion EnvISOB5/Env ISO B5: "%% FoomaticRIPOptionSetting: PageSize=EnvISOB5"
++*PageRegion EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*PageRegion Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*PageRegion Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*PageRegion w522h737/16k 184x260 mm: "%% FoomaticRIPOptionSetting: PageSize=w522h737"
++*PageRegion w553h765/16k 195x270 mm: "%% FoomaticRIPOptionSetting: PageSize=w553h765"
++*PageRegion w558h774/16k 197x273 mm: "%% FoomaticRIPOptionSetting: PageSize=w558h774"
++*CloseUI: *PageRegion
++
++*DefaultImageableArea: Letter
++*ImageableArea Letter/Letter: "11.34 11.34 600.66 780.66"
++*ImageableArea A4/A4: "11.34 11.34 583.66 830.66"
++*ImageableArea A5/A5: "11.34 11.34 408.66 583.66"
++*ImageableArea B5/B5: "11.34 11.34 486.66 696.66"
++*ImageableArea Env10/Env #10: "11.34 11.34 285.66 672.66"
++*ImageableArea EnvC5/Env C5: "11.34 11.34 447.66 637.66"
++*ImageableArea EnvDL/Env DL: "11.34 11.34 299.66 611.66"
++*ImageableArea EnvISOB5/Env ISO B5: "11.34 11.34 486.66 696.66"
++*ImageableArea EnvMonarch/Env Monarch: "11.34 11.34 267.66 528.66"
++*ImageableArea Executive/Executive: "11.34 11.34 510.66 744.66"
++*ImageableArea Legal/Legal: "11.34 11.34 600.66 996.66"
++*ImageableArea w522h737/16k 184x260 mm: "11.34 11.34 510.66 725.66"
++*ImageableArea w553h765/16k 195x270 mm: "11.34 11.34 541.66 753.66"
++*ImageableArea w558h774/16k 197x273 mm: "11.34 11.34 546.66 762.66"
++
++*DefaultPaperDimension: Letter
++*PaperDimension Letter/Letter: "612 792"
++*PaperDimension A4/A4: "595 842"
++*PaperDimension A5/A5: "420 595"
++*PaperDimension B5/B5: "498 708"
++*PaperDimension Env10/Env #10: "297 684"
++*PaperDimension EnvC5/Env C5: "459 649"
++*PaperDimension EnvDL/Env DL: "311 623"
++*PaperDimension EnvISOB5/Env ISO B5: "498 708"
++*PaperDimension EnvMonarch/Env Monarch: "279 540"
++*PaperDimension Executive/Executive: "522 756"
++*PaperDimension Legal/Legal: "612 1008"
++*PaperDimension w522h737/16k 184x260 mm: "522 737"
++*PaperDimension w553h765/16k 195x270 mm: "553 765"
++*PaperDimension w558h774/16k 197x273 mm: "558 774"
++
++*OpenUI *InputSlot/Media Source: PickOne
++*FoomaticRIPOption InputSlot: enum CmdLine A
++*OrderDependency: 150 AnySetup *InputSlot
++*DefaultInputSlot: Auto
++*InputSlot Tray1/Tray 1: "%% FoomaticRIPOptionSetting: InputSlot=Tray1"
++*FoomaticRIPOptionSetting InputSlot=Tray1: "-s1 "
++*InputSlot Auto/Auto Select: "%% FoomaticRIPOptionSetting: InputSlot=Auto"
++*FoomaticRIPOptionSetting InputSlot=Auto: "-s7 "
++*InputSlot Manual/Manual Feed: "%% FoomaticRIPOptionSetting: InputSlot=Manual"
++*FoomaticRIPOptionSetting InputSlot=Manual: "-s4 "
++*CloseUI: *InputSlot
++
++*OpenUI *MediaType/Media Type: PickOne
++*FoomaticRIPOption MediaType: enum CmdLine A
++*OrderDependency: 150 AnySetup *MediaType
++*DefaultMediaType: Plain
++*MediaType Plain/Plain Paper: "%% FoomaticRIPOptionSetting: MediaType=Plain"
++*FoomaticRIPOptionSetting MediaType=Plain: "-m1 "
++*MediaType Multipurpose/HP Multipurpose Paper: "%% FoomaticRIPOptionSetting: MediaType=Multipurpose"
++*FoomaticRIPOptionSetting MediaType=Multipurpose: "-m301 "
++*MediaType All-in-one/HP All-in-one Printing Paper: "%% FoomaticRIPOptionSetting: MediaType=All-in-one"
++*FoomaticRIPOptionSetting MediaType=All-in-one: "-m303 "
++*MediaType Bond/Bond: "%% FoomaticRIPOptionSetting: MediaType=Bond"
++*FoomaticRIPOptionSetting MediaType=Bond: "-m260 "
++*MediaType Cardstock/Cardstock: "%% FoomaticRIPOptionSetting: MediaType=Cardstock"
++*FoomaticRIPOptionSetting MediaType=Cardstock: "-m261 "
++*MediaType Color/Color: "%% FoomaticRIPOptionSetting: MediaType=Color"
++*FoomaticRIPOptionSetting MediaType=Color: "-m512 "
++*MediaType Envelope/Envelope: "%% FoomaticRIPOptionSetting: MediaType=Envelope"
++*FoomaticRIPOptionSetting MediaType=Envelope: "-m267 "
++*MediaType Heavy/Heavy: "%% FoomaticRIPOptionSetting: MediaType=Heavy"
++*FoomaticRIPOptionSetting MediaType=Heavy: "-m262 "
++*MediaType Labels/Labels: "%% FoomaticRIPOptionSetting: MediaType=Labels"
++*FoomaticRIPOptionSetting MediaType=Labels: "-m265 "
++*MediaType LaserJet/HP LaserJet Paper: "%% FoomaticRIPOptionSetting: MediaType=LaserJet"
++*FoomaticRIPOptionSetting MediaType=LaserJet: "-m302 "
++*MediaType Letterhead/Letterhead: "%% FoomaticRIPOptionSetting: MediaType=Letterhead"
++*FoomaticRIPOptionSetting MediaType=Letterhead: "-m513 "
++*MediaType Light/Light: "%% FoomaticRIPOptionSetting: MediaType=Light"
++*FoomaticRIPOptionSetting MediaType=Light: "-m258 "
++*MediaType Office/HP Office Paper: "%% FoomaticRIPOptionSetting: MediaType=Office"
++*FoomaticRIPOptionSetting MediaType=Office: "-m300 "
++*MediaType PremiumLaserJet/HP Premium Choice LaserJet Paper: "%% FoomaticRIPOptionSetting: MediaType=PremiumLaserJet"
++*FoomaticRIPOptionSetting MediaType=PremiumLaserJet: "-m302 "
++*MediaType Preprinted/Preprinted Paper: "%% FoomaticRIPOptionSetting: MediaType=Preprinted"
++*FoomaticRIPOptionSetting MediaType=Preprinted: "-m514 "
++*MediaType Prepunched/Prepunched Paper: "%% FoomaticRIPOptionSetting: MediaType=Prepunched"
++*FoomaticRIPOptionSetting MediaType=Prepunched: "-m515 "
++*MediaType Recycled/Recycled Paper: "%% FoomaticRIPOptionSetting: MediaType=Recycled"
++*FoomaticRIPOptionSetting MediaType=Recycled: "-m516 "
++*MediaType Rough/Rough: "%% FoomaticRIPOptionSetting: MediaType=Rough"
++*FoomaticRIPOptionSetting MediaType=Rough: "-m263 "
++*MediaType Transparency/Transparency: "%% FoomaticRIPOptionSetting: MediaType=Transparency"
++*FoomaticRIPOptionSetting MediaType=Transparency: "-m2 "
++*MediaType Unspecified/Unspecified Paper: "%% FoomaticRIPOptionSetting: MediaType=Unspecified"
++*FoomaticRIPOptionSetting MediaType=Unspecified: "-m0 "
++*CloseUI: *MediaType
++
++*OpenUI *Density/Print Density: PickOne
++*FoomaticRIPOption Density: enum CmdLine A
++*OrderDependency: 150 AnySetup *Density
++*DefaultDensity: Density3
++*Density Density1/Extra Light (1): "%% FoomaticRIPOptionSetting: Density=Density1"
++*FoomaticRIPOptionSetting Density=Density1: "-T1 "
++*Density Density2/Light (2): "%% FoomaticRIPOptionSetting: Density=Density2"
++*FoomaticRIPOptionSetting Density=Density2: "-T2 "
++*Density Density3/Medium (3): "%% FoomaticRIPOptionSetting: Density=Density3"
++*FoomaticRIPOptionSetting Density=Density3: "-T3 "
++*Density Density4/Dark (4): "%% FoomaticRIPOptionSetting: Density=Density4"
++*FoomaticRIPOptionSetting Density=Density4: "-T4 "
++*Density Density5/Extra Dark (5): "%% FoomaticRIPOptionSetting: Density=Density5"
++*FoomaticRIPOptionSetting Density=Density5: "-T5 "
++*CloseUI: *Density
++
++*OpenUI *Duplex/Duplex Printing: PickOne
++*FoomaticRIPOption Duplex: enum CmdLine A
++*OrderDependency: 210 AnySetup *Duplex
++*DefaultDuplex: None
++*Duplex DuplexNoTumble/Long Edge (Standard): "%% FoomaticRIPOptionSetting: Duplex=DuplexNoTumble"
++*FoomaticRIPOptionSetting Duplex=DuplexNoTumble: "-d2 "
++*Duplex DuplexTumble/Short Edge (Flip): "%% FoomaticRIPOptionSetting: Duplex=DuplexTumble"
++*FoomaticRIPOptionSetting Duplex=DuplexTumble: "-d3 "
++*Duplex None/Off: "%% FoomaticRIPOptionSetting: Duplex=None"
++*FoomaticRIPOptionSetting Duplex=None: "-d1 "
++*CloseUI: *Duplex
++
++*OpenUI *Copies/Copies: PickOne
++*FoomaticRIPOption Copies: int CmdLine A
++*FoomaticRIPOptionPrototype Copies: "-n%s "
++*FoomaticRIPOptionRange Copies: 1 100
++*OrderDependency: 220 AnySetup *Copies
++*DefaultCopies: 1
++*FoomaticRIPDefaultCopies: 1
++*Copies 1/1: "%% FoomaticRIPOptionSetting: Copies=1"
++*Copies 2/2: "%% FoomaticRIPOptionSetting: Copies=2"
++*Copies 3/3: "%% FoomaticRIPOptionSetting: Copies=3"
++*Copies 4/4: "%% FoomaticRIPOptionSetting: Copies=4"
++*Copies 5/5: "%% FoomaticRIPOptionSetting: Copies=5"
++*Copies 6/6: "%% FoomaticRIPOptionSetting: Copies=6"
++*Copies 7/7: "%% FoomaticRIPOptionSetting: Copies=7"
++*Copies 8/8: "%% FoomaticRIPOptionSetting: Copies=8"
++*Copies 9/9: "%% FoomaticRIPOptionSetting: Copies=9"
++*Copies 10/10: "%% FoomaticRIPOptionSetting: Copies=10"
++*Copies 11/11: "%% FoomaticRIPOptionSetting: Copies=11"
++*Copies 12/12: "%% FoomaticRIPOptionSetting: Copies=12"
++*Copies 13/13: "%% FoomaticRIPOptionSetting: Copies=13"
++*Copies 14/14: "%% FoomaticRIPOptionSetting: Copies=14"
++*Copies 15/15: "%% FoomaticRIPOptionSetting: Copies=15"
++*Copies 16/16: "%% FoomaticRIPOptionSetting: Copies=16"
++*Copies 17/17: "%% FoomaticRIPOptionSetting: Copies=17"
++*Copies 18/18: "%% FoomaticRIPOptionSetting: Copies=18"
++*Copies 19/19: "%% FoomaticRIPOptionSetting: Copies=19"
++*Copies 20/20: "%% FoomaticRIPOptionSetting: Copies=20"
++*Copies 21/21: "%% FoomaticRIPOptionSetting: Copies=21"
++*Copies 22/22: "%% FoomaticRIPOptionSetting: Copies=22"
++*Copies 23/23: "%% FoomaticRIPOptionSetting: Copies=23"
++*Copies 24/24: "%% FoomaticRIPOptionSetting: Copies=24"
++*Copies 25/25: "%% FoomaticRIPOptionSetting: Copies=25"
++*Copies 26/26: "%% FoomaticRIPOptionSetting: Copies=26"
++*Copies 27/27: "%% FoomaticRIPOptionSetting: Copies=27"
++*Copies 28/28: "%% FoomaticRIPOptionSetting: Copies=28"
++*Copies 29/29: "%% FoomaticRIPOptionSetting: Copies=29"
++*Copies 30/30: "%% FoomaticRIPOptionSetting: Copies=30"
++*Copies 31/31: "%% FoomaticRIPOptionSetting: Copies=31"
++*Copies 32/32: "%% FoomaticRIPOptionSetting: Copies=32"
++*Copies 33/33: "%% FoomaticRIPOptionSetting: Copies=33"
++*Copies 34/34: "%% FoomaticRIPOptionSetting: Copies=34"
++*Copies 35/35: "%% FoomaticRIPOptionSetting: Copies=35"
++*Copies 36/36: "%% FoomaticRIPOptionSetting: Copies=36"
++*Copies 37/37: "%% FoomaticRIPOptionSetting: Copies=37"
++*Copies 38/38: "%% FoomaticRIPOptionSetting: Copies=38"
++*Copies 39/39: "%% FoomaticRIPOptionSetting: Copies=39"
++*Copies 40/40: "%% FoomaticRIPOptionSetting: Copies=40"
++*Copies 41/41: "%% FoomaticRIPOptionSetting: Copies=41"
++*Copies 42/42: "%% FoomaticRIPOptionSetting: Copies=42"
++*Copies 43/43: "%% FoomaticRIPOptionSetting: Copies=43"
++*Copies 44/44: "%% FoomaticRIPOptionSetting: Copies=44"
++*Copies 45/45: "%% FoomaticRIPOptionSetting: Copies=45"
++*Copies 46/46: "%% FoomaticRIPOptionSetting: Copies=46"
++*Copies 47/47: "%% FoomaticRIPOptionSetting: Copies=47"
++*Copies 48/48: "%% FoomaticRIPOptionSetting: Copies=48"
++*Copies 49/49: "%% FoomaticRIPOptionSetting: Copies=49"
++*Copies 50/50: "%% FoomaticRIPOptionSetting: Copies=50"
++*Copies 51/51: "%% FoomaticRIPOptionSetting: Copies=51"
++*Copies 52/52: "%% FoomaticRIPOptionSetting: Copies=52"
++*Copies 53/53: "%% FoomaticRIPOptionSetting: Copies=53"
++*Copies 54/54: "%% FoomaticRIPOptionSetting: Copies=54"
++*Copies 55/55: "%% FoomaticRIPOptionSetting: Copies=55"
++*Copies 56/56: "%% FoomaticRIPOptionSetting: Copies=56"
++*Copies 57/57: "%% FoomaticRIPOptionSetting: Copies=57"
++*Copies 58/58: "%% FoomaticRIPOptionSetting: Copies=58"
++*Copies 59/59: "%% FoomaticRIPOptionSetting: Copies=59"
++*Copies 60/60: "%% FoomaticRIPOptionSetting: Copies=60"
++*Copies 61/61: "%% FoomaticRIPOptionSetting: Copies=61"
++*Copies 62/62: "%% FoomaticRIPOptionSetting: Copies=62"
++*Copies 63/63: "%% FoomaticRIPOptionSetting: Copies=63"
++*Copies 64/64: "%% FoomaticRIPOptionSetting: Copies=64"
++*Copies 65/65: "%% FoomaticRIPOptionSetting: Copies=65"
++*Copies 66/66: "%% FoomaticRIPOptionSetting: Copies=66"
++*Copies 67/67: "%% FoomaticRIPOptionSetting: Copies=67"
++*Copies 68/68: "%% FoomaticRIPOptionSetting: Copies=68"
++*Copies 69/69: "%% FoomaticRIPOptionSetting: Copies=69"
++*Copies 70/70: "%% FoomaticRIPOptionSetting: Copies=70"
++*Copies 71/71: "%% FoomaticRIPOptionSetting: Copies=71"
++*Copies 72/72: "%% FoomaticRIPOptionSetting: Copies=72"
++*Copies 73/73: "%% FoomaticRIPOptionSetting: Copies=73"
++*Copies 74/74: "%% FoomaticRIPOptionSetting: Copies=74"
++*Copies 75/75: "%% FoomaticRIPOptionSetting: Copies=75"
++*Copies 76/76: "%% FoomaticRIPOptionSetting: Copies=76"
++*Copies 77/77: "%% FoomaticRIPOptionSetting: Copies=77"
++*Copies 78/78: "%% FoomaticRIPOptionSetting: Copies=78"
++*Copies 79/79: "%% FoomaticRIPOptionSetting: Copies=79"
++*Copies 80/80: "%% FoomaticRIPOptionSetting: Copies=80"
++*Copies 81/81: "%% FoomaticRIPOptionSetting: Copies=81"
++*Copies 82/82: "%% FoomaticRIPOptionSetting: Copies=82"
++*Copies 83/83: "%% FoomaticRIPOptionSetting: Copies=83"
++*Copies 84/84: "%% FoomaticRIPOptionSetting: Copies=84"
++*Copies 85/85: "%% FoomaticRIPOptionSetting: Copies=85"
++*Copies 86/86: "%% FoomaticRIPOptionSetting: Copies=86"
++*Copies 87/87: "%% FoomaticRIPOptionSetting: Copies=87"
++*Copies 88/88: "%% FoomaticRIPOptionSetting: Copies=88"
++*Copies 89/89: "%% FoomaticRIPOptionSetting: Copies=89"
++*Copies 90/90: "%% FoomaticRIPOptionSetting: Copies=90"
++*Copies 91/91: "%% FoomaticRIPOptionSetting: Copies=91"
++*Copies 92/92: "%% FoomaticRIPOptionSetting: Copies=92"
++*Copies 93/93: "%% FoomaticRIPOptionSetting: Copies=93"
++*Copies 94/94: "%% FoomaticRIPOptionSetting: Copies=94"
++*Copies 95/95: "%% FoomaticRIPOptionSetting: Copies=95"
++*Copies 96/96: "%% FoomaticRIPOptionSetting: Copies=96"
++*Copies 97/97: "%% FoomaticRIPOptionSetting: Copies=97"
++*Copies 98/98: "%% FoomaticRIPOptionSetting: Copies=98"
++*Copies 99/99: "%% FoomaticRIPOptionSetting: Copies=99"
++*Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
++*CloseUI: *Copies
++
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
++*CloseGroup: General
++
++*OpenGroup: Adjustment/Adjustment
++
++*OpenUI *halftone/Halftone Algorithm: PickOne
++*FoomaticRIPOption halftone: enum CmdLine A
++*OrderDependency: 110 AnySetup *halftone
++*Defaulthalftone: default
++*halftone default/Default: "%% FoomaticRIPOptionSetting: halftone=default"
++*FoomaticRIPOptionSetting halftone=default: "  "
++*halftone as/Accurate Screens (better): "%% FoomaticRIPOptionSetting: halftone=as"
++*FoomaticRIPOptionSetting halftone=as: " -qas  "
++*halftone standard/Standard: "%% FoomaticRIPOptionSetting: halftone=standard"
++*FoomaticRIPOptionSetting halftone=standard: " -q1  "
++*halftone wts/Well Tempered Screens (best): "%% FoomaticRIPOptionSetting: halftone=wts"
++*FoomaticRIPOptionSetting halftone=wts: " -qwts  "
++*CloseUI: *halftone
++
++*CloseGroup: Adjustment
++
++*OpenGroup: Miscellaneous/Miscellaneous
++
++*OpenUI *NupOrient/N-up Orientation: PickOne
++*FoomaticRIPOption NupOrient: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupOrient
++*DefaultNupOrient: port
++*NupOrient land/Landscape: "%% FoomaticRIPOptionSetting: NupOrient=land"
++*FoomaticRIPOptionSetting NupOrient=land: "-ol "
++*NupOrient port/Portrait: "%% FoomaticRIPOptionSetting: NupOrient=port"
++*FoomaticRIPOptionSetting NupOrient=port: " "
++*NupOrient sea/Seascape: "%% FoomaticRIPOptionSetting: NupOrient=sea"
++*FoomaticRIPOptionSetting NupOrient=sea: "-os "
++*CloseUI: *NupOrient
++
++*OpenUI *NupPages/N-up Printing: PickOne
++*FoomaticRIPOption NupPages: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupPages
++*DefaultNupPages: 1up
++*NupPages 1up/1-up: "%% FoomaticRIPOptionSetting: NupPages=1up"
++*FoomaticRIPOptionSetting NupPages=1up: " "
++*NupPages 2up/2-up: "%% FoomaticRIPOptionSetting: NupPages=2up"
++*FoomaticRIPOptionSetting NupPages=2up: "-2 "
++*NupPages 3up/3-up: "%% FoomaticRIPOptionSetting: NupPages=3up"
++*FoomaticRIPOptionSetting NupPages=3up: "-3 "
++*NupPages 4up/4-up: "%% FoomaticRIPOptionSetting: NupPages=4up"
++*FoomaticRIPOptionSetting NupPages=4up: "-4 "
++*NupPages 6up/6-up: "%% FoomaticRIPOptionSetting: NupPages=6up"
++*FoomaticRIPOptionSetting NupPages=6up: "-6 "
++*NupPages 8up/8-up: "%% FoomaticRIPOptionSetting: NupPages=8up"
++*FoomaticRIPOptionSetting NupPages=8up: "-8 "
++*NupPages 10up/10-up: "%% FoomaticRIPOptionSetting: NupPages=10up"
++*FoomaticRIPOptionSetting NupPages=10up: "-10 "
++*NupPages 12up/12-up: "%% FoomaticRIPOptionSetting: NupPages=12up"
++*FoomaticRIPOptionSetting NupPages=12up: "-12 "
++*NupPages 14up/14-up: "%% FoomaticRIPOptionSetting: NupPages=14up"
++*FoomaticRIPOptionSetting NupPages=14up: "-14 "
++*NupPages 15up/15-up: "%% FoomaticRIPOptionSetting: NupPages=15up"
++*FoomaticRIPOptionSetting NupPages=15up: "-15 "
++*NupPages 16up/16-up: "%% FoomaticRIPOptionSetting: NupPages=16up"
++*FoomaticRIPOptionSetting NupPages=16up: "-16 "
++*NupPages 18up/18-up: "%% FoomaticRIPOptionSetting: NupPages=18up"
++*FoomaticRIPOptionSetting NupPages=18up: "-18 "
++*CloseUI: *NupPages
++
++*CloseGroup: Miscellaneous
++
++
++*% Generic boilerplate PPD stuff as standard PostScript fonts and so on
++
++*DefaultFont: Courier
++*Font AvantGarde-Book: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-BookOblique: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-Demi: Standard "(001.007S)" Standard ROM
++*Font AvantGarde-DemiOblique: Standard "(001.007S)" Standard ROM
++*Font Bookman-Demi: Standard "(001.004S)" Standard ROM
++*Font Bookman-DemiItalic: Standard "(001.004S)" Standard ROM
++*Font Bookman-Light: Standard "(001.004S)" Standard ROM
++*Font Bookman-LightItalic: Standard "(001.004S)" Standard ROM
++*Font Courier: Standard "(002.004S)" Standard ROM
++*Font Courier-Bold: Standard "(002.004S)" Standard ROM
++*Font Courier-BoldOblique: Standard "(002.004S)" Standard ROM
++*Font Courier-Oblique: Standard "(002.004S)" Standard ROM
++*Font Helvetica: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Narrow-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-Oblique: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Oblique: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Bold: Standard "(001.009S)" Standard ROM
++*Font NewCenturySchlbk-BoldItalic: Standard "(001.007S)" Standard ROM
++*Font NewCenturySchlbk-Italic: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Roman: Standard "(001.007S)" Standard ROM
++*Font Palatino-Bold: Standard "(001.005S)" Standard ROM
++*Font Palatino-BoldItalic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Italic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Roman: Standard "(001.005S)" Standard ROM
++*Font Symbol: Special "(001.007S)" Special ROM
++*Font Times-Bold: Standard "(001.007S)" Standard ROM
++*Font Times-BoldItalic: Standard "(001.009S)" Standard ROM
++*Font Times-Italic: Standard "(001.007S)" Standard ROM
++*Font Times-Roman: Standard "(001.007S)" Standard ROM
++*Font ZapfChancery-MediumItalic: Standard "(001.007S)" Standard ROM
++*Font ZapfDingbats: Special "(001.004S)" Standard ROM
++
+--- a/PPD/Kyocera-KM-1635.ppd
++++ b/PPD/Kyocera-KM-1635.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2oak-z1,R1,M0,TF;"
++*1284DeviceID: "MFG:Kyocera;MDL:KM-1635;DRV:Dfoo2oak-z1,R1,M0,TF;"
+ 
+ *driverName foo2oak-z1/foo2oak-z1: ""
+ *driverType F/Filter: ""
+--- a/PPD/Kyocera-KM-2035.ppd
++++ b/PPD/Kyocera-KM-2035.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2oak-z1,R1,M0,TF;"
++*1284DeviceID: "MFG:Kyocera;MDL:KM-2035;DRV:Dfoo2oak-z1,R1,M0,TF;"
+ 
+ *driverName foo2oak-z1/foo2oak-z1: ""
+ *driverType F/Filter: ""
+--- a/PPD/Lexmark-C500.ppd
++++ b/PPD/Lexmark-C500.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2slx,R1,M0,TF;"
++*1284DeviceID: "MFG:Lexmark;MDL:C500;DRV:Dfoo2slx,R1,M0,TF;"
+ 
+ *driverName foo2slx/foo2slx: ""
+ *driverType F/Filter: ""
+--- a/PPD/Minolta-Color_PageWorks_Pro_L.ppd
++++ b/PPD/Minolta-Color_PageWorks_Pro_L.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2zjs,R1,M0,TF;"
++*1284DeviceID: "MFG:Minolta;MDL:Color PageWorks/Pro L;DRV:Dfoo2zjs,R1,M0,TF;"
+ 
+ *driverName foo2zjs/foo2zjs: ""
+ *driverType F/Filter: ""
+--- a/PPD/Minolta-magicolor_2200_DL.ppd
++++ b/PPD/Minolta-magicolor_2200_DL.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2zjs,R1,M0,TF;"
++*1284DeviceID: "MFG:Minolta;MDL:magicolor 2200 DL;DRV:Dfoo2zjs,R1,M0,TF;"
+ 
+ *driverName foo2zjs/foo2zjs: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C301dn.ppd
++++ b/PPD/Oki-C301dn.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C301dn;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C3100.ppd
++++ b/PPD/Oki-C3100.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C3100;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C310dn.ppd
++++ b/PPD/Oki-C310dn.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C310dn;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C3200.ppd
++++ b/PPD/Oki-C3200.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C3200;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C3300.ppd
++++ b/PPD/Oki-C3300.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C3300;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C3400.ppd
++++ b/PPD/Oki-C3400.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C3400;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C3530_MFP.ppd
++++ b/PPD/Oki-C3530_MFP.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C3530 MFP;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5100.ppd
++++ b/PPD/Oki-C5100.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5100;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C511dn.ppd
++++ b/PPD/Oki-C511dn.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C511dn;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5200.ppd
++++ b/PPD/Oki-C5200.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5200;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5500.ppd
++++ b/PPD/Oki-C5500.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5500;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5600.ppd
++++ b/PPD/Oki-C5600.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5600;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5650.ppd
++++ b/PPD/Oki-C5650.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5650;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C5800.ppd
++++ b/PPD/Oki-C5800.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C5800;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Oki-C810.ppd
++++ b/PPD/Oki-C810.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc-z1,R1,M0,TF;"
++*1284DeviceID: "MFG:Oki;MDL:C810;DRV:Dfoo2hiperc-z1,R1,M0,TF;"
+ 
+ *driverName foo2hiperc-z1/foo2hiperc-z1: ""
+ *driverType F/Filter: ""
+--- a/PPD/Olivetti-d-Color_P160W.ppd
++++ b/PPD/Olivetti-d-Color_P160W.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hiperc,R1,M0,TF;"
++*1284DeviceID: "MFG:Olivetti;MDL:d-Color P160W;DRV:Dfoo2hiperc,R1,M0,TF;"
+ 
+ *driverName foo2hiperc/foo2hiperc: ""
+ *driverType F/Filter: ""
+--- a/PPD/Ricoh-SP_112.ppd
++++ b/PPD/Ricoh-SP_112.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2ddst,R1,M0,TF;"
++*1284DeviceID: "MFG:Ricoh;MDL:SP 112;DRV:Dfoo2ddst,R1,M0,TF;"
+ 
+ *driverName foo2ddst/foo2ddst: ""
+ *driverType F/Filter: ""
+--- a/PPD/Ricoh-SP_201Nw.ppd
++++ b/PPD/Ricoh-SP_201Nw.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2ddst,R1,M0,TF;"
++*1284DeviceID: "MFG:Ricoh;MDL:SP 201Nw;DRV:Dfoo2ddst,R1,M0,TF;"
+ 
+ *driverName foo2ddst/foo2ddst: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLP-300.ppd
++++ b/PPD/Samsung-CLP-300.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLP-300;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLP-600.ppd
++++ b/PPD/Samsung-CLP-600.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLP-600;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLP-610.ppd
++++ b/PPD/Samsung-CLP-610.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLP-610;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLP-620.ppd
++++ b/PPD/Samsung-CLP-620.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLP-620;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLX-2160.ppd
++++ b/PPD/Samsung-CLX-2160.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLX-2160;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLX-3160.ppd
++++ b/PPD/Samsung-CLX-3160.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLX-3160;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLX-3175.ppd
++++ b/PPD/Samsung-CLX-3175.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLX-3175;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-CLX-3185.ppd
++++ b/PPD/Samsung-CLX-3185.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2qpdl,R1,M0,TF;"
++*1284DeviceID: "MFG:Samsung;MDL:CLX-3185;DRV:Dfoo2qpdl,R1,M0,TF;"
+ 
+ *driverName foo2qpdl/foo2qpdl: ""
+ *driverType F/Filter: ""
+--- a/PPD/Samsung-ML-1670.ppd
++++ b/PPD/Samsung-ML-1670.ppd
+@@ -0,0 +1,470 @@
++*PPD-Adobe: "4.3"
++*%
++*% For information on using this, and to obtain the required backend
++*% script, consult http://www.openprinting.org/
++*%
++*% This file is published under the GNU General Public License
++*%
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
++*% all programs and environments which use PPD files for dealing with
++*% printer capability information. The printer must be configured with the
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
++*% file and "foomatic-rip" work together to support PPD-controlled printer
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
++*%
++*% To save this file on your disk, wait until the download has completed
++*% (the animation of the browser logo must stop) and then use the
++*% "Save as..." command in the "File" menu of your browser or in the 
++*% pop-up manu when you click on this document with the right mouse button.
++*% DO NOT cut and paste this file into an editor with your mouse. This can
++*% introduce additional line breaks which lead to unexpected results.
++*%
++*% You may save this file as 'Samsung-ML-1670-foo2qpdl.ppd'
++*%
++*%
++*FormatVersion:	"4.3"
++*FileVersion:	"1.1"
++*LanguageVersion: English 
++*LanguageEncoding: ISOLatin1
++*PCFileName:	"FOO2QPDL.PPD"
++*Manufacturer:	"Samsung"
++*Product:	"(ML-1670 Series)"
++*cupsVersion:	1.0
++*cupsManualCopies: True
++*cupsModelNumber:  2
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
++*%pprRIP:        foomatic-rip other
++*ModelName:     "Samsung ML-1670"
++*ShortNickName: "Samsung ML-1670 foo2qpdl"
++*NickName:      "Samsung ML-1670 Foomatic/foo2qpdl (recommended)"
++*PSVersion:	"(3010.000) 550"
++*PSVersion:	"(3010.000) 651"
++*PSVersion:	"(3010.000) 652"
++*PSVersion:	"(3010.000) 653"
++*PSVersion:	"(3010.000) 704"
++*PSVersion:	"(3010.000) 705"
++*PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
++*LanguageLevel:	"3"
++*ColorDevice:	False
++*DefaultColorSpace: Gray
++*FileSystem:	False
++*Throughput:	"1"
++*LandscapeOrientation: Plus90
++*TTRasterizer:	Type42
++*1284DeviceID: "MFG:Samsung;MDL:ML-1670 Series;CMD:SPLC;DRV:Dfoo2qpdl,R1,M0,TF;"
++
++*driverName foo2qpdl: ""
++*driverType F/Filter: ""
++*driverUrl: "http://foo2qpdl.rkkda.com/"
++*driverObsolete: False
++
++
++
++
++*HWMargins: 9 12.00 9 12
++*VariablePaperSize: True
++*MaxMediaWidth: 100000
++*MaxMediaHeight: 100000
++*NonUIOrderDependency: 135 AnySetup *CustomPageSize
++*CustomPageSize True: "pop pop pop pop pop
++%% FoomaticRIPOptionSetting: PageSize=Custom"
++*End
++*FoomaticRIPOptionSetting PageSize=Custom: "-pCustom.%0x%1 "
++*ParamCustomPageSize Width: 1 points 36 100000
++*ParamCustomPageSize Height: 2 points 36 100000
++*ParamCustomPageSize Orientation: 3 int 0 0
++*ParamCustomPageSize WidthOffset: 4 points 0 0
++*ParamCustomPageSize HeightOffset: 5 points 0 0
++
++*FoomaticIDs: Samsung-ML-1670 foo2qpdl
++*FoomaticRIPCommandLine: "foo2qpdl-wrapper %A"
++
++*OpenGroup: General/General
++
++*OpenUI *Quality/Printing Quality: PickOne
++*FoomaticRIPOption Quality: enum CmdLine A
++*OrderDependency: 110 AnySetup *Quality
++*DefaultQuality: normal
++*Quality draft/Draft: "%% FoomaticRIPOptionSetting: Quality=draft"
++*FoomaticRIPOptionSetting Quality=draft: " -t  "
++*Quality normal/Normal: "%% FoomaticRIPOptionSetting: Quality=normal"
++*FoomaticRIPOptionSetting Quality=normal: "  "
++*CloseUI: *Quality
++
++*FoomaticRIPOption PrinterType: enum CmdLine A 110
++*FoomaticRIPOptionSetting PrinterType=z2: "-z2 "
++
++*OpenUI *Resolution/Resolution: PickOne
++*FoomaticRIPOption Resolution: enum CmdLine A
++*OrderDependency: 130 AnySetup *Resolution
++*DefaultResolution: 1200x600dpi
++*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
++*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
++*FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
++*Resolution 1200x1200dpi/1200x1200 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x1200dpi"
++*FoomaticRIPOptionSetting Resolution=1200x1200dpi: "-r1200x1200 "
++*CloseUI: *Resolution
++
++*OpenUI *PageSize/Page Size: PickOne
++*FoomaticRIPOption PageSize: enum CmdLine A
++*OrderDependency: 135 AnySetup *PageSize
++*DefaultPageSize: Letter
++*PageSize Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*FoomaticRIPOptionSetting PageSize=Letter: "-p0 "
++*PageSize A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*FoomaticRIPOptionSetting PageSize=A4: "-p2 "
++*PageSize A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*FoomaticRIPOptionSetting PageSize=A5: "-p16 "
++*PageSize A6/A6: "%% FoomaticRIPOptionSetting: PageSize=A6"
++*FoomaticRIPOptionSetting PageSize=A6: "-p17 "
++*PageSize B5iso/B5 (ISO): "%% FoomaticRIPOptionSetting: PageSize=B5iso"
++*FoomaticRIPOptionSetting PageSize=B5iso: "-p12 "
++*PageSize B5jis/B5 (JIS): "%% FoomaticRIPOptionSetting: PageSize=B5jis"
++*FoomaticRIPOptionSetting PageSize=B5jis: "-p11 "
++*PageSize Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*FoomaticRIPOptionSetting PageSize=Env10: "-p6 "
++*PageSize EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*FoomaticRIPOptionSetting PageSize=EnvC5: "-p8 "
++*PageSize EnvC6/Env C6: "%% FoomaticRIPOptionSetting: PageSize=EnvC6"
++*FoomaticRIPOptionSetting PageSize=EnvC6: "-p23 "
++*PageSize EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*FoomaticRIPOptionSetting PageSize=EnvDL: "-p9 "
++*PageSize EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*FoomaticRIPOptionSetting PageSize=EnvMonarch: "-p7 "
++*PageSize Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*FoomaticRIPOptionSetting PageSize=Executive: "-p3 "
++*PageSize Folio/Folio: "%% FoomaticRIPOptionSetting: PageSize=Folio"
++*FoomaticRIPOptionSetting PageSize=Folio: "-p24 "
++*PageSize Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*FoomaticRIPOptionSetting PageSize=Legal: "-p1 "
++*CloseUI: *PageSize
++
++*OpenUI *PageRegion: PickOne
++*OrderDependency: 135 AnySetup *PageRegion
++*DefaultPageRegion: Letter
++*PageRegion Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*PageRegion A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*PageRegion A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*PageRegion A6/A6: "%% FoomaticRIPOptionSetting: PageSize=A6"
++*PageRegion B5iso/B5 (ISO): "%% FoomaticRIPOptionSetting: PageSize=B5iso"
++*PageRegion B5jis/B5 (JIS): "%% FoomaticRIPOptionSetting: PageSize=B5jis"
++*PageRegion Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*PageRegion EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*PageRegion EnvC6/Env C6: "%% FoomaticRIPOptionSetting: PageSize=EnvC6"
++*PageRegion EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*PageRegion EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*PageRegion Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*PageRegion Folio/Folio: "%% FoomaticRIPOptionSetting: PageSize=Folio"
++*PageRegion Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*CloseUI: *PageRegion
++
++*DefaultImageableArea: Letter
++*ImageableArea Letter/Letter: "9 12.00 603 780.00"
++*ImageableArea A4/A4: "9 12.00 586 830.00"
++*ImageableArea A5/A5: "9 12.00 411 583.00"
++*ImageableArea A6/A6: "9 12.00 288 408.00"
++*ImageableArea B5iso/B5 (ISO): "9 12.00 489 696.00"
++*ImageableArea B5jis/B5 (JIS): "9 12.00 509 715.00"
++*ImageableArea Env10/Env #10: "9 12.00 288 672.00"
++*ImageableArea EnvC5/Env C5: "9 12.00 450 637.00"
++*ImageableArea EnvC6/Env C6: "9 12.00 314 447.00"
++*ImageableArea EnvDL/Env DL: "9 12.00 302 611.00"
++*ImageableArea EnvMonarch/Env Monarch: "9 12.00 270 528.00"
++*ImageableArea Executive/Executive: "9 12.00 513 744.00"
++*ImageableArea Folio/Folio: "9 12.00 603 924.00"
++*ImageableArea Legal/Legal: "9 12.00 603 996.00"
++
++*DefaultPaperDimension: Letter
++*PaperDimension Letter/Letter: "612 792"
++*PaperDimension A4/A4: "595 842"
++*PaperDimension A5/A5: "420 595"
++*PaperDimension A6/A6: "297 420"
++*PaperDimension B5iso/B5 (ISO): "498 708"
++*PaperDimension B5jis/B5 (JIS): "518 727"
++*PaperDimension Env10/Env #10: "297 684"
++*PaperDimension EnvC5/Env C5: "459 649"
++*PaperDimension EnvC6/Env C6: "323 459"
++*PaperDimension EnvDL/Env DL: "311 623"
++*PaperDimension EnvMonarch/Env Monarch: "279 540"
++*PaperDimension Executive/Executive: "522 756"
++*PaperDimension Folio/Folio: "612 936"
++*PaperDimension Legal/Legal: "612 1008"
++
++*OpenUI *InputSlot/Media Source: PickOne
++*FoomaticRIPOption InputSlot: enum CmdLine A
++*OrderDependency: 150 AnySetup *InputSlot
++*DefaultInputSlot: Auto
++*InputSlot Tray1/Upper / Tray 1: "%% FoomaticRIPOptionSetting: InputSlot=Tray1"
++*FoomaticRIPOptionSetting InputSlot=Tray1: "-s4 "
++*InputSlot Tray2/Lower / Tray 2: "%% FoomaticRIPOptionSetting: InputSlot=Tray2"
++*FoomaticRIPOptionSetting InputSlot=Tray2: "-s5 "
++*InputSlot Auto/Auto Select: "%% FoomaticRIPOptionSetting: InputSlot=Auto"
++*FoomaticRIPOptionSetting InputSlot=Auto: "-s1 "
++*InputSlot Manual/Manual Select: "%% FoomaticRIPOptionSetting: InputSlot=Manual"
++*FoomaticRIPOptionSetting InputSlot=Manual: "-s2 "
++*InputSlot Multi/Multipurpose: "%% FoomaticRIPOptionSetting: InputSlot=Multi"
++*FoomaticRIPOptionSetting InputSlot=Multi: "-s3 "
++*CloseUI: *InputSlot
++
++*OpenUI *MediaType/Media Type: PickOne
++*FoomaticRIPOption MediaType: enum CmdLine A
++*OrderDependency: 150 AnySetup *MediaType
++*DefaultMediaType: plain
++*MediaType plain/Plain Paper: "%% FoomaticRIPOptionSetting: MediaType=plain"
++*FoomaticRIPOptionSetting MediaType=plain: "-m0 "
++*MediaType archive/Archive Paper: "%% FoomaticRIPOptionSetting: MediaType=archive"
++*FoomaticRIPOptionSetting MediaType=archive: "-m12 "
++*MediaType bond/Bond: "%% FoomaticRIPOptionSetting: MediaType=bond"
++*FoomaticRIPOptionSetting MediaType=bond: "-m3 "
++*MediaType card/Card Stock: "%% FoomaticRIPOptionSetting: MediaType=card"
++*FoomaticRIPOptionSetting MediaType=card: "-m5 "
++*MediaType color/Color Paper: "%% FoomaticRIPOptionSetting: MediaType=color"
++*FoomaticRIPOptionSetting MediaType=color: "-m4 "
++*MediaType cotton/Cotton: "%% FoomaticRIPOptionSetting: MediaType=cotton"
++*FoomaticRIPOptionSetting MediaType=cotton: "-m9 "
++*MediaType envelope/Envelope: "%% FoomaticRIPOptionSetting: MediaType=envelope"
++*FoomaticRIPOptionSetting MediaType=envelope: "-m7 "
++*MediaType labels/Labels: "%% FoomaticRIPOptionSetting: MediaType=labels"
++*FoomaticRIPOptionSetting MediaType=labels: "-m6 "
++*MediaType preprinted/Preprinted: "%% FoomaticRIPOptionSetting: MediaType=preprinted"
++*FoomaticRIPOptionSetting MediaType=preprinted: "-m8 "
++*MediaType recycled/Recycled Paper: "%% FoomaticRIPOptionSetting: MediaType=recycled"
++*FoomaticRIPOptionSetting MediaType=recycled: "-m10 "
++*MediaType thick/Thick Stock: "%% FoomaticRIPOptionSetting: MediaType=thick"
++*FoomaticRIPOptionSetting MediaType=thick: "-m1 "
++*MediaType thin/Thin Stock: "%% FoomaticRIPOptionSetting: MediaType=thin"
++*FoomaticRIPOptionSetting MediaType=thin: "-m2 "
++*MediaType transparency/Transparency: "%% FoomaticRIPOptionSetting: MediaType=transparency"
++*FoomaticRIPOptionSetting MediaType=transparency: "-m11 "
++*CloseUI: *MediaType
++
++*OpenUI *Copies/Copies: PickOne
++*FoomaticRIPOption Copies: int CmdLine A
++*FoomaticRIPOptionPrototype Copies: "-n%s "
++*FoomaticRIPOptionRange Copies: 1 100
++*OrderDependency: 220 AnySetup *Copies
++*DefaultCopies: 1
++*FoomaticRIPDefaultCopies: 1
++*Copies 1/1: "%% FoomaticRIPOptionSetting: Copies=1"
++*Copies 2/2: "%% FoomaticRIPOptionSetting: Copies=2"
++*Copies 3/3: "%% FoomaticRIPOptionSetting: Copies=3"
++*Copies 4/4: "%% FoomaticRIPOptionSetting: Copies=4"
++*Copies 5/5: "%% FoomaticRIPOptionSetting: Copies=5"
++*Copies 6/6: "%% FoomaticRIPOptionSetting: Copies=6"
++*Copies 7/7: "%% FoomaticRIPOptionSetting: Copies=7"
++*Copies 8/8: "%% FoomaticRIPOptionSetting: Copies=8"
++*Copies 9/9: "%% FoomaticRIPOptionSetting: Copies=9"
++*Copies 10/10: "%% FoomaticRIPOptionSetting: Copies=10"
++*Copies 11/11: "%% FoomaticRIPOptionSetting: Copies=11"
++*Copies 12/12: "%% FoomaticRIPOptionSetting: Copies=12"
++*Copies 13/13: "%% FoomaticRIPOptionSetting: Copies=13"
++*Copies 14/14: "%% FoomaticRIPOptionSetting: Copies=14"
++*Copies 15/15: "%% FoomaticRIPOptionSetting: Copies=15"
++*Copies 16/16: "%% FoomaticRIPOptionSetting: Copies=16"
++*Copies 17/17: "%% FoomaticRIPOptionSetting: Copies=17"
++*Copies 18/18: "%% FoomaticRIPOptionSetting: Copies=18"
++*Copies 19/19: "%% FoomaticRIPOptionSetting: Copies=19"
++*Copies 20/20: "%% FoomaticRIPOptionSetting: Copies=20"
++*Copies 21/21: "%% FoomaticRIPOptionSetting: Copies=21"
++*Copies 22/22: "%% FoomaticRIPOptionSetting: Copies=22"
++*Copies 23/23: "%% FoomaticRIPOptionSetting: Copies=23"
++*Copies 24/24: "%% FoomaticRIPOptionSetting: Copies=24"
++*Copies 25/25: "%% FoomaticRIPOptionSetting: Copies=25"
++*Copies 26/26: "%% FoomaticRIPOptionSetting: Copies=26"
++*Copies 27/27: "%% FoomaticRIPOptionSetting: Copies=27"
++*Copies 28/28: "%% FoomaticRIPOptionSetting: Copies=28"
++*Copies 29/29: "%% FoomaticRIPOptionSetting: Copies=29"
++*Copies 30/30: "%% FoomaticRIPOptionSetting: Copies=30"
++*Copies 31/31: "%% FoomaticRIPOptionSetting: Copies=31"
++*Copies 32/32: "%% FoomaticRIPOptionSetting: Copies=32"
++*Copies 33/33: "%% FoomaticRIPOptionSetting: Copies=33"
++*Copies 34/34: "%% FoomaticRIPOptionSetting: Copies=34"
++*Copies 35/35: "%% FoomaticRIPOptionSetting: Copies=35"
++*Copies 36/36: "%% FoomaticRIPOptionSetting: Copies=36"
++*Copies 37/37: "%% FoomaticRIPOptionSetting: Copies=37"
++*Copies 38/38: "%% FoomaticRIPOptionSetting: Copies=38"
++*Copies 39/39: "%% FoomaticRIPOptionSetting: Copies=39"
++*Copies 40/40: "%% FoomaticRIPOptionSetting: Copies=40"
++*Copies 41/41: "%% FoomaticRIPOptionSetting: Copies=41"
++*Copies 42/42: "%% FoomaticRIPOptionSetting: Copies=42"
++*Copies 43/43: "%% FoomaticRIPOptionSetting: Copies=43"
++*Copies 44/44: "%% FoomaticRIPOptionSetting: Copies=44"
++*Copies 45/45: "%% FoomaticRIPOptionSetting: Copies=45"
++*Copies 46/46: "%% FoomaticRIPOptionSetting: Copies=46"
++*Copies 47/47: "%% FoomaticRIPOptionSetting: Copies=47"
++*Copies 48/48: "%% FoomaticRIPOptionSetting: Copies=48"
++*Copies 49/49: "%% FoomaticRIPOptionSetting: Copies=49"
++*Copies 50/50: "%% FoomaticRIPOptionSetting: Copies=50"
++*Copies 51/51: "%% FoomaticRIPOptionSetting: Copies=51"
++*Copies 52/52: "%% FoomaticRIPOptionSetting: Copies=52"
++*Copies 53/53: "%% FoomaticRIPOptionSetting: Copies=53"
++*Copies 54/54: "%% FoomaticRIPOptionSetting: Copies=54"
++*Copies 55/55: "%% FoomaticRIPOptionSetting: Copies=55"
++*Copies 56/56: "%% FoomaticRIPOptionSetting: Copies=56"
++*Copies 57/57: "%% FoomaticRIPOptionSetting: Copies=57"
++*Copies 58/58: "%% FoomaticRIPOptionSetting: Copies=58"
++*Copies 59/59: "%% FoomaticRIPOptionSetting: Copies=59"
++*Copies 60/60: "%% FoomaticRIPOptionSetting: Copies=60"
++*Copies 61/61: "%% FoomaticRIPOptionSetting: Copies=61"
++*Copies 62/62: "%% FoomaticRIPOptionSetting: Copies=62"
++*Copies 63/63: "%% FoomaticRIPOptionSetting: Copies=63"
++*Copies 64/64: "%% FoomaticRIPOptionSetting: Copies=64"
++*Copies 65/65: "%% FoomaticRIPOptionSetting: Copies=65"
++*Copies 66/66: "%% FoomaticRIPOptionSetting: Copies=66"
++*Copies 67/67: "%% FoomaticRIPOptionSetting: Copies=67"
++*Copies 68/68: "%% FoomaticRIPOptionSetting: Copies=68"
++*Copies 69/69: "%% FoomaticRIPOptionSetting: Copies=69"
++*Copies 70/70: "%% FoomaticRIPOptionSetting: Copies=70"
++*Copies 71/71: "%% FoomaticRIPOptionSetting: Copies=71"
++*Copies 72/72: "%% FoomaticRIPOptionSetting: Copies=72"
++*Copies 73/73: "%% FoomaticRIPOptionSetting: Copies=73"
++*Copies 74/74: "%% FoomaticRIPOptionSetting: Copies=74"
++*Copies 75/75: "%% FoomaticRIPOptionSetting: Copies=75"
++*Copies 76/76: "%% FoomaticRIPOptionSetting: Copies=76"
++*Copies 77/77: "%% FoomaticRIPOptionSetting: Copies=77"
++*Copies 78/78: "%% FoomaticRIPOptionSetting: Copies=78"
++*Copies 79/79: "%% FoomaticRIPOptionSetting: Copies=79"
++*Copies 80/80: "%% FoomaticRIPOptionSetting: Copies=80"
++*Copies 81/81: "%% FoomaticRIPOptionSetting: Copies=81"
++*Copies 82/82: "%% FoomaticRIPOptionSetting: Copies=82"
++*Copies 83/83: "%% FoomaticRIPOptionSetting: Copies=83"
++*Copies 84/84: "%% FoomaticRIPOptionSetting: Copies=84"
++*Copies 85/85: "%% FoomaticRIPOptionSetting: Copies=85"
++*Copies 86/86: "%% FoomaticRIPOptionSetting: Copies=86"
++*Copies 87/87: "%% FoomaticRIPOptionSetting: Copies=87"
++*Copies 88/88: "%% FoomaticRIPOptionSetting: Copies=88"
++*Copies 89/89: "%% FoomaticRIPOptionSetting: Copies=89"
++*Copies 90/90: "%% FoomaticRIPOptionSetting: Copies=90"
++*Copies 91/91: "%% FoomaticRIPOptionSetting: Copies=91"
++*Copies 92/92: "%% FoomaticRIPOptionSetting: Copies=92"
++*Copies 93/93: "%% FoomaticRIPOptionSetting: Copies=93"
++*Copies 94/94: "%% FoomaticRIPOptionSetting: Copies=94"
++*Copies 95/95: "%% FoomaticRIPOptionSetting: Copies=95"
++*Copies 96/96: "%% FoomaticRIPOptionSetting: Copies=96"
++*Copies 97/97: "%% FoomaticRIPOptionSetting: Copies=97"
++*Copies 98/98: "%% FoomaticRIPOptionSetting: Copies=98"
++*Copies 99/99: "%% FoomaticRIPOptionSetting: Copies=99"
++*Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
++*CloseUI: *Copies
++
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
++*CloseGroup: General
++
++*OpenGroup: Adjustment/Adjustment
++
++*OpenUI *halftone/Halftone Algorithm: PickOne
++*FoomaticRIPOption halftone: enum CmdLine A
++*OrderDependency: 110 AnySetup *halftone
++*Defaulthalftone: default
++*halftone default/Default: "%% FoomaticRIPOptionSetting: halftone=default"
++*FoomaticRIPOptionSetting halftone=default: "  "
++*halftone as/Accurate Screens (better): "%% FoomaticRIPOptionSetting: halftone=as"
++*FoomaticRIPOptionSetting halftone=as: " -qas  "
++*halftone standard/Standard: "%% FoomaticRIPOptionSetting: halftone=standard"
++*FoomaticRIPOptionSetting halftone=standard: " -q1  "
++*halftone wts/Well Tempered Screens (best): "%% FoomaticRIPOptionSetting: halftone=wts"
++*FoomaticRIPOptionSetting halftone=wts: " -qwts  "
++*CloseUI: *halftone
++
++*CloseGroup: Adjustment
++
++*OpenGroup: Miscellaneous/Miscellaneous
++
++*OpenUI *NupOrient/N-up Orientation: PickOne
++*FoomaticRIPOption NupOrient: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupOrient
++*DefaultNupOrient: port
++*NupOrient land/Landscape: "%% FoomaticRIPOptionSetting: NupOrient=land"
++*FoomaticRIPOptionSetting NupOrient=land: "-ol "
++*NupOrient port/Portrait: "%% FoomaticRIPOptionSetting: NupOrient=port"
++*FoomaticRIPOptionSetting NupOrient=port: " "
++*NupOrient sea/Seascape: "%% FoomaticRIPOptionSetting: NupOrient=sea"
++*FoomaticRIPOptionSetting NupOrient=sea: "-os "
++*CloseUI: *NupOrient
++
++*OpenUI *NupPages/N-up Printing: PickOne
++*FoomaticRIPOption NupPages: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupPages
++*DefaultNupPages: 1up
++*NupPages 1up/1-up: "%% FoomaticRIPOptionSetting: NupPages=1up"
++*FoomaticRIPOptionSetting NupPages=1up: " "
++*NupPages 2up/2-up: "%% FoomaticRIPOptionSetting: NupPages=2up"
++*FoomaticRIPOptionSetting NupPages=2up: "-2 "
++*NupPages 3up/3-up: "%% FoomaticRIPOptionSetting: NupPages=3up"
++*FoomaticRIPOptionSetting NupPages=3up: "-3 "
++*NupPages 4up/4-up: "%% FoomaticRIPOptionSetting: NupPages=4up"
++*FoomaticRIPOptionSetting NupPages=4up: "-4 "
++*NupPages 6up/6-up: "%% FoomaticRIPOptionSetting: NupPages=6up"
++*FoomaticRIPOptionSetting NupPages=6up: "-6 "
++*NupPages 8up/8-up: "%% FoomaticRIPOptionSetting: NupPages=8up"
++*FoomaticRIPOptionSetting NupPages=8up: "-8 "
++*NupPages 10up/10-up: "%% FoomaticRIPOptionSetting: NupPages=10up"
++*FoomaticRIPOptionSetting NupPages=10up: "-10 "
++*NupPages 12up/12-up: "%% FoomaticRIPOptionSetting: NupPages=12up"
++*FoomaticRIPOptionSetting NupPages=12up: "-12 "
++*NupPages 14up/14-up: "%% FoomaticRIPOptionSetting: NupPages=14up"
++*FoomaticRIPOptionSetting NupPages=14up: "-14 "
++*NupPages 15up/15-up: "%% FoomaticRIPOptionSetting: NupPages=15up"
++*FoomaticRIPOptionSetting NupPages=15up: "-15 "
++*NupPages 16up/16-up: "%% FoomaticRIPOptionSetting: NupPages=16up"
++*FoomaticRIPOptionSetting NupPages=16up: "-16 "
++*NupPages 18up/18-up: "%% FoomaticRIPOptionSetting: NupPages=18up"
++*FoomaticRIPOptionSetting NupPages=18up: "-18 "
++*CloseUI: *NupPages
++
++*CloseGroup: Miscellaneous
++
++
++*% Generic boilerplate PPD stuff as standard PostScript fonts and so on
++
++*DefaultFont: Courier
++*Font AvantGarde-Book: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-BookOblique: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-Demi: Standard "(001.007S)" Standard ROM
++*Font AvantGarde-DemiOblique: Standard "(001.007S)" Standard ROM
++*Font Bookman-Demi: Standard "(001.004S)" Standard ROM
++*Font Bookman-DemiItalic: Standard "(001.004S)" Standard ROM
++*Font Bookman-Light: Standard "(001.004S)" Standard ROM
++*Font Bookman-LightItalic: Standard "(001.004S)" Standard ROM
++*Font Courier: Standard "(002.004S)" Standard ROM
++*Font Courier-Bold: Standard "(002.004S)" Standard ROM
++*Font Courier-BoldOblique: Standard "(002.004S)" Standard ROM
++*Font Courier-Oblique: Standard "(002.004S)" Standard ROM
++*Font Helvetica: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Narrow-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-Oblique: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Oblique: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Bold: Standard "(001.009S)" Standard ROM
++*Font NewCenturySchlbk-BoldItalic: Standard "(001.007S)" Standard ROM
++*Font NewCenturySchlbk-Italic: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Roman: Standard "(001.007S)" Standard ROM
++*Font Palatino-Bold: Standard "(001.005S)" Standard ROM
++*Font Palatino-BoldItalic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Italic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Roman: Standard "(001.005S)" Standard ROM
++*Font Symbol: Special "(001.007S)" Special ROM
++*Font Times-Bold: Standard "(001.007S)" Standard ROM
++*Font Times-BoldItalic: Standard "(001.009S)" Standard ROM
++*Font Times-Italic: Standard "(001.007S)" Standard ROM
++*Font Times-Roman: Standard "(001.007S)" Standard ROM
++*Font ZapfChancery-MediumItalic: Standard "(001.007S)" Standard ROM
++*Font ZapfDingbats: Special "(001.004S)" Standard ROM
++
+--- a/PPD/Samsung-ML-1675.ppd
++++ b/PPD/Samsung-ML-1675.ppd
+@@ -0,0 +1,470 @@
++*PPD-Adobe: "4.3"
++*%
++*% For information on using this, and to obtain the required backend
++*% script, consult http://www.openprinting.org/
++*%
++*% This file is published under the GNU General Public License
++*%
++*% PPD-O-MATIC (4.0.0 or newer) generated this PPD file. It is for use with 
++*% all programs and environments which use PPD files for dealing with
++*% printer capability information. The printer must be configured with the
++*% "foomatic-rip" backend filter script of Foomatic 4.0.0 or newer. This 
++*% file and "foomatic-rip" work together to support PPD-controlled printer
++*% driver option access with all supported printer drivers and printing
++*% spoolers.
++*%
++*% To save this file on your disk, wait until the download has completed
++*% (the animation of the browser logo must stop) and then use the
++*% "Save as..." command in the "File" menu of your browser or in the 
++*% pop-up manu when you click on this document with the right mouse button.
++*% DO NOT cut and paste this file into an editor with your mouse. This can
++*% introduce additional line breaks which lead to unexpected results.
++*%
++*% You may save this file as 'Samsung-ML-1675-foo2qpdl.ppd'
++*%
++*%
++*FormatVersion:	"4.3"
++*FileVersion:	"1.1"
++*LanguageVersion: English 
++*LanguageEncoding: ISOLatin1
++*PCFileName:	"FOO2QPDL.PPD"
++*Manufacturer:	"Samsung"
++*Product:	"(ML-1670 Series)"
++*cupsVersion:	1.0
++*cupsManualCopies: True
++*cupsModelNumber:  2
++*cupsFilter:	"application/vnd.cups-postscript 100 foomatic-rip"
++*cupsFilter:	"application/vnd.cups-pdf 0 foomatic-rip"
++*%pprRIP:        foomatic-rip other
++*ModelName:     "Samsung ML-1675"
++*ShortNickName: "Samsung ML-1675 foo2qpdl"
++*NickName:      "Samsung ML-1675 Foomatic/foo2qpdl (recommended)"
++*PSVersion:	"(3010.000) 550"
++*PSVersion:	"(3010.000) 651"
++*PSVersion:	"(3010.000) 652"
++*PSVersion:	"(3010.000) 653"
++*PSVersion:	"(3010.000) 704"
++*PSVersion:	"(3010.000) 705"
++*PSVersion:	"(3010.000) 800"
++*PSVersion:	"(3010.000) 815"
++*PSVersion:	"(3010.000) 850"
++*PSVersion:	"(3010.000) 860"
++*PSVersion:	"(3010.000) 861"
++*PSVersion:	"(3010.000) 862"
++*PSVersion:	"(3010.000) 863"
++*PSVersion:	"(3010.000) 864"
++*PSVersion:	"(3010.000) 870"
++*LanguageLevel:	"3"
++*ColorDevice:	False
++*DefaultColorSpace: Gray
++*FileSystem:	False
++*Throughput:	"1"
++*LandscapeOrientation: Plus90
++*TTRasterizer:	Type42
++*1284DeviceID: "MFG:Samsung;MDL:ML-1670 Series;CMD:SPLC;DRV:Dfoo2qpdl,R1,M0,TF;"
++
++*driverName foo2qpdl: ""
++*driverType F/Filter: ""
++*driverUrl: "http://foo2qpdl.rkkda.com/"
++*driverObsolete: False
++
++
++
++
++*HWMargins: 9 12.00 9 12
++*VariablePaperSize: True
++*MaxMediaWidth: 100000
++*MaxMediaHeight: 100000
++*NonUIOrderDependency: 135 AnySetup *CustomPageSize
++*CustomPageSize True: "pop pop pop pop pop
++%% FoomaticRIPOptionSetting: PageSize=Custom"
++*End
++*FoomaticRIPOptionSetting PageSize=Custom: "-pCustom.%0x%1 "
++*ParamCustomPageSize Width: 1 points 36 100000
++*ParamCustomPageSize Height: 2 points 36 100000
++*ParamCustomPageSize Orientation: 3 int 0 0
++*ParamCustomPageSize WidthOffset: 4 points 0 0
++*ParamCustomPageSize HeightOffset: 5 points 0 0
++
++*FoomaticIDs: Samsung-ML-1675 foo2qpdl
++*FoomaticRIPCommandLine: "foo2qpdl-wrapper %A"
++
++*OpenGroup: General/General
++
++*OpenUI *Quality/Printing Quality: PickOne
++*FoomaticRIPOption Quality: enum CmdLine A
++*OrderDependency: 110 AnySetup *Quality
++*DefaultQuality: normal
++*Quality draft/Draft: "%% FoomaticRIPOptionSetting: Quality=draft"
++*FoomaticRIPOptionSetting Quality=draft: " -t  "
++*Quality normal/Normal: "%% FoomaticRIPOptionSetting: Quality=normal"
++*FoomaticRIPOptionSetting Quality=normal: "  "
++*CloseUI: *Quality
++
++*FoomaticRIPOption PrinterType: enum CmdLine A 110
++*FoomaticRIPOptionSetting PrinterType=z2: "-z2 "
++
++*OpenUI *Resolution/Resolution: PickOne
++*FoomaticRIPOption Resolution: enum CmdLine A
++*OrderDependency: 130 AnySetup *Resolution
++*DefaultResolution: 1200x600dpi
++*Resolution 600x600dpi/600x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=600x600dpi"
++*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
++*Resolution 1200x600dpi/1200x600 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x600dpi"
++*FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
++*Resolution 1200x1200dpi/1200x1200 dpi: "%% FoomaticRIPOptionSetting: Resolution=1200x1200dpi"
++*FoomaticRIPOptionSetting Resolution=1200x1200dpi: "-r1200x1200 "
++*CloseUI: *Resolution
++
++*OpenUI *PageSize/Page Size: PickOne
++*FoomaticRIPOption PageSize: enum CmdLine A
++*OrderDependency: 135 AnySetup *PageSize
++*DefaultPageSize: Letter
++*PageSize Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*FoomaticRIPOptionSetting PageSize=Letter: "-p0 "
++*PageSize A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*FoomaticRIPOptionSetting PageSize=A4: "-p2 "
++*PageSize A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*FoomaticRIPOptionSetting PageSize=A5: "-p16 "
++*PageSize A6/A6: "%% FoomaticRIPOptionSetting: PageSize=A6"
++*FoomaticRIPOptionSetting PageSize=A6: "-p17 "
++*PageSize B5iso/B5 (ISO): "%% FoomaticRIPOptionSetting: PageSize=B5iso"
++*FoomaticRIPOptionSetting PageSize=B5iso: "-p12 "
++*PageSize B5jis/B5 (JIS): "%% FoomaticRIPOptionSetting: PageSize=B5jis"
++*FoomaticRIPOptionSetting PageSize=B5jis: "-p11 "
++*PageSize Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*FoomaticRIPOptionSetting PageSize=Env10: "-p6 "
++*PageSize EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*FoomaticRIPOptionSetting PageSize=EnvC5: "-p8 "
++*PageSize EnvC6/Env C6: "%% FoomaticRIPOptionSetting: PageSize=EnvC6"
++*FoomaticRIPOptionSetting PageSize=EnvC6: "-p23 "
++*PageSize EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*FoomaticRIPOptionSetting PageSize=EnvDL: "-p9 "
++*PageSize EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*FoomaticRIPOptionSetting PageSize=EnvMonarch: "-p7 "
++*PageSize Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*FoomaticRIPOptionSetting PageSize=Executive: "-p3 "
++*PageSize Folio/Folio: "%% FoomaticRIPOptionSetting: PageSize=Folio"
++*FoomaticRIPOptionSetting PageSize=Folio: "-p24 "
++*PageSize Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*FoomaticRIPOptionSetting PageSize=Legal: "-p1 "
++*CloseUI: *PageSize
++
++*OpenUI *PageRegion: PickOne
++*OrderDependency: 135 AnySetup *PageRegion
++*DefaultPageRegion: Letter
++*PageRegion Letter/Letter: "%% FoomaticRIPOptionSetting: PageSize=Letter"
++*PageRegion A4/A4: "%% FoomaticRIPOptionSetting: PageSize=A4"
++*PageRegion A5/A5: "%% FoomaticRIPOptionSetting: PageSize=A5"
++*PageRegion A6/A6: "%% FoomaticRIPOptionSetting: PageSize=A6"
++*PageRegion B5iso/B5 (ISO): "%% FoomaticRIPOptionSetting: PageSize=B5iso"
++*PageRegion B5jis/B5 (JIS): "%% FoomaticRIPOptionSetting: PageSize=B5jis"
++*PageRegion Env10/Env #10: "%% FoomaticRIPOptionSetting: PageSize=Env10"
++*PageRegion EnvC5/Env C5: "%% FoomaticRIPOptionSetting: PageSize=EnvC5"
++*PageRegion EnvC6/Env C6: "%% FoomaticRIPOptionSetting: PageSize=EnvC6"
++*PageRegion EnvDL/Env DL: "%% FoomaticRIPOptionSetting: PageSize=EnvDL"
++*PageRegion EnvMonarch/Env Monarch: "%% FoomaticRIPOptionSetting: PageSize=EnvMonarch"
++*PageRegion Executive/Executive: "%% FoomaticRIPOptionSetting: PageSize=Executive"
++*PageRegion Folio/Folio: "%% FoomaticRIPOptionSetting: PageSize=Folio"
++*PageRegion Legal/Legal: "%% FoomaticRIPOptionSetting: PageSize=Legal"
++*CloseUI: *PageRegion
++
++*DefaultImageableArea: Letter
++*ImageableArea Letter/Letter: "9 12.00 603 780.00"
++*ImageableArea A4/A4: "9 12.00 586 830.00"
++*ImageableArea A5/A5: "9 12.00 411 583.00"
++*ImageableArea A6/A6: "9 12.00 288 408.00"
++*ImageableArea B5iso/B5 (ISO): "9 12.00 489 696.00"
++*ImageableArea B5jis/B5 (JIS): "9 12.00 509 715.00"
++*ImageableArea Env10/Env #10: "9 12.00 288 672.00"
++*ImageableArea EnvC5/Env C5: "9 12.00 450 637.00"
++*ImageableArea EnvC6/Env C6: "9 12.00 314 447.00"
++*ImageableArea EnvDL/Env DL: "9 12.00 302 611.00"
++*ImageableArea EnvMonarch/Env Monarch: "9 12.00 270 528.00"
++*ImageableArea Executive/Executive: "9 12.00 513 744.00"
++*ImageableArea Folio/Folio: "9 12.00 603 924.00"
++*ImageableArea Legal/Legal: "9 12.00 603 996.00"
++
++*DefaultPaperDimension: Letter
++*PaperDimension Letter/Letter: "612 792"
++*PaperDimension A4/A4: "595 842"
++*PaperDimension A5/A5: "420 595"
++*PaperDimension A6/A6: "297 420"
++*PaperDimension B5iso/B5 (ISO): "498 708"
++*PaperDimension B5jis/B5 (JIS): "518 727"
++*PaperDimension Env10/Env #10: "297 684"
++*PaperDimension EnvC5/Env C5: "459 649"
++*PaperDimension EnvC6/Env C6: "323 459"
++*PaperDimension EnvDL/Env DL: "311 623"
++*PaperDimension EnvMonarch/Env Monarch: "279 540"
++*PaperDimension Executive/Executive: "522 756"
++*PaperDimension Folio/Folio: "612 936"
++*PaperDimension Legal/Legal: "612 1008"
++
++*OpenUI *InputSlot/Media Source: PickOne
++*FoomaticRIPOption InputSlot: enum CmdLine A
++*OrderDependency: 150 AnySetup *InputSlot
++*DefaultInputSlot: Auto
++*InputSlot Tray1/Upper / Tray 1: "%% FoomaticRIPOptionSetting: InputSlot=Tray1"
++*FoomaticRIPOptionSetting InputSlot=Tray1: "-s4 "
++*InputSlot Tray2/Lower / Tray 2: "%% FoomaticRIPOptionSetting: InputSlot=Tray2"
++*FoomaticRIPOptionSetting InputSlot=Tray2: "-s5 "
++*InputSlot Auto/Auto Select: "%% FoomaticRIPOptionSetting: InputSlot=Auto"
++*FoomaticRIPOptionSetting InputSlot=Auto: "-s1 "
++*InputSlot Manual/Manual Select: "%% FoomaticRIPOptionSetting: InputSlot=Manual"
++*FoomaticRIPOptionSetting InputSlot=Manual: "-s2 "
++*InputSlot Multi/Multipurpose: "%% FoomaticRIPOptionSetting: InputSlot=Multi"
++*FoomaticRIPOptionSetting InputSlot=Multi: "-s3 "
++*CloseUI: *InputSlot
++
++*OpenUI *MediaType/Media Type: PickOne
++*FoomaticRIPOption MediaType: enum CmdLine A
++*OrderDependency: 150 AnySetup *MediaType
++*DefaultMediaType: plain
++*MediaType plain/Plain Paper: "%% FoomaticRIPOptionSetting: MediaType=plain"
++*FoomaticRIPOptionSetting MediaType=plain: "-m0 "
++*MediaType archive/Archive Paper: "%% FoomaticRIPOptionSetting: MediaType=archive"
++*FoomaticRIPOptionSetting MediaType=archive: "-m12 "
++*MediaType bond/Bond: "%% FoomaticRIPOptionSetting: MediaType=bond"
++*FoomaticRIPOptionSetting MediaType=bond: "-m3 "
++*MediaType card/Card Stock: "%% FoomaticRIPOptionSetting: MediaType=card"
++*FoomaticRIPOptionSetting MediaType=card: "-m5 "
++*MediaType color/Color Paper: "%% FoomaticRIPOptionSetting: MediaType=color"
++*FoomaticRIPOptionSetting MediaType=color: "-m4 "
++*MediaType cotton/Cotton: "%% FoomaticRIPOptionSetting: MediaType=cotton"
++*FoomaticRIPOptionSetting MediaType=cotton: "-m9 "
++*MediaType envelope/Envelope: "%% FoomaticRIPOptionSetting: MediaType=envelope"
++*FoomaticRIPOptionSetting MediaType=envelope: "-m7 "
++*MediaType labels/Labels: "%% FoomaticRIPOptionSetting: MediaType=labels"
++*FoomaticRIPOptionSetting MediaType=labels: "-m6 "
++*MediaType preprinted/Preprinted: "%% FoomaticRIPOptionSetting: MediaType=preprinted"
++*FoomaticRIPOptionSetting MediaType=preprinted: "-m8 "
++*MediaType recycled/Recycled Paper: "%% FoomaticRIPOptionSetting: MediaType=recycled"
++*FoomaticRIPOptionSetting MediaType=recycled: "-m10 "
++*MediaType thick/Thick Stock: "%% FoomaticRIPOptionSetting: MediaType=thick"
++*FoomaticRIPOptionSetting MediaType=thick: "-m1 "
++*MediaType thin/Thin Stock: "%% FoomaticRIPOptionSetting: MediaType=thin"
++*FoomaticRIPOptionSetting MediaType=thin: "-m2 "
++*MediaType transparency/Transparency: "%% FoomaticRIPOptionSetting: MediaType=transparency"
++*FoomaticRIPOptionSetting MediaType=transparency: "-m11 "
++*CloseUI: *MediaType
++
++*OpenUI *Copies/Copies: PickOne
++*FoomaticRIPOption Copies: int CmdLine A
++*FoomaticRIPOptionPrototype Copies: "-n%s "
++*FoomaticRIPOptionRange Copies: 1 100
++*OrderDependency: 220 AnySetup *Copies
++*DefaultCopies: 1
++*FoomaticRIPDefaultCopies: 1
++*Copies 1/1: "%% FoomaticRIPOptionSetting: Copies=1"
++*Copies 2/2: "%% FoomaticRIPOptionSetting: Copies=2"
++*Copies 3/3: "%% FoomaticRIPOptionSetting: Copies=3"
++*Copies 4/4: "%% FoomaticRIPOptionSetting: Copies=4"
++*Copies 5/5: "%% FoomaticRIPOptionSetting: Copies=5"
++*Copies 6/6: "%% FoomaticRIPOptionSetting: Copies=6"
++*Copies 7/7: "%% FoomaticRIPOptionSetting: Copies=7"
++*Copies 8/8: "%% FoomaticRIPOptionSetting: Copies=8"
++*Copies 9/9: "%% FoomaticRIPOptionSetting: Copies=9"
++*Copies 10/10: "%% FoomaticRIPOptionSetting: Copies=10"
++*Copies 11/11: "%% FoomaticRIPOptionSetting: Copies=11"
++*Copies 12/12: "%% FoomaticRIPOptionSetting: Copies=12"
++*Copies 13/13: "%% FoomaticRIPOptionSetting: Copies=13"
++*Copies 14/14: "%% FoomaticRIPOptionSetting: Copies=14"
++*Copies 15/15: "%% FoomaticRIPOptionSetting: Copies=15"
++*Copies 16/16: "%% FoomaticRIPOptionSetting: Copies=16"
++*Copies 17/17: "%% FoomaticRIPOptionSetting: Copies=17"
++*Copies 18/18: "%% FoomaticRIPOptionSetting: Copies=18"
++*Copies 19/19: "%% FoomaticRIPOptionSetting: Copies=19"
++*Copies 20/20: "%% FoomaticRIPOptionSetting: Copies=20"
++*Copies 21/21: "%% FoomaticRIPOptionSetting: Copies=21"
++*Copies 22/22: "%% FoomaticRIPOptionSetting: Copies=22"
++*Copies 23/23: "%% FoomaticRIPOptionSetting: Copies=23"
++*Copies 24/24: "%% FoomaticRIPOptionSetting: Copies=24"
++*Copies 25/25: "%% FoomaticRIPOptionSetting: Copies=25"
++*Copies 26/26: "%% FoomaticRIPOptionSetting: Copies=26"
++*Copies 27/27: "%% FoomaticRIPOptionSetting: Copies=27"
++*Copies 28/28: "%% FoomaticRIPOptionSetting: Copies=28"
++*Copies 29/29: "%% FoomaticRIPOptionSetting: Copies=29"
++*Copies 30/30: "%% FoomaticRIPOptionSetting: Copies=30"
++*Copies 31/31: "%% FoomaticRIPOptionSetting: Copies=31"
++*Copies 32/32: "%% FoomaticRIPOptionSetting: Copies=32"
++*Copies 33/33: "%% FoomaticRIPOptionSetting: Copies=33"
++*Copies 34/34: "%% FoomaticRIPOptionSetting: Copies=34"
++*Copies 35/35: "%% FoomaticRIPOptionSetting: Copies=35"
++*Copies 36/36: "%% FoomaticRIPOptionSetting: Copies=36"
++*Copies 37/37: "%% FoomaticRIPOptionSetting: Copies=37"
++*Copies 38/38: "%% FoomaticRIPOptionSetting: Copies=38"
++*Copies 39/39: "%% FoomaticRIPOptionSetting: Copies=39"
++*Copies 40/40: "%% FoomaticRIPOptionSetting: Copies=40"
++*Copies 41/41: "%% FoomaticRIPOptionSetting: Copies=41"
++*Copies 42/42: "%% FoomaticRIPOptionSetting: Copies=42"
++*Copies 43/43: "%% FoomaticRIPOptionSetting: Copies=43"
++*Copies 44/44: "%% FoomaticRIPOptionSetting: Copies=44"
++*Copies 45/45: "%% FoomaticRIPOptionSetting: Copies=45"
++*Copies 46/46: "%% FoomaticRIPOptionSetting: Copies=46"
++*Copies 47/47: "%% FoomaticRIPOptionSetting: Copies=47"
++*Copies 48/48: "%% FoomaticRIPOptionSetting: Copies=48"
++*Copies 49/49: "%% FoomaticRIPOptionSetting: Copies=49"
++*Copies 50/50: "%% FoomaticRIPOptionSetting: Copies=50"
++*Copies 51/51: "%% FoomaticRIPOptionSetting: Copies=51"
++*Copies 52/52: "%% FoomaticRIPOptionSetting: Copies=52"
++*Copies 53/53: "%% FoomaticRIPOptionSetting: Copies=53"
++*Copies 54/54: "%% FoomaticRIPOptionSetting: Copies=54"
++*Copies 55/55: "%% FoomaticRIPOptionSetting: Copies=55"
++*Copies 56/56: "%% FoomaticRIPOptionSetting: Copies=56"
++*Copies 57/57: "%% FoomaticRIPOptionSetting: Copies=57"
++*Copies 58/58: "%% FoomaticRIPOptionSetting: Copies=58"
++*Copies 59/59: "%% FoomaticRIPOptionSetting: Copies=59"
++*Copies 60/60: "%% FoomaticRIPOptionSetting: Copies=60"
++*Copies 61/61: "%% FoomaticRIPOptionSetting: Copies=61"
++*Copies 62/62: "%% FoomaticRIPOptionSetting: Copies=62"
++*Copies 63/63: "%% FoomaticRIPOptionSetting: Copies=63"
++*Copies 64/64: "%% FoomaticRIPOptionSetting: Copies=64"
++*Copies 65/65: "%% FoomaticRIPOptionSetting: Copies=65"
++*Copies 66/66: "%% FoomaticRIPOptionSetting: Copies=66"
++*Copies 67/67: "%% FoomaticRIPOptionSetting: Copies=67"
++*Copies 68/68: "%% FoomaticRIPOptionSetting: Copies=68"
++*Copies 69/69: "%% FoomaticRIPOptionSetting: Copies=69"
++*Copies 70/70: "%% FoomaticRIPOptionSetting: Copies=70"
++*Copies 71/71: "%% FoomaticRIPOptionSetting: Copies=71"
++*Copies 72/72: "%% FoomaticRIPOptionSetting: Copies=72"
++*Copies 73/73: "%% FoomaticRIPOptionSetting: Copies=73"
++*Copies 74/74: "%% FoomaticRIPOptionSetting: Copies=74"
++*Copies 75/75: "%% FoomaticRIPOptionSetting: Copies=75"
++*Copies 76/76: "%% FoomaticRIPOptionSetting: Copies=76"
++*Copies 77/77: "%% FoomaticRIPOptionSetting: Copies=77"
++*Copies 78/78: "%% FoomaticRIPOptionSetting: Copies=78"
++*Copies 79/79: "%% FoomaticRIPOptionSetting: Copies=79"
++*Copies 80/80: "%% FoomaticRIPOptionSetting: Copies=80"
++*Copies 81/81: "%% FoomaticRIPOptionSetting: Copies=81"
++*Copies 82/82: "%% FoomaticRIPOptionSetting: Copies=82"
++*Copies 83/83: "%% FoomaticRIPOptionSetting: Copies=83"
++*Copies 84/84: "%% FoomaticRIPOptionSetting: Copies=84"
++*Copies 85/85: "%% FoomaticRIPOptionSetting: Copies=85"
++*Copies 86/86: "%% FoomaticRIPOptionSetting: Copies=86"
++*Copies 87/87: "%% FoomaticRIPOptionSetting: Copies=87"
++*Copies 88/88: "%% FoomaticRIPOptionSetting: Copies=88"
++*Copies 89/89: "%% FoomaticRIPOptionSetting: Copies=89"
++*Copies 90/90: "%% FoomaticRIPOptionSetting: Copies=90"
++*Copies 91/91: "%% FoomaticRIPOptionSetting: Copies=91"
++*Copies 92/92: "%% FoomaticRIPOptionSetting: Copies=92"
++*Copies 93/93: "%% FoomaticRIPOptionSetting: Copies=93"
++*Copies 94/94: "%% FoomaticRIPOptionSetting: Copies=94"
++*Copies 95/95: "%% FoomaticRIPOptionSetting: Copies=95"
++*Copies 96/96: "%% FoomaticRIPOptionSetting: Copies=96"
++*Copies 97/97: "%% FoomaticRIPOptionSetting: Copies=97"
++*Copies 98/98: "%% FoomaticRIPOptionSetting: Copies=98"
++*Copies 99/99: "%% FoomaticRIPOptionSetting: Copies=99"
++*Copies 100/100: "%% FoomaticRIPOptionSetting: Copies=100"
++*CloseUI: *Copies
++
++*CustomCopies True: " pop "
++*ParamCustomCopies Copies/Copies: 1 int 1 100
++
++
++*CloseGroup: General
++
++*OpenGroup: Adjustment/Adjustment
++
++*OpenUI *halftone/Halftone Algorithm: PickOne
++*FoomaticRIPOption halftone: enum CmdLine A
++*OrderDependency: 110 AnySetup *halftone
++*Defaulthalftone: default
++*halftone default/Default: "%% FoomaticRIPOptionSetting: halftone=default"
++*FoomaticRIPOptionSetting halftone=default: "  "
++*halftone as/Accurate Screens (better): "%% FoomaticRIPOptionSetting: halftone=as"
++*FoomaticRIPOptionSetting halftone=as: " -qas  "
++*halftone standard/Standard: "%% FoomaticRIPOptionSetting: halftone=standard"
++*FoomaticRIPOptionSetting halftone=standard: " -q1  "
++*halftone wts/Well Tempered Screens (best): "%% FoomaticRIPOptionSetting: halftone=wts"
++*FoomaticRIPOptionSetting halftone=wts: " -qwts  "
++*CloseUI: *halftone
++
++*CloseGroup: Adjustment
++
++*OpenGroup: Miscellaneous/Miscellaneous
++
++*OpenUI *NupOrient/N-up Orientation: PickOne
++*FoomaticRIPOption NupOrient: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupOrient
++*DefaultNupOrient: port
++*NupOrient land/Landscape: "%% FoomaticRIPOptionSetting: NupOrient=land"
++*FoomaticRIPOptionSetting NupOrient=land: "-ol "
++*NupOrient port/Portrait: "%% FoomaticRIPOptionSetting: NupOrient=port"
++*FoomaticRIPOptionSetting NupOrient=port: " "
++*NupOrient sea/Seascape: "%% FoomaticRIPOptionSetting: NupOrient=sea"
++*FoomaticRIPOptionSetting NupOrient=sea: "-os "
++*CloseUI: *NupOrient
++
++*OpenUI *NupPages/N-up Printing: PickOne
++*FoomaticRIPOption NupPages: enum CmdLine A
++*OrderDependency: 200 AnySetup *NupPages
++*DefaultNupPages: 1up
++*NupPages 1up/1-up: "%% FoomaticRIPOptionSetting: NupPages=1up"
++*FoomaticRIPOptionSetting NupPages=1up: " "
++*NupPages 2up/2-up: "%% FoomaticRIPOptionSetting: NupPages=2up"
++*FoomaticRIPOptionSetting NupPages=2up: "-2 "
++*NupPages 3up/3-up: "%% FoomaticRIPOptionSetting: NupPages=3up"
++*FoomaticRIPOptionSetting NupPages=3up: "-3 "
++*NupPages 4up/4-up: "%% FoomaticRIPOptionSetting: NupPages=4up"
++*FoomaticRIPOptionSetting NupPages=4up: "-4 "
++*NupPages 6up/6-up: "%% FoomaticRIPOptionSetting: NupPages=6up"
++*FoomaticRIPOptionSetting NupPages=6up: "-6 "
++*NupPages 8up/8-up: "%% FoomaticRIPOptionSetting: NupPages=8up"
++*FoomaticRIPOptionSetting NupPages=8up: "-8 "
++*NupPages 10up/10-up: "%% FoomaticRIPOptionSetting: NupPages=10up"
++*FoomaticRIPOptionSetting NupPages=10up: "-10 "
++*NupPages 12up/12-up: "%% FoomaticRIPOptionSetting: NupPages=12up"
++*FoomaticRIPOptionSetting NupPages=12up: "-12 "
++*NupPages 14up/14-up: "%% FoomaticRIPOptionSetting: NupPages=14up"
++*FoomaticRIPOptionSetting NupPages=14up: "-14 "
++*NupPages 15up/15-up: "%% FoomaticRIPOptionSetting: NupPages=15up"
++*FoomaticRIPOptionSetting NupPages=15up: "-15 "
++*NupPages 16up/16-up: "%% FoomaticRIPOptionSetting: NupPages=16up"
++*FoomaticRIPOptionSetting NupPages=16up: "-16 "
++*NupPages 18up/18-up: "%% FoomaticRIPOptionSetting: NupPages=18up"
++*FoomaticRIPOptionSetting NupPages=18up: "-18 "
++*CloseUI: *NupPages
++
++*CloseGroup: Miscellaneous
++
++
++*% Generic boilerplate PPD stuff as standard PostScript fonts and so on
++
++*DefaultFont: Courier
++*Font AvantGarde-Book: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-BookOblique: Standard "(001.006S)" Standard ROM
++*Font AvantGarde-Demi: Standard "(001.007S)" Standard ROM
++*Font AvantGarde-DemiOblique: Standard "(001.007S)" Standard ROM
++*Font Bookman-Demi: Standard "(001.004S)" Standard ROM
++*Font Bookman-DemiItalic: Standard "(001.004S)" Standard ROM
++*Font Bookman-Light: Standard "(001.004S)" Standard ROM
++*Font Bookman-LightItalic: Standard "(001.004S)" Standard ROM
++*Font Courier: Standard "(002.004S)" Standard ROM
++*Font Courier-Bold: Standard "(002.004S)" Standard ROM
++*Font Courier-BoldOblique: Standard "(002.004S)" Standard ROM
++*Font Courier-Oblique: Standard "(002.004S)" Standard ROM
++*Font Helvetica: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Narrow-Bold: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-BoldOblique: Standard "(001.007S)" Standard ROM
++*Font Helvetica-Narrow-Oblique: Standard "(001.006S)" Standard ROM
++*Font Helvetica-Oblique: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Bold: Standard "(001.009S)" Standard ROM
++*Font NewCenturySchlbk-BoldItalic: Standard "(001.007S)" Standard ROM
++*Font NewCenturySchlbk-Italic: Standard "(001.006S)" Standard ROM
++*Font NewCenturySchlbk-Roman: Standard "(001.007S)" Standard ROM
++*Font Palatino-Bold: Standard "(001.005S)" Standard ROM
++*Font Palatino-BoldItalic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Italic: Standard "(001.005S)" Standard ROM
++*Font Palatino-Roman: Standard "(001.005S)" Standard ROM
++*Font Symbol: Special "(001.007S)" Special ROM
++*Font Times-Bold: Standard "(001.007S)" Standard ROM
++*Font Times-BoldItalic: Standard "(001.009S)" Standard ROM
++*Font Times-Italic: Standard "(001.007S)" Standard ROM
++*Font Times-Roman: Standard "(001.007S)" Standard ROM
++*Font ZapfChancery-MediumItalic: Standard "(001.007S)" Standard ROM
++*Font ZapfDingbats: Special "(001.004S)" Standard ROM
++
+--- a/PPD/Xerox-Phaser_3010.ppd
++++ b/PPD/Xerox-Phaser_3010.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:Phaser 3010;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Xerox-Phaser_3040.ppd
++++ b/PPD/Xerox-Phaser_3040.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:Phaser 3040;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Xerox-Phaser_6115MFP.ppd
++++ b/PPD/Xerox-Phaser_6115MFP.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2lava,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:Phaser 6115MFP;DRV:Dfoo2lava,R1,M0,TF;"
+ 
+ *driverName foo2lava/foo2lava: ""
+ *driverType F/Filter: ""
+--- a/PPD/Xerox-Phaser_6121MFP.ppd
++++ b/PPD/Xerox-Phaser_6121MFP.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2lava,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:Phaser 6121MFP;DRV:Dfoo2lava,R1,M0,TF;"
+ 
+ *driverName foo2lava/foo2lava: ""
+ *driverType F/Filter: ""
+--- a/PPD/Xerox-WorkCentre_3045.ppd
++++ b/PPD/Xerox-WorkCentre_3045.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:WorkCentre 3045;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/PPD/Xerox-WorkCentre_6015.ppd
++++ b/PPD/Xerox-WorkCentre_6015.ppd
+@@ -52,7 +52,7 @@
+ *Throughput:	"1"
+ *LandscapeOrientation: Plus90
+ *TTRasterizer:	Type42
+-*1284DeviceID: "DRV:Dfoo2hbpl2,R1,M0,TF;"
++*1284DeviceID: "MFG:Xerox;MDL:WorkCentre 6015;DRV:Dfoo2hbpl2,R1,M0,TF;"
+ 
+ *driverName foo2hbpl2/foo2hbpl2: ""
+ *driverType F/Filter: ""
+--- a/qpdldecode.c
++++ b/qpdldecode.c
+@@ -82,7 +82,7 @@
+ "\n"
+ "	Decode a QPDL stream into human readable form.\n"
+ "\n"
+-"	A Quick Page Description Langauge (QPDL) is the printer language"
++"	A Quick Page Description language (QPDL) is the printer language"
+ "	used by some Samsung printers, such as the CLP-600n.\n"
+ "\n"
+ "	Also known as SPLC."
+--- a/xqxdecode.c
++++ b/xqxdecode.c
+@@ -1,5 +1,5 @@
+ /*
+- * $Id: xqxdecode.c,v 1.19 2014/01/24 19:25:48 rick Exp $
++ * $Id: xqxdecode.c,v 1.20 2019/02/23 23:46:50 rick Exp $
+  */
+ 
+ /*b
+@@ -341,6 +341,7 @@
+ 		switch (item.type)
+ 		{
+ 		    CODESTR(XQXI_DMDUPLEX)		break;
++		    CODESTR(XQXI_COPIES)		break;
+ 		    CODESTR(XQXI_DMDEFAULTSOURCE)	break;
+ 		    CODESTR(XQXI_DMMEDIATYPE)		break;
+ 		    CODESTR(XQXI_RESOLUTION_X)		break;
+--- a/xqx.h
++++ b/xqx.h
+@@ -31,6 +31,7 @@
+ 
+ typedef enum {
+     XQXI_DMDUPLEX	= 0x10000002,	// from DEVMODE (DMBIN?)
++    XQXI_COPIES		= 0x20000005,	// from DEVMODE (DMBIN?)
+     XQXI_DMDEFAULTSOURCE= 0x20000006,	// from DEVMODE (DMBIN?)
+     XQXI_DMMEDIATYPE	= 0x20000000,	// from DEVMODE
+     XQXI_RESOLUTION_X	= 0x20000008,	// dots per inch

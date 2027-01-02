@@ -177,6 +177,31 @@ def favorites(root):
     return path, ids
 
 
+def check_icons(root, rep, tree):
+    """The icons KDOS plugins and Discover's categories name."""
+    named = []
+    xml = os.path.join(root, "src/desktop/kdos-discover/backend/kdos-backend-categories.xml")
+    for icon in re.findall(r"<Icon>([^<]+)</Icon>", open(xml, encoding="utf-8").read()):
+        named.append((xml, icon))
+        # Breeze's mimetype icons carry their own colours and keep them on
+        # every accent, beside symbolic ones that follow the text.
+        if re.search(r"-x-generic$|^application-", icon):
+            rep.fail(os.path.relpath(xml, root), "%s is a mimetype icon, which no scheme recolours" % icon)
+    for d, _, files in os.walk(os.path.join(root, "src/desktop")):
+        if "metadata.json" in files:
+            path = os.path.join(d, "metadata.json")
+            icon = json.load(open(path, encoding="utf-8")).get("KPlugin", {}).get("Icon")
+            if icon:
+                named.append((path, icon))
+    if tree:
+        have = set()
+        for _, _, files in os.walk(os.path.join(tree, "usr/share/icons")):
+            have.update(os.path.splitext(f)[0] for f in files)
+        for path, icon in named:
+            if icon not in have:
+                rep.fail(os.path.relpath(path, root), "icon %s is in no icon theme of %s" % (icon, tree))
+
+
 def check_desks(root, rep, tree):
     desks = os.path.join(root, "src/desktop/kdos-plasma-look/desks")
     fav_path, favs = favorites(root)
@@ -245,8 +270,79 @@ class SourceScheme:
         self.light = (r * 11 + g * 16 + b * 5) // 32 >= 192
 
 
+# What the shell's components ask of each shared element of the Plasma style:
+# the frames by prefix, and the other elements by id. libplasma 6.8's QML
+# names them, and a style that has the file but not the prefix draws nothing
+# there, since KSvg falls back a file at a time.
+STYLE = {
+    "widgets/lineedit": (("base", "hover", "focus", "focusframe"), ("hint-focus-over-base",)),
+    "widgets/viewitem": (("normal", "hover", "selected", "selected+hover"), ()),
+    "widgets/listitem": (("normal", "hover", "pressed", "section"), ("separator",)),
+    "widgets/plasmoidheading": (("header", "footer"), ()),
+    "widgets/tabbar": tuple([tuple(s + "-active-tab" for s in ("north", "south", "east", "west")), ()]),
+    "widgets/background": (("",), ("hint-top-inset", "hint-left-inset")),
+    "solid/widgets/background": (("",), ()),
+    "widgets/translucentbackground": (("",), ("hint-top-inset", "hint-left-inset")),
+    "widgets/frame": (("plain", "raised", "sunken"), ()),
+    "widgets/scrollbar": (("slider", "mouseover-slider", "background-vertical", "background-horizontal"),
+                          ("hint-scrollbar-size", "slider-hint-left-inset", "mouseover-slider-hint-left-inset",
+                           "background-vertical-hint-left-inset", "background-horizontal-hint-top-inset")),
+    "widgets/menubaritem": (("normal", "hover", "pressed"), ()),
+    "widgets/toolbar": (("",), ()),
+    "widgets/bar_meter_vertical": (("bar-active", "bar-inactive"), ("hint-bar-size",)),
+}
+CELLS = ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright")
+# The classes KSvg gives a colour from the running scheme (imageset.cpp); any
+# other keeps the placeholder written into the file, on every accent.
+KSVG_CLASSES = {
+    "Text", "Background", "Highlight", "HighlightedText", "PositiveText", "NeutralText", "NegativeText",
+    "ButtonText", "ButtonBackground", "ButtonHover", "ButtonFocus", "ButtonHighlightedText",
+    "ButtonPositiveText", "ButtonNeutralText", "ButtonNegativeText", "ViewText", "ViewBackground",
+    "ViewHover", "ViewFocus", "ViewHighlightedText", "ViewPositiveText", "ViewNeutralText",
+    "ViewNegativeText", "TooltipText", "TooltipBackground", "TooltipHover", "TooltipFocus",
+    "TooltipHighlightedText", "TooltipPositiveText", "TooltipNeutralText", "TooltipNegativeText",
+    "ComplementaryText", "ComplementaryBackground", "ComplementaryHover", "ComplementaryFocus",
+    "ComplementaryHighlightedText", "ComplementaryPositiveText", "ComplementaryNeutralText",
+    "ComplementaryNegativeText", "HeaderText", "HeaderBackground", "HeaderHover", "HeaderFocus",
+    "HeaderHighlightedText", "HeaderPositiveText", "HeaderNeutralText", "HeaderNegativeText",
+    "Frame",
+}
+
+
+class AnyColour:
+    def __getattr__(self, _name):
+        return (1, 2, 3)
+
+
+def check_style(files, rep):
+    for name, (prefixes, others) in STYLE.items():
+        text = files.get(name)
+        if text is None:
+            rep.fail(name, "the kdos Plasma style lacks it, so Breeze's rounded one is drawn")
+            continue
+        ids = set(re.findall(r' id="([^"]+)"', text))
+        for prefix in prefixes:
+            p = prefix + "-" if prefix else ""
+            need = [p + c for c in CELLS] + [p + "hint-%s-margin" % s for s in ("top", "bottom", "left", "right")]
+            for miss in sorted(set(need) - ids):
+                rep.fail(name, "no element '%s'" % miss)
+        for miss in sorted(set(others) - ids):
+            rep.fail(name, "no element '%s'" % miss)
+    for name, text in files.items():
+        for side in re.findall(r' id="([^"]*hint-[^"]*)"[^>]* (?:width|height)="0"', text):
+            rep.fail(name, "hint '%s' has no size and counts as absent" % side)
+        used = set(re.findall(r'class="ColorScheme-(\w+)"', text))
+        given = set(re.findall(r"\.ColorScheme-(\w+)\{", text))
+        for cls in sorted(used - (KSVG_CLASSES & given)):
+            rep.fail(name, "class %s is no colour KSvg fills in" % cls)
+        # Only a radio's mark is round.
+        if name not in ("widgets/radiobutton", "widgets/checkmarks") and re.search(r'\srx=|\sd="[^"]*[aA]', text):
+            rep.fail(name, "a rounded shape in a square style")
+
+
 def check_source(root, rep):
     gen = load_genlook(root)
+    check_style(gen.theme_files(AnyColour()), rep)
     rows = accents_from_kcolor(root)
     if not rows:
         rep.fail("src/libs/libkcolor/kcolor.h", "no KCOL_SCHEMES rows parsed")
@@ -292,6 +388,30 @@ def self_test():
     if rep.failures:
         print("lnfcheck: self-test: a valid defaults file failed: %s" % rep.failures)
         ok = False
+    gen = load_genlook(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    whole = gen.theme_files(AnyColour())
+    spoilt = (
+        ("a missing file of the style", {k: v for k, v in whole.items() if k != "widgets/lineedit"}),
+        ("a frame with no margin hint",
+         dict(whole, **{"widgets/viewitem": whole["widgets/viewitem"].replace('"hover-hint-left-margin"', '"x"')})),
+        ("a hint of no size",
+         dict(whole, **{"widgets/lineedit": whole["widgets/lineedit"].replace('height="0.001"', 'height="0"')})),
+        ("a class KSvg does not know",
+         dict(whole, **{"widgets/frame": whole["widgets/frame"].replace("ColorScheme-Text", "ColorScheme-Txt")})),
+        ("a rounded corner",
+         dict(whole, **{"widgets/toolbar": whole["widgets/toolbar"].replace("<rect", '<rect rx="5"', 1)})),
+    )
+    rep = Report()
+    check_style(whole, rep)
+    if rep.failures:
+        print("lnfcheck: self-test: a valid style failed: %s" % rep.failures)
+        ok = False
+    for what, files in spoilt:
+        rep = Report()
+        check_style(files, rep)
+        if not rep.failures:
+            print("lnfcheck: self-test: %s was not caught" % what)
+            ok = False
     print("lnfcheck: self-test %s" % ("ok" if ok else "FAILED"))
     return 0 if ok else 1
 
@@ -316,6 +436,7 @@ def main():
     else:
         check_source(root, rep)
     check_desks(root, rep, args.tree)
+    check_icons(root, rep, args.tree)
     for f in rep.failures:
         print("LNF  " + f)
     print("lnfcheck: %s" % ("ok" if not rep.failures else "%d problem(s)" % len(rep.failures)))

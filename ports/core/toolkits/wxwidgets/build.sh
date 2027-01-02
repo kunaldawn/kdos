@@ -12,6 +12,7 @@
 patch -p1 -i "$PORT_SRC/largefile.patch"
 patch -p1 -i "$PORT_SRC/musl-locale-l.patch"
 patch -p1 -i "$PORT_SRC/no-langinfo-h.patch"
+patch -p1 -i "$PORT_SRC/egl-renderable-type.patch"
 
 cmake -S . -B _build -G Ninja \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5 \

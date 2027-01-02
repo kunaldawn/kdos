@@ -11,7 +11,7 @@
 
 name        = ngircd
 version     = 29
-release     = 1
+release     = 2
 source      = https://ngircd.barton.de/pub/ngircd/$name-$version.tar.xz
 sha256      = 4d681074619284c230842f865a2586e49e166a352de6e577feca692d21b2d5f5  ngircd-29.tar.xz
 description = An IRC server small enough for one room — chat on a LAN with no internet

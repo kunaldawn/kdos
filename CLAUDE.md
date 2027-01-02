@@ -44,6 +44,7 @@ Read the map below before touching anything.
 | Every port, by shelf and phase | [`06-reference/ports-catalogue.md`](docs/kdos/06-reference/ports-catalogue.md) |
 | What does not exist | [`06-reference/known-gaps.md`](docs/kdos/06-reference/known-gaps.md) |
 | *KDOS from Scratch* — the second book, phase by phase and port by port, rendered by `script/book/` | [`docs/kfs/README.md`](docs/kfs/README.md); its renderer, data snapshot and targets in [`developing.md`](docs/kdos/05-developer/developing.md#make-targets) |
+| **Writing or editing any page of either book** — the voice rules, which page owns a fact, the word limits | [`05-developer/developing.md`](docs/kdos/05-developer/developing.md#writing-for-the-books), [`testing.md`](docs/kdos/05-developer/testing.md#bookbudgetpy) |
 | **Writing a port's `kfs.md`**, or a patch's `Subject:` header | [`05-developer/writing-ports.md`](docs/kdos/05-developer/writing-ports.md#the-ports-note-kfsmd) |
 | The book checks: `docscheck --book`, `anchorcheck`, `booknav`, `kfscheck`, the patch gate | [`05-developer/testing.md`](docs/kdos/05-developer/testing.md#kfscheckpy) |
 | **kdos.dev or `README.md`** — one source: the pages under `site/` (`home.md`, `pages/`, `news/`) and the menu `site/menu.md`, which also makes the bar on both books; `make site` writes the site and the README, `make sitecheck` fails while `README.md` differs | [`05-developer/developing.md`](docs/kdos/05-developer/developing.md#rebuilding-one-thing), [`05-developer/testing.md`](docs/kdos/05-developer/testing.md#sitecheck) |
@@ -289,6 +290,7 @@ testing/selftest.sh                      # libraries and consumers, about 2.5 mi
 CC="cc -fsanitize=address,undefined -g" testing/selftest.sh   # when you touch a parser
 python3 testing/kfscheck.py              # a recipe, patch or kfs.md: sidecar drift, notes, Subject: headers, the recipe stamp, a full render
 bash testing/docscheck.sh                # either book's pages; --book docs/kfs for one book
+python3 testing/factdiff.py PAGE          # the facts an edited page lost; an aid, not a gate
 python3 testing/anchorcheck.py           # every #fragment in both books lands on a heading
 python3 testing/booknav.py               # chapter footers and docs/kfs contents; --write after adding or moving a page
 make check                               # every check above but the ASan selftest, plus sitecheck, phaseclosure and the smaller gates its Makefile rule lists

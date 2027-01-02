@@ -1,4 +1,4 @@
-KDOS 0.4 is a KDE Plasma desktop on a small, signed base system. The image
+KDOS 0.5 is a KDE Plasma desktop on a small, signed base system. The image
 carries the base and applications to work and play with: Calligra (Words,
 Sheets, Stage), GIMP, Kdenlive, Kwave, Kamoso, KTorrent, eight KDE games,
 Luanti, and the emulators RetroArch, Stella and DOSBox Staging, with no
@@ -9,47 +9,41 @@ release's packages: one at a time in Discover, as a group in the installer or
 on Welcome Center's Make It Yours page, or by name or group with
 `sudo kdos update install`.
 
-## What's new in 0.4
+## What's new in 0.5
 
-- More networks from the live medium: the Marvell, Texas Instruments and
-  small network cards' firmware, newer Realtek USB and PCI Wi-Fi, the
-  Broadcom BCM4360, BCM4352 and BCM43142 of many older MacBooks and laptops,
-  mobile-broadband sticks that first show up as a disk, and tethering over
-  USB from an Android phone or an iPhone. The live session also opens the
-  sign-in page of a hotel's or a campus's Wi-Fi.
-- NVIDIA graphics on the live medium: the GeForce GTX 950 to the RTX 40
-  start on the open driver with the firmware the medium carries.
-- Install beside Windows. The installer adds KDOS in free space on a GPT
-  disk of a UEFI machine and changes no other partition. Shrink Windows
-  first, in its own Disk Management.
-- Repair. Boot the live medium and choose Repair to mend a KDOS that does
-  not start: the boot loader, the firmware's boot entry, the boot menu, the
-  file system or a forgotten password.
-- This Computer, in the live session's welcome, and `kdos hardware` say what
-  works on the machine and what is missing, before you install.
-- Move from Windows copies your folders, browser bookmarks and Firefox
-  profile from a Windows disk, BitLocker included, without writing to it.
-- Web Apps: a web site as an application, with a window, an icon and
-  cookies of its own.
-- Encrypted DNS, off unless you turn it on, in System Settings: Automatic,
-  Quad9, Cloudflare or DNS4EU. Names on your own network keep working.
-- Hibernation, where a disk swap can hold all of memory and the next start
-  can wake the session.
-- Ten more applications to install: Fractal (Matrix chat), Xournal++
-  (handwritten notes), KStars (astronomy), Godot (making games), wxMaxima
-  (algebra), Solaar (Logitech devices), Subtitle Composer, Cutter (reverse
-  engineering), Moonlight (streaming games from your own PC) and Mixxx (DJ
-  mixing).
-- Offline installs: the application volumes, files under 2 GiB that fit a
-  FAT32 stick, and one full offline ISO in parts. The live session, the
-  installer, Discover and an installed system install from either with no
-  network.
-- Updates that keep more. A service you turned on, such as the SSH server,
-  stays on. An update is refused, with both sizes, when the other slot has
-  no room for it. On a machine with one slot, the boot scripts and other
-  system files are updated too, and a file you edited is kept with the new
-  one beside it as `.kdos-new`.
-- Firefox no longer crashes when a screen share ends on hardware graphics.
+- Twenty-five more applications to install. Tellico (collections), KMyMoney
+  (finance), Calligra Plan (projects), VYM (mind maps), novelWriter, GNU
+  Emacs, YACReader (comics), OpenBoard (classroom whiteboard), Workrave
+  (breaks), Crow Translate, Shortwave (internet radio), Media Downloader,
+  Jellyfin Desktop, Hugin (panoramas), G'MIC-Qt (image filters), F3D (3D
+  models), Siril (astronomy pictures), Avogadro 2 (molecules), KRename,
+  Krokiet (duplicate files), Smb4K (Windows shares), Deskflow (one keyboard
+  for several computers), AntiMicroX (gamepads), Hotspot and Heaptrack
+  (profilers).
+- Flatpak. The base carries it with no source set up: add Flathub in
+  Discover's settings, and Discover installs and updates Flatpaks for you
+  alone. Application Permissions, in System Settings, shows what each may use.
+- AppImage. Double-click one to try it once, with no internet and none of
+  your files, or to install it in a box of its own.
+- Boxes, a new application that makes and looks after boxes: their programs,
+  packages and snapshots. A boxed program now wears the desktop's colours,
+  opens its own file types from Dolphin and sends notifications under its own
+  name and icon.
+- About KDOS, in the menu and in System Settings: the system, its licences
+  and its credits, with a button that copies the details for a report.
+- A tidier look: square corners everywhere, and green, yellow and red that
+  keep their meaning and stay readable on every accent. Tk and FLTK programs
+  follow the accent too.
+- Updates keep more. /opt, /srv and the data of servers, root's containers
+  and virtual machines are shared by both system slots, and an update stops
+  before it erases files that only the other slot holds.
+- Calligra Sheets draws readable cells on a dark scheme. A Windows disk that
+  was not shut down cleanly, or is hibernated, opens read-only. Chinese,
+  Japanese and Korean text is drawn with no extra font.
+- Linux 7.4. In a virtual machine the live session reached the panel in about
+  12 seconds against 14 for 0.4, and the system used about 96 MiB less memory.
+- The foo2zjs driver, to install, for many small HP LaserJets.
+- Both books are about a third of their former length.
 
 ## What it needs
 
@@ -74,7 +68,7 @@ you choose in the installer.
 the release's signed package server, checking every package against the
 release key the image carries. `kdos update groups` names the groups.
 Programs that KDOS does not package run in boxes, from Discover or with
-`kdos app install <id>`.
+`kdos app install <id>`, or come as Flatpaks and AppImages.
 
 ## Updating and going back
 
@@ -91,15 +85,14 @@ other slot starts the previous version, and `sudo kdos-bootctl try <slot>`
 on the recovery console (Ctrl+Alt+F2) does the same where the desktop
 cannot open System Settings.
 
-Going back is not a full undo. Your home folder is shared and stays as the
-newer version left it, and a program may refuse a profile a newer version of
-it opened. Accounts, passwords and system settings belong to each version,
-as you left them. An update carries the network, Bluetooth, the login
-screen, cron and your added programs, and not the rest of /var (virtual
-machines in /var/lib/libvirt/images, databases), /opt, /srv or /usr/local:
-those stay in the version they were made in, and the next update over it
-erases them. A `carry = <path>` line in /etc/kdos/update.conf brings a path
-along.
+Going back is not a full undo. Your home folder, /opt, /srv and the data of
+servers, root's containers and virtual machines are shared and stay as the
+newer version left them, and a program may refuse a profile a newer version
+of it opened. Accounts, passwords and system settings belong to each version,
+as you left them. An update copies /usr/local, the network, Bluetooth, the
+login screen, cron and your added programs. The rest of /var stays in the
+version it was made in, and the next update over it erases it. A
+`carry = <path>` line in /etc/kdos/update.conf brings a path along.
 
 On a machine with one slot, `sudo kdos update fetch` and then
 `sudo kdos update apply` write the update over the running system, which
@@ -112,8 +105,9 @@ notes`, or Release Notes in the menu, shows them at any time.
 
 - KDOS is an early release by one person, tested mostly in virtual
   machines: on your hardware you may be the first to see a fault. Tethering,
-  mobile broadband, hibernation, the Broadcom driver above and the NVIDIA
-  firmware on the medium have not been tried on real devices.
+  mobile broadband, hibernation, the Broadcom Wi-Fi driver, the foo2zjs
+  printer driver and the NVIDIA firmware on the medium have not been tried on
+  real devices.
 - Installing beside another system has been tested with a Windows-shaped
   disk and no Windows on it. Back up first.
 - The Broadcom BCM4360, BCM4352 and BCM43142 use Broadcom's own driver of
@@ -131,24 +125,29 @@ notes`, or Release Notes in the menu, shows them at any time.
   question.
 - A KDE program that crashes is restarted where it can be, with no crash
   dialog and no report to send.
+- An AppImage installed in a box cannot open your files unless you allow it,
+  does not update itself, and nobody has checked it for you. Old type 1
+  AppImages are refused.
+- A Flatpak that may play sound can also record the microphone.
+- Spotify's signing key runs out on 14 February 2027. After that, installing
+  or updating Spotify may fail until KDOS carries the new key.
 
-## Coming from 0.3
+## Coming from 0.4
 
-- The update to 0.4 is a whole new system of about 2 GiB, written into the
+- The update to 0.5 is a whole new system of about 2 GiB, written into the
   other slot, plus the applications you installed. Plug the machine in and
   give it time on a slow connection.
+- The first start of 0.5 copies /opt, /srv and the server data of 0.4 into
+  the shared place, and can take a minute or two longer. Should you go back to
+  0.4 and change files there, the next update stops and names them:
+  `sudo kdos-bootctl carry-data --rescue` saves them.
 - On a machine with one slot, `sudo kdos update fetch` and then
   `sudo kdos update apply` install it in place, with no previous version to
   go back to; copy your home folder somewhere safe first. The packages new to
-  0.4's base are not all installed by such an update: `sudo kdos update
-  install <name>` adds each: kdos-migrate, kdos-webapps, dnscrypt-proxy
-  (Encrypted DNS), usbmuxd, usb_modeswitch and firmware-nvidia-live.
-- On a machine whose two slots are encrypted separately, the SSH server is
-  off after this update. `sudo service enable sshd` and `sudo service start
-  sshd` turn it on, and later updates keep it.
-- Hibernation comes with a whole-slot update. A machine updated in place is
-  not offered it until its initramfs is renewed.
-- An unattended installer answer file with an unknown `plan` is refused. It
-  used to mean `wipe`.
-- This update is tested from 0.3. Reinstall a machine still on 0.2, with a
-  copy of its home folder kept somewhere safe.
+  0.5's base are not all installed by such an update: `sudo kdos update
+  install <name>` adds each: kdos-about, kdos-appimage, flatpak, flatpak-kcm,
+  kdos-stubld and font-droid-fallback.
+- The boxed Heaptrack, Hugin, Siril and G'MIC are replaced by packages in
+  the release. Install those by name.
+- This update is tested from 0.4. Reinstall an older machine, with a copy of
+  its home folder kept somewhere safe.

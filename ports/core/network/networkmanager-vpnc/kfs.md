@@ -1,25 +1,11 @@
 ## About
-
-This is NetworkManager's VPN service plugin for [vpnc](#port-vpnc). It lets NetworkManager make
-Cisco IPsec "EasyVPN" connections. [plasma-nm](#port-plasma-nm)'s vpnc editor writes them, and
-the Networks applet and System Settings offer them as a Cisco-compatible VPN. A Cisco `.pcf`
-profile is imported in the same editor.
-
-For such a connection, NetworkManager starts `nm-vpnc-service`. That program runs
-`/usr/sbin/vpnc` with the settings and secrets it was handed, and with its own helper as the
-script.
+This is NetworkManager's plugin for [vpnc](#port-vpnc), which reaches Cisco IPsec VPNs.
+[plasma-nm](#port-plasma-nm) has the settings and the login window, and imports `.pcf` profiles.
 
 ## Flags
-
-- `--without-gnome` — Builds no GTK property editor and no GTK login dialog. plasma-nm's editor
-  writes the connections and its kded module asks for the passwords (kded is KDE's background
-  service, which loads such modules).
-- `--without-gtk4` — Builds no GTK 4 editor either.
-- `--disable-static` — Builds no static archive of the editor plugin, which is a module.
+- `--without-gnome`, `--without-gtk4` — Build no GTK editor or login window. Plasma has its own.
 
 ## Notes
+The service looks for `vpnc` only in `/usr/sbin`, `/sbin` and `/usr/local/sbin`.
 
-The service looks for the `vpnc` program at `/usr/sbin/vpnc`, `/sbin/vpnc` and
-`/usr/local/sbin/vpnc` only, and vpnc installs to the first.
-
-`autoreconf -fi` regenerates the build system the patch changes.
+`autoreconf` is for the patch.

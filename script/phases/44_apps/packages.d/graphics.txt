@@ -46,7 +46,7 @@ glaxnimate
 pencil2d
 converseen
 gthumb
-gimp
+gmic-qt
 grafx2
 
 kcolorchooser
@@ -54,3 +54,4 @@ koko
 kontrast
 kruler
 kphotoalbum
+hugin

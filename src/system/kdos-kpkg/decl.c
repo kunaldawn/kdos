@@ -69,8 +69,8 @@ struct KpDecl {
 	char vendoring[64];
 	char pypackages[512];
 	/* The Alpine package name this port maps onto, for `kdos cve`. Declared
-	 * only when it differs — the kernel is `linux` here and `linux-lts`
-	 * there — and it is a KEY rather than a helper so it is not expanded;
+	 * only when it differs — PAM is `pam` here and `linux-pam` there — and
+	 * it is a KEY rather than a helper so it is not expanded;
 	 * kp_decl_prelude() hands it to build.sh as a quoted literal. */
 	char secdb[128];
 	/* The packages whose paths this one may take; add.c reads it from the

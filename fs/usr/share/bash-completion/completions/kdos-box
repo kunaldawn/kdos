@@ -1,7 +1,7 @@
 # bash completion for kdos-box.
 
 # The profile keys `create` and `profile` take as key=value.
-_kdos_box_keys="base= image= accent= grant= persistence= network= ipc= devices= processes= home= init= wayland= audio= gpu= x11= export= display= render= memory= cpus= pids= autostop="
+_kdos_box_keys="base= image= title= accent= grant= persistence= network= ipc= devices= processes= home= init= wayland= audio= gpu= x11= export= display= render= memory= cpus= pids= autostop="
 
 # The names `kdos-box list` prints: a profile under ~/.config/kdos/boxes, and
 # every container podman lists. They are read where `list` reads them, not
@@ -23,7 +23,7 @@ _kdos_box() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=($(compgen -W "list create enter run apps export unexport freeze import clone snapshot snapshots rollback start restart stop remove profile gc help" -- "$cur"))
+        COMPREPLY=($(compgen -W "list create bases enter run install apps export unexport freeze import clone snapshot snapshots snapshot-remove rollback start restart stop remove profile gc help" -- "$cur"))
         return
     fi
 
@@ -32,18 +32,18 @@ _kdos_box() {
     # word 4.
     [ "$cmd" = run ] && [ "${COMP_WORDS[2]}" = -l ] && at=4
     case "$cmd" in
-        list|ls) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
+        list|ls|bases) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
         create)
             [ "$COMP_CWORD" -gt 2 ] && {
                 compopt -o nospace 2>/dev/null
-                COMPREPLY=($(compgen -W "$_kdos_box_keys" -- "$cur"))
+                COMPREPLY=($(compgen -W "--dry-run --wait --progress=json $_kdos_box_keys" -- "$cur"))
             } ;;
         profile)
             if [ "$COMP_CWORD" -eq 2 ]; then
                 COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur"))
             else
                 compopt -o nospace 2>/dev/null
-                COMPREPLY=($(compgen -W "$_kdos_box_keys" -- "$cur"))
+                COMPREPLY=($(compgen -W "--json $_kdos_box_keys" -- "$cur"))
             fi ;;
         enter)
             if [ "$COMP_CWORD" -eq 2 ]; then
@@ -59,18 +59,26 @@ _kdos_box() {
             elif [ "$COMP_CWORD" -eq "$at" ]; then
                 COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur"))
             fi ;;
-        apps|freeze|snapshot|snapshots|rollback|start|export|unexport)
+        apps|freeze|install|snapshot|snapshots|snapshot-remove|rollback|start|export|unexport)
             [ "$COMP_CWORD" -eq 2 ] &&
                 COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur"))
+            [ "$COMP_CWORD" -eq 3 ] && case "$cmd" in
+                apps|snapshots) COMPREPLY=($(compgen -W "--json" -- "$cur")) ;;
+                start) COMPREPLY=($(compgen -W "--wait" -- "$cur")) ;;
+            esac
             [ "$cmd" = freeze ] && [ "$COMP_CWORD" -eq 3 ] &&
                 COMPREPLY=($(compgen -f -- "$cur")) ;;
         clone)
-            [ "$COMP_CWORD" -eq 2 ] &&
-                COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur")) ;;
+            if [ "$COMP_CWORD" -eq 2 ]; then
+                COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur"))
+            elif [ "$COMP_CWORD" -gt 3 ]; then
+                compopt -o nospace 2>/dev/null
+                COMPREPLY=($(compgen -W "--dry-run --wait --progress=json $_kdos_box_keys" -- "$cur"))
+            fi ;;
         stop|restart)
             COMPREPLY=($(compgen -W "$(_kdos_box_names)" -- "$cur")) ;;
         remove)
-            COMPREPLY=($(compgen -W "--force --purge $(_kdos_box_names)" -- "$cur")) ;;
+            COMPREPLY=($(compgen -W "--force --purge --data $(_kdos_box_names)" -- "$cur")) ;;
         import)
             if [ "$COMP_CWORD" -eq 2 ]; then
                 COMPREPLY=($(compgen -f -- "$cur"))

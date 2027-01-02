@@ -8,7 +8,7 @@
  *   Readout — facts as a system-information tool prints them
  *
  * A title over a rule of dashes as long as it, then one row per fact: the
- * key in the link colour, padded with spaces to `keyChars` characters, and
+ * key in the accent, padded with spaces to `keyChars` characters, and
  * the value after it in the text colour, everything in the fixed-width font
  * with its ligatures off, so a command or a path reads as typed. The padding
  * is spaces, not a column, so the keys line up because the face is
@@ -50,7 +50,7 @@ ColumnLayout {
         textFormat: Text.PlainText
         font.family: Kirigami.Theme.fixedWidthFont.family
         font.bold: true
-        color: Kirigami.Theme.linkColor
+        color: Kirigami.Theme.activeTextColor
         elide: Text.ElideRight
         Accessible.role: Accessible.Heading
     }
@@ -80,7 +80,7 @@ ColumnLayout {
                 textFormat: Text.PlainText
                 font.family: Kirigami.Theme.fixedWidthFont.family
                 font.features: ({ "liga": 0, "calt": 0 })
-                color: Kirigami.Theme.linkColor
+                color: Kirigami.Theme.activeTextColor
                 Accessible.ignored: true
             }
             QQC2.Label {

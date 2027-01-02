@@ -48,6 +48,7 @@ QString originOf(Lane lane, const QString &packOrigin)
     case Lane::Archive:
         return packOrigin == "medium"_L1 ? u"medium"_s : u"local"_s;
     case Lane::PackFile:
+    case Lane::AppImage:
         return u"local"_s;
     }
     return {};
@@ -67,6 +68,7 @@ Method methodOf(const Entry &e)
     case Lane::Set:
         return e.proprietary ? Method::BoxProprietary : Method::Box;
     case Lane::Debian:
+    case Lane::AppImage:
     case Lane::Box:
         return Method::Box;
     case Lane::Pack:
@@ -341,7 +343,10 @@ QHash<QString, CatalogueUpdate> parseUpdateListing(const QByteArray &out)
     QHash<QString, CatalogueUpdate> updates;
     for (const QByteArray &raw : lines(out)) {
         const QStringList f = QString::fromUtf8(raw).split(u'\t');
-        if (f.size() < 3 || !isSafeId(f[0]) || !digest.match(f[2]).hasMatch())
+        // An AppImage's line is appimage:<id>. A Debian application's,
+        // deb:<package>, is dropped: nothing here offers its update.
+        const QString id = f[0].startsWith("appimage:"_L1) ? f[0].mid(9) : f[0];
+        if (f.size() < 3 || !isSafeId(id) || !digest.match(f[2]).hasMatch())
             continue;
         CatalogueUpdate u;
         u.id = f[0];
@@ -945,6 +950,24 @@ QString boxNameForDebian(const QString &package)
     QString name = package;
     name.replace(u'+', u'_');
     return u"deb."_s + name;
+}
+
+QHash<QString, AppImageRow> parseAppImages(const QByteArray &out)
+{
+    QHash<QString, AppImageRow> rows;
+    const QJsonArray list = QJsonDocument::fromJson(out).array();
+    for (const QJsonValue &v : list) {
+        const QJsonObject o = v.toObject();
+        AppImageRow r;
+        r.box = o["box"_L1].toString();
+        r.name = o["name"_L1].toString();
+        r.version = o["version"_L1].toString();
+        r.sha256 = o["sha256"_L1].toString();
+        r.source = o["source"_L1].toString();
+        if (r.box.startsWith("appimage."_L1) && isSafeId(r.box))
+            rows.insert(r.box, r);
+    }
+    return rows;
 }
 
 int compareVersions(const QString &a, const QString &b)

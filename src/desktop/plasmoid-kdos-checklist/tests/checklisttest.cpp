@@ -65,6 +65,12 @@ private Q_SLOTS:
         QVERIFY(e.isEmpty());
     }
 
+    /* Settings can change a box and cannot make the first one. */
+    void boxGoesToTheFirstStepOfANewOne()
+    {
+        QCOMPARE(kdosChecklistText(QStringLiteral("box")).command, (QStringList{QStringLiteral("kdos-boxes"), QStringLiteral("--new")}));
+    }
+
     void everyIdHasWordsAndACommand()
     {
         for (const QString &id : kdosChecklistIds()) {
@@ -83,7 +89,9 @@ private Q_SLOTS:
     {
         setState("done firmware\n");
         ChecklistModel m;
+        m.setCheckDelay(3600);
         m.setInterval(1);
+        m.setShown(true);
         QTRY_VERIFY_WITH_TIMEOUT(m.ready(), 5000);
         QVERIFY(m.problem().isEmpty());
         QCOMPARE(m.total(), 5);
@@ -121,6 +129,77 @@ private Q_SLOTS:
 
         m.restore();
         QTRY_COMPARE_WITH_TIMEOUT(m.remaining(), 3, 5000);
+    }
+
+    /* fwupd's answer costs a daemon start: nothing asks for it while no list
+     * is on screen, nor while a list that is on screen is younger than the
+     * delay, and then it is asked for once. */
+    void firmwareIsCheckedOnlyWhenShown()
+    {
+        setState("unknown firmware\n");
+        QFile::remove(m_dir.filePath(QStringLiteral("log")));
+        const auto checks = [this] {
+            QFile log(m_dir.filePath(QStringLiteral("log")));
+            return log.open(QIODevice::ReadOnly) ? log.readAll().count("check\n") : 0;
+        };
+        ChecklistModel m;
+        m.setInterval(1);
+        m.setCheckDelay(3);
+        QTRY_VERIFY_WITH_TIMEOUT(m.ready(), 5000);
+        const QModelIndex firmware = m.index(3);
+        QCOMPARE(m.data(firmware, ChecklistModel::IdRole).toString(), QStringLiteral("firmware"));
+        QCOMPARE(m.data(firmware, ChecklistModel::KnownRole).toBool(), false);
+        QCOMPARE(m.data(firmware, ChecklistModel::DoneRole).toBool(), false);
+        QCOMPARE(m.remaining(), 5);
+        QVERIFY(!m.checking());
+
+        m.setShown(true);
+        QVERIFY(m.checking());
+        QTest::qWait(1000);
+        QCOMPARE(checks(), 0);
+        m.setShown(false);
+        QTest::qWait(3000);
+        QCOMPARE(checks(), 0);
+
+        m.setShown(true);
+        QTRY_COMPARE_WITH_TIMEOUT(m.remaining(), 4, 5000);
+        QCOMPARE(m.data(firmware, ChecklistModel::KnownRole).toBool(), true);
+        QCOMPARE(m.data(firmware, ChecklistModel::DoneRole).toBool(), true);
+        QVERIFY(!m.checking());
+        QTest::qWait(1500);
+        QCOMPARE(checks(), 1);
+    }
+
+    /* No answer leaves the item not known, and the list is not left saying
+     * that it is being checked. */
+    void aFailedCheckIsNotAnAnswer()
+    {
+        setState("unknown firmware\n");
+        ChecklistModel m;
+        m.setInterval(0);
+        m.setCheckDelay(0);
+        QTRY_VERIFY_WITH_TIMEOUT(m.ready() && m.total() == 5, 5000);
+        qputenv("KDOS_FAKE_FAIL", "1");
+        m.setShown(true);
+        QTRY_VERIFY_WITH_TIMEOUT(!m.checking(), 5000);
+        qunsetenv("KDOS_FAKE_FAIL");
+        QCOMPARE(m.data(m.index(3), ChecklistModel::KnownRole).toBool(), false);
+        QCOMPARE(m.remaining(), 5);
+    }
+
+    /* The tray entry alone: a probe a minute, whatever the list's interval. */
+    void hiddenListIsNotPolledAtTheListsRate()
+    {
+        setState("");
+        ChecklistModel m;
+        m.setInterval(1);
+        QTRY_VERIFY_WITH_TIMEOUT(m.ready(), 5000);
+        QCOMPARE(m.remaining(), 5);
+        setState("done box\n");
+        QTest::qWait(2500);
+        QCOMPARE(m.remaining(), 5);
+        m.setShown(true);
+        QTRY_COMPARE_WITH_TIMEOUT(m.remaining(), 4, 5000);
     }
 
     void failingProbeKeepsTheList()

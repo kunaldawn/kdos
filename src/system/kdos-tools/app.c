@@ -162,14 +162,21 @@ static void cat_row_print(char *f[CAT_FIELDS])
 	printf("  %s\n", f[6]);
 }
 
+/* A box of the lanes no catalogue row describes: `deb.<package>`, a Debian
+ * package, and `appimage.<id>`, an AppImage. */
+static int lane_box(const char *name)
+{
+	return !strncmp(name, "deb.", 4) || !strncmp(name, "appimage.", 9);
+}
+
 /*
- * THE DEBIAN LANE'S BOXES. Discover's kdos-store installs a Debian package
- * the catalogue does not name into a box of its own, `deb.<package>`, which
- * no catalogue row describes; `kdos-box list --json` is where they are, the
+ * THE BOXES OF THOSE LANES. Discover's kdos-store installs a Debian package
+ * the catalogue does not name into a box of its own, and an AppImage is
+ * installed from its file; `kdos-box list --json` is where they are, the
  * same answer Discover's Installed page reads. A box described but not yet
  * created is not installed. Returns the rows printed.
  */
-static int debian_rows(void)
+static int lane_rows(void)
 {
 	KbArgv a = {0};
 	KbBuf out = {0};
@@ -186,7 +193,7 @@ static int debian_rows(void)
 	}
 	/* Box names are safe ids — no quote, no backslash — so a name field
 	 * ends at the next quote, and each object's fields stay in order. */
-	for (p = out.p; (p = strstr(p, "{\"name\":\"deb.")); ) {
+	for (p = out.p; (p = strstr(p, "{\"name\":\"")); ) {
 		const char *nm = p + 9, *end = strchr(nm, '"');
 		const char *next = strstr(nm, "{\"name\":");
 		const char *st = strstr(nm, "\"state\":\"");
@@ -196,6 +203,8 @@ static int debian_rows(void)
 		if (!end)
 			break;
 		p = end;
+		if (!lane_box(nm))
+			continue;
 		if ((size_t)(end - nm) >= sizeof(id) || !st ||
 		    (next && st > next) || !strncmp(st + 9, "not created", 11))
 			continue;
@@ -203,10 +212,14 @@ static int debian_rows(void)
 		snprintf(bytes, sizeof(bytes), "%llu",
 			 dk && (!next || dk < next)
 				 ? strtoull(dk + 7, NULL, 10) : 0ULL);
-		snprintf(what, sizeof(what), "the Debian package %s, from "
-			 "Discover", id + 4);
+		if (!strncmp(id, "deb.", 4))
+			snprintf(what, sizeof(what), "the Debian package %s, "
+				 "from Discover", id + 4);
+		else
+			snprintf(what, sizeof(what), "an AppImage, installed "
+				 "from its file");
 		f[0] = id;
-		f[2] = "Debian";
+		f[2] = !strncmp(id, "deb.", 4) ? "Debian" : "AppImage";
 		f[3] = bytes;
 		f[5] = "installed";
 		f[6] = what;
@@ -287,7 +300,7 @@ static int cmd_list(int all)
 		cat_row_print(f);
 		n++;
 	}
-	n += debian_rows();
+	n += lane_rows();
 	if (!n)
 		printf("  nothing%s\n",
 		       all ? "" : " installed — `kdos app list --all`");
@@ -563,13 +576,13 @@ static int same_name(const char *a, const char *b)
 }
 
 /*
- * A DEBIAN LANE BOX IS LAUNCHED BY ITS OWN ENTRY. `deb.<package>` is in no
+ * A BOX OF THOSE LANES IS LAUNCHED BY ITS OWN ENTRY. It is in no
  * catalogue row and no launcher table: the store wrote the box's launcher as
  * `<data>/applications/<box>.desktop`, and its Exec is the launch, through
  * kdos-appbox and nothing else. A box with no such entry is not installed, or
  * is a command; neither is launched.
  */
-static int launch_debian(const char *id)
+static int launch_lane(const char *id)
 {
 	const char *data = getenv("XDG_DATA_HOME");
 	char path[512], store[LAUNCH_ROW];
@@ -586,8 +599,14 @@ static int launch_debian(const char *id)
 		snprintf(path, sizeof(path), "%s/.local/share/applications/"
 			 "%s.desktop", kb_home_dir(), id);
 	if (kxdg_load(&e, path, "Desktop Entry") != 0) {
-		fprintf(stderr, "kdos app: %s is not installed — `kdos app "
-				"install deb:%s` installs it\n", id, id + 4);
+		if (!strncmp(id, "deb.", 4))
+			fprintf(stderr, "kdos app: %s is not installed — "
+					"`kdos app install deb:%s` installs "
+					"it\n", id, id + 4);
+		else
+			fprintf(stderr, "kdos app: %s is not installed — "
+					"`kdos app install appimage:<file>` "
+					"installs it from its file\n", id);
 		return 1;
 	}
 	exec = kxdg_get(&e, "Exec", "");
@@ -632,8 +651,8 @@ static int cmd_launch(const char *id)
 		break;
 	}
 	free(text);
-	if (!state[0] && !strncmp(id, "deb.", 4))
-		return launch_debian(id);
+	if (!state[0] && lane_box(id))
+		return launch_lane(id);
 	if (!state[0]) {
 		fprintf(stderr, "kdos app: %s is not in the catalogue\n", id);
 		return 1;
@@ -995,14 +1014,15 @@ static int usage(void)
 		"       kdos app search <text>\n"
 		"       kdos app info <id>\n"
 		"       kdos app groups\n"
-		"       kdos app install <id|group|deb:package>...\n"
-		"                       [--dry-run]\n"
+		"       kdos app install <id|group|deb:package|appimage:file>...\n"
+		"                       [--dry-run]  an AppImage gets a box of\n"
+		"                       its own, made from the file\n"
 		"       kdos app install --pending  what the installer chose\n"
 		"       kdos app launch <id>        install if needed, then run it\n"
-		"       kdos app update <id|group|deb:package>... | --all\n"
+		"       kdos app update <id|group|deb:package|appimage:id>... | --all\n"
 		"                       [--dry-run]  build again what the\n"
 		"                       catalogue would build differently today\n"
-		"       kdos app remove <id|group|deb:package>...\n"
+		"       kdos app remove <id|group|deb:package|appimage:id>...\n"
 		"       kdos app export <file.ktar> <id|group>...\n"
 		"       kdos app import <file.ktar> [<id>...]\n"
 		"       kdos app tui add <name> <command> [--icon NAME]\n"

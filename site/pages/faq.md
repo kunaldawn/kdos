@@ -131,11 +131,15 @@ It depends on how the program is shipped:
 - **One of the {{PORTS}} ports** installs prebuilt. The native applications have been started on
   KDOS but not yet used in earnest.
 - **Most of Debian's desktop applications** can be built into a box, which Discover offers to do.
-- **A program shipped only as a glibc binary**, as most commercial software and AppImages are, does
-  not run on KDOS itself. It may run inside a box you make, or not at all.
+- **An AppImage** opens with a double click, which offers to install it in a box or to run it once.
+- **Any other program shipped only as a glibc binary**, as most commercial software is, does not run
+  on KDOS itself. It may run inside a box you make, or not at all.
 - **Windows programs** have Wine, a program that runs Windows software on Linux.
+- **A Flatpak**, an application package made for any Linux distribution, installs once you
+  [add Flathub](book:02-user-guide/applications.md#flatpaks), where most of them are published. KDOS
+  comes with no source of Flatpaks set up.
 
-There is no Flatpak or Snap. [Applications](book:02-user-guide/applications.md) covers every way.
+There is no Snap. [Applications](book:02-user-guide/applications.md) covers every way.
 
 ### What is a box?
 

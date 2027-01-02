@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = emacs
+version     = 31.1
+release     = 1
+source      = https://ftp.gnu.org/gnu/emacs/emacs-$version.tar.xz
+sha256      = 1da5790d9580c81932b5bf700633114468da7b3412d69faa767daebf974f4586  emacs-31.1.tar.xz
+description = GNU Emacs: the extensible, customisable text editor and Lisp environment, drawing natively on Wayland through GTK 3
+homepage    = https://www.gnu.org/software/emacs/
+license     = GPL-3.0-or-later
+depends     = pkgconf texinfo gzip ncurses gtk3 glib cairo pango harfbuzz freetype2 fontconfig gdk-pixbuf dbus gnutls gmp zlib libxml2 sqlite tree-sitter lcms2 librsvg libjpeg-turbo libpng libtiff libwebp giflib alsa-lib acl attr hicolor-icon-theme

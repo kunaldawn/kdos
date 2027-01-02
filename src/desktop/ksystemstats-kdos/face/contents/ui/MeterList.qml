@@ -18,6 +18,15 @@
  * stand side by side: a panel is one row high, and stacked meters there
  * would share its height and run past it. A `tall` list's line rows share
  * the height the list is given, so a popup's chart grows with the popup.
+ *
+ * ONE TICK MOVES EVERY METER. The daemon sends values twice a second and
+ * each figure or line that changes alone is a screen redraw of its own, so a
+ * meter shows nothing between ticks: the list's timer makes every one of
+ * its meters take its sensor's value at once. The period is the face's own
+ * update rate limit when one is set, else two seconds in a panel, which is
+ * on screen all day, and the daemon's own rate elsewhere. The timer runs out
+ * at whole multiples of the period by the clock, so the strips of a panel,
+ * separate applets with a list each, tick together and share one redraw.
  */
 
 pragma ComponentBehavior: Bound
@@ -51,6 +60,10 @@ GridLayout {
         }
     }
     readonly property int count: repeater.count
+
+    /* ksystemstats sends values every 500 ms, whatever its clients ask. */
+    readonly property int period: list.controller.updateRateLimit > 0 ? list.controller.updateRateLimit
+                                                                     : list.compact ? 2000 : 500
 
     /* The widest of the shown meters' narrowest rows. */
     readonly property real minimumRowWidth: {
@@ -97,6 +110,35 @@ GridLayout {
     rowSpacing: Kirigami.Units.smallSpacing
     columnSpacing: Kirigami.Units.largeSpacing
 
+    Timer {
+        id: clock
+
+        /* The time to the next whole period. A timer may run out a little
+         * early; the sliver left to the same multiple is not a period, so
+         * it is added to the next one. */
+        function next(): int {
+            const left = list.period - Date.now() % list.period;
+            return left < list.period / 4 ? left + list.period : left;
+        }
+
+        interval: list.period
+        onTriggered: {
+            for (let i = 0; i < repeater.count; ++i) {
+                (repeater.itemAt(i) as Meter)?.tick();
+            }
+            clock.interval = clock.next();
+            clock.restart();
+        }
+        Component.onCompleted: {
+            clock.interval = clock.next();
+            clock.start();
+        }
+    }
+    onPeriodChanged: {
+        clock.interval = clock.next();
+        clock.restart();
+    }
+
     Sensors.SensorTreeModel {
         id: tree
     }
@@ -136,6 +178,7 @@ GridLayout {
             compact: list.compact
             tall: list.tall
             columnFigureWidth: list.horizontal ? 0 : list.figureWidth
+            period: list.period
             sensorId: list.matcher ? model.SensorId : model.modelData
         }
     }

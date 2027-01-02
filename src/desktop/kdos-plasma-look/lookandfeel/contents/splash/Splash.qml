@@ -147,9 +147,9 @@ Rectangle {
     readonly property color ground: Kirigami.Theme.backgroundColor
     readonly property color ink: Kirigami.Theme.textColor
     readonly property color accent: Kirigami.Theme.focusColor
-    readonly property color accentText: Kirigami.Theme.linkColor
+    readonly property color accentText: Kirigami.Theme.activeTextColor
     readonly property color accentDark: Kirigami.Theme.hoverColor
-    readonly property color secondary: Kirigami.Theme.neutralTextColor
+    readonly property color amber: Kirigami.Theme.neutralTextColor
     readonly property color quiet: Kirigami.Theme.disabledTextColor
     readonly property color unlit: Kirigami.ColorUtils.linearInterpolation(ground, accentDark, 0.5)
     readonly property color artLower: Kirigami.ColorUtils.linearInterpolation(accent, accentDark, Mark.artLowerFraction)
@@ -165,7 +165,7 @@ Rectangle {
         case 2:
             return mascotRim;
         case 3:
-            return secondary;
+            return amber;
         case 4:
             return accent;
         default:
@@ -376,7 +376,7 @@ Rectangle {
                             return root.accent;
                         }
                         if (index === root.filledSegs && root.pulse) {
-                            return root.secondary;
+                            return root.amber;
                         }
                         return root.unlit;
                     }

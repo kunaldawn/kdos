@@ -2,33 +2,11 @@
 
 <!-- kfs:order [System] init-and-runlevels services writing-a-service timers logs modules-and-sysctl zram-and-swap out-of-memory time-and-ntp locale-and-console users-and-groups [Boot] boot-menu-and-kernel-parameters initramfs-and-rescue microcode-and-firmware ab-slots-and-rollback live-persistence [Storage] filesystems-and-fstab storage-and-removable-media encrypted-root lvm-and-raid disk-health backups [Security] sudo-pam-polkit login-and-autologin screen-lock fingerprint-fido-smartcards firewall ssh-server signing-keys-and-trust [Networking] networkmanager dns vpn mobile-broadband access-point wireless-regulatory-domain file-sharing avahi-and-mdns [Hardware] udev-and-device-groups bluetooth printing-and-scanning audio displays-and-scaling graphics-drivers power-management laptops firmware-updates [Packages and applications] kpkg updating local-rebuilds-and-march packs boxes containers virtual-machines [Desktop] session-and-environment shortcuts-and-window-rules panel-and-launcher xwayland-and-x11-apps input-methods fonts-and-theming accessibility portals-and-screen-sharing [Troubleshooting] diagnostics desktop-troubleshooting recovering-an-unbootable-system -->
 
-This part is for running a KDOS machine. The earlier parts are about building one. Turn here
-when you want to set something up, such as the firewall or a [printer]{.idx}, or when something
-has gone wrong, such as a system that will not boot.
-
-Each chapter takes one subject and works like a wiki page. It gives the commands for that subject
-and tells you what is installed, which file configures it, how to use it, and what to do when it
-fails. You can read the chapters in any order.
-
-Every chapter has the same sections, in this order: Installation, Configuration, Usage, Tips,
-Troubleshooting, Known gaps and See also. A check script, `testing/docscheck.sh`, refuses a
-chapter in this part that departs from them, so you can rely on finding the same section in the
-same place on every page.
-
-A few things hold for every chapter:
-
-- A configuration file shown on a page is read from the KDOS source tree each time the book is
-  rendered, so it is the file KDOS ships.
-- The chapters give numbered procedures. Why a mechanism works the way it does is in
-  [the KDOS book](../../kdos/README.md), which every chapter links to.
-- A step that has not been carried out on a running machine says so where it is given.
-
-The chapters fall into nine groups.
+This part is for running a KDOS machine. Turn to it to set something up, such as the firewall or a
+[printer]{.idx}, or when something has gone wrong. Read the chapters in any order; each has the same
+sections, from Installation to See also. A configuration file shown on a page is the one KDOS ships.
 
 ## System
-
-Starting and stopping the programs the system runs, and their logs. Also memory, time, language
-and user accounts.
 
 - [Init and runlevels](init-and-runlevels.md)
 - [Services](services.md)
@@ -44,10 +22,6 @@ and user accounts.
 
 ## Boot
 
-Starting the machine: the boot menu, the initramfs (the small filesystem the kernel loads into
-memory first), microcode (the processor's own correction patches), the two slots that each hold
-a copy of the system, and the live medium's own store.
-
 - [Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md)
 - [The initramfs and the rescue shell](initramfs-and-rescue.md)
 - [Microcode and firmware](microcode-and-firmware.md)
@@ -55,9 +29,6 @@ a copy of the system, and the live medium's own store.
 - [Live persistence](live-persistence.md)
 
 ## Storage
-
-Where your data lives: filesystems, removable disks, encryption, volumes and arrays, disk health
-and backups.
 
 - [Filesystems and fstab](filesystems-and-fstab.md)
 - [Storage and removable media](storage-and-removable-media.md)
@@ -67,9 +38,6 @@ and backups.
 - [Backups](backups.md)
 
 ## Security
-
-Who may do what on the machine, logging in and locking, hardware keys, the firewall, SSH and
-signing keys.
 
 - [sudo, PAM and polkit](sudo-pam-polkit.md)
 - [Login and autologin](login-and-autologin.md)
@@ -81,9 +49,6 @@ signing keys.
 
 ## Networking
 
-Getting the machine onto a network and using it: connections, name resolution, tunnels, modems,
-a hotspot, the radio's country, sharing files and finding services.
-
 - [NetworkManager](networkmanager.md)
 - [DNS](dns.md)
 - [VPN](vpn.md)
@@ -94,9 +59,6 @@ a hotspot, the radio's country, sharing files and finding services.
 - [Avahi and mDNS](avahi-and-mdns.md)
 
 ## Hardware
-
-Devices and the groups that open them, Bluetooth, sound, printers and scanners, displays,
-graphics, power and firmware.
 
 - [udev and device groups](udev-and-device-groups.md)
 - [Bluetooth](bluetooth.md)
@@ -110,9 +72,6 @@ graphics, power and firmware.
 
 ## Packages and applications
 
-Installing and updating packages, rebuilding them, and running applications in packs, boxes,
-containers and virtual machines.
-
 - [kpkg](kpkg.md)
 - [Updating](updating.md)
 - [Local rebuilds and kdos march](local-rebuilds-and-march.md)
@@ -122,9 +81,6 @@ containers and virtual machines.
 - [Virtual machines](virtual-machines.md)
 
 ## Desktop
-
-The Plasma session, shortcuts and window rules, the panel, X11 programs, input methods, fonts,
-accessibility and portals.
 
 - [Session and environment](session-and-environment.md)
 - [Shortcuts and window rules](shortcuts-and-window-rules.md)
@@ -137,19 +93,17 @@ accessibility and portals.
 
 ## Troubleshooting
 
-How to find out what is wrong, and how to get a desktop or a whole system back.
-
 - [Diagnostics](diagnostics.md)
 - [Desktop troubleshooting](desktop-troubleshooting.md)
 - [Recovering an unbootable system](recovering-an-unbootable-system.md)
 
 ## See also
 
-- [Administration](../../kdos/02-user-guide/administration.md): the KDOS book's own chapter on running the system
-- [Configuration reference](../../kdos/06-reference/configuration.md): a list of every configuration key
-- [Known gaps](../../kdos/06-reference/known-gaps.md): what KDOS does not have
+- [Administration](../../kdos/02-user-guide/administration.md), the KDOS book's chapter
+- [Configuration](../../kdos/06-reference/configuration.md): every key
+- [Known gaps](../../kdos/06-reference/known-gaps.md)
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration.* Previous: [387. The SDK image](../15-image/115-sdk.md) · [Contents](../README.md) · Next: [388. Init and runlevels](init-and-runlevels.md)
+*Part XVI. System administration.* Previous: [389. The SDK image](../15-image/115-sdk.md) · [Contents](../README.md) · Next: [390. Init and runlevels](init-and-runlevels.md)

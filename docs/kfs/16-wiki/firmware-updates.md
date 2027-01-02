@@ -1,314 +1,172 @@
 # Firmware updates
 
-This page shows how to update the [firmware]{.idx} inside a machine's devices with [fwupd]{.idx}.
-Firmware is the program stored inside a device that makes the device work. fwupd is a program that
-lists the devices whose firmware it can replace, finds newer versions and installs them. It
-covers:
-
-- an SSD's controller;
-- a dock;
-- a USB peripheral;
-- the system firmware itself (the BIOS or [UEFI]{.idx}, the embedded controller), where the vendor
-  publishes it as a UEFI capsule. A capsule is the update file format that UEFI defines for
-  firmware the machine installs into itself during a boot.
-
-The firmware files the kernel loads for its drivers, and CPU microcode, are a different thing. They
-come with packages and are covered in
-[Microcode and firmware](microcode-and-firmware.md).
-
-A system firmware update passes through the EFI system partition
-([ESP](../../kdos/06-reference/glossary.md#esp)). How fwupd finds the EFI
-system partition when udisks does not name it, and what it writes there, is explained in
-[Thunderbolt, phones, smart cards and firmware updates](../../kdos/02-user-guide/administration.md#thunderbolt-phones-smart-cards-and-firmware-updates)
-and [Where the kernel is kept](../../kdos/03-architecture/boot-and-init.md#where-the-kernel-is-kept).
+[fwupd]{.idx} updates the [firmware]{.idx} inside a machine's devices: an SSD, a dock, a USB device, and
+the BIOS or [UEFI]{.idx} where its maker publishes one. The files that the kernel's drivers load are
+another subject, in [Microcode and firmware](microcode-and-firmware.md).
 
 ## Installation
 
-Four ports work together. You do not need to install any of them: all four are on the image, live
-and installed.
+Everything is on the image, live and installed.
 
 | Port | Provides |
 |:--|:--|
-| [fwupd](#port-fwupd) | The daemon (a program that runs in the background), `fwupdmgr` (its client, the command you type), `fwupdtool` (the same engine run directly as root), and the LVFS remotes, every download remote switched off |
-| [fwupd-snapshot](#port-fwupd-snapshot) | The LVFS metadata as it stood when the release was cut, which the `kdos-snapshot` local remote reads, so firmware is listed with no network |
-| [fwupd-efi](#port-fwupd-efi) | `fwupdx64.efi`, the EFI program that hands a staged capsule to the firmware at the next boot |
-| [discover](#port-discover) | Discover's firmware backend, which lists the same updates on its Updates page and installs them through the daemon |
+| [fwupd](#port-fwupd) | The daemon, `fwupdmgr`, and `fwupdtool`, which works without the daemon |
+| [fwupd-snapshot](#port-fwupd-snapshot) | The list of published firmware, as it stood when KDOS was released |
+| [fwupd-efi](#port-fwupd-efi) | `fwupdx64.efi`, which hands a system firmware update to the machine at the next boot |
+| [discover](#port-discover) | The same updates on Discover's Updates page |
 
-The LVFS is the Linux Vendor Firmware Service, the public service where hardware vendors publish
-firmware for fwupd. Its metadata is the list of the firmware it holds. A remote is a source fwupd
-reads that metadata from; [The remotes](#the-remotes) describes the ones KDOS ships.
-
-fwupd has no service script, and nothing starts it at boot. The [system bus]{.idx}, the D-Bus
-channel that programs use to call system services, starts it the first time a client calls it. The
-bus does that through the setuid `dbus-daemon-launch-helper`. Setuid is a file permission that
-makes a program run with the rights of the file's owner instead of the rights of the user who
-started it.
-
-KDOS boots with [Limine]{.idx}, its boot loader. fwupd would install a hook for a different boot
-loader, GRUB, so the recipe deletes it:
-
-<!-- kfs:include ports/core/boot/fwupd/build.sh lines=45-47 pin=095c8c5973bf -->
+fwupd has no service script. The system bus starts it when a program first asks for it.
 
 ## Configuration
 
-This section explains what KDOS has set for fwupd, so that you can check it when something goes
-wrong.
-
 ### /etc/fwupd/fwupd.conf
 
-This is fwupd's configuration file. The recipe writes it whole. Its one setting says where the EFI
-system partition is mounted:
+[`/etc/fwupd/fwupd.conf`]{.idx} has one setting, where the
+[ESP](../../kdos/06-reference/glossary.md#esp) is mounted:
 
 <!-- kfs:include ports/core/boot/fwupd/build.sh lines=49-54 pin=6d571d1f5469 -->
 
-[`/boot/efi`]{.idx} is where the installer mounts the ESP of an installed system. It does so in the
-`fstab` it writes, the file that lists what to mount at boot (`src/system/kinstall-core/install.c`):
-
-<!-- kfs:include src/system/kinstall-core/install.c lines=3760-3765 pin=d44ca257584d -->
-
-fwupd asks udisks, the disk management service, for the ESP. When udisks names none, the recipe's
-patch takes over:
-
-- It describes the FAT filesystem mounted at `EspLocation` itself, from sysfs and the udev
-  database. These are the kernel's and the device manager's records of the machine's devices.
-- It refuses a path that is not a FAT mount point, so a machine with nothing mounted there has no
-  ESP rather than a wrong one.
-
-The code is in `ports/core/boot/fwupd/esp-mount-path.patch`, first hunk:
-
-<!-- kfs:include ports/core/boot/fwupd/esp-mount-path.patch lines=21-42 pin=d20d47ec9fdc -->
+The installer mounts the ESP at [`/boot/efi`]{.idx}. fwupd uses that path when udisks does not name an
+ESP, and only if a FAT filesystem is mounted there.
 
 ### The remotes
 
-fwupd learns which firmware exists from metadata, and where metadata comes from is a set of
-remotes. The one KDOS enables is `kdos-snapshot`. It is a local remote: it reads the LVFS metadata
-the release carries, so it needs no network. It is defined in
-`fs/usr/share/fwupd/remotes.d/kdos-snapshot.conf`:
+A *remote* is a source of the list of firmware. Firmware comes from the LVFS, the service where hardware
+makers publish it.
 
-<!-- kfs:include fs/usr/share/fwupd/remotes.d/kdos-snapshot.conf -->
+| Remote | State |
+|:--|:--|
+| `kdos-snapshot` | On. It reads the list that KDOS carries, so listing needs no network |
+| `lvfs`, in [`/etc/fwupd/remotes.d/lvfs.conf`]{.idx term="/etc/fwupd/remotes.d"} | Off. Once on, Discover downloads its list at every start |
+| `vendor-directory` | On, for firmware placed in `/usr/share/fwupd/remotes.d/vendor/firmware` |
+| `lvfs-testing`, `lvfs-embargo` | Off |
 
-Nothing in the system downloads metadata on its own. There is no refresh timer, and the LVFS's own
-download remote, [`/etc/fwupd/remotes.d/lvfs.conf`]{.idx term="/etc/fwupd/remotes.d"}, is
-installed switched off:
-
-<!-- kfs:include ports/core/boot/fwupd/build.sh lines=43-43 pin=a473138dd843 -->
-
-The reason is Discover, the software centre. Its firmware backend refreshes every enabled download
-remote each time it starts, so an enabled LVFS remote would be a download at every start of the
-software centre.
-
-The other remotes are set as follows:
-
-- Upstream's `vendor-directory` remote stays enabled. It is for firmware a vendor package drops
-  under `/usr/share/fwupd/remotes.d/vendor/firmware`.
-- `lvfs-testing` and `lvfs-embargo` stay off.
-
-Installing an update fetches its cabinet, the archive file that holds the firmware, from
-`FirmwareBaseURI`. That is a download somebody started, which is different from one the system
-makes on its own.
-
-Passim is a caching service that shares downloaded metadata and firmware between machines on a
-local network. The build turns it off, so nothing is fetched from or shared with other machines on
-the local network, and the peer-to-peer policy is `none`:
-
-<!-- kfs:include ports/core/boot/fwupd/build.sh lines=27-28 pin=8fa943ab7d97 -->
-
-### The EFI loader
-
-`fwupdx64.efi` hands a staged capsule to the firmware at the next boot. It is an EFI program, one
-that the system firmware runs itself, before any operating system has started. This page calls it
-the capsule loader. `fwupd-efi` builds the capsule loader with a KDOS SBAT entry. SBAT is a record
-inside an EFI program that names the program, who built it and which version it is:
-
-<!-- kfs:include ports/core/boot/fwupd-efi/build.sh lines=12-18 pin=dc9fe0ba556e -->
-
-It is unsigned. KDOS requires [Secure Boot]{.idx} to be off in any case; see
-[Known gaps](#known-gaps).
+Nothing refreshes a list on a timer, and nothing is shared with other machines on the network.
+Installing an update downloads that one file.
 
 ### UEFI variables
 
-UEFI variables are settings the system firmware stores and the operating system can read and
-write. fwupd needs them for two things:
-
-- A capsule update is armed through a UEFI variable.
-- fwupd reads the firmware's own update table (the ESRT) through [`/sys/firmware/efi`]{.idx}.
-
-Linux shows the variables as files in a filesystem named `efivarfs`. `rcS`, the script that
-brings the system up at boot, mounts `efivarfs` on every UEFI boot (`fs/etc/init.d/rcS`):
-
-<!-- kfs:include fs/etc/init.d/rcS lines=131-139 pin=66ff50c97107 -->
+A system firmware update needs the UEFI variables. `rcS` mounts them on every UEFI boot, at
+`/sys/firmware/efi/efivars`.
 
 ## Usage
 
-You can update firmware from the desktop, in Discover, or from a terminal with `fwupdmgr`. Both
-talk to the same daemon. Listing needs no network; installing an update fetches its file from the
-LVFS.
+### Who may do what
 
-**Who may do what.** Reading needs no privilege: `fwupdmgr get-devices`, `get-remotes`,
-`get-updates`, `get-history` and `security` answer any account. Everything that changes something
-is decided by polkit, the service that decides whether an ordinary account may carry out a
-privileged action. polkit answers from the caller's
-[elogind](../../kdos/06-reference/glossary.md#elogind) session, which tells it whether the caller
-is logged in at the machine. It follows fwupd's policy defaults and
-`/etc/polkit-1/rules.d/50-kdos.rules`:
+Anyone may list. For the rest, polkit decides:
 
-- **Unsigned system firmware** (`org.freedesktop.fwupd.update-internal`) needs an administrator's
-  password, even at the machine. The KDOS rule sorts before fwupd's own and holds this action
-  there.
-- **Signed firmware**, the system's (`update-internal-trusted`) or a device's
-  (`update-hotplug-trusted`), keeps fwupd's own answer: anybody at the machine installs it with no
-  password. That is how Discover installs what the LVFS lists.
-- **Downgrading signed firmware** still asks.
-
-Where a password is needed, Plasma's authentication agent asks for it, in Discover and for
-`fwupdmgr` in Konsole alike. A command from an SSH login, or from another account with no session
-at the machine, has no agent to ask it, so it runs with `sudo`. See
-[sudo, PAM and polkit](sudo-pam-polkit.md).
-
-**A warning you can expect.** Every `fwupdmgr` command on a machine with no ESP mounted, the live
-medium among them, starts with `WARNING: UEFI ESP partition not detected or configured`. It does
-not stop the command.
-
-### Seeing what fwupd can update
-
-Start here to learn which of your devices fwupd knows about.
-
-1. `fwupdmgr get-devices` lists every device fwupd recognises, its current firmware version,
-   and whether it can be updated. Devices it can only identify, such as a virtual DVD drive or the
-   processor's microcode version, are listed too, with no *Updatable* flag.
-2. `fwupdmgr get-remotes` lists the remotes and whether each is enabled.
+| Action | Who |
+|:--|:--|
+| Install signed firmware | Anyone at the machine, with no password |
+| Install unsigned system firmware, or go back to an older version | An administrator's password |
+| Any of these over ssh | `sudo` |
 
 ### Updating
 
-From the desktop, Discover's **Updates** page lists a device's newer firmware beside the other
-updates, with the vendor's release notes, and installs it.
+On the desktop, open Discover's **Updates** page. From a terminal:
 
-From a terminal, steps 1 and 2 are the commands that carry out the update. Steps 3 to 5 describe
-what happens then, and step 6 is the command that shows the result.
+1. List the devices fwupd knows, then the newer firmware for them:
 
-1. `fwupdmgr get-updates` lists the newer firmware the snapshot names for these devices, with the
-   vendor's release notes. With nothing updatable it says `No updatable devices` and exits 2.
-2. `fwupdmgr update` downloads and applies it, device by device, and asks for confirmation.
-3. While a device is being flashed, fwupd holds an elogind shutdown and sleep inhibitor, so a
-   power-off or suspend asked for meanwhile waits for it.
-4. A device updated while running, such as a dock, an SSD or a USB device, is done when the
-   command returns; some ask to be unplugged or the machine restarted.
-5. System firmware is staged, not applied. Staging means fwupd prepares the update for the next
-   boot:
-   - It writes the capsule to the ESP under `EFI/kdos/fw/` (or `EFI/UpdateCapsule/`).
-   - It copies `fwupdx64.efi` to `EFI/kdos/`.
-   - It sets a one-time `BootNext`, the UEFI variable that names what the next boot starts.
+   ```bash
+   fwupdmgr get-devices
+   fwupdmgr get-updates
+   ```
 
-   `fwupdmgr` offers to restart the machine itself, through elogind; or reboot from the desktop.
-   That boot runs `fwupdx64.efi`, which hands the capsule to the firmware. `BootNext` lasts one
-   boot, so the boot after it is the ordinary one, through Limine.
-6. After the reboot, `fwupdmgr get-history` shows whether the update succeeded; before any update
-   it says `No history`.
+   With nothing to do, the second says `No updatable devices` and exits 2.
 
-Step 5 has not been carried out on any machine; see [Known gaps](#known-gaps).
+2. Install. It asks before each device:
 
-### Reading the host security report
+   ```bash
+   fwupdmgr update
+   ```
 
-`fwupdmgr security` prints fwupd's Host Security ID report. The report shows which platform
-protections the firmware and the processor have turned on. fwupd is built with this report
-enabled. In a virtual machine it prints only `HSI unavailable for unprivileged hypervisor` and
-exits 1.
+   Do not cut the power while a device is being written. fwupd holds off a shutdown or suspend until it
+   is done. Some devices then ask to be unplugged, or need a restart.
+
+3. System firmware is only prepared here, on the ESP under `EFI/kdos/`. Restart when `fwupdmgr` offers
+   it. That one boot runs `fwupdx64.efi`, and the one after it is the ordinary one.
+
+4. Read the result:
+
+   ```bash
+   fwupdmgr get-history
+   ```
+
+Step 3 has not been carried out on any machine; see [Known gaps](#known-gaps).
 
 ### Firmware published since the release
 
-The snapshot is as current as the release. To list firmware the LVFS has published since, turn the
-LVFS download remote on.
+Turn the LVFS's own list on and fetch it:
 
-1. `sudo fwupdmgr enable-remote lvfs`. The LVFS remote then outranks the snapshot, and Discover
-   refreshes its metadata each time it starts.
-2. `fwupdmgr refresh`, to fetch it now.
+```bash
+sudo fwupdmgr enable-remote lvfs
+sudo fwupdmgr refresh
+```
 
-`sudo fwupdmgr disable-remote lvfs` goes back to the snapshot alone.
+`sudo fwupdmgr disable-remote lvfs` goes back to the list KDOS carries.
 
-### The live medium and an installed system
+### The security report
 
-What fwupd offers depends on how the machine was started:
+`fwupdmgr security` shows which protections the firmware and the processor have turned on. In a virtual
+machine it reports nothing and exits 1.
 
-- **The live medium** mounts no ESP, so fwupd offers nothing that needs one: only devices updated
-  over their own bus, such as USB devices and docks. There `sudo fwupdtool esp-list` says
-  `No ESP or BDP found` and exits 3.
-- **An installed system booted through UEFI** has the ESP at `/boot/efi`, and capsule updates are
-  offered there too.
-- **A machine booted through BIOS** has no UEFI variables and no ESRT, so it has no capsule
-  updates at all.
+### What each kind of boot offers
+
+- **The live medium** mounts no ESP, so it offers only devices updated over their own bus, such as USB
+  devices and docks.
+- **An installed system started through UEFI** offers system firmware too.
+- **A machine started through BIOS** never offers system firmware.
 
 ## Tips
 
-- `sudo fwupdtool esp-list` prints the ESP fwupd found, which is the quickest way to see that the
-  `EspLocation` route works on this machine.
-- A device whose vendor does not publish to the LVFS is not listed by `get-updates`, however old
-  its firmware is. Firmware published after the release is not listed either while the LVFS remote
-  is off.
-- `kdos doctor` checks the setuid bit of `dbus-daemon-launch-helper`; without it the system bus
-  cannot start fwupd at all.
-- fwupd writes nothing into Limine's configuration, and the recipe removes the GRUB hook it would
-  otherwise install (see [Installation](#installation)).
+- `WARNING: UEFI ESP partition not detected or configured` is normal on the live medium, and stops
+  nothing.
+- `sudo fwupdtool esp-list` prints the ESP fwupd found. With none it exits 3.
+- `get-updates` never lists a device whose maker does not publish to the LVFS, however old its firmware
+  is.
 
 ## Troubleshooting
 
-**`fwupdmgr` cannot connect to the daemon.** The bus failed to start it.
+**`fwupdmgr` cannot connect to the daemon.** Run `kdos doctor` and look for `dbus-daemon-launch-helper`:
+without its setuid bit the bus can start no system service. Then try `service status dbus`, and
+`sudo fwupdtool get-devices`, which needs no daemon.
 
-1. Run `kdos doctor` and look for the `dbus-daemon-launch-helper` line in its Desktop section. A
-   missing setuid bit, or the wrong group, stops every bus-started system service.
-2. Check the system bus: `service status dbus`.
-3. Run the engine without the daemon: `sudo fwupdtool get-devices`. If that works, the problem is
-   the activation (the bus starting the daemon), not fwupd.
+**`Failed to obtain auth`.** The password was not an administrator's, the prompt was cancelled, or the
+command ran outside the session at the machine. Run it with `sudo`.
 
-**`fwupdmgr` says `Failed to obtain auth`.** The command changes something (`refresh`, `update`,
-`enable-remote` and the like) and polkit refused it because no administrator's password was
-given. There are three ways that happens:
+**No UEFI device on an installed machine.** Check in turn:
 
-- the prompt was cancelled;
-- the password typed was not an administrator's (a member of `wheel`);
-- the command ran outside the session at the machine, where no agent can ask.
+1. `findmnt /boot/efi`: the ESP must be mounted.
+2. `findmnt /sys/firmware/efi/efivars`: it must be mounted on a machine that started through UEFI. If it
+   is not, mount it:
 
-Run it with `sudo`.
+   ```bash
+   sudo mount -t efivarfs -o nosuid,nodev,noexec efivarfs /sys/firmware/efi/efivars
+   ```
 
-**No UEFI device is listed on an installed machine.** Check each link in the chain in turn.
+3. `ls /sys/firmware/efi/esrt/entries`: nothing there means that the firmware offers nothing to update.
+4. `sudo fwupdtool esp-list`: if it finds no ESP, check that `/etc/fwupd/fwupd.conf` says
+   `EspLocation=/boot/efi`.
 
-1. `findmnt /boot/efi`: the ESP must be mounted there.
-2. `findmnt /sys/firmware/efi/efivars`: `rcS` mounts it on a UEFI boot. No output on a machine
-   that booted through UEFI (`/sys/firmware/efi` exists) means the mount failed; mount it by hand
-   with the line from `rcS` above.
-3. `ls /sys/firmware/efi/esrt/entries`: no entries means the firmware publishes nothing fwupd can
-   update.
-4. `sudo fwupdtool esp-list`: no ESP here means the patched lookup did not describe the mount;
-   check that [`/etc/fwupd/fwupd.conf`]{.idx} still says `EspLocation=/boot/efi`.
+**Nothing happened at the restart.** Turn Secure Boot off in the firmware setup: `fwupdx64.efi` is not
+signed. Then read `sudo fwupdmgr get-history`.
 
-**The capsule was staged but nothing happened at reboot.** Check that Secure Boot is off in
-firmware setup; with it on, the firmware refuses to start the unsigned `fwupdx64.efi`. Then
-`sudo fwupdmgr get-history` for fwupd's record of the attempt.
-
-**`get-updates` says there is no metadata.** `fwupdmgr get-remotes` shows whether `kdos-snapshot`
-is enabled; its files are in `/usr/share/fwupd/remotes.d/kdos-snapshot/`, which the
-[fwupd-snapshot](#port-fwupd-snapshot) package installs.
+**`get-updates` finds no metadata.** `fwupdmgr get-remotes` must show `kdos-snapshot` enabled. Its files
+come from the package [fwupd-snapshot](#port-fwupd-snapshot).
 
 ## Known gaps
 
 - [A UEFI firmware (capsule) update has not been applied](../../kdos/06-reference/known-gaps.md#a-uefi-firmware-capsule-update-has-not-been-applied)
 - [Secure Boot is not supported](../../kdos/06-reference/known-gaps.md#secure-boot-is-not-supported)
-- [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal)
 
 ## See also
 
-- [Thunderbolt, phones, smart cards and firmware updates](../../kdos/02-user-guide/administration.md#thunderbolt-phones-smart-cards-and-firmware-updates):
-  fwupd, the ESP route and the loader
-- [Where the kernel is kept](../../kdos/03-architecture/boot-and-init.md#where-the-kernel-is-kept):
-  what fwupd writes on the ESP
-- [sudo, PAM and polkit](sudo-pam-polkit.md): who is asked for a password, and where
-- [Offline by construction](../../kdos/01-philosophy/principles.md#offline-by-construction): why
-  nothing refreshes the metadata on its own
-- [Microcode and firmware](microcode-and-firmware.md): the firmware files drivers load, and CPU
-  microcode
-- [Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md): the Limine menu the boot
-  after a staged capsule returns to
+- [Firmware updates in the user guide](../../kdos/02-user-guide/administration.md#thunderbolt-phones-smart-cards-and-firmware-updates)
+- [Where the kernel is kept](../../kdos/03-architecture/boot-and-init.md#where-the-kernel-is-kept): what
+  else is on the ESP
+- [sudo, PAM and polkit](sudo-pam-polkit.md)
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 433.* Previous: [432. Laptops](laptops.md) · [Contents](../README.md) · Next: [434. kpkg](kpkg.md)
+*Part XVI. System administration, chapter 435.* Previous: [434. Laptops](laptops.md) · [Contents](../README.md) · Next: [436. kpkg](kpkg.md)

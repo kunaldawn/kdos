@@ -51,6 +51,14 @@ if(BUILD_TESTING)
         TEST_NAME checklisttest
         LINK_LIBRARIES kdoschecklisttest Qt6::Test)
     target_compile_definitions(checklisttest PRIVATE KDOS_FAKE_KDOS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fake")
+    # The view from the module as it is built, imported by its name.
+    ecm_add_test(tests/checklistviewtest.cpp
+        TEST_NAME checklistviewtest
+        LINK_LIBRARIES Qt6::Test Qt6::Quick KF6::I18nQml)
+    target_compile_definitions(checklistviewtest PRIVATE
+        KDOS_FAKE_KDOS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fake"
+        KDOS_MODULE_DIR="${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+    add_dependencies(checklistviewtest kdoschecklist)
 endif()
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

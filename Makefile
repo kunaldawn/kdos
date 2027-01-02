@@ -132,7 +132,7 @@ audit-release: need-tag ## check that published release TAG is Latest, at its ta
 # Whether this checkout and its build are release TAG, item by item, every
 # failure named: the tag on a clean HEAD, os-release, ports/RELEASE, the
 # binhost gate and the image lane, the keys, secdb's age, the ISO's size and
-# the v0.3 client's test. Uploads nothing; see script/release-check.sh.
+# the v0.4 client's test. Uploads nothing; see script/release-check.sh.
 release-check: need-tag ## check that the tree and build/ are release TAG, before make release
 	KDOS_ISO_MAX=$(KDOS_ISO_MAX) bash script/release-check.sh $(TAG)
 
@@ -493,13 +493,13 @@ clean: ## wipe build/ except keys and binhost-key
 # booted tree; sitecheck is README.md against the pages under site/;
 # clicheck is the command-line convention, the completions and their
 # options, with its proof), and
-# updatecompat, ports/holds-v0.3 against the recipes and every port at v0.3's
-# version and release with another recipe against ports/kept-v0.4, then the
-# v0.3 client against the release candidate testing/rclanes.sh wrote to
+# updatecompat, ports/holds-v0.3 against the recipes and every port at v0.4's
+# version and release with another recipe against ports/kept-v0.5, then the
+# v0.4 client against the release candidate testing/rclanes.sh wrote to
 # build/rc; with none it passes when both of those hold, and says that the
-# client was not run, so that pass is no evidence about the v0.3 client;
+# client was not run, so that pass is no evidence about the v0.4 client;
 # UPDATECOMPAT_ARGS goes to it, e.g.
-#   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.3 build/rc0"
+#   make updatecompat UPDATECOMPAT_ARGS="--ref ~/v0.4 build/rc0"
 # depdrift, debuginfo, unowned, linkcheck and entrycheck read build/fs,
 # which is root's, so they are run from a container or as root; netnames
 # starts its own container over build/fs. SELFTEST_CC is
@@ -535,7 +535,7 @@ selftest-asan: ## selftest under AddressSanitizer and UBSan (parsers)
 plasmatest: ## the Qt suite: QtTest, plugins, packages, qmllint (development image only)
 	testing/plasmatest.sh $(PLASMATEST_ARGS)
 
-docscheck: ## both books: links, prose, page contract, the wiki skeleton, port counts
+docscheck: ## both books: links, prose, page contract, word limits, the wiki skeleton, port counts
 	bash testing/docscheck.sh
 
 anchorcheck: ## every #fragment link in both books lands on a heading
@@ -570,7 +570,7 @@ clicheck: ## one command-line convention, and every CLI's verbs and options agai
 aboutcheck: ## the proof that each About-page verdict can fail; the full run needs a booted tree
 	bash testing/aboutcheck.sh --selftest
 
-updatecompat: ## ports/holds-v0.3 and ports/kept-v0.4 against the recipes, then the v0.3 update client against build/rc; with no candidate it passes when both hold and proves nothing about the client
+updatecompat: ## ports/holds-v0.3 and ports/kept-v0.5 against the recipes, then the v0.4 update client against build/rc; with no candidate it passes when both hold and proves nothing about the client
 	bash testing/updatecompat.sh $(UPDATECOMPAT_ARGS)
 
 depdrift: ## undeclared same-phase link dependencies in build/fs

@@ -49,6 +49,8 @@ static QString laneName(Lane lane)
         return u"set"_s;
     case Lane::Debian:
         return u"debian"_s;
+    case Lane::AppImage:
+        return u"appimage"_s;
     case Lane::Pack:
         return u"pack"_s;
     case Lane::Box:
@@ -188,6 +190,7 @@ AbstractResource::Type KdosResource::type() const
         return m_entry.kind.isEmpty() || m_entry.kind == "desktop-application"_L1 ? Application : ApplicationSupport;
     case Lane::Set:
     case Lane::Debian:
+    case Lane::AppImage:
     case Lane::Box:
     case Lane::Archive:
     case Lane::PackFile:
@@ -314,6 +317,8 @@ QString KdosResource::sourceIcon() const
         return u"run-build"_s;
     case Method::Box:
     case Method::BoxProprietary:
+        if (m_entry.lane == Lane::AppImage)
+            return u"application-x-executable"_s;
         return m_entry.lane == Lane::Box ? u"utilities-terminal"_s : u"application-vnd.debian.binary-package"_s;
     case Method::Pack:
         if (m_entry.packOrigin == "medium"_L1)
@@ -539,6 +544,10 @@ QString KdosResource::kdosNotice() const
         if (e.state != EntryState::None)
             return {};
         return lead + i18n("It is built from the Debian package %1, which needs a network connection.", e.packages.value(0));
+    case Lane::AppImage:
+        if (e.state == EntryState::Upgradeable)
+            return i18n("The parts that AppImages share have changed. Updating builds %1 again over the new ones, from the copy its box holds; its settings and files are kept. This needs a network connection, and a running %1 is closed first.", e.name);
+        return i18n("This AppImage was installed from a file that nobody checked, and KDOS gets no updates for it. To update it, download the newer file and open it: it replaces this one and keeps its settings and files. Removing it keeps the files it wrote under ~/.local/share/kdos/boxes/%1.", e.box);
     case Lane::Set:
         if (e.vendorDeb || e.vendorDownload)
             return i18np("Builds one application of the KDOS catalogue on this computer, in a box of its own, from Debian packages and its publisher's own package. This needs a network connection.",

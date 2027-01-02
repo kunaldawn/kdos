@@ -79,6 +79,9 @@ if [ $# -eq 0 ]; then
 fi
 
 # ── the session ─────────────────────────────────────────────────────────
+# Root's home is closed to the session's user, and podman lists nothing from a
+# working directory it cannot enter.
+cd / || exit 1
 shell=$(pgrep -u "$uid" -x plasmashell | head -n 1)
 [ -n "$shell" ] || { say "no plasmashell of $user: no session to dump in"; exit 1; }
 cp "/proc/$shell/environ" "$work/environ"

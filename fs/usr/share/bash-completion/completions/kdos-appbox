@@ -56,7 +56,7 @@ _kdos_appbox() {
     esac
 
     if [ "$at" -eq 0 ]; then
-        COMPREPLY=($(compgen -W "run open throwaway warmup status session list apps catalogue install uninstall update export import genlaunchers help --box --launcher --verbose --help" -- "$cur"))
+        COMPREPLY=($(compgen -W "run open throwaway warmup status session list apps appimage catalogue install uninstall update export import genlaunchers help --box --launcher --verbose --help" -- "$cur"))
         return
     fi
 
@@ -73,16 +73,22 @@ _kdos_appbox() {
         throwaway)
             case "$prev" in
                 --pack) COMPREPLY=($(compgen -W "$(_kdos_appbox_ids)" -- "$cur")) ;;
-                *) COMPREPLY=($(compgen -W "--pack" -- "$cur") $(compgen -f -- "$cur")) ;;
+                *) COMPREPLY=($(compgen -W "--pack --sha256=" -- "$cur") $(compgen -f -- "$cur")) ;;
             esac ;;
         session) [ "$COMP_CWORD" -eq $((at + 1)) ] &&
                      COMPREPLY=($(compgen -W "save restore" -- "$cur")) ;;
         catalogue) COMPREPLY=($(compgen -W "--groups --chain" -- "$cur")) ;;
         install)
             case "$cur" in
-                -*) COMPREPLY=($(compgen -W "--dry-run" -- "$cur")) ;;
+                -*) COMPREPLY=($(compgen -W "--dry-run --home=private --home=shared --sha256=" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "$(_kdos_appbox_ids)" -- "$cur")) ;;
             esac ;;
+        appimage)
+            if [ "$COMP_CWORD" -eq $((at + 1)) ]; then
+                COMPREPLY=($(compgen -W "info icon list" -- "$cur"))
+            else
+                COMPREPLY=($(compgen -f -- "$cur"))
+            fi ;;
         uninstall) COMPREPLY=($(compgen -W "$(_kdos_appbox_ids installed)" -- "$cur")) ;;
         export|import)
             if [ "$COMP_CWORD" -eq $((at + 1)) ]; then

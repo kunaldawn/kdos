@@ -34,6 +34,7 @@ static void usage(FILE *to)
 		"       kdos-theme greeter-globals <file|-> [accent]\n"
 		"       kdos-theme greeter-globals --sddm <outdir> [accent]\n"
 		"       kdos-theme greeter-picture <src.png> <dst.png> <accent>\n"
+		"       kdos-theme lock-picture    <src.png> <dst.png> <accent>\n"
 		"       kdos-theme contrast        [-q] FILE...\n"
 		"       kdos-theme accents         [--long | --default]\n"
 		"\n"
@@ -113,6 +114,12 @@ int main(int argc, char **argv)
 			kb_die("usage: kdos-theme greeter-picture <src.png> "
 			       "<dst.png> <accent>");
 		return kth_greeter_picture(argv[2], argv[3], argv[4]);
+	}
+	if (!strcmp(cmd, "lock-picture")) {
+		if (argc != 5)
+			kb_die("usage: kdos-theme lock-picture <src.png> "
+			       "<dst.png> <accent>");
+		return kth_lock_picture(argv[2], argv[3], argv[4]);
 	}
 
 	const char *pos[2] = { NULL, NULL };

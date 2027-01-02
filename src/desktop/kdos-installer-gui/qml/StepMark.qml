@@ -48,7 +48,7 @@ QQC2.Label {
     font.features: ({ "liga": 0, "calt": 0 })
     font.bold: stepState === "running" || stepState === "failed"
     color: highlighted ? Kirigami.Theme.highlightedTextColor
-         : stepState === "done" ? Kirigami.Theme.linkColor
+         : stepState === "done" ? Kirigami.Theme.activeTextColor
          : stepState === "running" ? Kirigami.Theme.neutralTextColor
          : stepState === "failed" ? Kirigami.Theme.negativeTextColor
          : Kirigami.Theme.disabledTextColor

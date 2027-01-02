@@ -1,0 +1,26 @@
+Subject: document-portal: define TEMP_FAILURE_RETRY where the C library has none
+
+get_mountpoint_state() retries stat() and statfs() with TEMP_FAILURE_RETRY,
+a glibc macro that musl does not provide, and the build stops on the
+implicit declaration.
+
+To offer upstream: flatpak/xdg-desktop-portal.
+
+--- a/document-portal/document-portal-fuse.c
++++ b/document-portal/document-portal-fuse.c
+@@ -66,6 +66,15 @@
+ #define ENODATA ENOATTR
+ #endif
+ 
++#ifndef TEMP_FAILURE_RETRY
++#define TEMP_FAILURE_RETRY(expression) \
++  ({ \
++    long int __result; \
++    do __result = (long int) (expression); \
++    while (__result == -1L && errno == EINTR); \
++    __result; })
++#endif
++
+ #define XDP_XATTR_HOST_PATH "user.document-portal.host-path"
+ /* man listxattr:
+  *   The list is the set of (null-terminated) names, one after the other.

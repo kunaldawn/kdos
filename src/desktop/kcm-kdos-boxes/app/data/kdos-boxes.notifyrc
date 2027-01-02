@@ -1,0 +1,25 @@
+[Global]
+IconName=preferences-virtualization-container
+Name=Boxes
+Comment=Boxes
+DesktopEntry=io.kdos.boxes
+
+[Event/boxReady]
+Name=Box ready
+Comment=A box you made while its window was closed can be used
+Action=Popup
+
+[Event/boxFailed]
+Name=Box not made
+Comment=A box you were making while its window was closed was not made
+Action=Popup
+
+[Event/packagesInstalled]
+Name=Packages installed
+Comment=Packages you installed in a box while its window was closed are there
+Action=Popup
+
+[Event/packagesFailed]
+Name=Packages not installed
+Comment=Packages you were installing in a box while its window was closed are not there
+Action=Popup

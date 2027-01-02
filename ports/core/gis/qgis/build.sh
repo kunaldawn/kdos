@@ -10,7 +10,6 @@
 # ---------------------------------
 
 patch -p1 -i "$PORT_SRC/10-libspatialindex_2_1.patch"
-patch -p1 -i "$PORT_SRC/20-qgstyle-infinite-loop.patch"
 patch -p1 -i "$PORT_SRC/offline-defaults.patch"
 patch -p1 -i "$PORT_SRC/system-meshoptimizer.patch"
 patch -p1 -i "$PORT_SRC/pyqt612-qmap-int.patch"

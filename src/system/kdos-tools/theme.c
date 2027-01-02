@@ -115,30 +115,64 @@ const char *kdt_current_accent(void)
 	return KCOL_DEFAULT_NAME;
 }
 
-/* The sidecar's "under /usr/share/wallpapers/KDOS-" test, with or without the
- * file:// a Plasma URL carries. */
-static int kdos_wallpaper(const char *v)
-{
-	static const char dir[] = "/usr/share/wallpapers/KDOS-";
+/* ── the lock screen's picture ─────────────────────────────────────────── */
 
+#define GREETER_DIR "/usr/share/kdos/greeter/"
+
+/*
+ * THE LOCK SCREEN SHOWS THE ACCENT'S OWN DIMMED PICTURE and never the
+ * wallpaper package: Breeze draws the user name and the unlock message
+ * straight on it, and the package's picture holds no floor there. kdos-theme
+ * wrote lock.png, and kdos-addons lock-winter.png, until the worst pixel
+ * holds the accent's text at 4.5:1.
+ */
+void kdt_lock_url(char *out, size_t n, const char *accent, int winter)
+{
+	snprintf(out, n, "file://" GREETER_DIR "%s/%s", accent,
+		 winter ? "lock-winter.png" : "lock.png");
+}
+
+static int ends(const char *v, const char *tail)
+{
+	size_t n = strlen(v), t = strlen(tail);
+
+	return n >= t && !strcmp(v + n - t, tail);
+}
+
+/* A lock-screen picture KDOS set: KDT_LOCK_KDOS for an accent's, or a
+ * KDOS-<Title> wallpaper package, or none; KDT_LOCK_WINTER for the holiday
+ * look's; 0 for the person's own, which nothing here replaces. */
+int kdt_lock_owner(const char *v)
+{
 	if (!v || !*v)
-		return 1;
+		return KDT_LOCK_KDOS;
 	if (!strncmp(v, "file://", 7))
 		v += 7;
-	return !strncmp(v, dir, sizeof(dir) - 1);
+	if (!strncmp(v, "/usr/share/wallpapers/KDOS-", 27))
+		return KDT_LOCK_KDOS;
+	if (!strncmp(v, "/usr/share/wallpapers/org.kdos.winter.", 38))
+		return KDT_LOCK_WINTER;
+	if (strncmp(v, GREETER_DIR, sizeof(GREETER_DIR) - 1))
+		return 0;
+	return ends(v, "/lock.png") ? KDT_LOCK_KDOS :
+	       ends(v, "/lock-winter.png") ? KDT_LOCK_WINTER : 0;
 }
 
 /* ── the terminal programs' palettes ─────────────────────────────────── */
 
 /*
  * The derived ANSI palette, libkcolor's kcol_ansi(): the scheme has no blue,
- * no magenta and no cyan, and mapping those slots onto `dim` and `secondary`
+ * no magenta and no cyan, and no green or yellow either where its primary and
+ * secondary are greys, and mapping those slots onto `dim` and `secondary`
  * would put ls directories at 1.7:1 contrast, make vim comments invisible and
- * collapse three distinguishable colours onto one. The Konsole schemes
+ * collapse three distinguishable colours onto one. A STRING IS GREEN AND A
+ * TYPE CYAN in every editor theme below: the primary is the text colour on
+ * Bone, and `variant` a fill no text reads on. The Konsole schemes
  * kdos-theme generates take the same sixteen, so a program's palette and the
  * terminal's agree. The fields below are the slots these writers name.
  */
 typedef struct {
+	uint32_t green, yellow;			/* regular2/3              */
 	uint32_t blue, magenta, cyan;		/* regular4/5/6            */
 	uint32_t bblue, bmagenta, bcyan;	/* bright4/5/6             */
 	uint32_t bprimary, bsecondary;		/* bright2/3               */
@@ -150,6 +184,8 @@ static void ansi_all(const KcolScheme *sc, AnsiDerived *o)
 	KcolAnsi a;
 
 	kcol_ansi(sc, &a);
+	o->green = a.normal[2];
+	o->yellow = a.normal[3];
 	o->blue = a.normal[4];
 	o->magenta = a.normal[5];
 	o->cyan = a.normal[6];
@@ -207,14 +243,19 @@ static void write_bat(const KcolScheme *sc)
 	char *f = kdt_cfg_home("bat/themes/kdos.tmTheme");
 	kdt_mkparent(f);
 
-	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], var[8], mut[8];
+	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], mut[8];
+	char grn[8], cyan[8];
+	AnsiDerived a;
+
+	ansi_all(sc, &a);
 	kcol_format(sc->primary, p);
 	kcol_format(sc->dim, dim);
 	kcol_format(sc->secondary, sec);
 	kcol_format(sc->urgent, urg);
 	kcol_format(sc->deep, deep);
 	kcol_format(sc->text, text);
-	kcol_format(sc->variant, var);
+	kcol_format(a.green, grn);
+	kcol_format(a.cyan, cyan);
 	kcol_format(kcol_muted(sc), mut);
 
 	KbBuf b = {0};
@@ -266,7 +307,7 @@ static void write_bat(const KcolScheme *sc)
 		"<string>#%s</string></dict></dict>\n"
 		"  </array>\n</dict>\n</plist>\n",
 		deep, text, p, dim, dim, mut,
-		mut, p, sec, urg, p, var, text, urg);
+		mut, grn, sec, urg, p, cyan, text, urg);
 	kb_write_all(f, b.p, b.n);
 	kb_buf_free(&b);
 	free(f);
@@ -277,13 +318,13 @@ static void write_bat(const KcolScheme *sc)
 	 * cursor writers fork: it is another program's job.
 	 */
 	if (kb_have_prog("bat")) {
-		KbArgv a = { 0 };
+		KbArgv v = { 0 };
 
-		kb_argv_add(&a, "bat");
-		kb_argv_add(&a, "cache");
-		kb_argv_add(&a, "--build");
-		kb_argv_end(&a);
-		kb_run(&a);
+		kb_argv_add(&v, "bat");
+		kb_argv_add(&v, "cache");
+		kb_argv_add(&v, "--build");
+		kb_argv_end(&v);
+		kb_run(&v);
 	}
 }
 
@@ -296,14 +337,20 @@ static void write_micro(const KcolScheme *sc)
 	char *f = kdt_cfg_home("micro/colorschemes/kdos.micro");
 	kdt_mkparent(f);
 
-	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], var[8], mut[8];
+	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], mut[8];
+	char grn[8], cyan[8], mag[8];
+	AnsiDerived a;
+
+	ansi_all(sc, &a);
 	kcol_format(sc->primary, p);
 	kcol_format(sc->dim, dim);
 	kcol_format(sc->secondary, sec);
 	kcol_format(sc->urgent, urg);
 	kcol_format(sc->deep, deep);
 	kcol_format(sc->text, text);
-	kcol_format(sc->variant, var);
+	kcol_format(a.green, grn);
+	kcol_format(a.cyan, cyan);
+	kcol_format(a.magenta, mag);
 	kcol_format(kcol_muted(sc), mut);
 
 	KbBuf b = {0};
@@ -333,7 +380,7 @@ static void write_micro(const KcolScheme *sc)
 		"color-link cursor-line \"#%s\"\n"
 		"color-link color-column \"#%s\"\n"
 		"color-link match-brace \"#%s,#%s\"\n",
-		text, deep, mut, p, sec, p, urg, urg, sec, var, sec,
+		text, deep, mut, p, sec, grn, urg, urg, cyan, mag, sec,
 		p, urg, sec, deep, p, deep, text, deep, text,
 		mut, dim, sec, dim, dim, dim, deep, sec);
 	kb_write_all(f, b.p, b.n);
@@ -355,14 +402,19 @@ static void write_helix(const KcolScheme *sc)
 	char *f = kdt_cfg_home("helix/themes/kdos.toml");
 	kdt_mkparent(f);
 
-	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], var[8], mut[8];
+	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], mut[8];
+	char grn[8], cyan[8];
+	AnsiDerived a;
+
+	ansi_all(sc, &a);
 	kcol_format(sc->primary, p);
 	kcol_format(sc->dim, dim);
 	kcol_format(sc->secondary, sec);
 	kcol_format(sc->urgent, urg);
 	kcol_format(sc->deep, deep);
 	kcol_format(sc->text, text);
-	kcol_format(sc->variant, var);
+	kcol_format(a.green, grn);
+	kcol_format(a.cyan, cyan);
 	kcol_format(kcol_muted(sc), mut);
 
 	KbBuf b = {0};
@@ -391,10 +443,10 @@ static void write_helix(const KcolScheme *sc)
 		"\"comment\" = { fg = \"muted\", modifiers = [\"italic\"] }\n"
 		"\"variable\" = { fg = \"text\" }\n"
 		"\"constant\" = { fg = \"secondary\" }\n"
-		"\"string\" = { fg = \"primary\" }\n"
+		"\"string\" = { fg = \"green\" }\n"
 		"\"keyword\" = { fg = \"urgent\" }\n"
 		"\"function\" = { fg = \"primary\" }\n"
-		"\"type\" = { fg = \"variant\" }\n"
+		"\"type\" = { fg = \"cyan\" }\n"
 		"\"operator\" = { fg = \"secondary\" }\n"
 		"\"punctuation\" = { fg = \"muted\" }\n"
 		"\"error\" = { fg = \"urgent\" }\n"
@@ -405,10 +457,11 @@ static void write_helix(const KcolScheme *sc)
 		"urgent = \"#%s\"\n"
 		"deep = \"#%s\"\n"
 		"text = \"#%s\"\n"
-		"variant = \"#%s\"\n"
+		"green = \"#%s\"\n"
+		"cyan = \"#%s\"\n"
 		"dim = \"#%s\"\n"
 		"muted = \"#%s\"\n",
-		p, sec, urg, deep, text, var, dim, mut);
+		p, sec, urg, deep, text, grn, cyan, dim, mut);
 	kb_write_all(f, b.p, b.n);
 	kb_buf_free(&b);
 	free(f);
@@ -422,14 +475,19 @@ static void write_nvim(const KcolScheme *sc)
 	char *f = kdt_cfg_home("nvim/colors/kdos.vim");
 	kdt_mkparent(f);
 
-	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], var[8], mut[8];
+	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], mut[8];
+	char grn[8], cyan[8];
+	AnsiDerived a;
+
+	ansi_all(sc, &a);
 	kcol_format(sc->primary, p);
 	kcol_format(sc->dim, dim);
 	kcol_format(sc->secondary, sec);
 	kcol_format(sc->urgent, urg);
 	kcol_format(sc->deep, deep);
 	kcol_format(sc->text, text);
-	kcol_format(sc->variant, var);
+	kcol_format(a.green, grn);
+	kcol_format(a.cyan, cyan);
 	kcol_format(kcol_muted(sc), mut);
 
 	KbBuf b = {0};
@@ -438,7 +496,7 @@ static void write_nvim(const KcolScheme *sc)
 		"will be overwritten.\n"
 		"hi clear\n"
 		"if exists(\"syntax_on\")\n  syntax reset\nendif\n"
-		"set background=dark\n"
+		"set background=%s\n"
 		"let g:colors_name = \"kdos\"\n"
 		"hi Normal guifg=#%s guibg=#%s\n"
 		"hi Comment guifg=#%s gui=italic\n"
@@ -465,13 +523,26 @@ static void write_nvim(const KcolScheme *sc)
 		"hi MatchParen guifg=#%s guibg=#%s\n"
 		"hi VertSplit guifg=#%s\n"
 		"hi NonText guifg=#%s\n",
-		text, deep, mut, sec, p, p, p, urg, urg, var, sec,
+		kdt_accent_light(sc) ? "light" : "dark",
+		text, deep, mut, sec, grn, p, p, urg, urg, cyan, sec,
 		p, urg, deep, sec, mut, sec, dim, dim,
 		deep, p, text, dim, text, dim, deep, p, deep, sec,
 		deep, sec, mut, mut);
 	kb_write_all(f, b.p, b.n);
 	kb_buf_free(&b);
 	free(f);
+}
+
+/* `hue` laid over the ground at `pct` of its strength, less where the text
+ * would fall under 4.5:1 on it. */
+static uint32_t diff_ground(const KcolScheme *sc, uint32_t hue, int pct)
+{
+	uint32_t c;
+
+	do
+		c = kcol_mix(hue, sc->deep, 100 - pct);
+	while (kcol_contrast(sc->text, c) < 450 && (pct -= 2) > 0);
+	return c;
 }
 
 /* delta: git's own `[include] path`, which is delta's documented mechanism.
@@ -482,16 +553,22 @@ static void write_delta(const KcolScheme *sc)
 	char *f = kdt_cfg_home("git/kdos-delta");
 	kdt_mkparent(f);
 
-	char p[8], sec[8], urg[8], mut[8], minus[8], plus[8];
-	kcol_format(sc->primary, p);
+	AnsiDerived a;
+	char sec[8], urg[8], mut[8], grn[8];
+	char minus[8], plus[8], minus2[8], plus2[8];
 	kcol_format(sc->secondary, sec);
 	kcol_format(sc->urgent, urg);
 	kcol_format(kcol_muted(sc), mut);
 	/* A removed line is the urgent hue laid over the ground and an added
-	 * one the primary: dark enough to read text on, which a full-strength
-	 * accent as a background is not. */
-	kcol_format(kcol_mix(sc->urgent, sc->deep, 78), minus);
-	kcol_format(kcol_mix(sc->primary, sc->deep, 78), plus);
+	 * one the terminal's green, which the primary is not on every accent;
+	 * the words that changed are the same hue laid on heavier. Text reads
+	 * on either, which it does not on a full-strength hue. */
+	ansi_all(sc, &a);
+	kcol_format(a.green, grn);
+	kcol_format(diff_ground(sc, sc->urgent, 22), minus);
+	kcol_format(diff_ground(sc, a.green, 22), plus);
+	kcol_format(diff_ground(sc, sc->urgent, 45), minus2);
+	kcol_format(diff_ground(sc, a.green, 45), plus2);
 
 	KbBuf b = {0};
 	kb_buf_printf(&b,
@@ -514,7 +591,7 @@ static void write_delta(const KcolScheme *sc)
 		"\tcommit-style = \"#%s\" bold\n"
 		"\tcommit-decoration-style = \"#%s\"\n"
 		"\twhitespace-error-style = \"#%s\" reverse\n",
-		minus, urg, plus, p, urg, p, mut, sec, mut, mut, mut, sec,
+		minus, minus2, plus, plus2, urg, grn, mut, sec, mut, mut, mut, sec,
 		mut, urg);
 	kb_write_all(f, b.p, b.n);
 	kb_buf_free(&b);
@@ -835,6 +912,21 @@ void kdt_ini_set(const char *path, const char *section, const char *key,
 	free(old);
 }
 
+/* `--refresh` runs unasked at a login, so it writes a setting only where the
+ * person's file has none: a skin, style or font they chose stays. A switch of
+ * accent sets them all. */
+static int refreshing;
+
+static void own_set(const char *path, const char *section, const char *key,
+		    const char *value)
+{
+	char *had = refreshing ? kdt_kcfg_get(path, section, key) : NULL;
+
+	if (!had || !*had)
+		kdt_ini_set(path, section, key, value);
+	free(had);
+}
+
 static void write_mc(const KcolScheme *sc)
 {
 	/*
@@ -985,7 +1077,7 @@ static void write_mc(const KcolScheme *sc)
 	 */
 	char *ini = kdt_cfg_home("mc/ini");
 	kdt_mkparent(ini);
-	kdt_ini_set(ini, "Midnight-Commander", "skin", "kdos");
+	own_set(ini, "Midnight-Commander", "skin", "kdos");
 	free(ini);
 }
 
@@ -1054,6 +1146,8 @@ static void write_btop(const KcolScheme *sc)
 	free(f);
 }
 
+#define YAZI_HEAD "# KDOS theme for yazi — GENERATED by `kdos theme`;\n"
+
 static void write_yazi(const KcolScheme *sc)
 {
 	/*
@@ -1107,6 +1201,17 @@ static void write_yazi(const KcolScheme *sc)
 #undef HX
 
 	char *f = kdt_cfg_home("yazi/theme.toml");
+
+	/* yazi reads one file of this name, so a theme of the person's own is
+	 * in it: one that does not open with this header is left alone. */
+	char *old = kb_read_all(f, NULL);
+	int theirs = old && *old && strncmp(old, YAZI_HEAD, sizeof(YAZI_HEAD) - 1);
+
+	free(old);
+	if (theirs) {
+		free(f);
+		return;
+	}
 	kdt_mkparent(f);
 
 	/* A BORDER IS A BORDER AND A LABEL IS A LABEL: frames take `dim`,
@@ -1116,7 +1221,7 @@ static void write_yazi(const KcolScheme *sc)
 	 * "which row am I on". */
 	KbBuf b = {0};
 	kb_buf_printf(&b,
-		"# KDOS theme for yazi — GENERATED by `kdos theme`;\n"
+		YAZI_HEAD
 		"# edits will be overwritten. It is deserialized OVER yazi's\n"
 		"# own preset, so only what this palette decides is here.\n"
 		"\n"
@@ -1185,7 +1290,8 @@ static void write_yazi(const KcolScheme *sc)
 		"\n"
 		"# Nerd Font codepoints the console font cannot carry: five\n"
 		"# empty arrays for five full ones. A person who wants them\n"
-		"# installs a Nerd Font and puts the preset's [icon] back.\n"
+		"# installs a Nerd Font, puts the preset's [icon] back and\n"
+		"# deletes the first line of this file, which makes it theirs.\n"
 		"[icon]\n"
 		"globs = []\n"
 		"dirs = []\n"
@@ -1234,7 +1340,7 @@ static void write_starship(const KcolScheme *sc)
 	ansi_all(sc, &a);
 
 	char p[8], dim[8], sec[8], urg[8], deep[8], text[8], var[8], mut[8];
-	char cyan[8], bcyan[8], mag[8], bpri[8], bsec[8];
+	char grn[8], yel[8], cyan[8], bcyan[8], mag[8], bpri[8], bsec[8];
 	kcol_format(sc->primary, p);
 	kcol_format(sc->dim, dim);
 	kcol_format(sc->secondary, sec);
@@ -1243,6 +1349,8 @@ static void write_starship(const KcolScheme *sc)
 	kcol_format(sc->text, text);
 	kcol_format(sc->variant, var);
 	kcol_format(kcol_muted(sc), mut);
+	kcol_format(a.green, grn);
+	kcol_format(a.yellow, yel);
 	kcol_format(a.cyan, cyan);
 	kcol_format(a.bcyan, bcyan);
 	kcol_format(a.magenta, mag);
@@ -1285,13 +1393,12 @@ static void write_starship(const KcolScheme *sc)
 				"teal      = \"#%s\"\nsky       = \"#%s\"\n"
 				"sapphire  = \"#%s\"\nlavender  = \"#%s\"\n"
 				"# <<< KDOS STARSHIP PALETTE <<<\n",
-				/* `yellow` stays the SECONDARY: these are colour
-				 * NAMES a starship.toml resolves by name, the
-				 * shipped one styles four modules with it, and
-				 * a `yellow` that renders teal is wrong output
-				 * rather than a palette choice. The derived
-				 * cyan goes on `cyan`, where it belongs. */
-				p, urg, sec, sec, cyan, mag, text, deep,
+				/* `green` and `yellow` are the terminal's own
+				 * slots: these are colour NAMES a starship.toml
+				 * resolves by name, and a `yellow` that renders
+				 * teal is wrong output rather than a palette
+				 * choice. */
+				p, urg, grn, yel, cyan, mag, text, deep,
 				text, mut, dim, dim, mut, var,
 				var, deep, deep, deep, deep, deep,
 				cyan, bcyan, mag, bpri, urg, bsec, sec,
@@ -1313,6 +1420,370 @@ static void write_starship(const KcolScheme *sc)
 	kb_write_all(f, out.p, out.n);
 	kb_buf_free(&out);
 	free(data);
+	free(f);
+}
+
+/* ── X resources, for Tk and FLTK ─────────────────────────────────────── */
+
+#define XD_OPEN	"! >>> KDOS COLOURS >>>"
+#define XD_CLOSE "! <<< KDOS COLOURS <<<"
+
+/* A file of the person's that is written back whole: its text, or NULL. `ok`
+ * is 0 for a file that is there and cannot be read as text, which is left
+ * alone: writing it back would throw away what was not read. */
+static char *own_read(const char *path, int *ok)
+{
+	size_t n = 0;
+	char *text = kb_read_all(path, &n);
+
+	*ok = text ? strlen(text) == n : access(path, F_OK) != 0;
+	return text;
+}
+
+/*
+ * Written back: the old file or the new one and never part of either, so a
+ * full disk costs nothing. THE FILE KEEPS ITS MODE, and a link stays a link
+ * with the file it names rewritten: KConfig makes kdeglobals 0600, and it
+ * lists the files a person opened. `mode` is a new file's.
+ */
+static int own_write(const char *path, const char *data, size_t len,
+		     mode_t mode)
+{
+	char *real = realpath(path, NULL), tmp[4096];
+	const char *to = real ? real : path;
+	struct stat st;
+	size_t off = 0;
+	int fd = -1, rc = -1;
+
+	if (stat(to, &st) == 0)
+		mode = st.st_mode & 07777;
+	if (snprintf(tmp, sizeof(tmp), "%s.XXXXXX", to) >= (int)sizeof(tmp) ||
+	    (fd = mkstemp(tmp)) < 0) {
+		free(real);
+		return -1;
+	}
+	while (off < len) {
+		ssize_t w = write(fd, data + off, len - off);
+
+		if (w < 0 && errno == EINTR)
+			continue;
+		if (w <= 0)
+			break;
+		off += (size_t)w;
+	}
+	if (off == len && fchmod(fd, mode) == 0 && fsync(fd) == 0)
+		rc = 0;
+	if (close(fd) != 0)
+		rc = -1;
+	if (rc == 0)
+		rc = rename(tmp, to);
+	if (rc != 0)
+		unlink(tmp);
+	free(real);
+	return rc;
+}
+
+/* One role of an installed scheme as `#rrggbb`; -1 when it is not there. */
+static int role_hex(const char *scheme, const char *group, const char *key,
+		    char out[8])
+{
+	char *v = kdt_kcfg_get(scheme, group, key);
+	unsigned r, g, b;
+	int ok = v && sscanf(v, "%u,%u,%u", &r, &g, &b) == 3 && r < 256 &&
+		 g < 256 && b < 256;
+
+	free(v);
+	if (!ok)
+		return -1;
+	snprintf(out, 8, "#%02x%02x%02x", r, g, b);
+	return 0;
+}
+
+/*
+ * ~/.Xdefaults: the one place Tk, FLTK and the Xt programs take colours from.
+ * Xlib and Tk read it while the display carries no RESOURCE_MANAGER string,
+ * and nothing on KDOS writes one: xrdb is not shipped. A port that brings it
+ * takes this file's effect away from every one of these programs.
+ *
+ * THE BLOCK GOES ABOVE THE PERSON'S LINES and stays where it is found. Of two
+ * lines naming the same resource the later one wins, in Xlib and in Tk, so a
+ * colour written by hand is still the one that counts. Inside the block the
+ * general lines come before the widget classes for the same reason: Tk takes
+ * the last match and not the most specific.
+ *
+ * The colours are the installed scheme's roles and not the palette's slots,
+ * so the contrast floors kdos-theme held them to hold here. With no scheme
+ * installed for the accent the block is taken out: the colours of an accent
+ * that is no longer worn are wrong in a way the toolkits' own greys are not.
+ */
+static void write_xdefaults(const KcolScheme *sc)
+{
+	static const struct {
+		const char *res, *group, *key;
+	} R[] = {
+		{ "*background", "Window", "BackgroundNormal" },
+		{ "*foreground", "Window", "ForegroundNormal" },
+		{ "*activeBackground", "Button", "BackgroundAlternate" },
+		{ "*activeForeground", "Button", "ForegroundNormal" },
+		{ "*disabledForeground", "Window", "ForegroundInactive" },
+		{ "*disabledBackground", "Window", "BackgroundNormal" },
+		{ "*readonlyBackground", "Window", "BackgroundNormal" },
+		{ "*highlightBackground", "Window", "BackgroundNormal" },
+		{ "*highlightColor", "Window", "DecorationFocus" },
+		{ "*insertBackground", "View", "ForegroundNormal" },
+		{ "*selectBackground", "Selection", "BackgroundNormal" },
+		{ "*selectForeground", "Selection", "ForegroundNormal" },
+		{ "*inactiveSelectBackground", "Selection",
+		  "BackgroundNormal" },
+		{ "*selectColor", "View", "BackgroundNormal" },
+		{ "*troughColor", "View", "BackgroundNormal" },
+		{ "*Entry.background", "View", "BackgroundNormal" },
+		{ "*Entry.foreground", "View", "ForegroundNormal" },
+		{ "*Spinbox.background", "View", "BackgroundNormal" },
+		{ "*Spinbox.foreground", "View", "ForegroundNormal" },
+		{ "*Listbox.background", "View", "BackgroundNormal" },
+		{ "*Listbox.foreground", "View", "ForegroundNormal" },
+		{ "*Text.background", "View", "BackgroundNormal" },
+		{ "*Text.foreground", "View", "ForegroundNormal" },
+		/* FLTK asks for this pair under the name Text. */
+		{ "*Text.selectBackground", "Selection", "BackgroundNormal" },
+		{ "*Menu.activeBackground", "Selection", "BackgroundNormal" },
+		{ "*Menu.activeForeground", "Selection", "ForegroundNormal" },
+		{ "*Menu.selectColor", "Window", "ForegroundNormal" },
+	};
+	char *f = kb_path_join(kb_home_dir(), ".Xdefaults");
+	int in = 0, placed = 0, ok;
+	char *old = own_read(f, &ok), *scheme;
+	KbBuf block = { 0 }, out = { 0 };
+	char rel[96];
+
+	if (!ok) {
+		free(old);
+		free(f);
+		return;
+	}
+	snprintf(rel, sizeof(rel), "color-schemes/KDOS%s.colors",
+		 kdt_accent_title(sc));
+	scheme = kdt_data_find(rel);
+	if (scheme) {
+		kb_buf_str(&block, XD_OPEN "\n"
+			"! Regenerated by `kdos theme` for Tk, FLTK and X "
+			"programs. Everything between the\n"
+			"! markers is replaced; a line of yours below them "
+			"wins over the same name here.\n");
+		for (size_t i = 0; i < sizeof(R) / sizeof(R[0]); i++) {
+			char group[32], hex[8];
+
+			snprintf(group, sizeof(group), "Colors:%s",
+				 R[i].group);
+			if (role_hex(scheme, group, R[i].key, hex) == 0)
+				kb_buf_printf(&block, "%s: %s\n", R[i].res,
+					      hex);
+		}
+		kb_buf_str(&block, XD_CLOSE "\n");
+	}
+	free(scheme);
+
+	for (char *line = old, *next; line && *line; line = next) {
+		char *nl = strchr(line, '\n');
+		size_t n = nl ? (size_t)(nl - line) + 1 : strlen(line);
+
+		next = line + n;
+		/* An open marker with no close below it is a block cut short:
+		 * nothing after it is known to be KDOS's, so only the marker
+		 * goes. */
+		if (!in && !strncmp(line, XD_OPEN, sizeof(XD_OPEN) - 1)) {
+			const char *end = strstr(next - 1, "\n" XD_CLOSE);
+			const char *again = strstr(next - 1, "\n" XD_OPEN);
+
+			if (!end || (again && again < end))
+				continue;
+			in = 1;
+			if (!placed && block.n)
+				kb_buf_add(&out, block.p, block.n);
+			placed = 1;
+			continue;
+		}
+		if (in) {
+			if (!strncmp(line, XD_CLOSE, sizeof(XD_CLOSE) - 1))
+				in = 0;
+			continue;
+		}
+		kb_buf_add(&out, line, n);
+	}
+	if (!placed && block.n) {
+		KbBuf whole = { 0 };
+
+		kb_buf_add(&whole, block.p, block.n);
+		if (out.n)
+			kb_buf_add(&whole, out.p, out.n);
+		kb_buf_free(&out);
+		out = whole;
+	}
+	if (out.n && (!old || out.n != strlen(old) ||
+		      memcmp(out.p, old, out.n)))
+		own_write(f, out.p, out.n, 0644);
+	else if (!out.n && old)
+		unlink(f);
+	kb_buf_free(&block);
+	kb_buf_free(&out);
+	free(old);
+	free(f);
+}
+
+/* ── Flatpak applications ─────────────────────────────────────────────── */
+
+/*
+ * A FLATPAK SEES NO FILE OF THE HOST'S THAT IS NOT BOUND IN, and these three
+ * carry the look: GTK's generated stylesheets and KDE's colours. flatpak
+ * binds each one that exists into the application's own configuration
+ * directory. Written only where there is no file: this is the one Flatpak's
+ * own settings page edits, and a permission the person took away stays away.
+ */
+static void write_flatpak(void)
+{
+	static const char TEXT[] =
+		"[Context]\n"
+		"filesystems=xdg-config/gtk-3.0:ro;xdg-config/gtk-4.0:ro;"
+		"xdg-config/kdeglobals:ro;\n";
+	char *f = kdt_data_home("flatpak/overrides/global");
+
+	if (!kb_path_exists(f)) {
+		kdt_mkparent(f);
+		kb_write_all(f, TEXT, sizeof(TEXT) - 1);
+	}
+	free(f);
+}
+
+static int colour_group(const char *line)
+{
+	return !strncmp(line, "[Colors:", 8) ||
+	       !strncmp(line, "[ColorEffects:", 14);
+}
+
+/* The line after `line`, whose length with its newline goes to `n`. */
+static const char *line_end(const char *line, size_t *n)
+{
+	const char *nl = strchr(line, '\n');
+
+	*n = nl ? (size_t)(nl - line) + 1 : strlen(line);
+	return line + *n;
+}
+
+/* Whether `text` has the group headed by the line `head`, with a key of the
+ * name the line `key` starts with when `key` is given. */
+static int has_key(const char *text, const char *head, size_t hn, const char *key)
+{
+	size_t n, kn = key ? strcspn(key, "=\n") : 0;
+	int in = 0;
+
+	for (const char *l = text, *next; l && *l; l = next) {
+		next = line_end(l, &n);
+		if (*l == '[') {
+			in = n == hn && !memcmp(l, head, hn);
+			if (in && !key)
+				return 1;
+		} else if (in && key && n > kn && !strncmp(l, key, kn) &&
+			   l[kn] == '=') {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/*
+ * The person's file with the scheme's colour groups in it. A key of a colour
+ * group that the scheme does not name is the person's and stays.
+ */
+static void merge_colours(KbBuf *out, const char *old, const char *scheme)
+{
+	const char *head = NULL;
+	size_t n, hn = 0;
+	int in = 0;
+
+	for (const char *l = old, *next; l && *l; l = next) {
+		next = line_end(l, &n);
+		if (*l == '[')
+			in = colour_group(l) && has_key(scheme, l, n, NULL);
+		if (!in)
+			kb_buf_add(out, l, n);
+	}
+	while (out->n && out->p[out->n - 1] == '\n')
+		out->n--;
+	if (out->n)
+		kb_buf_str(out, "\n");
+
+	in = 0;
+	for (const char *l = scheme, *next = NULL;; l = next) {
+		if (!l || !*l || *l == '[') {
+			int mine = 0;
+			size_t m;
+
+			for (const char *o = in ? old : NULL, *on; o && *o; o = on) {
+				on = line_end(o, &m);
+				if (*o == '[')
+					mine = m == hn && !memcmp(o, head, hn);
+				else if (mine && *o != '\n' &&
+					 !has_key(scheme, head, hn, o))
+					kb_buf_add(out, o, m);
+			}
+			if (!l || !*l)
+				break;
+		}
+		next = line_end(l, &n);
+		if (*l == '[') {
+			in = colour_group(l);
+			head = l;
+			hn = n;
+			if (in && out->n)
+				kb_buf_str(out, "\n");
+		}
+		if (in && *l != '\n')
+			kb_buf_add(out, l, n);
+	}
+	kb_buf_add(out, "", 1);
+}
+
+/*
+ * THE SCHEME'S COLOURS, WHOLE, IN THE PERSON'S OWN kdeglobals. KConfig writes
+ * no key the cascade already answers, and on KDOS the cascade's
+ * /usr/share/kdos/xdg and ~/.config/kdedefaults answer most of them: the home
+ * then holds a few colours or none. A Flatpak has neither directory, only the
+ * home's file (write_flatpak), and would draw Breeze's colours.
+ *
+ * Straight into the file, where everything else goes through kwriteconfig6,
+ * because kwriteconfig6 leaves out exactly these keys. They repeat what the
+ * session already reads, so no notice goes out. An accent colour picked on
+ * the Colors page has tinted the groups, and they are left as that page made
+ * them.
+ */
+static void write_colours(const KcolScheme *sc)
+{
+	char *f = kdt_cfg_home("kdeglobals"), *old, *text = NULL, *scheme;
+	char *tint = kdt_kcfg_user("kdeglobals", "General", "AccentColor");
+	char rel[96];
+	KbBuf out = { 0 };
+	int ok;
+
+	snprintf(rel, sizeof(rel), "color-schemes/KDOS%s.colors",
+		 kdt_accent_title(sc));
+	scheme = tint && *tint ? NULL : kdt_data_find(rel);
+	if (scheme)
+		text = kb_read_all(scheme, NULL);
+	if (text) {
+		old = own_read(f, &ok);
+		if (ok)
+			merge_colours(&out, old, text);
+		if (ok && (!old || strcmp(old, out.p))) {
+			kdt_mkparent(f);
+			own_write(f, out.p, strlen(out.p), 0600);
+		}
+		free(old);
+	}
+	kb_buf_free(&out);
+	free(text);
+	free(scheme);
+	free(tint);
 	free(f);
 }
 
@@ -1377,14 +1848,14 @@ static void write_qt5ct(const KcolScheme *sc)
 		 sc->theme_name);
 	kdt_ini_set(conf, "Appearance", "color_scheme_path", path);
 	kdt_ini_set(conf, "Appearance", "custom_palette", "true");
-	kdt_ini_set(conf, "Appearance", "style", "Fusion");
-	kdt_ini_set(conf, "Appearance", "standard_dialogs", "xdgdesktopportal");
-	kdt_ini_set(conf, "Appearance", "icon_theme",
+	own_set(conf, "Appearance", "style", "Fusion");
+	own_set(conf, "Appearance", "standard_dialogs", "xdgdesktopportal");
+	own_set(conf, "Appearance", "icon_theme",
 		    kdt_accent_light(sc) ? "KDOS-Light" : "KDOS");
 	/* QUOTED: QSettings reads an unquoted value with a comma in it as a
 	 * string list, and a list is no font at all. */
-	kdt_ini_set(conf, "Fonts", "general", "\"Noto Sans,10\"");
-	kdt_ini_set(conf, "Fonts", "fixed", "\"JetBrains Mono,10\"");
+	own_set(conf, "Fonts", "general", "\"Noto Sans,10\"");
+	own_set(conf, "Fonts", "fixed", "\"JetBrains Mono,10\"");
 	free(conf);
 }
 
@@ -1408,6 +1879,7 @@ static void theme_apply_cli(const KcolScheme *sc)
 	write_yazi(sc);
 	write_starship(sc);
 	write_lscolors(sc);
+	write_xdefaults(sc);
 }
 
 /* ── Konsole ───────────────────────────────────────────────────────────── */
@@ -1572,11 +2044,11 @@ int kdt_theme_konsole_follow(KdtBus *b)
  * STEP 3, THE LOCK SCREEN'S HALF, in and out of a session alike: no global
  * theme carries the lock screen's wallpaper (KLookAndFeelManager writes no
  * kscreenlockerrc key), so the one written here, or the shipped
- * /usr/share/kdos/xdg/kscreenlockerrc's KDOS-Bone, is the picture it shows.
+ * /usr/share/kdos/xdg/kscreenlockerrc's Bone, is the picture it shows.
  * It needs no bus, so the installer's --account run into a new home writes it
  * too; without it a home seeded in another accent locks onto Bone, and the
  * first login never repairs it, since kded-kdos finds the accent already in
- * step. Only a KDOS wallpaper, or none, is replaced; outside a session "none"
+ * step. Only a KDOS picture, or none, is replaced; outside a session "none"
  * is left alone. A cascade with no value there is one without
  * /usr/share/kdos/xdg on it (the image build's run into /etc/skel), which
  * cannot tell what a login would show, and a write would give every new home
@@ -1589,12 +2061,11 @@ static int theme_lock_wallpaper(const KcolScheme *sc, int in_session)
 	char *cur;
 	int rc = 0;
 
-	snprintf(want, sizeof(want), "file:///usr/share/wallpapers/%s/",
-		 sc->theme_name);
+	kdt_lock_url(want, sizeof(want), sc->name, 0);
 	cur = kdt_kcfg_cascade("kscreenlockerrc",
 			       "Greeter][Wallpaper][org.kde.image][General",
 			       "Image");
-	if (kdos_wallpaper(cur) && (cur || in_session) &&
+	if (kdt_lock_owner(cur) == KDT_LOCK_KDOS && (cur || in_session) &&
 	    (!cur || strcmp(cur, want)) &&
 	    kdt_kcfg_set("kscreenlockerrc",
 			 "Greeter][Wallpaper][org.kde.image][General", "Image",
@@ -1832,8 +2303,10 @@ int kdt_theme_set(const KcolScheme *sc, int flags)
 	theme_apply_cli(sc);
 	theme_tmux();
 
-	/* 6. qt5ct. */
+	/* 6. qt5ct, and what a Flatpak reads. */
 	write_qt5ct(sc);
+	write_flatpak();
+	write_colours(sc);
 
 	/* 7. Phosphor mode's tint follows the accent: one degauss pulse. */
 	if (b && kdt_bus_call_b(b, "org.kde.KWin", "/Effects",
@@ -1857,6 +2330,35 @@ int kdt_theme_set(const KcolScheme *sc, int flags)
 		printf("%s\n", fail);
 		fflush(stdout);
 		fprintf(stderr, "kdos theme: %s\n", fail);
+		return 1;
+	}
+	return 0;
+}
+
+/*
+ * THE HOME'S FILES AGAIN, in the accent already in force: the lock screen's
+ * picture and steps 5 and 6, which is every file whose content a release can
+ * change. kded-kdos runs it once per account and system version. It switches
+ * nothing, so it asks plasmashell for nothing, which at a login is not up
+ * yet, and moves no wallpaper, Konsole profile or global theme; the accent
+ * file keeps its time, which kded-kdos tells a later switch by. Nor does it
+ * undo a choice: own_set() and write_yazi() leave what the person set. Only a
+ * lock-screen setting that cannot be written fails it. A generated file that
+ * cannot be, such as one a dotfile manager keeps read-only, is left as it is.
+ */
+static int theme_refresh(const KcolScheme *sc)
+{
+	const char *full = getenv("KDE_FULL_SESSION");
+
+	refreshing = 1;
+	theme_apply_cli(sc);
+	theme_tmux();
+	write_qt5ct(sc);
+	write_flatpak();
+	write_colours(sc);
+	if (theme_lock_wallpaper(sc, full && !strcmp(full, "true")) != 0) {
+		fprintf(stderr, "kdos theme: kwriteconfig6 could not write "
+				"kscreenlockerrc\n");
 		return 1;
 	}
 	return 0;
@@ -1999,6 +2501,7 @@ static int theme_usage(void)
 		"usage: kdos theme [list | next | prev | <accent>]\n"
 		"       kdos theme --account <accent>\n"
 		"       kdos theme --from-plasma [--account] <accent>\n"
+		"       kdos theme --refresh\n"
 		"       kdos theme --audit [accent]\n"
 		"       kdos theme style <file>\n");
 	return 2;
@@ -2032,6 +2535,11 @@ int kdt_theme_main(int argc, char **argv)
 			return 1;
 		}
 		return kdt_theme_audit(sc, theme_apply_cli, C_A, C_0);
+	}
+	if (!strcmp(want, "--refresh")) {
+		if (argc != 1)
+			return theme_usage();
+		return theme_refresh(kcol_find(cur));
 	}
 	if (!strcmp(want, "--from-plasma")) {
 		int flags = KDT_THEME_FROM_PLASMA;

@@ -492,6 +492,7 @@ ao	ao is a cross-platform audio output library	libao
 applewmproto	AppleWM extension headers	xorgproto
 appstream	Library to work with AppStream metadata.	appstream
 appstream-compose	Helper functions to generate AppStream metadata and auxiliary data.	appstream
+aqbanking	A library for online banking functions and financial data import/export	aqbanking
 arpack	Collection of Fortran77 subroutines designed to solve large scale eigenvalue problems	arpack-ng
 asio	A cross-platform C++ library for network and low-level I/O programming that provides developers with a consistent asynchronous model using a modern C++ approach.	asio
 assimp	Import various well-known 3D model formats in an uniform manner.	assimp
@@ -615,10 +616,12 @@ exiv2	Exif/IPTC/Xmp C++ metadata library and tools plus ICC Profiles, Previews a
 exo-2	Extension library for Xfce	exo
 expat	expat XML parser	expat
 ext2fs	Ext2fs library	e2fsprogs
+f3d	F3D - A fast and minimalist 3D viewer	f3d
 faad2	Freeware Advanced Audio (AAC) Decoder	faad2
 fdisk	fdisk library	util-linux
 fdk-aac	AAC codec library	fdk-aac
 fdk-xhe-aac	xHE AAC encoder library	fdk-aac
+ffms2	The Fabulous FM Library 2	ffms2
 fftw3	fast Fourier transform library	fftw
 fftw3f	fast Fourier transform library	fftw
 fftw3l	fast Fourier transform library	fftw
@@ -627,6 +630,7 @@ fixesproto	X Fixes extension headers	xorgproto
 flac	Free Lossless Audio Codec Library	flac
 flac++	Free Lossless Audio Codec Library (C++ API)	flac
 flashrom	library to interact with flashrom	flashrom
+flatpak	Application sandboxing framework	flatpak
 fluidsynth	Software SoundFont synth	fluidsynth
 flxmlrpc	An xmlrpc data interface library	flxmlrpc
 fmt	A modern formatting library	fmt
@@ -803,6 +807,9 @@ gusb	GUsb is a GLib binding for libusb1	libgusb
 gutenprint	Gutenprint Top Quality Printer Drivers	gutenprint
 gvnc-1.0	GObject for VNC client connections	gtk-vnc
 gvncpulse-1.0	Pulse audio bridge for VNC client connections	gtk-vnc
+gwengui-gtk3	GTK3 Implementation of the GWEN_DIALOG framework.	gwenhywfar
+gwengui-qt6	Qt6 Implementation of the GWEN_DIALOG framework.	gwenhywfar
+gwenhywfar	A multi-platform helper library for other libraries	gwenhywfar
 haisrt	SRT library set	libsrt
 hamlib	Library to control radio and rotator equipment.	hamlib
 harfbuzz	HarfBuzz text shaping library	harfbuzz
@@ -888,6 +895,7 @@ libadmesh	Library for woring with admesh	admesh
 libadwaita-1	Building blocks for modern GNOME applications	libadwaita
 libairspy	C Utility Library	airspy
 libairspyhf	C Utility Library	airspyhf
+libalkimia6	A library for financial data handling	alkimia
 libarchive	library that can create and read several streaming archive formats	libarchive
 libargon2	Development libraries for libargon2	argon2
 libass	libass is an SSA/ASS subtitles rendering library	libass
@@ -1151,6 +1159,7 @@ libosinfo-1.0	libosinfo library	libosinfo
 libosmodsp	C Utility Library	libosmo-dsp
 libout123	A streaming audio output API derived from mpg123	mpg123
 libp11	libp11	libp11
+libpano13	cross-platform library behind Panorama Tools and many other GUI photo stitchers	libpano13
 libparserutils	Utility library for facilitating parser development	libparserutils
 libparted	The GNU Parted disk partitioning shared library	parted
 libparted-fs-resize	The GNU Parted filesystem resize shared library	parted
@@ -1325,6 +1334,7 @@ libxdot	Library for parsing graphs in xdot format	graphviz
 libxfce4ui-2	Widgets library for Xfce	libxfce4ui
 libxfce4util-1.0	Utility library for the Xfce 4 desktop environment	libxfce4util
 libxfconf-0	Configuration library for Xfce	xfconf
+libxisf	LibXISF is C++ library that can read and write XISF files produced by PixInsight.	libxisf
 libxml-2.0	libXML library version2.	libxml2
 libxmp	Xmp module player library	libxmp
 libxslt	XSLT library version 2.	libxslt
@@ -1433,6 +1443,7 @@ opusurl	High-level Opus decoding library, URL support	opusfile
 orc-0.4	Library of Optimized Inner Loops Runtime Compiler	orc
 orc-test-0.4	Test Library of Optimized Inner Loops Runtime Compiler	orc
 osmgpsmap-1.0	Moving map widget using openstreet map data	osm-gps-map
+ostree-1	Git for operating system binaries	ostree
 p11-kit-1	Library and proxy module for properly loading and sharing PKCS#11 modules.	p11-kit
 pam	The primary Linux-PAM library. It is used by PAM modules and PAM-aware applications.	pam
 pam_misc	Miscellaneous functions that make the job of writing PAM-aware applications easier.	pam

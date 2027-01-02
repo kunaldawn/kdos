@@ -1,0 +1,17 @@
+Subject: define GLOB_BRACE as 0 where glob.h does not have it
+
+musl has GLOB_TILDE and no GLOB_BRACE. Without it the "shell" globbing of a
+response file expands ~, * and ? and takes {a,b} literally.
+
+--- a/src/filespec.cc	2027-01-01 14:49:54.433091720 +0530
++++ b/src/filespec.cc	2027-01-01 14:49:54.527739671 +0530
+@@ -25,6 +25,9 @@
+ #include <ast/glob.h>
+ #else
+ #include <glob.h>
++#ifndef GLOB_BRACE
++#define GLOB_BRACE 0
++#endif
+ #include <unistd.h>
+ #endif
+ 

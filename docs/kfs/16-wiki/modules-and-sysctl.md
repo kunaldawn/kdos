@@ -1,310 +1,151 @@
 # Modules and sysctl
 
-This page is for you if the machine does not load a driver you need, if you want to pass a driver
-an option, or if you want to change a kernel setting. The kernel is the core of the operating
-system: the program that talks to the hardware on behalf of every other program. You can change
-the running kernel in two ways without rebuilding it:
-
-- Load [kernel modules]{.idx term="kernel module"} and pass them options. A module is a driver or
-  another part of the kernel that is kept in a separate file, so that it can be loaded when it is
-  needed.
-- Set kernel parameters through [sysctl]{.idx}. A kernel parameter is a named setting inside the
-  running kernel, and `sysctl` is the command that reads and sets them.
-
-The page says which files KDOS reads for each at boot, how to make a change for this boot only or
-for every boot, and how to find out why a driver did not load. Building a different kernel is in
-[The kernel](../14-kernel/intro.md). Every command on this page runs on a running KDOS machine.
+This page is for changing the running kernel: loading a driver ([kernel module]{.idx}), giving it an
+option, or setting a kernel parameter with [sysctl]{.idx}. To build another kernel, see
+[The kernel](../14-kernel/intro.md).
 
 ## Installation
 
-These ports and files supply what this page uses:
+Everything is on the image: [kmod](#port-kmod) with [`modprobe`]{.idx}, `lsmod` and
+[`modinfo`]{.idx}, [eudev](#port-eudev), which loads the driver for each device it sees, and
+[procps-ng](#port-procps-ng) with `sysctl`. The services `udev`, `modules` and `sysctl` apply the
+files below at every boot.
 
-- [linux](#port-linux) installs the kernel and its modules under `/lib/modules/<version>`. The
-  port's `kdos.config` sets which drivers are modules and which are built into the kernel itself.
-- [kmod](#port-kmod) installs `kmod`, the program that loads and unloads modules. The commands
-  [`modprobe`]{.idx}, `insmod`, `rmmod`, `lsmod`, [`modinfo`]{.idx} and `depmod` are links to it.
-  The port also installs the manual pages `modprobe(8)` and `modprobe.d(5)`.
-- [eudev](#port-eudev) supplies udev, the device manager. It loads the driver for each device it
-  sees, through libkmod, the library form of `kmod`.
-- [procps-ng](#port-procps-ng) installs `sysctl` and the manual pages `sysctl(8)` and
-  `sysctl.conf(5)`.
-- The base filesystem supplies the boot scripts that apply both at boot, `01_udev.sh`,
-  `02_modules.sh` and `10_sysctl.sh`, and the files they read.
-- Some ports add module configuration of their own:
-  - [hwdata](#port-hwdata) installs `/usr/lib/modprobe.d/dist-blacklist.conf`.
-  - [stlink](#port-stlink) installs [`/etc/modprobe.d/stlink_v1.conf`]{.idx}.
-  - [ndctl](#port-ndctl) installs upstream's `/etc/modprobe.d/nvdimm-security.conf`, which loads
-    the NVDIMM keys before `libnvdimm`.
-- The installer writes `/etc/modprobe.d/kdos-regdom.conf`, which holds the Wi-Fi country. On a
-  running system kdos-settingsd writes the same file when the time zone changes.
-
-Every service involved is enabled on every image. On the live medium a file you add under `/etc`
-is kept only when a persistence store exists (`kdos persist`; see
-[Live persistence](live-persistence.md)).
+On the live medium a file you add is lost at power-off without [persistence](live-persistence.md).
 
 ## Configuration
 
 ### /etc/modules-load.d/
 
-This directory is where you name the modules to load at every boot. The boot script
-`02_modules.sh` loads every module named in `/etc/modules-load.d/*.conf`. Each file holds one
-module name per line, and `#` starts a comment.
+Every `*.conf` file here names modules to load at each boot, one to a line. Only this directory is
+read, not `/usr/lib/modules-load.d`. KDOS ships:
 
-The script reads no other directory. A file under `/usr/lib/modules-load.d` or
-`/run/modules-load.d` is not read. The script:
-
-<!-- kfs:include fs/etc/init.d/02_modules.sh -->
-
-The image ships four files. Each one gives its reason in its comments:
-
-<!-- kfs:include fs/etc/modules-load.d/kdos-containers.conf -->
-
-<!-- kfs:include fs/etc/modules-load.d/kdos-drm.conf -->
-
-<!-- kfs:include fs/etc/modules-load.d/kdos-hwmon.conf -->
-
-<!-- kfs:include fs/etc/modules-load.d/kdos-i2c.conf -->
+| File | Loads |
+|---|---|
+| `kdos-containers.conf` | `tun` and `overlay`, for boxes and VPNs |
+| `kdos-drm.conf` | The display drivers of virtual machines |
+| `kdos-hwmon.conf` | `nct6775`, `it87` and `drivetemp`, which read temperatures and fans |
+| `kdos-i2c.conf` | `i2c-dev`, for a monitor's brightness |
+| `kdos-ntsync.conf` | `ntsync`, which makes `/dev/ntsync` for Wine and Proton, in boxes too |
 
 ### /etc/modprobe.d/
 
-This is where you set how a module loads: the options it is given, other names it answers to
-(aliases), and whether it may load on its own for a device (a blacklist stops that).
+The `*.conf` files here say how a module loads: its `options`, its aliases, and a `blacklist` line to
+keep it from loading by itself. `modprobe` also reads `/usr/lib/modprobe.d`, and a file in
+[`/etc/modprobe.d`]{.idx} replaces one of the same name there. See `man modprobe.d`.
 
-`modprobe` reads these settings from every `*.conf` file in the directories below, in this order.
-When two files have the same name, the first one wins.
-
-1. [`/etc/modprobe.d`]{.idx}
-2. `/run/modprobe.d`
-3. `/usr/local/lib/modprobe.d`
-4. [`/usr/lib/modprobe.d`]{.idx}
-5. `/lib/modprobe.d`, which is the same directory as `/usr/lib/modprobe.d` on KDOS
-
-The manual page `modprobe.d(5)` describes the format. The base filesystem ships one file:
-
-<!-- kfs:include fs/etc/modprobe.d/kdos-sdr.conf -->
-
-The [hwdata](#port-hwdata) port installs upstream's blacklist of drivers that are not to load on
-their own:
-
-<!-- kfs:include ports/core/hardware/hwdata/build.sh lines=12-15 pin=cc44ca8f7308 -->
-
-The installer writes its file from the time zone's country:
-
-<!-- kfs:include src/system/kinstall-core/install.c lines=3894-3902 pin=3184ffec99de -->
-
-kdos-settingsd writes the same `options cfg80211` line when the zone changes. For a zone with no
-country, such as `UTC`, it removes the file. What the country changes is on
-[Wireless regulatory domain](wireless-regulatory-domain.md).
-
-### Udev and coldplug
-
-You rarely load a hardware driver by hand, because udev does it. The boot script `01_udev.sh`
-starts `udevd`, the udev daemon (a daemon is a program that runs in the background), and then
-replays every device that is already present. Handling the devices that were there before udev
-started is called coldplug. That replay is what loads the drivers for the hardware the machine
-boots with:
-
-<!-- kfs:include fs/etc/init.d/01_udev.sh lines=33-43 pin=bcc339581ee6 -->
+| File | Does |
+|---|---|
+| `kdos-sdr.conf` | Keeps the TV driver off an RTL-SDR radio stick |
+| `kdos-am53c974.conf` | Keeps out a SCSI driver that can crash the kernel |
+| `kdos-regdom.conf` | Holds [the Wi-Fi country](wireless-regulatory-domain.md), written from your time zone |
+| `/usr/lib/modprobe.d/dist-blacklist.conf` | Keeps out old framebuffer drivers, the PC speaker and others |
 
 ### /etc/sysctl.conf
 
-This file holds the kernel parameters that KDOS sets at every boot, and it is one of the places
-where you can add your own.
+The boot runs `sysctl --system`. It applies the files in [`/etc/sysctl.d`]{.idx}, `/run/sysctl.d`,
+`/usr/local/lib/sysctl.d` and `/usr/lib/sysctl.d`, in the order of their names, and then
+[`/etc/sysctl.conf`]{.idx}. The last one to set a key wins.
 
-The boot script `10_sysctl.sh` runs `sysctl --system`. That command works in two steps:
+`/etc/sysctl.conf` holds
+[KDOS's security settings](../../kdos/03-architecture/security-model.md#the-kernel), with a reason beside
+each. `/usr/lib/sysctl.d/10-kdos.conf` raises three limits that games, editors and builds run into:
 
-1. It applies every drop-in file under [`/etc/sysctl.d`]{.idx}, `/run/sysctl.d`,
-   `/usr/local/lib/sysctl.d` and `/usr/lib/sysctl.d`, in file-name order. A drop-in is a small
-   file of settings placed in such a directory.
-2. It applies [`/etc/sysctl.conf`]{.idx} last.
+| Key | Value |
+|---|---|
+| `vm.max_map_count` | 1048576 |
+| `fs.inotify.max_user_instances` | 1024 |
+| `fs.inotify.max_user_watches` | 524288 |
 
-Because `/etc/sysctl.conf` is read last, a key set there wins over the same key in a drop-in.
+To change one of these, use a file with a later name, such as `/etc/sysctl.d/60-local.conf`. Edit
+`/etc/sysctl.conf` itself for a key it holds.
 
-A program that raises a limit for good writes a drop-in. System Settings' inotify page, for one,
-writes `/etc/sysctl.d/50-kde-inotify-survey-max_user_{watches,instances}.conf`. The image ships no
-drop-in.
-
-This is `/etc/sysctl.conf`, with the reason for each setting:
-
-<!-- kfs:include fs/etc/sysctl.conf -->
-
-What each setting changes is also listed in
-[Services](../../kdos/02-user-guide/administration.md#services), under `10_sysctl`.
-
-One more parameter is set at boot outside this file. The boot script `12_zram.sh` sets
-`vm.page-cluster` to 0 while the compressed swap device is active, and sets it back to the
-kernel's default when the device stops. See
-[/etc/kdos/zram.conf](../../kdos/06-reference/configuration.md#etckdoszramconf).
+While [zram](zram-and-swap.md) is on, it sets `vm.page-cluster` to 0.
 
 ## Usage
 
-In this section, the commands that change the kernel are run with `sudo`, because only root may
-load a module or set a kernel parameter. The commands that only read, such as `lsmod`, are shown
-without it.
-
 ### Looking at modules
 
-1. List the loaded modules:
-
-   ```bash
-   lsmod
-   ```
-
-2. Show what a module is, its options and its firmware:
-
-   ```bash
-   modinfo i2c-dev
-   ```
+```bash
+lsmod                 # what is loaded
+modinfo i2c-dev       # what a module is, and its options
+```
 
 ### Loading a module
 
-The example is `snd-aloop`, the ALSA loopback card. ALSA is the kernel's sound system. `snd-aloop`
-is a module that KDOS builds and does not load.
+```bash
+sudo modprobe -v snd-aloop      # load it now
+sudo modprobe -r snd-aloop      # unload it
+```
 
-1. Load it now, together with the modules it depends on. The `-v` option makes `modprobe` print
-   what it does:
+To load it at every boot, write its name in a file such as `/etc/modules-load.d/local.conf`, and try
+the file:
 
-   ```bash
-   sudo modprobe -v snd-aloop
-   ```
+```bash
+sudo service start modules
+```
 
-2. Unload it:
-
-   ```bash
-   sudo modprobe -r snd-aloop
-   ```
-
-3. Load it at every boot. Write its name on a line of a new file, such as
-   `/etc/modules-load.d/local.conf`. Then check the file by running the script that reads it:
-
-   ```bash
-   sudo /etc/init.d/02_modules.sh start
-   ```
-
-   The script prints a line for every name in every file. A module that loaded gets a line such
-   as `[KDOS]   loaded: snd-aloop`. A module that did not load gets a `skip:` line that carries
-   the first line of `modprobe`'s own error, such as
-   `[KDOS]   skip:   nct6775 (modprobe: ERROR: could not insert 'nct6775': No such device)`.
-   Running the script again is harmless: a module that is already loaded is reported `loaded:`
-   once more.
+It prints `loaded:` for each module, or `skip:` with the reason.
 
 ### Passing a module options
 
-1. Write an `options` line into a file under `/etc/modprobe.d/`, such as
-   [`/etc/modprobe.d/local.conf`]{.idx}:
+1. Write a line into a file such as [`/etc/modprobe.d/local.conf`]{.idx}:
 
    ```text
    options <module> <parameter>=<value>
    ```
 
-2. The options apply the next time the module loads. If the module is loaded and not in use,
-   reload it by unloading it and loading it again:
+2. Reload the module, and read the value it took:
 
    ```bash
    sudo modprobe -r <module>
    sudo modprobe <module>
-   ```
-
-3. Check the value the module took, where it exports one:
-
-   ```bash
    cat /sys/module/<module>/parameters/<parameter>
    ```
 
-Some modules cannot take their options this way. The
-[initramfs](../../kdos/06-reference/glossary.md#initramfs) is the small archive the kernel unpacks
-into memory and runs first, and its job is to get the real system mounted. A module the initramfs
-loads, such as a filesystem or a disk controller driver, loads before the root filesystem is
-mounted, and the initramfs carries no `/etc/modprobe.d`.
-
-Such a module takes its options from the [kernel command line]{.idx} instead, which is the line
-of words handed to the kernel when it starts. Write the option there as
-`<module>.<parameter>=<value>`. `modprobe` reads options in that form from `/proc/cmdline` too.
-How to add a word to the command line, for one boot or for every boot, is on
-[Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md#adding-a-parameter-for-one-boot).
+A disk or filesystem driver loads from the
+[initramfs](../../kdos/06-reference/glossary.md#initramfs), which has no `/etc/modprobe.d`. Put its
+option on the [kernel command line]{.idx} as `<module>.<parameter>=<value>`; see
+[Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md#adding-a-parameter-to-every-boot-of-an-installed-machine).
 
 ### Keeping a module from loading
 
-1. Write a `blacklist` line, as `kdos-sdr.conf` does, into a file under `/etc/modprobe.d/`:
-
-   ```text
-   blacklist <module>
-   ```
-
-   This stops the module loading for a device. `modprobe <module>` by name still loads it.
-
-2. For one boot, add `modprobe.blacklist=<module>` to the kernel command line in the boot menu's
-   entry editor (`E` on an entry; see
-   [Adding a parameter for one boot](boot-menu-and-kernel-parameters.md#adding-a-parameter-for-one-boot)).
+Write `blacklist <module>` into a file in `/etc/modprobe.d/`. `modprobe <module>` still loads it by
+name. For one boot, add `modprobe.blacklist=<module>` in
+[the boot menu](boot-menu-and-kernel-parameters.md#adding-a-parameter-for-one-boot).
 
 ### Reading and setting a kernel parameter
 
-1. Read one parameter, or all of them with `-a`:
+```bash
+sysctl vm.swappiness                  # read it
+sudo sysctl -w vm.swappiness=20       # until the next boot
+```
 
-   ```bash
-   sysctl kernel.kptr_restrict
-   sysctl -a
-   ```
+To keep it, write `vm.swappiness = 20` into `/etc/sysctl.d/60-local.conf`, then apply every file:
 
-2. Set one for this boot. The `-w` option writes a value:
-
-   ```bash
-   sudo sysctl -w vm.swappiness=20
-   ```
-
-3. Set it at every boot. Add the line `vm.swappiness = 20` to `/etc/sysctl.conf`, or put it in
-   a file of its own such as `/etc/sysctl.d/60-local.conf`. Then apply the file you wrote. The
-   `-p` option reads settings from the file it is given. Run either
-
-   ```bash
-   sudo sysctl -p /etc/sysctl.conf
-   ```
-
-   or
-
-   ```bash
-   sudo sysctl -p /etc/sysctl.d/60-local.conf
-   ```
-
-   A key set in `/etc/sysctl.conf` overrides the same key in a drop-in, because the boot reads
-   `/etc/sysctl.conf` last.
-
-   `sudo service start sysctl` applies every file the boot applies, with `sysctl --system`.
+```bash
+sudo service start sysctl
+```
 
 ## Tips
 
-- `kdos why /etc/sysctl.conf` reports that no package owns the file. It comes from the base
-  filesystem, so no package upgrade replaces an edit to it.
-- `kdos explain coldplug` prints why `01_udev.sh` replays devices with `--action=add`.
-- `02_modules.sh` prints `skip: <name> (<reason>)` for every module that fails to load. The
-  reason is the first line of `modprobe`'s own error, or `modprobe failed` when it printed none.
-  Absent hardware, a misspelt name, a module this kernel does not carry and a refused option all
-  fail alike, and only the reason tells them apart. `sudo modprobe -v <name>` shows the rest of
-  the message.
-- The kernel's modules are compressed with zstd. `modinfo` and `modprobe` read them as they are.
-- Every key is a file under `/proc/sys`, with the dots as slashes: `sysctl -w vm.swappiness=20` is
-  the same as writing `20` to `/proc/sys/vm/swappiness`.
+- A key is also a file under `/proc/sys`, with slashes for the dots: `/proc/sys/vm/swappiness`.
 
 ## Troubleshooting
 
-**A device is present but has no driver.** Check whether the kernel has a module for it:
+**A device is present but has no driver.** See which module it can use, and try it:
 
 ```bash
 lspci -k
+sudo modprobe -v <module>
 sudo dmesg | tail -n 30
 ```
 
-`lspci -k` names the module each PCI device can use and the one in use. The second command prints
-the last 30 lines of the kernel log. It needs `sudo` because the KDOS kernel lets only root read
-that log. If a module is named but not loaded, `sudo modprobe -v <module>` shows why.
+A module that names no device, such as a temperature driver, must be listed in
+[`/etc/modules-load.d`]{.idx}.
 
-Some modules are never loaded for a device. A modalias is a string that identifies a device. A
-module declares the modaliases of the devices it drives, and udev uses them to pick the driver. A
-module that declares no modalias, such as the sensor drivers in `kdos-hwmon.conf`, has to be
-listed in [`/etc/modules-load.d`]{.idx}.
-
-**Coldplug loaded nothing at boot: no sound card, no network.** Replay the devices as `01_udev.sh`
-does:
+**No sound card and no network after a boot.** Replay the devices. A plain `udevadm trigger` loads no
+driver, so keep the `--action=add`:
 
 ```bash
 sudo udevadm trigger --action=add --type=subsystems
@@ -312,42 +153,27 @@ sudo udevadm trigger --action=add --type=devices
 sudo udevadm settle
 ```
 
-The `--action=add` matters. A plain `udevadm trigger` replays the devices as `change`, and the
-rule that loads drivers acts only on `add`.
+**A module refuses an option.** `sudo dmesg | grep <module>` names it, and `modinfo -p <module>` lists
+the ones it takes.
 
-**A module refuses an option.** The kernel log says which parameter it did not know:
-`sudo dmesg | grep <module>`. `modinfo -p <module>` lists the parameters it takes.
-
-**A setting in `/etc/sysctl.conf` is not in effect after boot.** Read what `sysctl --system`
-printed:
-
-```bash
-cat /run/kdos-init.sysctl.log
-```
-
-A key the running kernel lacks is reported there. A setting that a later script or program
-changes, as `12_zram.sh` does for `vm.page-cluster`, wins over the file.
+**A sysctl setting is not in effect after boot.** `/run/kdos-init.sysctl.log` names a key this kernel
+lacks. Otherwise a later file or program sets the key again.
 
 ## Known gaps
 
-- Root can load an unsigned module; see [Security](../../kdos/06-reference/known-gaps.md#security)
-- [linux-firmware leaves out what an x86 kernel cannot load](../../kdos/06-reference/known-gaps.md#linux-firmware-leaves-out-what-an-x86-kernel-cannot-load)
+- [Root can load an unsigned module](../../kdos/06-reference/known-gaps.md#security)
+- [`linux-firmware` leaves out what an x86 kernel cannot load](../../kdos/06-reference/known-gaps.md#linux-firmware-leaves-out-what-an-x86-kernel-cannot-load)
 - [Packet radio has no kernel network interface](../../kdos/06-reference/known-gaps.md#packet-radio-has-no-kernel-network-interface)
-- [btop's GPU panel is empty on Intel graphics unless btop runs as root](../../kdos/06-reference/known-gaps.md#btops-gpu-panel-is-empty-on-intel-graphics-unless-btop-runs-as-root):
-  `kernel.perf_event_paranoid` stays at the kernel's default
+- [`btop`'s GPU panel is empty on Intel graphics unless btop runs as root](../../kdos/06-reference/known-gaps.md#btops-gpu-panel-is-empty-on-intel-graphics-unless-btop-runs-as-root)
 
 ## See also
 
-- [Services](../../kdos/02-user-guide/administration.md#services): where `01_udev`, `02_modules` and `10_sysctl` come in the boot order
-- [The device groups and the udev rules](../../kdos/02-user-guide/administration.md#the-device-groups-and-the-udev-rules): who may open which device
-- [Other machine files](../../kdos/06-reference/configuration.md#other-machine-files): `/etc/sysctl.conf`, `/etc/modules-load.d` and `/etc/modprobe.d`
-- [The initramfs](../../kdos/03-architecture/boot-and-init.md#the-initramfs): which modules load before the root is mounted
-- [Firmware](../../kdos/02-user-guide/administration.md#firmware): the firmware files drivers load
-- [Services](services.md), [Init and runlevels](init-and-runlevels.md), [Logs](logs.md),
-  [Boot menu and kernel parameters](boot-menu-and-kernel-parameters.md),
-  [Microcode and firmware](microcode-and-firmware.md), [zram and swap](zram-and-swap.md)
+- [Other machine files](../../kdos/06-reference/configuration.md#other-machine-files): every shipped file of this kind
+- [udev and device groups](udev-and-device-groups.md): who may open a device
+- [The initramfs](../../kdos/03-architecture/boot-and-init.md#the-initramfs): what loads before the root is mounted
+- [Microcode and firmware](microcode-and-firmware.md), [zram and swap](zram-and-swap.md), [Services](services.md)
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 393.* Previous: [392. Logs](logs.md) · [Contents](../README.md) · Next: [394. zram and swap](zram-and-swap.md)
+*Part XVI. System administration, chapter 395.* Previous: [394. Logs](logs.md) · [Contents](../README.md) · Next: [396. zram and swap](zram-and-swap.md)

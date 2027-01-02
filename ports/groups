@@ -65,17 +65,18 @@ group everyday Everyday apps: the LibreOffice suite and Thunderbird mail
 libreoffice thunderbird
 
 group office Office and documents
-libreoffice calibre texstudio xournalpp
+libreoffice calibre texstudio xournalpp calligraplan vym yacreader
+novelwriter
 
 group graphics Graphics, photos and 3D
-gimp gimp-help krita inkscape darktable blender
+gimp gimp-help krita inkscape darktable gmic-qt blender f3d hugin
 
 group internet Mail, chat, more browsers and Nextcloud sync
 thunderbird chromium librewolf nextcloud-desktop fractal
 
 group multimedia Audio and video: players, recording and editing
 vlc mpv obs-studio audacity shotcut handbrake kodi easyeffects qpwgraph mixxx
-subtitlecomposer
+subtitlecomposer shortwave media-downloader jellyfin-desktop
 
 group games Games
 supertux supertuxkart neverball wesnoth xonotic openttd openttd-opensfx
@@ -83,17 +84,17 @@ openttd-openmsx freeciv crawl-tiles brogue-ce nethack powder-toy
 chocolate-doom luanti scummvm retroarch retroarch-assets libretro-database
 
 group science Science, maps and engineering
-octave qgis stellarium kstars freecad kicad openscad wxmaxima
+octave qgis stellarium kstars siril freecad kicad openscad wxmaxima avogadroapp
 
 group development Programming, debugging and electronics
-rust go nodejs zig gdb valgrind strace lldb podman-compose cutter rz-ghidra
-godot
+rust go nodejs zig gdb valgrind hotspot heaptrack strace lldb podman-compose
+cutter rz-ghidra godot emacs
 
 group windows Windows programs
 wine
 
 group gaming Game tools, stores and launchers
-gamemode mangohud winetricks wine moonlight-qt
+gamemode mangohud winetricks wine moonlight-qt antimicrox
 
 group hardware Logitech keyboards and mice
 solaar

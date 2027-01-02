@@ -1,0 +1,14 @@
+Subject: do not ask the upstream server for a newer version at start
+
+kpkg installs updates, so the daily request tells the user nothing to act on.
+
+--- a/YACReader/main_window_viewer.cpp	2027-01-01 15:01:18.145892011 +0530
++++ b/YACReader/main_window_viewer.cpp	2027-01-01 15:01:18.175923922 +0530
+@@ -311,7 +311,6 @@
+ 
+     setWindowTitle("YACReader");
+ 
+-    checkNewVersion();
+ 
+     viewer->setFocusPolicy(Qt::StrongFocus);
+ 

@@ -1,0 +1,17 @@
+Subject: Do not fetch the web sources' site icons when the window opens
+
+Each icon in the Update Entry menu is requested from its source's web site.
+The menu is filled at every start, so the entries carry names alone. Internet
+Search and the source settings still load the icons.
+
+--- a/src/mainwindow.cpp
++++ b/src/mainwindow.cpp
+@@ -2373,7 +2373,7 @@
+   void (QSignalMapper::* mapVoid)() = &QSignalMapper::map;
+   Fetch::FetcherVec vec = Fetch::Manager::self()->fetchers(Kernel::self()->collectionType());
+   foreach(Fetch::Fetcher::Ptr fetcher, vec) {
+-    QAction* action = new QAction(Fetch::Manager::fetcherIcon(fetcher.data()), fetcher->source(), actionCollection());
++    QAction* action = new QAction(fetcher->source(), actionCollection());
+     action->setToolTip(i18n("Update entry data from %1", fetcher->source()));
+     connect(action, triggeredBool, m_updateMapper, mapVoid);
+     m_updateMapper->setMapping(action, fetcher->source());

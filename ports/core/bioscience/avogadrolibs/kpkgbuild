@@ -10,7 +10,7 @@
 
 name        = avogadrolibs
 version     = 2.1.0
-release     = 2
+release     = 3
 source      = https://github.com/OpenChemistry/avogadrolibs/archive/refs/tags/$version.tar.gz
 source      = avogadro-molecules-$version.tar.gz::https://github.com/OpenChemistry/molecules/archive/refs/tags/$version.tar.gz
 source      = avogadro-crystals-$version.tar.gz::https://github.com/OpenChemistry/crystals/archive/refs/tags/$version.tar.gz

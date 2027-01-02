@@ -7,7 +7,10 @@
  * ---------------------------------
  *   kdos checklist — the first-run checklist, which ticks itself
  *
- *   kdos checklist --json        {"version":1,"items":[{id,done,dismissed}…]}
+ *   kdos checklist --json        {"version":1,"items":[{id,done,dismissed,
+ *                                known}…]}
+ *   kdos checklist check         ask fwupd about waiting updates, once in
+ *                                six hours at most
  *   kdos checklist dismiss <id>  hide one item for good
  *   kdos checklist restore       bring every hidden one back
  *
@@ -34,9 +37,13 @@
  * KDOS_CHECKLIST_ROOT, for tests, names a recorded root read in place of
  * / for etc/locale.conf and proc/self/mounts.
  *
- * FAST FROM CACHE. The tray asks every five seconds while anything is open,
- * so the two slow questions are remembered: fwupd's for six hours, the root
- * device's for the boot.
+ * --json STARTS NO DAEMON. The tray asks at login and every few seconds
+ * while its list is open, and a call to fwupd starts it: seconds of
+ * processor time in the middle of the login, and a resident daemon after
+ * it. So --json reads fwupd's last answer, however old, and `check` is the
+ * one verb that asks; the list runs it while it is on screen. An account
+ * that has never had an answer gets "known":false on the firmware item, and
+ * false for done. The root device's answer is remembered for the boot.
  *
  * Exit 0; 1 a failure, with one line on stderr a person can read; 2 usage.
  * ---------------------------------
@@ -267,35 +274,54 @@ static char *cache_path(const char *leaf)
 	return kdt_cache_home(rel);
 }
 
-/* fwupdmgr's own exit status: 2 is "no updates available". */
-static int firmware_done(void)
+/* fwupd's last answer: 1 no update waiting, 0 some are, -1 never asked.
+ * *when is the time of the answer. */
+static int firmware_cached(long *when)
 {
 	char *p = cache_path("firmware"), line[64] = "";
-	long when = 0;
-	int val = 0, done;
-	KbArgv a = { 0 };
+	int val = 0, n = 0;
 
-	if (kb_read_line_file(p, line, sizeof(line)) > 0 &&
-	    sscanf(line, "%ld %d", &when, &val) == 2 &&
-	    (long)time(NULL) - when < FW_TTL && (long)time(NULL) >= when) {
-		free(p);
-		return val;
-	}
+	*when = 0;
+	if (kb_read_line_file(p, line, sizeof(line)) > 0)
+		n = sscanf(line, "%ld %d", when, &val);
+	free(p);
+	return n == 2 ? val != 0 : -1;
+}
+
+/* Ask fwupd, unless its last answer is under FW_TTL old. fwupdmgr exits 0
+ * with updates waiting and 2 with none; any other status is no answer, and
+ * the last one stays. Its whole output is read: a reader that stopped early
+ * would end it with SIGPIPE and lose the status. */
+static int firmware_check(void)
+{
+	char *p, line[64];
+	long when, now = (long)time(NULL);
+	int rc;
+	KbArgv a = { 0 };
+	KbBuf out = { 0 };
+
+	if (firmware_cached(&when) >= 0 && now >= when && now - when < FW_TTL)
+		return 0;
 	kb_argv_add(&a, "fwupdmgr");
 	kb_argv_add(&a, "get-updates");
 	kb_argv_add(&a, "--no-unreported-check");
 	kb_argv_add(&a, "--no-metadata-check");
 	kb_argv_end(&a);
-	{
-		char out[256];
-
-		done = kb_run_capture(&a, out, sizeof(out)) == 2;
+	rc = kb_run_capture_buf(&a, &out);
+	kb_buf_free(&out);
+	if (rc != 0 && rc != 2) {
+		fprintf(stderr, "kdos checklist: fwupd did not say whether "
+				"updates are waiting\n");
+		return 1;
 	}
-	snprintf(line, sizeof(line), "%ld %d\n", (long)time(NULL), done);
+	snprintf(line, sizeof(line), "%ld %d\n", (long)time(NULL), rc == 2);
+	p = cache_path("firmware");
 	kdt_mkparent(p);
-	kb_write_file_atomic(p, line);
+	rc = kb_write_file_atomic(p, line);
+	if (rc != 0)
+		fprintf(stderr, "kdos checklist: cannot write %s\n", p);
 	free(p);
-	return done;
+	return rc != 0;
 }
 
 /* The root's source device, from the mount table; 0 when the root is
@@ -408,14 +434,17 @@ static int present(int i)
 	}
 }
 
+/* 1 done, 0 not done, -1 not known. */
 static int done_of(int i)
 {
+	long when;
+
 	switch (i) {
 	case 0: return backup_conf_done() || kup_done();
 	case 1: return phone_done();
 	case 2: return language_done();
 	case 3: return box_done();
-	case 4: return firmware_done();
+	case 4: return firmware_cached(&when);
 	default: return encryption_done();
 	}
 }
@@ -427,13 +456,17 @@ static int list_json(void)
 
 	kb_buf_str(&b, "{\"version\":1,\"items\":[");
 	for (int i = 0; i < NIDS; i++) {
+		int done;
+
 		if (!present(i))
 			continue;
+		done = done_of(i);
 		kb_buf_printf(&b, "%s{\"id\":\"%s\",\"done\":%s,"
-				  "\"dismissed\":%s}",
+				  "\"dismissed\":%s,\"known\":%s}",
 			      first ? "" : ",", IDS[i],
-			      done_of(i) ? "true" : "false",
-			      dismissed(IDS[i]) ? "true" : "false");
+			      done > 0 ? "true" : "false",
+			      dismissed(IDS[i]) ? "true" : "false",
+			      done >= 0 ? "true" : "false");
 		first = 0;
 	}
 	kb_buf_str(&b, "]}\n");
@@ -475,6 +508,7 @@ static int restore(void)
 static int usage(void)
 {
 	fprintf(stderr, "usage: kdos checklist --json\n"
+			"       kdos checklist check\n"
 			"       kdos checklist dismiss <id>\n"
 			"       kdos checklist restore\n");
 	return 2;
@@ -484,13 +518,20 @@ int kdt_checklist_main(int argc, char **argv)
 {
 	if (argc == 0) {
 		/* For a person: the same list as words. */
-		for (int i = 0; i < NIDS; i++)
-			if (present(i))
-				printf("[%c] %s%s\n", done_of(i) ? 'x' : ' ',
-				       IDS[i],
-				       dismissed(IDS[i]) ? " (dismissed)" : "");
+		for (int i = 0; i < NIDS; i++) {
+			int done;
+
+			if (!present(i))
+				continue;
+			done = done_of(i);
+			printf("[%c] %s%s\n",
+			       done > 0 ? 'x' : done < 0 ? '?' : ' ', IDS[i],
+			       dismissed(IDS[i]) ? " (dismissed)" : "");
+		}
 		return 0;
 	}
+	if (argc == 1 && !strcmp(argv[0], "check"))
+		return kb_have_prog("fwupdmgr") ? firmware_check() : 0;
 	if (argc == 1 && !strcmp(argv[0], "--json"))
 		return list_json();
 	if (argc == 1 && !strcmp(argv[0], "restore"))

@@ -27,11 +27,10 @@
 #     than one list; and that every port it lists as the application-developer
 #     platform is still named by no `depends =`
 #
-# The vendoring counts (recipes that set `vendoring =`, per ecosystem, and
-# ports carrying a vendor bundle) are stated exactly on principles.md,
-# glossary.md, writing-ports.md, how-kdos-is-built.md and packaging.md, and
-# nothing here recomputes them: a recipe that gains or drops `vendoring =`
-# leaves those figures wrong until a page is edited by hand.
+# The number of ports with a vendor bundle is stated in round figures only,
+# "about 180" on principles.md and how-kdos-is-built.md, and nothing here
+# recomputes it: when `grep -l '^vendoring'` over the recipes counts far from
+# that, both pages are edited by hand.
 #
 # A recipe that no phase installs, from a list or by a 00_cross/10_bootstrap
 # step, is refused unless ports/unbuilt names it, and a name there that a

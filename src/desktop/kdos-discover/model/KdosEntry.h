@@ -27,6 +27,7 @@ enum class Lane {
     Catalogue, // a catalogue row: built by the store lane, or composed over its pack
     Set, // a catalogue group, installed and removed as one action
     Debian, // a Debian desktop application no catalogue row names, built by the store lane
+    AppImage, // an AppImage installed from its file, in a box of its own
     Pack, // a pack in the pack store or on the medium that no catalogue row names
     Box, // a box no other resource accounts for
     Port, // a host port: it arrives and leaves with the slot
@@ -90,7 +91,8 @@ struct Entry {
 // is seen only on the boot medium is medium; a catalogue row with no pack
 // anywhere, which the store lane builds, a set, every member of which
 // `kdos-appbox install <group>` builds the same way, and the Debian archive
-// outside the catalogue are kdos-store. A host port is kdos-ports,
+// outside the catalogue are kdos-store. An AppImage came from a file, so its
+// origin is local. A host port is kdos-ports,
 // and the same port built on this computer is kdos-ports-source.
 QString originOf(Lane lane, const QString &packOrigin = {});
 

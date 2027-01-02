@@ -10,7 +10,7 @@
 
 name        = libplasma
 version     = 6.8.4
-release     = 1
+release     = 2
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
 sha256      = 2d935997e8475a825b7e47f48dfe47eee82e097c56f28e970951d46eb3e96254  libplasma-6.8.4.tar.xz
 description = Plasma's library of applets, containments and desktop themes, and its QML components

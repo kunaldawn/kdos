@@ -1,15 +1,11 @@
 ## About
-StellarSolver is a library that works out where a photograph of the sky points, by matching the
-stars in it against an index of the sky; that is called *plate solving*. It finds the stars with
-SExtractor's code and matches them with astrometry.net's, both inside the library, so neither
-program has to be installed. [KStars](#port-kstars) uses it to centre a telescope and to focus a
-camera.
+StellarSolver finds where a photograph of the sky points, by matching its stars against an index. It
+holds the code of SExtractor and astrometry.net. [KStars](#port-kstars) centres a telescope and
+focuses a camera with it.
 
 ## Flags
-- `-D USE_QT5=OFF` — Builds the library against Qt 6, under the name `libstellarsolver6.so`.
-- `-D BUILD_TESTER=OFF` — Installs no test program. The four switches after it leave out the batch
-  solver, the demonstrations, the tests and the command-line programs.
+- `-D USE_QT5=OFF` — Builds `libstellarsolver6.so`, against Qt 6.
+- `-D BUILD_TESTER=OFF` — No test program; the four switches after it leave out the other programs.
 
 ## Notes
-The index files are not in the package. A program that solves a photograph names the directories
-that hold them; KStars downloads them from its Ekos options, into its own data directory.
+The index files are not in the package. KStars downloads them from its Ekos options.

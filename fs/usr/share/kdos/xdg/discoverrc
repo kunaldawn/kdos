@@ -8,18 +8,27 @@
 #   Discover, offline: the KDOS backend first, and no ratings server.
 #
 # Discover downloads nothing when it opens. Its sources are the KDOS backend
-# (packs, boxes, the store lane, host software), the A/B system update and
-# firmware; none of them reaches the network until somebody presses a button
-# that says it will. Two of Discover's own paths are closed here and in the
+# (packs, boxes, the store lane, host software), the A/B system update,
+# firmware and Flatpak; none of them reaches the network until somebody
+# presses a button that says it will. Flatpak has no remote until somebody
+# adds one, and from then on opening Discover refreshes that remote's list.
+# Two of Discover's own paths are closed here and in the
 # files beside it:
 #
 #   FetchOdrsRatings=false  the Home page's "Most Popular" list fetches
 #                           ratings from odrs.gnome.org at every start whose
 #                           cache is a day old; the key, carried by discover's
 #                           odrs-offline.patch, keeps it to what is cached,
-#                           which on KDOS is nothing, so the list is not shown
+#                           which on KDOS is nothing, so the list is not shown;
+#                           flatpak-reviews-offline.patch reads the same key, so
+#                           a Flatpak's page requests no reviews either
 #   the featured list       read from /usr/share/discover/featuredurlrc, which
 #                           kdos-discover points at a file on this machine
+#
+# PreferUserInstallation=true, carried by discover's
+# flatpak-user-installation.patch, adds remotes to the person's own Flatpak
+# installation. flatpak has no root helper here, so adding one to the
+# system-wide installation, Discover's own default, fails.
 #
 # currentApplicationBackend is the source an application install goes to
 # when more than one could take it; a person's choice in Discover's settings
@@ -35,6 +44,9 @@
 [Software]
 FetchOdrsRatings=false
 UseOfflineUpdates=false
+
+[FlatpakSources]
+PreferUserInstallation=true
 
 [ResourcesModel]
 currentApplicationBackend=kdos-backend

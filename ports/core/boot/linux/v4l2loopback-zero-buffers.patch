@@ -1,0 +1,21 @@
+Subject: v4l2loopback: zero the frame buffers when allocating them
+
+vmalloc returns memory with its old contents, and a program that reads the
+device before a writer has filled every buffer gets them: kernel memory, handed
+to whatever can open the camera. vzalloc clears it.
+
+Upstream commit d4af902038847294519d16e8680c5bc49c5af7f0 (2026-12-01), newer
+than release 0.15.4.
+
+--- a/v4l2loopback.c
++++ b/v4l2loopback.c
+@@ -2610,8 +2610,7 @@
+ 		free_buffers(dev);
+ 	}
+ 
+-	/* FIXME: set buffers to 0 */
+-	dev->image = vmalloc(image_size);
++	dev->image = vzalloc(image_size);
+ 	if (dev->image == NULL) {
+ 		dev->buffer_size = dev->image_size = 0;
+ 		return -ENOMEM;

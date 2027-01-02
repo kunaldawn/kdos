@@ -13,3 +13,4 @@ surfer aws-lc-sys aws-lc 1.71.0
 sniffnet aws-lc-sys aws-lc 5.12.0
 fractal aws-lc-sys aws-lc 5.11.0
 kdeplasma-addons hidapi hidapi 0.15.0
+crow-translate espeak-ng espeak-ng 1.52.0.1

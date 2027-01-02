@@ -1,6 +1,7 @@
 #!/bin/sh
 # A stand-in for `kdos checklist`: the state is a file, KDOS_FAKE_STATE,
-# holding the ids done and dismissed; actions are appended to KDOS_FAKE_LOG.
+# holding the ids done, dismissed and not known; actions are appended to
+# KDOS_FAKE_LOG. A check makes every id known.
 state=${KDOS_FAKE_STATE:?}
 [ "$1" = checklist ] || exit 2
 case "$2" in
@@ -9,13 +10,19 @@ case "$2" in
 	printf '{"version":1,"items":['
 	sep=
 	for id in backup phone box firmware encryption mystery; do
-		done=false dismissed=false
+		done=false dismissed=false known=true
 		grep -qx "done $id" "$state" 2>/dev/null && done=true
 		grep -qx "dismissed $id" "$state" 2>/dev/null && dismissed=true
-		printf '%s{"id":"%s","done":%s,"dismissed":%s}' "$sep" "$id" "$done" "$dismissed"
+		grep -qx "unknown $id" "$state" 2>/dev/null && known=false
+		printf '%s{"id":"%s","done":%s,"dismissed":%s,"known":%s}' "$sep" "$id" "$done" "$dismissed" "$known"
 		sep=,
 	done
 	printf ']}\n'
+	;;
+check)
+	echo check >>"${KDOS_FAKE_LOG:-/dev/null}"
+	[ -n "$KDOS_FAKE_FAIL" ] && exit 1
+	sed 's/^unknown /done /' "$state" >"$state.new" && mv "$state.new" "$state"
 	;;
 dismiss)
 	echo "dismissed $3" >>"$state"

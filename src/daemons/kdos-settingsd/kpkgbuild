@@ -10,7 +10,7 @@
 
 name        = kdos-settingsd
 version     = 0.1.0
-release     = 3
+release     = 4
 description = hostname1, timedate1, locale1 and encrypted DNS on the system bus, over the files KDOS keeps
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

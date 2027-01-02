@@ -1,0 +1,36 @@
+Subject: date the build signature from SOURCE_DATE_EPOCH, without host or user
+
+The signature is compiled into both programs, and the build host, its account
+and the clock would make every build of the package differ.
+
+--- a/src/DefaultSig.pm	2027-01-01 14:49:54.431517706 +0530
++++ b/src/DefaultSig.pm	2027-01-01 14:50:03.538997642 +0530
+@@ -43,7 +43,7 @@
+     $self->{USERNAME} = $self->_real_user_name();
+     $self->{HOSTNAME} = $self->_clean_hostname();
+ 
+-    $self->use_gmt($do_use_gmt);
++    $self->use_gmt(1);
+     $self->update_date_and_time();
+ }
+ 
+@@ -111,7 +111,7 @@
+ 
+     my ($second, $minute, $hour,
+         $day_of_month, $month, $year,
+-        $day_of_week) = $self->is_using_gmt() ? gmtime : localtime;
++        $day_of_week) = gmtime($ENV{'SOURCE_DATE_EPOCH'} // time);
+ 
+     $self->{DATE} = $self->format_date($day_of_month, $month, $year + 1900, $day_of_week,
+                                        $self->weekdays->[$day_of_week],
+@@ -123,9 +123,7 @@
+ sub signature {
+     my $self = shift;
+ 
+-    return sprintf("Compiled on %s by %s on %s, %s.",
+-                   $self->get_hostname(),
+-                   $self->get_username(),
++    return sprintf("Compiled on %s, %s.",
+                    $self->get_date(),
+                    $self->get_time());
+ }

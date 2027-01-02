@@ -23,7 +23,7 @@
  *
  *   argument -> MIME kxdg_mime_for_arg: a scheme is x-scheme-handler/<scheme>,
  *                    `file:` names a path, anything else IS a path
- *   path -> MIME     /usr/share/mime/globs (shared-mime-info is a host port)
+ *   path -> MIME     mime/globs of every data directory, the user's first
  *   MIME -> entry    mimeapps.list [Default Applications], then
  *                    [Added Associations], then each applications/
  *                    mimeinfo.cache — which is the file kdos-appbox

@@ -470,7 +470,7 @@ Kirigami.ApplicationWindow {
                         level: 1
                         text: "> "
                         font.family: Kirigami.Theme.fixedWidthFont.family
-                        color: Kirigami.Theme.linkColor
+                        color: Kirigami.Theme.activeTextColor
                         Accessible.ignored: true
                     }
                     Kirigami.Heading {

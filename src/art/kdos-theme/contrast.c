@@ -14,9 +14,11 @@
  * decoration 3:1, each against the set's BackgroundNormal AND its
  * BackgroundAlternate, the view's text 4.5:1 over the Selection laid over
  * both view backgrounds, the window titles 4.5:1 on their own backgrounds,
- * and the five shades Qt derives from the Window background no more
- * colourful than that background by KTH_SHADE_SLACK. The shades are derived
- * at the file's own [KDE] contrast, or KDE's default when it carries none,
+ * disabled text 3:1 after the file's own fade, the status and link colours
+ * KTH_APART from the text and the status colours from each other, and the
+ * five shades Qt derives from the Window background no more colourful than
+ * that background by KTH_SHADE_SLACK. The shades are derived at the file's
+ * own [KDE] contrast, or KDE's default when it carries none,
  * which is what KColorScheme reads. One row per scheme, group and role; the
  * exit status is 0 only when every row holds.
  *
@@ -79,6 +81,17 @@ static void load(KthIni *ini, KthPalette *p)
 	const char *c = kth_ini_get(kth_ini_group(ini, "KDE", 0), "contrast");
 	char *end;
 	long v = c ? strtol(c, &end, 10) : 0;
+
+	p->fade = -1;
+
+	const char *f = kth_ini_get(kth_ini_group(ini, "ColorEffects:Disabled",
+						  0), "ContrastAmount");
+	double a = f ? strtod(f, &end) : 0.0;
+
+	/* Rounded up, so a fade between two hundredths is not measured as the
+	 * lighter of them. */
+	if (f && end != f && !*end && a >= 0.0 && a <= 1.0)
+		p->fade = (int)(a * 100.0 + 0.999);
 
 	p->contrast = c && end != c && !*end && v >= 0 && v <= 10 ?
 		(int)v : KTH_CONTRAST_KDE;

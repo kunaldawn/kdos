@@ -28,7 +28,7 @@ fw_vendor() {
 
 fw_live() {
 	case "$1" in
-	nvidia/tegra* | nvidia/gk20a/* | nvidia/gm20b/* | nvidia/gp10b/* | nvidia/ga100/* | nvidia/gb[12]* | nvidia/gh100/*) return 1 ;;
+	nvidia/tegra* | nvidia/gk20a/* | nvidia/gm20b/* | nvidia/gp10b/* | nvidia/gv11b/* | nvidia/ga100/* | nvidia/gb[12]* | nvidia/gh100/*) return 1 ;;
 	nvidia/ga10[2-7]/gsp/*-535.* | nvidia/ad10*/gsp/*-535.*) return 0 ;;
 	nvidia/ga10[2-7]/gsp/* | nvidia/ad10*/gsp/* | nvidia/*-535.*) return 1 ;;
 	nvidia/*) return 0 ;;

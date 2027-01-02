@@ -50,7 +50,7 @@ cmake -S . -B build -G Ninja \
 	-D CMAKE_REQUIRE_FIND_PACKAGE_libraw=ON \
 	-D USE_AI=OFF \
 	-D USE_OPENEXR=ON \
-	-D USE_GMIC=OFF \
+	-D USE_GMIC=ON \
 	-D USE_ICU=ON \
 	-D USE_SDL2=ON \
 	-D BUILD_PRINT=ON \

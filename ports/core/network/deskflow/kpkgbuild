@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = deskflow
+version     = 1.27.0
+release     = 1
+source      = https://github.com/deskflow/deskflow/archive/refs/tags/v$version.tar.gz
+sha256      = dfe4327f5d0631ead9bacee743a96ee58024af11b5cc080af89b4c740b18e893  deskflow-1.27.0.tar.gz
+description = Deskflow: share one keyboard, mouse and clipboard between several computers on a network
+homepage    = https://deskflow.org/
+license     = GPL-2.0-only WITH LicenseRef-OpenSSL-Exception AND LGPL-2.1-only AND MIT
+depends     = cmake ninja pkgconf help2man qt6-qtbase qt6-qttools qt6-qtsvg qt6-qtwayland openssl glib libei libportal libxkbcommon libX11 libXext libXtst libXi libXrandr libXinerama libSM libICE libxkbfile hicolor-icon-theme

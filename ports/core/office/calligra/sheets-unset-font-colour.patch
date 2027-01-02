@@ -1,0 +1,310 @@
+Subject: Draw Sheets cell text in the colour scheme's text colour when the cell names none
+
+To offer upstream: office/calligra
+
+A cell style that names no font colour answered black, so the canvas drew
+black text on the palette's base colour, unreadable on a dark scheme, and
+the fallback to the palette's text colour never ran. fontColor() now
+returns an invalid colour for such a style, and CellView::textColor()
+resolves it: the palette's text colour on the canvas, and black on a
+printed page, a thumbnail or a table embedded in another document, which
+are white whatever the scheme.
+
+Spreadsheets written by other programs name black explicitly. On the
+canvas a named colour that is readable on white and not on the base colour
+is therefore drawn in the text colour too, unless the cell has a
+background of its own. The document keeps the colour it named.
+
+--- a/sheets/core/SheetModel.cpp
++++ b/sheets/core/SheetModel.cpp
+@@ -102,7 +102,7 @@
+     } else if (role == Qt::BackgroundRole) {
+         return style.backgroundColor();
+     } else if (role == Qt::ForegroundRole) {
+-        return style.fontColor();
++        return style.fontColor().isValid() ? QVariant(style.fontColor()) : QVariant();
+     }
+     const int column = index.column() + 1;
+     const int row = index.row() + 1;
+--- a/sheets/core/Style.cpp
++++ b/sheets/core/Style.cpp
+@@ -330,7 +330,7 @@
+ QColor Style::fontColor() const
+ {
+     if (!d->subStyles.contains(FontColor))
+-        return SubStyleOne<QColor>(FontColor, Qt::black).value1;
++        return SubStyleOne<QColor>(FontColor).value1;
+     return static_cast<const SubStyleOne<QColor> *>(d->subStyles[FontColor].data())->value1;
+ }
+ 
+--- a/sheets/core/Style.h
++++ b/sheets/core/Style.h
+@@ -177,6 +177,7 @@
+     uint leftPenValue() const;
+     uint topPenValue() const;
+ 
++    /** \return the text color; invalid, if the style does not name one */
+     QColor fontColor() const;
+     QColor backgroundColor() const;
+     QPen rightBorderPen() const;
+--- a/sheets/tests/CMakeLists.txt
++++ b/sheets/tests/CMakeLists.txt
+@@ -31,6 +31,13 @@
+ 
+ ########### next target ###############
+ 
++sheets_add_unit_test(CellView
++    TestCellView.cpp
++    LINK_LIBRARIES calligrasheetsui Qt6::Test
++)
++
++########### next target ###############
++
+ sheets_add_unit_test(CellStorage
+     TestCellStorage.cpp
+     LINK_LIBRARIES calligrasheetscore Qt6::Test
+--- /dev/null
++++ b/sheets/tests/TestCellView.cpp
+@@ -0,0 +1,73 @@
++// This file is part of the KDE project
++// SPDX-FileCopyrightText: 2027 KDOS
++// SPDX-License-Identifier: LGPL-2.0-or-later
++
++#include "TestCellView.h"
++
++#include <core/Style.h>
++#include <ui/CellView.h>
++
++#include <QPalette>
++#include <QTest>
++
++using namespace Calligra::Sheets;
++
++void TestCellView::testUnsetFontColor()
++{
++    Style style;
++    QVERIFY(!style.fontColor().isValid());
++    style.setFontColor(Qt::black);
++    QCOMPARE(style.fontColor(), QColor(Qt::black));
++}
++
++void TestCellView::testTextColor_data()
++{
++    QTest::addColumn<QColor>("base");
++    QTest::addColumn<QColor>("text");
++    QTest::addColumn<QColor>("named");
++    QTest::addColumn<QColor>("background");
++    QTest::addColumn<bool>("onCanvas");
++    QTest::addColumn<QColor>("expected");
++
++    const QColor dark(0x14, 0x14, 0x14);
++    const QColor light(0xe0, 0xe0, 0xe0);
++    const QColor white(Qt::white);
++    const QColor black(Qt::black);
++    const QColor none;
++
++    QTest::newRow("no color, dark canvas") << dark << light << none << none << true << light;
++    QTest::newRow("no color, light canvas") << white << black << none << none << true << black;
++    QTest::newRow("no color, paper") << dark << light << none << none << false << black;
++    QTest::newRow("no color, white cell on a dark canvas") << dark << light << none << white << true << QColor(0x1f, 0x1f, 0x1f);
++    QTest::newRow("no color, black cell on paper") << dark << light << none << black << false << white;
++    QTest::newRow("black, dark canvas") << dark << light << black << none << true << light;
++    QTest::newRow("black, light canvas") << white << black << black << none << true << black;
++    QTest::newRow("black, paper") << dark << light << black << none << false << black;
++    QTest::newRow("black, white cell on a dark canvas") << dark << light << black << white << true << black;
++    QTest::newRow("red, dark canvas") << dark << light << QColor(Qt::red) << none << true << QColor(Qt::red);
++    QTest::newRow("white, light canvas") << white << black << white << none << true << white;
++}
++
++void TestCellView::testTextColor()
++{
++    QFETCH(QColor, base);
++    QFETCH(QColor, text);
++    QFETCH(QColor, named);
++    QFETCH(QColor, background);
++    QFETCH(bool, onCanvas);
++    QFETCH(QColor, expected);
++
++    QPalette palette;
++    palette.setColor(QPalette::Base, base);
++    palette.setColor(QPalette::Text, text);
++
++    Style style;
++    if (named.isValid())
++        style.setFontColor(named);
++    if (background.isValid())
++        style.setBackgroundColor(background);
++
++    QCOMPARE(CellView::textColor(style, palette, onCanvas), expected);
++}
++
++QTEST_GUILESS_MAIN(TestCellView)
+--- /dev/null
++++ b/sheets/tests/TestCellView.h
+@@ -0,0 +1,19 @@
++// This file is part of the KDE project
++// SPDX-FileCopyrightText: 2027 KDOS
++// SPDX-License-Identifier: LGPL-2.0-or-later
++
++#ifndef CALLIGRA_SHEETS_TEST_CELL_VIEW
++#define CALLIGRA_SHEETS_TEST_CELL_VIEW
++
++#include <QObject>
++
++class TestCellView : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void testUnsetFontColor();
++    void testTextColor_data();
++    void testTextColor();
++};
++
++#endif // CALLIGRA_SHEETS_TEST_CELL_VIEW
+--- a/sheets/ui/CellView.cpp
++++ b/sheets/ui/CellView.cpp
+@@ -417,7 +417,7 @@
+     //  c) the sheet is protected and the cell is hidden.
+     if (!d->displayText.isEmpty() && (!dynamic_cast<QPrinter *>(painter.device()) || style().printText())
+         && !(cell.fullSheet()->isProtected() && style().hideAll())) {
+-        paintText(painter, coordinate, cell);
++        paintText(painter, coordinate, cell, sheetView->paintsOnCanvas());
+     }
+ }
+ 
+@@ -1027,25 +1027,37 @@
+     return angle;
+ }
+ 
++QColor CellView::textColor(const Style &style, const QPalette &palette, bool onCanvas)
++{
++    // The lowest contrast at which text counts as readable.
++    const qreal readable = 3.0;
++
++    const QColor defaultColor = onCanvas ? palette.text().color() : QColor(Qt::black);
++    const QColor color = style.fontColor();
++
++    QColor background = style.backgroundColor();
++    const QBrush brush = style.hasAttribute(Style::BackgroundBrush) ? style.backgroundBrush() : QBrush();
++    if (brush.style() == Qt::SolidPattern)
++        background = brush.color();
++
++    if (!color.isValid()) {
++        if (background.isValid() && KColorUtils::contrastRatio(background, defaultColor) < readable)
++            return QColor(255 - defaultColor.red(), 255 - defaultColor.green(), 255 - defaultColor.blue());
++        return defaultColor;
++    }
++
++    if (onCanvas && !background.isValid() && brush.style() == Qt::NoBrush && KColorUtils::contrastRatio(Qt::white, color) >= readable
++        && KColorUtils::contrastRatio(palette.base().color(), color) < readable)
++        return defaultColor;
++
++    return color;
++}
++
+ // Paint the real contents of a cell - the text.
+ //
+-void CellView::paintText(QPainter &painter, const QPointF &coordinate, const Cell &cell) const
++void CellView::paintText(QPainter &painter, const QPointF &coordinate, const Cell &cell, bool onCanvas) const
+ {
+-    QColor textColorPrint = d->style.fontColor();
+-    // Resolve the text color if invalid (=default).
+-    if (!textColorPrint.isValid()) {
+-        if (dynamic_cast<QPrinter *>(painter.device()))
+-            textColorPrint = Qt::black;
+-        else
+-            textColorPrint = QApplication::palette().text().color();
+-
+-        QColor bgColor = d->style.backgroundColor();
+-        if (bgColor.isValid()) {
+-            qreal contrast = KColorUtils::contrastRatio(bgColor, textColorPrint);
+-            if (contrast < 3)
+-                textColorPrint = QColor(255 - textColorPrint.red(), 255 - textColorPrint.green(), 255 - textColorPrint.blue());
+-        }
+-    }
++    const QColor textColorPrint = textColor(d->style, QApplication::palette(), onCanvas);
+ 
+     QPen tmpPen(textColorPrint, 0);
+     QFont font = d->calculateFont();
+--- a/sheets/ui/CellView.h
++++ b/sheets/ui/CellView.h
+@@ -26,8 +26,10 @@
+ #include "sheets_ui_export.h"
+ 
+ #include <QRegion>
++class QColor;
+ class QFontMetricsF;
+ class QPainter;
++class QPalette;
+ 
+ namespace Calligra
+ {
+@@ -70,6 +72,17 @@
+     Style style() const;
+ 
+     /**
++     * The color to paint a cell's text with.
++     *
++     * On a canvas the cell lies on the base color of \p palette, otherwise on
++     * white. A style that names no color gets the palette's text color on a
++     * canvas and black elsewhere. A color the style names is kept, unless the
++     * cell has no background of its own and the color, readable on white, is
++     * not readable on the canvas.
++     */
++    static QColor textColor(const Style &style, const QPalette &palette, bool onCanvas);
++
++    /**
+      * Paints the cell's background.
+      * \param painter the used painter
+      * \param clipRegion the clip region
+@@ -238,7 +251,7 @@
+      * @see paintCell()
+      * @internal
+      */
+-    void paintText(QPainter &painter, const QPointF &coordinate, const Cell &cell) const;
++    void paintText(QPainter &painter, const QPointF &coordinate, const Cell &cell, bool onCanvas) const;
+ 
+     /**
+      * helper function for paintCell() function
+--- a/sheets/ui/SheetView.cpp
++++ b/sheets/ui/SheetView.cpp
+@@ -57,6 +57,7 @@
+ #endif
+     QRegion cachedArea;
+     CellView *defaultCellView;
++    bool onCanvas = false;
+     QSize viewSize;
+     // The maximum accessed cell range used for the scrollbar ranges.
+     QSizeF reportedSize;
+@@ -283,8 +284,14 @@
+     d->obscuredRange = QSize(0, 0);
+ }
+ 
+-void SheetView::paintCells(QPainter &painter, const QRectF &paintRect, const QPointF &topLeft, CanvasBase *, const QRect &visibleRect)
++bool SheetView::paintsOnCanvas() const
+ {
++    return d->onCanvas;
++}
++
++void SheetView::paintCells(QPainter &painter, const QRectF &paintRect, const QPointF &topLeft, CanvasBase *canvas, const QRect &visibleRect)
++{
++    d->onCanvas = canvas != nullptr;
+     const QRect &visRect = visibleRect.isValid() ? visibleRect : d->visibleRect;
+     // paintRect:   the canvas area, that should be painted; in document coordinates;
+     //              no layout direction consideration; scrolling offset applied;
+--- a/sheets/ui/SheetView.h
++++ b/sheets/ui/SheetView.h
+@@ -102,6 +102,13 @@
+     virtual void
+     paintCells(QPainter &painter, const QRectF &paintRect, const QPointF &topLeft, CanvasBase *canvas = nullptr, const QRect &visibleRect = QRect());
+ 
++    /**
++     * \return \c true if the last paintCells() call painted on a canvas, whose
++     * background is the palette's base color. Without a canvas the cells are
++     * painted on white: a printed page, a thumbnail or an embedded table.
++     */
++    bool paintsOnCanvas() const;
++
+     QPoint obscuringCell(const QPoint &obscuredCell) const;
+     QSize obscuredRange(const QPoint &obscuringCell) const;
+     QRect obscuredArea(const QPoint &cell) const;

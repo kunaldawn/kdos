@@ -9,8 +9,8 @@
 # ---------------------------------
 
 name        = linux-firmware
-version     = 20261124
-release     = 2
+version     = 20261224
+release     = 1
 description = All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest
 homepage    = https://gitlab.com/kernel-firmware/linux-firmware
 license     = LicenseRef-linux-firmware

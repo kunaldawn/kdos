@@ -1,0 +1,7 @@
+{
+  "app": "kdos-appimage /usr/bin/true",
+  "settle": 5,
+  "steps": [],
+  "mask": [],
+  "allow_unnamed": []
+}

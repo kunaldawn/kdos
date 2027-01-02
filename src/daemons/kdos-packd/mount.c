@@ -20,7 +20,7 @@
  * THE LOOP DEVICE IS SET UP WITH IOCTLS, NOT BY EXEC'ING losetup. This is a
  * root daemon; every process it starts is a process running as root, and the
  * output of losetup would then have to be parsed to learn the device name.
- * Three ioctls and no child is smaller than that in every direction.
+ * Two ioctls and no child is smaller than that in every direction.
  *
  * WHY MOUNTING AS ROOT IS THE WHOLE POINT: a ROOTLESS unpack records overlay
  * whiteouts and opaque markers in `trusted.overlay.*`, which the rootless
@@ -120,10 +120,16 @@ int kd_fs_takes_upper(const char *path)
 
 /* ── the loop route ────────────────────────────────────────────────────── */
 
-static int loop_attach(const char *file, int *devnum)
+/*
+ * A loop device over `file`, its path in `node`: an open descriptor of it, or
+ * -1. THE CALLER CLOSES IT AFTER ITS mount(2), never before:
+ * LO_FLAGS_AUTOCLEAR empties the device at its last close, so between a close
+ * and the mount only a program that happens to hold it (udev's probe) keeps
+ * the pack there, and without one the mount finds no filesystem.
+ */
+static int loop_attach(const char *file, char *node, size_t n)
 {
 	int ctl, fd, dev = -1, num;
-	char node[64];
 
 	fd = open(file, O_RDONLY | O_CLOEXEC);
 	if (fd < 0)
@@ -140,51 +146,35 @@ static int loop_attach(const char *file, int *devnum)
 		close(fd);
 		return -1;
 	}
-	snprintf(node, sizeof(node), "/dev/loop%d", num);
+	snprintf(node, n, "/dev/loop%d", num);
 	dev = open(node, O_RDONLY | O_CLOEXEC);
 	if (dev < 0) {
 		close(fd);
 		return -1;
 	}
-	if (ioctl(dev, LOOP_SET_FD, fd) < 0) {
-		close(dev);
-		close(fd);
-		return -1;
-	}
-	close(fd);
 
 	/*
 	 * READ-ONLY on the loop device as well as on the mount. A pack is never
 	 * modified in place — an update replaces the FILE — and a writable loop
-	 * behind a read-only mount is a way for that to stop being true.
+	 * behind a read-only mount is a way for that to stop being true. One
+	 * ioctl sets the file and the flags, so no reader sees the device with
+	 * the one and not the other.
 	 */
-	struct loop_info64 info;
-	memset(&info, 0, sizeof(info));
-	info.lo_flags = LO_FLAGS_READ_ONLY | LO_FLAGS_AUTOCLEAR;
-	kb_strlcpy((char *)info.lo_file_name, file, LO_NAME_SIZE);
-	if (ioctl(dev, LOOP_SET_STATUS64, &info) < 0) {
-		ioctl(dev, LOOP_CLR_FD, 0);
+	struct loop_config cfg;
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.fd = (unsigned)fd;
+	cfg.info.lo_flags = LO_FLAGS_READ_ONLY | LO_FLAGS_AUTOCLEAR;
+	kb_strlcpy((char *)cfg.info.lo_file_name, file, LO_NAME_SIZE);
+	if (ioctl(dev, LOOP_CONFIGURE, &cfg) < 0) {
+		int e = errno;
+
 		close(dev);
+		close(fd);
+		errno = e;
 		return -1;
 	}
-	close(dev);
-	*devnum = num;
-	return 0;
-}
-
-static void loop_detach(int num)
-{
-	char node[64];
-	int fd;
-
-	if (num < 0)
-		return;
-	snprintf(node, sizeof(node), "/dev/loop%d", num);
-	fd = open(node, O_RDONLY | O_CLOEXEC);
-	if (fd < 0)
-		return;
-	ioctl(fd, LOOP_CLR_FD, 0);
 	close(fd);
+	return dev;
 }
 
 /* ── mounting a pack ───────────────────────────────────────────────────── */
@@ -194,7 +184,8 @@ int kd_mount(int idx, char *msg, size_t n)
 	KdPack *p = &kd_pack[idx];
 	char dir[KD_PATH * 2];
 	unsigned long flags = MS_RDONLY | MS_NOSUID | MS_NODEV;
-	int num = -1;
+	char node[64];
+	int dev;
 
 	if (p->mnt[0]) {
 		snprintf(msg, n, "%s", p->mnt);
@@ -279,22 +270,21 @@ int kd_mount(int idx, char *msg, size_t n)
 			rmdir(dir);
 			return -1;
 		}
-		if (loop_attach(p->file, &num) != 0) {
+		dev = loop_attach(p->file, node, sizeof(node));
+		if (dev < 0) {
 			snprintf(msg, n, "%s: no loop device (%s)", p->meta.id,
 				 strerror(errno));
 			rmdir(dir);
 			return -1;
 		}
-		char node[64];
-		snprintf(node, sizeof(node), "/dev/loop%d", num);
 		if (mount(node, dir, "erofs", flags, NULL) != 0) {
 			snprintf(msg, n, "%s: %s", p->meta.id, strerror(errno));
-			loop_detach(num);
+			close(dev);
 			rmdir(dir);
 			return -1;
 		}
+		close(dev);
 		kd_route = KD_ROUTE_LOOP;
-		p->loop = num;
 	}
 
 	kb_strlcpy(p->mnt, dir, sizeof(p->mnt));
@@ -326,10 +316,10 @@ int kd_unmount(int idx, char *msg, size_t n)
 		return -1;
 	}
 	if (!kd_fixture) {
-		loop_detach(p->loop);
+		/* The loop device cleared itself with the unmount, and its
+		 * number may be another program's by now. */
 		rmdir(p->mnt);
 	}
-	p->loop = -1;
 	snprintf(msg, n, "%s", p->mnt);
 	p->mnt[0] = 0;
 	return 0;
@@ -521,7 +511,7 @@ void kd_adopt_from(const char *path)
 			 * unknown, `status` says no pack has been mounted
 			 * while packs are. The loop device clears itself on
 			 * the last unmount (LO_FLAGS_AUTOCLEAR), so its number
-			 * is not recorded. */
+			 * is recorded nowhere. */
 			kd_route = !strncmp(src, "/dev/loop", 9) ? KD_ROUTE_LOOP
 							      : KD_ROUTE_FILE;
 			kd_log("adopted %s, already mounted (%s)",

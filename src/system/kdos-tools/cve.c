@@ -11,7 +11,12 @@
  * (src/system/kdos-tools/secdb, installed to /usr/share/kdos/secdb.txt).
  * Alpine is the right proxy for KDOS — musl, the same upstream tarballs,
  * comparable pins — and it is the only distro publishing this in a form small
- * enough to carry: 340 KB for 879 packages and 4 706 fix records.
+ * enough to carry: 354 KB for 885 packages and 4 781 fix records.
+ *
+ * The kernel's rows are the exception: Alpine does not track its fixes, so they
+ * come from the Linux project's own CVE records, for the one series the linux
+ * recipe pins. The table names that series (see other_series), and a kernel of
+ * any other is UNKNOWN.
  *
  * The question asked is exactly the one the data can answer: **is the version
  * we pin older than the version Alpine says fixed this CVE, on the branch we
@@ -28,6 +33,8 @@
  *     is no reliable mapping from a source tarball to CVEs — cve-bin-tool's CPE
  *     lookups need a human to assert `zlib -> cpe:2.3:a:zlib:zlib` — so this
  *     reports what Alpine recorded and says how old the record is.
+ *   - say whether this kernel is built with the code a CVE is in. Only a CVE
+ *     wholly inside another architecture is left out of the table.
  *   - go online. The whole point is an answer on a machine with no network, and
  *     `ports/update --cve` is the separate online cross-check.
  *   - guess when it cannot tell. A package with no secdb entry is reported as
@@ -299,6 +306,34 @@ static int db_knows(const char *db, const char *name)
 }
 
 /*
+ * A `# series <name> <X.Y>` line says the rows for that name cover one branch.
+ * 1 when `have` is on another: its holes were never looked at, whatever the
+ * rows compare to, and reading them would call a newer branch clean. 0 when it
+ * is on the covered branch or the name has no such line. `covered` is set when
+ * the branch is the covered one, which makes a name with no row at all clean
+ * rather than unknown: nothing was fixed since.
+ */
+static int other_series(const char *db, const char *name, const char *have,
+			int *covered)
+{
+	char probe[256], hb[64], series[64];
+	snprintf(probe, sizeof(probe), "\n# series %.120s ", name);
+	*covered = 0;
+	const char *p = strstr(db, probe);
+	if (!p)
+		return 0;
+	p += strlen(probe);
+	size_t n = strcspn(p, " \n");
+	if (n >= sizeof(series))
+		n = sizeof(series) - 1;
+	memcpy(series, p, n);
+	series[n] = 0;
+	branch_of(have, hb, sizeof(hb));
+	*covered = !strcmp(series, hb);
+	return !*covered;
+}
+
+/*
  * The bundled inventory: one `<port> <crate> <component> <version>` row per
  * line, `#` comments. A missing file is an empty inventory; a malformed row is
  * skipped.
@@ -450,7 +485,9 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 		/* "Alpine has never heard of this package" and "Alpine has and
 		 * we are current" are different answers, and only the second is
 		 * good news. */
-		if (!db_knows(db, alpine[i])) {
+		int covered;
+		if (other_series(db, alpine[i], vers[i], &covered) ||
+		    (!covered && !db_knows(db, alpine[i]))) {
 			unknown++;
 			continue;
 		}
@@ -540,7 +577,7 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 		fwrite(b.p, 1, b.n, stdout);
 		kb_buf_free(&b);
 	} else {
-		printf("%sKDOS cve%s  —  Alpine secdb of %s (%d days old), %s\n\n",
+		printf("%sKDOS cve%s  —  Alpine secdb and kernel CVE records of %s (%d days old), %s\n\n",
 		       tty_accent, tty_reset, stamp[0] ? stamp : "unknown", age,
 		       from_db ? "installed packages" : "the ports tree");
 		for (int i = 0; i < nhit; i++) {
@@ -593,7 +630,8 @@ int kdt_cve(int argc, char **argv, const char *tty_accent,
 		if (unknown)
 			printf("  packages Alpine does not carry under that "
 			       "name are UNKNOWN, not clean (`secdb =` in a "
-			       "recipe maps them)\n");
+			       "recipe maps them), and so is a kernel of a "
+			       "series the table does not cover\n");
 	}
 
 	for (int i = 0; i < nhit; i++)

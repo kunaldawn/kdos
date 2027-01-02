@@ -590,11 +590,35 @@ int box_layout_private(const char *box)
  * out of: the launcher id of a box with one launcher is the box, so the
  * scope's id names the launcher and its icon.
  */
-int box_cgroup_parent(const char *box, char *out, size_t n)
+static void scope_escape(const char *box, char *esc, size_t n)
 {
-	char cg[1024], deleg[1200], esc[256];
-	char *path, *nl, *last;
 	size_t e = 0;
+
+	for (const char *c = box; *c && e + 5 < n; c++) {
+		if (*c == '-') {
+			memcpy(esc + e, "\\x2d", 4);
+			e += 4;
+		} else {
+			esc[e++] = *c;
+		}
+	}
+	esc[e] = '\0';
+}
+
+void box_scope_name(const char *launcher, const char *box, long n, char *out,
+		    size_t on)
+{
+	char esc[256];
+
+	scope_escape(box, esc, sizeof(esc));
+	snprintf(out, on, "app-%s-%s-%ld.scope", launcher, esc, n);
+}
+
+static int login_scope(const char *launcher, const char *box, char *out,
+		       size_t n)
+{
+	char cg[1024], deleg[1200], name[400];
+	char *path, *nl, *last;
 	int w;
 
 	out[0] = '\0';
@@ -617,22 +641,83 @@ int box_cgroup_parent(const char *box, char *out, size_t n)
 	snprintf(deleg, sizeof(deleg), "/sys/fs/cgroup%s/delegated", path);
 	if (!kb_is_dir(deleg) || access(deleg, W_OK) != 0)
 		return 0;
-	for (const char *c = box; *c && e + 5 < sizeof(esc); c++) {
-		if (*c == '-') {
-			memcpy(esc + e, "\\x2d", 4);
-			e += 4;
-		} else {
-			esc[e++] = *c;
-		}
-	}
-	esc[e] = '\0';
-	w = snprintf(out, n, "%s/delegated/app-kdos-%s-%ld.scope", path, esc,
-		     (long)time(NULL));
+	box_scope_name(launcher, box, (long)time(NULL), name, sizeof(name));
+	w = snprintf(out, n, "%s/delegated/%s", path, name);
 	if (w < 0 || (size_t)w >= n) {
 		out[0] = '\0';
 		return 0;
 	}
 	return 1;
+}
+
+int box_cgroup_parent(const char *box, char *out, size_t n)
+{
+	return login_scope("kdos", box, out, n);
+}
+
+/*
+ * THE BUS PROXY'S OWN SCOPE, for a box whose container has none. A store box
+ * keeps its writes in its container, so it is never given a parent that goes
+ * with the login (pack_box_create), and its proxy would stay in the login's
+ * cgroup, where the portal takes every such box for one nameless host program
+ * and one remembered answer for all of them. The scope holds the proxy and
+ * nothing else, goes when the keeper does, and names the box as
+ * `app-kdos-` does.
+ *
+ * IT IS `kdosbus` AND NOT `kdos`: System Monitor's KDOS page and `kdos hey`
+ * read an `app-kdos-<box>-<n>.scope` as the box's memory and processor use,
+ * and this one would show a browser at a few megabytes.
+ */
+int box_bus_scope(const char *box, char *out, size_t n)
+{
+	return login_scope("kdosbus", box, out, n);
+}
+
+int box_bus_scope_enter(const char *root, const char *scope, long pid)
+{
+	char dir[1200], procs[1300], num[32];
+	int w = snprintf(dir, sizeof(dir), "%s%s", root, scope), made;
+
+	if (w < 0 || (size_t)w >= sizeof(dir))
+		return -1;
+	made = mkdir(dir, 0755) == 0;
+	if (!made && errno != EEXIST)
+		return -1;
+	snprintf(procs, sizeof(procs), "%s/cgroup.procs", dir);
+	snprintf(num, sizeof(num), "%ld", pid);
+	if (kb_write_file(procs, num) == 0)
+		return 0;
+	w = errno;
+	if (made)
+		rmdir(dir);
+	errno = w;
+	return -1;
+}
+
+void box_bus_scope_sweep(const char *root, const char *box, const char *scope)
+{
+	char esc[256], pre[300], dir[1200], other[1500];
+	const char *leaf = strrchr(scope, '/');
+	char **names;
+	size_t pl;
+
+	if (!leaf)
+		return;
+	scope_escape(box, esc, sizeof(esc));
+	pl = (size_t)snprintf(pre, sizeof(pre), "app-kdosbus-%s-", esc);
+	snprintf(dir, sizeof(dir), "%s%.*s", root, (int)(leaf - scope), scope);
+	names = kb_listdir(dir, NULL);
+	for (char **f = names; f && *f; f++) {
+		/* `<n>.scope` after the prefix and nothing else, or it is the
+		 * scope of a box whose name goes on. */
+		if (strncmp(*f, pre, pl) || !strcmp(*f, leaf + 1) ||
+		    strcmp(*f + pl + strspn(*f + pl, "0123456789"), ".scope"))
+			continue;
+		snprintf(other, sizeof(other), "%.*s/%s", (int)(leaf - scope),
+			 scope, *f);
+		box_scope_reap(root, other, 0);
+	}
+	kb_strv_free(names);
 }
 
 /*
@@ -797,11 +882,13 @@ int box_scope_reap(const char *root, const char *scope, int wait_ms)
 		const char *leaf = strrchr(scope, '/');
 		size_t ll = leaf ? strlen(leaf) : 0;
 
-		/* Only <...>/delegated/app-kdos-<box>-<n>.scope, the name
-		 * box_cgroup_parent gives a scope, is ever removed. */
+		/* Only <...>/delegated/app-kdos-<box>-<n>.scope and
+		 * app-kdosbus-<box>-<n>.scope, the names login_scope gives one,
+		 * is ever removed. */
 		if (scope[0] != '/' || strstr(scope, "..") || !leaf ||
 		    leaf - scope < 10 || strncmp(leaf - 10, "/delegated", 10) ||
-		    strncmp(leaf, "/app-kdos-", 10) || ll < 16 ||
+		    (strncmp(leaf, "/app-kdos-", 10) &&
+		     strncmp(leaf, "/app-kdosbus-", 13)) || ll < 16 ||
 		    strcmp(leaf + ll - 6, ".scope"))
 			return -1;
 	}
@@ -932,6 +1019,27 @@ void box_state_clear(const char *box)
 		unlink(path);
 	if (state_path(box, "apps", path, sizeof(path)) == 0)
 		unlink(path);
+	if (state_path(box, "id", path, sizeof(path)) == 0)
+		unlink(path);
+}
+
+int box_ownid_write(const char *box, const char *id)
+{
+	char path[MAX_LINE];
+
+	return state_path(box, "id", path, sizeof(path)) == 0
+		? kb_write_file(path, id) : -1;
+}
+
+int box_ownid_read(const char *box, char *id, size_t n)
+{
+	char path[MAX_LINE];
+
+	id[0] = '\0';
+	if (state_path(box, "id", path, sizeof(path)) != 0 ||
+	    kb_read_line_file(path, id, n) <= 0)
+		return 0;
+	return id[0] != '\0';
 }
 
 /*

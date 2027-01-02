@@ -66,4 +66,14 @@ QStringList limitDialogArgs(const QString &title, const QString &text, const QSt
  * the marker lives under the state directory, which skel does not seed. */
 bool accountOnlyRun(const QString &markerPath, bool firstEvaluation, bool forced);
 
+/* The version of the system: VERSION in `releaseFile`, which the image and
+ * every `kdos update` write, `+<build>` included; with none, os-release's. */
+QString systemVersion(const QString &releaseFile);
+
+/* Whether the files `kdos theme` generates in this home may be another
+ * version's: the marker does not hold `version`. An empty marker, which is a
+ * home's until its first refresh, counts: /etc/skel keeps its files through
+ * an update, so a new home can start with an older version's. */
+bool homeFilesStale(const QString &markerPath, const QString &version);
+
 }

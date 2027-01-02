@@ -48,7 +48,7 @@
 
   <Menu>
     <Name>Groups</Name>
-    <Icon>package-x-generic</Icon>
+    <Icon>package-symbolic</Icon>
     <Include>
       <Category>kdos-set</Category>
     </Include>
@@ -82,7 +82,7 @@
     </Menu>
     <Menu>
       <Name>Box apps</Name>
-      <Icon>application-vnd.debian.binary-package</Icon>
+      <Icon>window-duplicate-symbolic</Icon>
       <Include>
         <Category>kdos-method:box</Category>
       </Include>
@@ -96,7 +96,7 @@
     </Menu>
     <Menu>
       <Name>Packs</Name>
-      <Icon>package-x-generic</Icon>
+      <Icon>package-symbolic</Icon>
       <Include>
         <Category>kdos-method:pack</Category>
       </Include>

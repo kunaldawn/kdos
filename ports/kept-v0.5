@@ -1,0 +1,23 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   ports/kept-v0.5 — the ports whose 0.4 build a one-slot machine keeps
+# ---------------------------------
+#
+#   <name> <reason>
+#
+# One port per line: its name, then why 0.4's build of it still serves, in
+# words, to the end of the line. Each is a port of ports/core at the version
+# and release 0.4's binhost published, with a recipe 0.5 changed. A machine
+# with one root slot updates in place, and 0.4's update client takes a
+# package only when its version or release moved, so such a machine keeps
+# 0.4's build of every port here while a new install or a two-slot machine
+# gets 0.5's. A port whose 0.5 build installs or does something 0.4's does
+# not raises its release instead, and a port under src/ always does.
+# testing/updatecompat.sh fails on a port in that state that is under src/
+# or not listed here, and on a line here for a port that is not in it. A
+# line starting with '#' and a blank line are skipped.

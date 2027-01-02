@@ -1,19 +1,8 @@
 ## About
+Broadcom's and Cypress' share of [linux-firmware](#port-linux-firmware): Wi-Fi (`brcmfmac`), Bluetooth,
+and NetXtreme Ethernet. It is on the installation medium, so a laptop with such a card has Wi-Fi in
+the live session.
 
-Firmware is code that a device driver loads into the hardware it drives. This port is Broadcom's
-and Cypress' share of [linux-firmware](#port-linux-firmware), the collection of such files. It
-holds:
-
-- `brcm/`, the `brcmfmac` Wi-Fi firmware with its per-board NVRAM files and the `btbcm` Bluetooth
-  patches;
-- `cypress/`, for the `cyfmac` chips that `brcmfmac` also drives;
-- `bnx2/`, `bnx2x/` and `tigon/`, the NetXtreme Ethernet firmware.
-
-That is 163 files and links, 13,535,545 bytes. The installation medium carries this port, so a
-laptop with a Broadcom or Cypress card has Wi-Fi and Bluetooth in the live session.
-
-## Flags
-
-- `--zstd` — Makes upstream's `copy-firmware.sh` compress every `File:` entry of `WHENCE`,
-  upstream's list of the firmware files, as it copies it. Every port of the set shares this build,
-  and the [linux-firmware](#port-linux-firmware) note describes it.
+## Notes
+`build.sh` is the same file in every port of the set. Read the [linux-firmware](#port-linux-firmware)
+note before you change it.

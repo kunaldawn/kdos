@@ -189,6 +189,19 @@ struct BoxRow {
 // flag, the column table it prints instead.
 QList<BoxRow> parseBoxList(const QByteArray &out);
 
+// ── kdos-appbox appimage list ───────────────────────────────────────────
+
+// An installed AppImage, by its box: what its image's labels say of the file.
+struct AppImageRow {
+    QString box;
+    QString name;
+    QString version; // empty when the file named none
+    QString sha256;
+    QString source; // the file it was installed from, which may be gone
+};
+
+QHash<QString, AppImageRow> parseAppImages(const QByteArray &out);
+
 // ── kdos-box profile <box> ──────────────────────────────────────────────
 
 // What a box is allowed, as `kdos-box profile` reports it enforced: each

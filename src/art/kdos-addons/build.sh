@@ -33,13 +33,19 @@ for _d in "$PORT_SRC"/wallpapers/*/; do
 	install_tree "$_d" "$PKG/usr/share/plasma/wallpapers/${_d##*/}"
 done
 
-mapfile -t accents < <(kdos-theme accents)
-for _a in "${accents[@]}"; do
+while read -r _a _ _ground _; do
 	rsvg-convert -w 3840 -h 2160 -o "winter-$_a.png" \
 		"$PKG/usr/share/wallpapers/org.kdos.winter.$_a/contents/images_dark/3840x2160.svg"
 	install -d "$PKG/usr/share/kdos/greeter/$_a"
 	kdos-theme greeter-picture "winter-$_a.png" "$PKG/usr/share/kdos/greeter/$_a/winter.png" "$_a"
-done
+	if [ "$_ground" = light ]; then
+		rsvg-convert -w 3840 -h 2160 -o "lock-$_a.png" \
+			"$PKG/usr/share/wallpapers/org.kdos.winter.$_a/contents/images/3840x2160.svg"
+		kdos-theme lock-picture "lock-$_a.png" "$PKG/usr/share/kdos/greeter/$_a/lock-winter.png" "$_a"
+	else
+		ln -s winter.png "$PKG/usr/share/kdos/greeter/$_a/lock-winter.png"
+	fi
+done < <(kdos-theme accents --long)
 
 install -Dm644 "$PORT_SRC/kdos-addons.notifyrc" \
 	"$PKG/usr/share/knotifications6/kdos-addons.notifyrc"

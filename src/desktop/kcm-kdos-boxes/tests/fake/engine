@@ -1,0 +1,95 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+#
+# podman and distrobox under the real kdos-box, by the name this is started
+# as. Containers and images are kept under $KDOS_FAKE_DIR, what the real ones
+# print is printed in their words, and a program run in a box is the real
+# script kdos-box sent, over $KDOS_FAKE_DIR/root in place of the box's
+# /usr/share. $KDOS_FAKE_DIR/pull and $KDOS_FAKE_DIR/setup, when they exist,
+# say what goes wrong: offline, hang; dies.
+S="$KDOS_FAKE_DIR"
+self=${0##*/}
+printf '%s\n' "$self $*" >> "$S/calls.log"
+field() { cat "$S/c/$1/$2" 2>/dev/null; }
+if [ "$self" = distrobox ]; then
+	[ "$1" = create ] || exit 1
+	while [ $# -gt 0 ]; do
+		case "$1" in --name) n=$2 ;; --image) i=$2 ;; --additional-flags) f=$2 ;; esac
+		shift
+	done
+	c="$S/c/$n"; mkdir -p "$c"
+	echo "$i" > "$c/image"; echo created > "$c/state"; echo distrobox > "$c/manager"
+	for w in $f; do case "$w" in
+		io.kdos.profile=*) echo "${w#*=}" > "$c/profile" ;;
+		io.kdos.make=*) echo "${w#*=}" > "$c/make" ;;
+	esac; done
+	exit 0
+fi
+case "$1 $2" in
+	"container exists") [ -d "$S/c/$3" ]; exit $? ;;
+	"image exists") grep -qxF -- "$3" "$S/images" 2>/dev/null; exit $? ;;
+	"unshare cp"|"unshare rm") shift; exec "$@" ;;
+esac
+n="${!#}"
+case "$1" in
+images)
+	while IFS= read -r i; do
+		case "$*" in *Tag*) echo "$i" ;; *) echo "${i%:*}" ;; esac
+	done < "$S/images" ;;
+ps)
+	for c in "$S"/c/*/; do
+		[ -d "$c" ] || continue; c=${c%/}
+		case "$*" in
+			*State*) printf '%s\t%s\t0\t%s\n' "${c##*/}" "$(cat "$c/state")" "$(cat "$c/manager" 2>/dev/null)" ;;
+			*RwSize*) ;;
+			*) echo "${c##*/}" ;;
+		esac
+	done ;;
+pull)
+	case "$(cat "$S/pull" 2>/dev/null)" in
+	offline) echo "Error: unable to copy from source docker://$2: initializing source docker://$2: pinging container registry quay.io: Get \"https://quay.io/v2/\": dial tcp: lookup quay.io: no such host" >&2; exit 125 ;;
+	hang) printf 'Trying to pull %s...\nCopying blob sha256:aa\n' "$2" >&2; exec sleep 300 ;;
+	esac
+	printf 'Trying to pull %s...\nCopying blob sha256:aa\nCopying blob sha256:bb\nCopying config sha256:cc\n' "$2" >&2
+	echo "$2" >> "$S/images" ;;
+inspect)
+	[ -d "$S/c/$n" ] || { echo "Error: no such container" >&2; exit 125; }
+	case "$*" in
+	*State.Running*) [ "$(field "$n" state)" = running ] && echo "true 1700000000 0 0 0" || echo "false 1700000000 0 1700000001 0" ;;
+	*State.Status*) field "$n" state ;;
+	*State.Pid*) echo "0 cafe" ;;
+	*io.kdos.make*) field "$n" make ;;
+	*io.kdos.profile*) field "$n" profile ;;
+	*ImageName*) field "$n" image ;;
+	esac ;;
+start)
+	c="$S/c/$2"; [ -d "$c" ] || exit 125
+	if [ "$(cat "$S/setup" 2>/dev/null)" = dies ]; then
+		echo exited > "$c/state"; echo "Error: unable to start container: crun: bad things" >&2; exit 125
+	fi
+	echo running > "$c/state"
+	printf 'distrobox: Installing basic packages...\ndistrobox: Setting up sudo...\ncontainer_setup_done\n' > "$c/log" ;;
+stop|kill) [ -d "$S/c/$n" ] || exit 125; echo exited > "$S/c/$n/state" ;;
+logs) cat "$S/c/$n/log" 2>/dev/null ;;
+rm) [ -d "$S/c/$n" ] || exit 1; rm -rf "${S:?}/c/$n" ;;
+rmi) ;;
+exec)
+	shift
+	while :; do case "$1" in
+		--user|--workdir) shift 2 ;; -*) shift ;; *) break ;;
+	esac; done
+	n=$1; shift
+	[ "$(field "$n" state)" = running ] || { echo "Error: can only create exec sessions on running containers" >&2; exit 125; }
+	a=()
+	for w; do a+=("${w//\/usr\/share\//$S/root/usr/share/}"); done
+	PATH="$S/root/bin" exec "${a[@]}" ;;
+esac
+exit 0

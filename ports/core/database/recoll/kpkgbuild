@@ -10,7 +10,7 @@
 
 name        = recoll
 version     = 1.46.2
-release     = 2
+release     = 3
 source      = $name-$version.tar.gz::https://framagit.org/medoc92/recoll/-/archive/$name-v$version/$name-$name-v$version.tar.gz
 sha256      = 9763993ceeed42b216048ad50e934b41641ef8a67e9753af0845d0d982ba27a4  recoll-1.46.2.tar.gz
 description = One full-text index across PDFs, ODT, EPUB, mail and source, with a search window

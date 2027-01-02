@@ -1,0 +1,27 @@
+Subject: keep the single-instance block in System V shared memory
+
+The kernel drops a System V block when its last process dies and undoes a lock
+its holder died with. A POSIX block stays in /dev/shm, so after a crash every
+start with the "single application" preference on takes it for a running
+instance and exits.
+
+--- a/src/qtgui/singleapplication/singleapplication.cpp	2027-01-01 19:49:40.000000000 +0530
++++ b/src/qtgui/singleapplication/singleapplication.cpp	2027-01-01 19:49:40.000000000 +0530
+@@ -69,7 +69,7 @@
+     // By explicitly attaching it and then deleting it we make sure that the
+     // memory is deleted even after the process has crashed on Unix.
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+-    d->memory = new QSharedMemory( QNativeIpcKey( d->blockServerName ) );
++    d->memory = new QSharedMemory( QSharedMemory::legacyNativeKey( d->blockServerName ) );
+ #else
+     d->memory = new QSharedMemory( d->blockServerName );
+ #endif
+@@ -78,7 +78,7 @@
+ #endif
+     // Guarantee thread safe behaviour with a shared memory block.
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+-    d->memory = new QSharedMemory( QNativeIpcKey( d->blockServerName ) );
++    d->memory = new QSharedMemory( QSharedMemory::legacyNativeKey( d->blockServerName ) );
+ #else
+     d->memory = new QSharedMemory( d->blockServerName );
+ #endif

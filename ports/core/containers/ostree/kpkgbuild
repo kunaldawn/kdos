@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = ostree
+version     = 2026.8
+release     = 1
+source      = $name-$version.tar.xz::https://github.com/ostreedev/ostree/releases/download/v$version/libostree-$version.tar.xz
+sha256      = d21add5ffaabfdbacfe267be3d6dfefb739935f07ae8e105ff0d3c1c32c6efb9  ostree-2026.8.tar.xz
+description = Content-addressed store and transport for file trees, the repository format Flatpak keeps applications in
+homepage    = https://ostreedev.github.io/ostree/
+license     = LGPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause
+depends     = pkgconf bison libxslt docbook-xsl docbook-xml bash-completion glib zlib xz e2fsprogs curl openssl gpgme libgpg-error libarchive

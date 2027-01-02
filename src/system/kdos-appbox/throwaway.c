@@ -10,7 +10,8 @@
  * ---------------------------------
  *
  * kdos-appbox throwaway [--pack <id>] <file> — one file, in a box that is
- * gone when it closes.
+ * gone when it closes. An AppImage is itself the application it runs there
+ * (throwaway_appimage).
  *
  * Dolphin's "Open in a throwaway box" (the service menu genlaunchers writes)
  * runs this. The file is opened by a BOXED application — the boxed handler of
@@ -150,7 +151,7 @@ int throwaway_launcher(const char *box, BoxLauncher *out)
  * would open in the running copy, with the network and the home the throwaway
  * box exists to withhold.
  */
-static int running_in_box(const char *box, const char *launcher)
+int running_in_box(const char *box, const char *launcher)
 {
 	char sd[MAX_LINE], path[MAX_LINE + 80];
 	size_t len = 0, ll = strlen(launcher);
@@ -280,13 +281,154 @@ static void __attribute__((noreturn)) tw_fail(const char *why)
 
 static int usage(void)
 {
-	fprintf(stderr, "usage: kdos-appbox throwaway [--pack <id>] <file>\n");
+	fprintf(stderr, "usage: kdos-appbox throwaway [--pack <id>] <file>\n"
+			"       kdos-appbox throwaway [--sha256=<hex>] "
+			"<file.AppImage>\n");
 	return 2;
+}
+
+/* What every throwaway box is denied, whatever its source box has: the
+ * network, the home, the grants, and the host's /dev, process and IPC
+ * namespaces. The host's /dev carries the camera and every other device, and
+ * the host's process table and shared memory are the rest of the session. */
+static void tw_confine(Profile *p)
+{
+	p->persist = PERSIST_EPHEMERAL;
+	p->netns = p->netnone = 1;
+	p->privhome = 1;
+	p->devsys = p->process = p->ipc = 1;
+	p->grant[0] = '\0';
+}
+
+/*
+ * WHAT A TRIED APPIMAGE LEAVES, taken back by the process that made it however
+ * it ends: a launch that cannot start dies inside run_common(), so this is an
+ * exit handler. The pid is checked because a helper forked from here inherits
+ * the handler. A try that is killed outright leaves its box and image, and the
+ * next one removes them (store_appimage_sweep).
+ */
+static char tw_try[64];
+static pid_t tw_pid;
+
+static void tw_try_rm(void)
+{
+	if (tw_try[0] && getpid() == tw_pid)
+		store_appimage_try_rm(tw_try);
+	tw_try[0] = '\0';
+}
+
+/* A tried AppImage's box, by name: throwaway_rm for the sweep in store.c. */
+void throwaway_drop(const char *tw)
+{
+	throwaway_rm(tw, 1);
+}
+
+/*
+ * A TERMINAL PROGRAM GETS A TERMINAL: this one when it has it, else a Konsole
+ * of its own, as its menu entry would open. `--separate` keeps the process
+ * until that window closes, which is when the box goes.
+ */
+static int tw_run_terminal(const char *tw, int n, char **vec)
+{
+	KbArgv a = {0};
+	int rc;
+
+	kb_argv_add(&a, "konsole");
+	kb_argv_add(&a, "--separate");
+	kb_argv_add(&a, "-e");
+	kb_argv_add(&a, "kdos-appbox");
+	kb_argv_add(&a, "-b");
+	kb_argv_add(&a, tw);
+	kb_argv_add(&a, "run");
+	for (int i = 0; i < n; i++)
+		kb_argv_add(&a, vec[i]);
+	kb_argv_end(&a);
+	rc = kb_run_tty(&a);
+	if (rc == 127)
+		tw_fail("it needs a terminal, and konsole did not start");
+	return rc;
+}
+
+/*
+ * AN APPIMAGE, TRIED ONCE. The file is the application and not a document for
+ * one, so the box is made from it: its image is built as an install builds
+ * it (store_appimage_build), under the throwaway box's own name, and removed
+ * with the box. Nothing is written to the Start menu and a second try starts
+ * from nothing again. The runtime under it stays, which the next AppImage
+ * uses.
+ *
+ * `opening` on standard output is the moment the build is over and the
+ * application is being started.
+ */
+static int throwaway_appimage(const char *real, const char *sha)
+{
+	char why[512], ctx[MAX_LINE], box[64], tw[64], exec[1024], store[2048];
+	const char *words[KB_MAX_ARGV];
+	char *vec[KB_MAX_ARGV], id[128] = "", was[96];
+	AppImage ai;
+	Profile p;
+	int n, rc, terminal = 0;
+
+	if (cat_load(NULL, why, sizeof(why)) != 0)
+		tw_fail(why);
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	store_appimage_sweep();
+	if (appimage_stage(real, sha, &ai, ctx, sizeof(ctx), why,
+			   sizeof(why)) != 0)
+		tw_fail(why);
+	kb_strlcpy(ai.path, real, sizeof(ai.path));
+	snprintf(box, sizeof(box), STORE_APPIMAGE_PREFIX "%s", ai.id);
+	if (snprintf(tw, sizeof(tw), "%s.tw%ld", box, (long)getpid()) >=
+		    (int)sizeof(tw) || !box_name_ok(tw)) {
+		appimage_unstage(ctx);
+		tw_fail("its name is too long for a throwaway box");
+	}
+	/* The bus name the installed copy holds is the one this would ask for,
+	 * so a single-instance program would show that copy instead. */
+	if (running_in_box(box, box)) {
+		appimage_unstage(ctx);
+		tw_fail("it is installed and open in its own box. Close it "
+			"first");
+	}
+	rc = store_appimage_build(tw, &ai, ctx, 0, was);
+	appimage_unstage(ctx);
+	if (rc != 0)
+		tw_fail("its image did not build; `kdos-appbox throwaway` in a "
+			"terminal says why");
+	kb_strlcpy(tw_try, tw, sizeof(tw_try));
+	tw_pid = getpid();
+	atexit(tw_try_rm);
+
+	profile_defaults(&p, tw);
+	snprintf(p.base, sizeof(p.base), "image:" STORE_IMG_PREFIX "%s", tw);
+	kb_strlcpy(p.image, p.base + 6, sizeof(p.image));
+	tw_confine(&p);
+	if (profile_save(&p) != 0 || rundir_prepare(&p) != 0 ||
+	    pack_box_create(&p, NULL, NULL, 0, 1) != 0)
+		tw_fail(pack_box_error()[0] ? pack_box_error()
+					    : "its box could not be made");
+	n = store_appimage_command(tw, exec, sizeof(exec), id, sizeof(id),
+				   &terminal) == 0
+		? kxdg_exec_split(exec, NULL, 0, store, sizeof(store), words,
+				  KB_MAX_ARGV - 1) : 0;
+	if (n <= 0)
+		tw_fail("it has no command to start");
+	for (int i = 0; i < n; i++)
+		vec[i] = (char *)words[i];
+	vec[n] = NULL;
+	box_ownid_write(tw, id);
+	printf("==> opening %s\n", ai.name);
+	fflush(stdout);
+	cat_free();
+	if (terminal && !tty_foreground(STDIN_FILENO))
+		return tw_run_terminal(tw, n, vec);
+	g_box = kb_strdup(tw);
+	return cmd_run_wait(n, vec);
 }
 
 int cmd_throwaway(int argc, char **argv)
 {
-	const char *pack = NULL, *arg = NULL;
+	const char *pack = NULL, *arg = NULL, *sha = "";
 	char real[PATH_MAX], mime[128], box[64], tw[64];
 	char store[2048];
 	const char *words[KB_MAX_ARGV];
@@ -299,6 +441,8 @@ int cmd_throwaway(int argc, char **argv)
 	for (int i = 0; i < argc; i++) {
 		if (!strcmp(argv[i], "--pack") && i + 1 < argc)
 			pack = argv[++i];
+		else if (!strncmp(argv[i], "--sha256=", 9))
+			sha = argv[i] + 9;
 		else if (argv[i][0] == '-' || arg)
 			return usage();
 		else
@@ -314,6 +458,8 @@ int cmd_throwaway(int argc, char **argv)
 	    stat(real, &st) != 0 || !S_ISREG(st.st_mode))
 		tw_fail("it is not a file a box can open");
 	kxdg_mime_for_path(real, mime, sizeof(mime));
+	if (sha[0] || (!pack && !strcmp(mime, "application/vnd.appimage")))
+		return throwaway_appimage(real, sha);
 
 	if (!pick_launcher(mime, pack, &bl, box, sizeof(box))) {
 		notify("Nothing to open it with",
@@ -364,16 +510,10 @@ int cmd_throwaway(int argc, char **argv)
 	kb_strlcpy(p.accent, src.accent, sizeof(p.accent));
 	kb_strlcpy(p.render, src.render, sizeof(p.render));
 	kb_strlcpy(p.x11, src.x11, sizeof(p.x11));
-	p.persist = PERSIST_EPHEMERAL;
-	p.netns = p.netnone = 1;
-	p.privhome = 1;
-	/* Its own /dev, process and IPC namespaces: the host's /dev carries the
-	 * camera and every other device, and the host's process table and
-	 * shared memory are the rest of the session. The card is bound back
-	 * when the source box has it, so rendering is what it was there. */
-	p.devsys = p.process = p.ipc = 1;
+	tw_confine(&p);
+	/* The card is bound back when the source box has it, so rendering is
+	 * what it was there. */
 	p.gpu = src.gpu;
-	p.grant[0] = '\0';
 	if (profile_save(&p) != 0)
 		tw_fail("its profile could not be written");
 

@@ -24,9 +24,15 @@
  *                      56% until it clears 4.5:1 on both backgrounds: the
  *                      kcol_muted() walk, re-solved per set because View and
  *                      Window are different grounds.
- *   Active, Link, Positive   the accent; the ink on a Selection.
+ *   Active        the accent; the ink on a Selection.
+ *   Link          the accent while it can be told from the text, a fixed
+ *                 blue where it cannot (bone, perfect); the ink on a
+ *                 Selection.
  *   Visited       pdark; the ink 30% into the selection on a Selection.
- *   Negative, Neutral   urgent and secondary.
+ *   Negative      urgent.
+ *   Neutral, Positive   KCOL_AMBER and KCOL_GREEN under every accent: a
+ *                 warning in the scheme's secondary is cyan on norton, and a
+ *                 success in the accent is the text's colour on bone.
  *   DecorationFocus     the accent, held to 3:1.
  *   DecorationHover     35% of the way from the focus colour to deep,
  *                       backed off towards the focus colour until it holds
@@ -35,7 +41,15 @@
  *
  * Every accent-coloured role that misses its floor is walked towards the
  * set's ink one percent at a time, so it keeps as much of its hue as the
- * floor allows and never more.
+ * floor allows and never more. The fixed hues move in lightness alone
+ * (kcol_legible_hue), so green stays green on a light ground.
+ *
+ * THE MEANINGS ARE TOLD APART, not only read: in every set but the Selection,
+ * Positive, Neutral and Negative each stand KTH_APART from the text and from
+ * each other, and Link stands KTH_APART from the text. A ratio cannot say
+ * that, since two colours can clear 4.5:1 and be the same colour. On a
+ * Selection the background takes so much of the range that hues meet near
+ * the ink, and nothing there is told by colour alone.
  *
  * THE SELECTION CARRIES THE VIEW'S OWN TEXT on a dark scheme: the accent
  * walked towards deep until `text` holds 4.5:1 on it, with `text` as its
@@ -62,6 +76,10 @@
  * kin the most saturated colour of the hue at a mid-grey luma, and
  * LibreOffice paints its workspace in Mid. The walk keeps the ground's
  * lightness and moves it a distance the eye barely reads at that depth.
+ *
+ * DISABLED TEXT HOLDS 3:1. WCAG exempts it, but a greyed-out menu entry still
+ * has to say what it is. One fade serves the whole scheme, because
+ * [ColorEffects:Disabled] has one amount.
  *
  * [General] AccentColor is never written. Plasma's colour applicator
  * recolours Selection, Link and Decoration whenever an accent is set, and
@@ -113,10 +131,18 @@ const char *const kth_wm_key[KTH_NWM] = {
 #define FLOOR_TEXT	450
 #define FLOOR_DECO	300
 
+/* A link under an accent that is the text's own colour. */
+#define LINK_BLUE	0x6fb2ffu
+
 /* Where the muted walk starts, kcol_muted()'s own starting mix: every dark
  * scheme clears the floor there with the mix unchanged, so a walk that began
  * lower would hand them a dimmer tone than libkcolor gives the console. */
 #define MUTED_START	56
+
+/* Disabled text starts at Breeze's fade into its background and is brought
+ * back until it holds the decoration floor: at Breeze's 65% it is 2:1 on a
+ * near-black ground, where a person cannot read what is unavailable. */
+#define FADE_MAX	65
 
 /* How far towards deep the hover decoration starts. */
 #define HOVER_MIX	35
@@ -271,13 +297,18 @@ static void fill(uint32_t *r, const KcolScheme *sc, const SetDef *d)
 	r[KTH_FG_ACTIVE] = kth_legible(d->accent, d->ink, d->bg, d->alt,
 				   FLOOR_TEXT);
 	r[KTH_FG_LINK] = r[KTH_FG_ACTIVE];
-	r[KTH_FG_POSITIVE] = r[KTH_FG_ACTIVE];
+	if (d->accent != d->ink &&
+	    kth_delta_e(r[KTH_FG_LINK], r[KTH_FG]) < KTH_APART)
+		r[KTH_FG_LINK] = kcol_legible_hue(LINK_BLUE, d->ink, d->bg,
+						  d->alt, FLOOR_TEXT);
+	r[KTH_FG_POSITIVE] = kcol_legible_hue(KCOL_GREEN, d->ink, d->bg,
+					      d->alt, FLOOR_TEXT);
 	r[KTH_FG_VISITED] = kth_legible(d->visited, d->ink, d->bg, d->alt,
 				    FLOOR_TEXT);
 	r[KTH_FG_NEGATIVE] = kth_legible(sc->urgent, d->ink, d->bg, d->alt,
 				     FLOOR_TEXT);
-	r[KTH_FG_NEUTRAL] = kth_legible(sc->secondary, d->ink, d->bg, d->alt,
-				    FLOOR_TEXT);
+	r[KTH_FG_NEUTRAL] = kcol_legible_hue(KCOL_AMBER, d->ink, d->bg,
+					     d->alt, FLOOR_TEXT);
 	r[KTH_DECO_FOCUS] = kth_legible(d->accent, d->ink, d->bg, d->alt,
 				    FLOOR_DECO);
 	r[KTH_DECO_HOVER] = hover(r[KTH_DECO_FOCUS], d->toward, d->bg,
@@ -309,6 +340,26 @@ static uint32_t window_ground(const KcolScheme *sc)
 			return g;
 	}
 	return m * 0x010101u;
+}
+
+static uint32_t faded(const uint32_t *set, int bg, int pct)
+{
+	return kcol_mix(set[KTH_FG], set[bg], pct);
+}
+
+static int fade_holds(const KthPalette *p)
+{
+	for (int s = 0; s < KTH_NSET; s++) {
+		const uint32_t *r = p->set[s];
+
+		if (s != KTH_SELECTION &&
+		    (kcol_contrast(faded(r, KTH_BG, p->fade), r[KTH_BG]) <
+			     FLOOR_DECO ||
+		     kcol_contrast(faded(r, KTH_BG_ALT, p->fade),
+				   r[KTH_BG_ALT]) < FLOOR_DECO))
+			return 0;
+	}
+	return 1;
 }
 
 static int blend_holds(uint32_t text, uint32_t sel, uint32_t view,
@@ -403,6 +454,9 @@ void kth_palette_titled(const KcolScheme *sc, int header_pct, int inactive_pct,
 	p->disabled = sc->deep;
 	p->inactive = sc->variant;
 	p->contrast = KTH_CONTRAST;
+	p->fade = FADE_MAX;
+	while (p->fade > 0 && !fade_holds(p))
+		p->fade--;
 }
 
 /* ── the floors ───────────────────────────────────────────────────────── */
@@ -421,6 +475,52 @@ static int one(KthRow row, void *ctx, const char *group, const char *role,
 	row(ctx, group, role, KTH_ROW_CONTRAST, a, b, floor, ok);
 	return !ok;
 }
+
+static int apart(KthRow row, void *ctx, const char *group, const char *what,
+		 uint32_t a, uint32_t b)
+{
+	if ((a | b) & KTH_MISSING) {
+		row(ctx, group, what, KTH_ROW_APART, -1, -1, KTH_APART, 0);
+		return 1;
+	}
+
+	int d = kth_delta_e(a, b), ok = d >= KTH_APART;
+
+	row(ctx, group, what, KTH_ROW_APART, d, d, KTH_APART, ok);
+	return !ok;
+}
+
+/* KColorScheme fades into whichever background the text stands on. */
+static int disabled(KthRow row, void *ctx, const char *group,
+		    const uint32_t *r, int fade)
+{
+	if (fade < 0 || (r[KTH_FG] | r[KTH_BG] | r[KTH_BG_ALT]) & KTH_MISSING) {
+		row(ctx, group, "Disabled", KTH_ROW_CONTRAST, -1, -1,
+		    FLOOR_DECO, 0);
+		return 1;
+	}
+
+	int a = kcol_contrast(faded(r, KTH_BG, fade), r[KTH_BG]);
+	int b = kcol_contrast(faded(r, KTH_BG_ALT, fade), r[KTH_BG_ALT]);
+	int ok = a >= FLOOR_DECO && b >= FLOOR_DECO;
+
+	row(ctx, group, "Disabled", KTH_ROW_CONTRAST, a, b, FLOOR_DECO, ok);
+	return !ok;
+}
+
+/* The pairs a person tells by colour. */
+static const struct {
+	int a, b;
+	const char *what;
+} pairs[] = {
+	{ KTH_FG_LINK, KTH_FG, "Link/Normal" },
+	{ KTH_FG_POSITIVE, KTH_FG, "Positive/Normal" },
+	{ KTH_FG_NEUTRAL, KTH_FG, "Neutral/Normal" },
+	{ KTH_FG_NEGATIVE, KTH_FG, "Negative/Normal" },
+	{ KTH_FG_POSITIVE, KTH_FG_NEUTRAL, "Positive/Neutral" },
+	{ KTH_FG_POSITIVE, KTH_FG_NEGATIVE, "Positive/Negative" },
+	{ KTH_FG_NEUTRAL, KTH_FG_NEGATIVE, "Neutral/Negative" },
+};
 
 int kth_check(const KthPalette *p, KthRow row, void *ctx)
 {
@@ -450,6 +550,12 @@ int kth_check(const KthPalette *p, KthRow row, void *ctx)
 					   kth_role_key[k], r[k], r[KTH_BG],
 					   r[KTH_BG_ALT], floor);
 		}
+		if (s == KTH_SELECTION)
+			continue;
+		for (size_t k = 0; k < sizeof(pairs) / sizeof(pairs[0]); k++)
+			bad += apart(row, ctx, kth_set_group[s], pairs[k].what,
+				     r[pairs[k].a], r[pairs[k].b]);
+		bad += disabled(row, ctx, kth_set_group[s], r, p->fade);
 	}
 
 	/* The view's text over the Selection laid over the view. */

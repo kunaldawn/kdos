@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# The contrast of a text colour against the brightest pixel of each PNG named,
-# one ratio per line, two decimals, as WCAG 2 measures it. Standard library
+# The contrast of a text colour against the pixel of each PNG named that is
+# nearest it, the brightest under light text and the darkest under dark, one
+# ratio per line, two decimals, as WCAG 2 measures it. Standard library
 # only, so the selftest needs no imaging package: 8-bit RGB and RGBA, no
 # interlace, which is what kdos-theme writes. --corner prints each PNG's
 # top-left pixel as R,G,B instead, the ground a picture's edge shows.
@@ -56,8 +57,14 @@ def rows(path):
         prev = row
 
 
-def brightest(path):
-    return max(lum(px) for row in rows(path) for px in row)
+def worst(path, text):
+    """The lowest contrast any pixel gives `text`, which is light or dark
+    beside the picture's own ground, its top-left pixel."""
+    ground = lum(next(rows(path))[0])
+    pick = max if text > ground else min
+    near = pick(lum(px) for row in rows(path) for px in row)
+    hi, lo = max(text, near), min(text, near)
+    return (hi + 0.05) / (lo + 0.05)
 
 
 if sys.argv[1] == '--corner':
@@ -66,4 +73,4 @@ if sys.argv[1] == '--corner':
     sys.exit(0)
 text = lum([int(v) for v in sys.argv[1].split(',')])
 for f in sys.argv[2:]:
-    print('%.2f' % ((text + 0.05) / (brightest(f) + 0.05)))
+    print('%.2f' % worst(f, text))

@@ -7,7 +7,7 @@ files that device drivers load into the hardware they drive. It holds:
 - the `rtl_bt` Bluetooth firmware;
 - the `rtl_nic` firmware that the `r8169` driver loads for most Realtek Ethernet.
 
-That comes to 169 files and links, 9,086,971 bytes. The installation medium carries it.
+The installation medium carries it.
 
 ## Flags
 

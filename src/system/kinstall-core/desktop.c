@@ -835,15 +835,16 @@ const char *ki_account_clash(const char *root, const char *oldu,
 
 /*
  * ONE HOME IN THE ACCENT: the ki_theme_argv run into <root><home>, then, for
- * an account's home, its three XDG trees handed to it by number: the run is
- * root's, and a ~/.config the account cannot write is one no program of its
- * can save to. skel stays root's, as every file of the image's is; useradd's
- * copy hands it on.
+ * an account's home, everything the run writes there handed to it by number:
+ * the run is root's, and a ~/.config or a ~/.Xdefaults the account cannot
+ * write is one its owner can change nothing in. skel stays root's, as every
+ * file of the image's is; useradd's copy hands it on.
  */
 static int seed_home(const char *root, const char *kdos, const char *home,
 		     const char *user, int (*run)(const KbArgv *a))
 {
-	static const char *const trees[] = { ".config", ".cache", ".local" };
+	static const char *const trees[] = { ".config", ".cache", ".local",
+					     ".Xdefaults" };
 	KbArgv a = { 0 };
 	uid_t uid;
 	gid_t gid;

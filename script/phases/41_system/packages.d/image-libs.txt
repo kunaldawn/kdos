@@ -89,3 +89,5 @@ jasper
 libspng
 netpbm
 webp-pixbuf-loader
+libpano13
+vigra

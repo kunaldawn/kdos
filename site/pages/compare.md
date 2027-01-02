@@ -108,8 +108,8 @@ one person's work, tested in virtual machines, with no tested hardware list. Bey
 
 - **Hardware.** x86-64 only, the open NVIDIA drivers only, and no Secure Boot: its boot loader is
   not signed. Secure Boot is the firmware feature that starts only signed boot loaders.
-- **Software from elsewhere.** No Flatpak or Snap, two formats that package an application for
-  many distributions. Programs shipped as glibc binaries do not run natively. They run in a
+- **Software from elsewhere.** No Snap. Flatpak, a format that packages an application for many
+  distributions, is included, but you add a source such as Flathub yourself. Programs shipped as glibc binaries do not run natively. They run in a
   [box](book:06-reference/glossary.md#box), a container which is Debian inside, or not at all.
 - **Security.** No SELinux or AppArmor in use. These are two kernel features that confine a
   program by policy. There is no security-advisory service, and fixes arrive only with a new

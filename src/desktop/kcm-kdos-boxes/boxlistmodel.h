@@ -28,6 +28,10 @@
  * exports in its subtitle ("Box for Galculator"), so a dialog about the
  * whole box never calls it by one program in it.
  *
+ * A BOX WITH A TITLE IS SHOWN UNDER IT, whatever it is made of: `title` in the
+ * profile is the name the person gave the box for people, and the box's own
+ * name follows in the subtitle.
+ *
  * A BOX WITH NO CONTAINER IS ONE OF TWO THINGS. A profile `kdos-box remove`
  * kept on purpose opens with its mark line, and reads "Removed — settings
  * kept"; any other is a box described and never made ("Not created"), a
@@ -41,6 +45,7 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 
 class QFileSystemWatcher;
 class QTimer;
@@ -52,9 +57,11 @@ class BoxTool;
 
 struct BoxRow {
     QString name;
+    QString title;          /* the profile's, "" when it has none */
     QString displayName;
     QString iconName;
     QString base;
+    QString lane;           /* pack | store | distrobox | unmanaged */
     QString state;          /* podman's word, or "not created" */
     QString persistence;
     QString accent;
@@ -65,12 +72,15 @@ struct BoxRow {
     bool kept = false;      /* no container, and a profile remove kept */
     bool imageMissing = false; /* a store box whose image the local store lacks */
     QStringList exports;    /* programs `kdos-box export` put in the menu */
+    int snapshots = 0;
 
     bool isRunning() const;
     bool hasContainer() const;
     /* The box of one application, made again by that application's next
      * launch: a pack or store box named after what it is made of. */
     bool isAppBox() const;
+    /* A container with no profile: made outside kdos-box. */
+    bool isUnmanaged() const;
     QString exportId() const;
     /* The size on disk for a person, "" when it holds nothing. */
     QString diskText() const;
@@ -90,6 +100,10 @@ class BoxListModel : public QAbstractListModel
     Q_PROPERTY(bool loaded READ isLoaded NOTIFY loadedChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    /* Podman is asked again on a timer only while this is true. A window
+     * nobody sees sets it false: every listing is two podman calls. Setting
+     * it true again refreshes at once. */
+    Q_PROPERTY(bool active READ isActive WRITE setActive NOTIFY activeChanged)
 
 public:
     enum Role {
@@ -108,6 +122,8 @@ public:
         SubtitleRole,
         ExportIdRole,
         KeptRole,
+        LaneRole,
+        AppBoxRole,
     };
     Q_ENUM(Role)
 
@@ -119,10 +135,16 @@ public:
 
     bool isLoaded() const;
     QString error() const;
+    bool isActive() const;
+    void setActive(bool active);
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE int indexOf(const QString &name) const;
     const BoxRow *row(const QString &name) const;
+    /* One box for a page that shows only it: the row's values by name, or,
+     * for a box that is not listed, `listed` false with the same keys a page
+     * binds to. */
+    QVariantMap describe(const QString &name) const;
 
     /* Public for the tests: the rows a listing becomes. */
     static QList<BoxRow> parseListing(const QString &output);
@@ -138,6 +160,7 @@ Q_SIGNALS:
     void loadedChanged();
     void errorChanged();
     void countChanged();
+    void activeChanged();
     /* After every successful refresh, for the page that shows one box. */
     void refreshed();
 

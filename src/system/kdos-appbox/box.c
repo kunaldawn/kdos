@@ -60,6 +60,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -378,6 +379,7 @@ static const struct {
 	{ "cpus",      NULL, "a number of cores such as 2 or 1.5, or all" },
 	{ "pids",      NULL, "a whole number, 0 for no limit" },
 	{ "autostop",  NULL, "0 or a duration such as 90s, 30m or 2h" },
+	{ "title",     NULL, "one line of at most 80 bytes" },
 	{ NULL, NULL, NULL }
 };
 
@@ -466,6 +468,14 @@ static int value_ok(const char *key, const char *v)
 		return size_ok(v);
 	if (!strcmp(key, "cpus"))
 		return cores_ok(v);
+	if (!strcmp(key, "title")) {
+		size_t l = 0;
+
+		for (; v[l]; l++)
+			if ((unsigned char)v[l] < 0x20 || v[l] == 0x7f)
+				return 0;
+		return l <= 80;
+	}
 
 	for (int i = 0; PROFILE_VALUES[i].key; i++) {
 		if (strcmp(PROFILE_VALUES[i].key, key))
@@ -530,6 +540,8 @@ int profile_set(Profile *p, const char *kv)
 		 * `session` too. */
 		snprintf(p->accent, sizeof(p->accent), "%s",
 			 strcmp(eq, "none") ? eq : "session");
+	else if (!strcmp(key, "title"))
+		snprintf(p->title, sizeof(p->title), "%s", eq);
 	else if (!strcmp(key, "grant"))
 		snprintf(p->grant, sizeof(p->grant), "%s", eq);
 	else if (!strcmp(key, "persistence")) {
@@ -1354,6 +1366,7 @@ static void profile_render(const Profile *p, char *buf, size_t cap)
 		 "# created again. The other keys apply at its next launch.\n"
 		 "base=%s\n"
 		 "image=%s\n"
+		 "%s%s%s"
 		 "accent=%s\n"
 		 "grant=%s\n"
 		 "persistence=%s\n"
@@ -1375,6 +1388,7 @@ static void profile_render(const Profile *p, char *buf, size_t cap)
 		 "pids=%d\n"
 		 "autostop=%ds\n",
 		 p->name, p->base, p->image,
+		 p->title[0] ? "title=" : "", p->title, p->title[0] ? "\n" : "",
 		 p->accent[0] ? p->accent : "session",
 		 p->grant,
 		 persist_name(p->persist),
@@ -1528,6 +1542,7 @@ int profile_launch_differs(const Profile *a, const Profile *b)
 	memcpy(c.cpus, a->cpus, sizeof(c.cpus));
 	c.pids = a->pids;
 	memcpy(c.accent, a->accent, sizeof(c.accent));
+	memcpy(c.title, a->title, sizeof(c.title));
 	return memcmp(&c, a, sizeof(c)) != 0;
 }
 
@@ -1561,20 +1576,147 @@ void box_profile_label(const char *box, char *out, size_t n)
 }
 
 /*
+ * ONE REPORT, TWO FORMS. report() says what each key did through the calls
+ * below, which print the text as they go or collect the JSON, so neither form
+ * can name a mechanism or a warning the other does not. A warning belongs to
+ * the row before it, except those about the file itself, which belong to none.
+ */
+static struct {
+	int json;
+	int general;		/* warnings belong to no key from here on */
+	int nrow, nwarn, ngeneral, ngrant;
+	KbBuf keys, warns, top, grants;
+	char differs[256];
+	char container[16];
+	char homepath[MAX_LINE];
+} R;
+
+/* The row being collected, closed with its warnings. */
+static void rep_row_end(void)
+{
+	if (!R.nrow)
+		return;
+	kb_buf_str(&R.keys, ",\"warnings\":[");
+	kb_buf_add(&R.keys, R.warns.p ? R.warns.p : "", R.warns.n);
+	kb_buf_str(&R.keys, "]}");
+	R.warns.n = 0;
+	R.nwarn = 0;
+}
+
+static void rep_row(const char *key, const char *val, const char *how)
+{
+	if (!R.json) {
+		printf("%-11s = %-11s %s\n", key, val, how);
+		return;
+	}
+	/* What the container was made from is no key of the profile. */
+	if (!strcmp(key, "created")) {
+		kb_strlcpy(R.container, val, sizeof(R.container));
+		return;
+	}
+	rep_row_end();
+	kb_buf_str(&R.keys, R.nrow++ ? ",\"" : "\"");
+	kb_buf_str(&R.keys, key);
+	kb_buf_str(&R.keys, "\":{\"value\":");
+	json_text(&R.keys, val);
+	kb_buf_str(&R.keys, ",\"enforced\":");
+	json_text(&R.keys, how);
+}
+
+static void __attribute__((format(printf, 3, 4)))
+rep_rowf(const char *key, const char *val, const char *fmt, ...)
+{
+	char how[1024];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(how, sizeof(how), fmt, ap);
+	va_end(ap);
+	rep_row(key, val, how);
+}
+
+/* A row whose value is all it says. */
+static void rep_line(const char *key, const char *val)
+{
+	if (!R.json)
+		printf("%-11s = %s\n", key, val);
+	else if (!strcmp(key, "home-path"))
+		kb_strlcpy(R.homepath, val, sizeof(R.homepath));
+	else if (strcmp(key, "box") && strcmp(key, "title"))
+		rep_row(key, val, "");
+}
+
+static void __attribute__((format(printf, 2, 3)))
+rep_linef(const char *key, const char *fmt, ...)
+{
+	char val[MAX_LINE * 2];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(val, sizeof(val), fmt, ap);
+	va_end(ap);
+	rep_line(key, val);
+}
+
+static void __attribute__((format(printf, 1, 2))) rep_warn(const char *fmt, ...)
+{
+	char text[1024];
+	KbBuf *to = R.general ? &R.top : &R.warns;
+	int *n = R.general ? &R.ngeneral : &R.nwarn;
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(text, sizeof(text), fmt, ap);
+	va_end(ap);
+	if (!R.json) {
+		printf("            ! %s\n", text);
+		return;
+	}
+	/* Before the first key's row: the one on a container made with other
+	 * values, which `container` and `differs` say. */
+	if (!R.general && R.nrow < 2)
+		return;
+	if ((*n)++)
+		kb_buf_str(to, ",");
+	json_text(to, text);
+}
+
+/* One name of the `grant` key and what it opens, NULL for nothing. */
+static void rep_grant_line(const char *name, const char *what)
+{
+	if (!R.json) {
+		if (what)
+			printf("              %-17s %s\n", name, what);
+		return;
+	}
+	kb_buf_str(&R.grants, R.ngrant++ ? ",{\"name\":" : "{\"name\":");
+	json_text(&R.grants, name);
+	kb_buf_printf(&R.grants, ",\"known\":%s,\"text\":",
+		      what ? "true" : "false");
+	json_text(&R.grants, what ? what : "opens nothing");
+	kb_buf_str(&R.grants, "}");
+}
+
+/*
  * WHAT IT ENFORCED, not what the file said. Every line below names the podman
  * flag or the KDOS mechanism behind it, and anything this build cannot deliver
  * is printed as such — KDOS does not offer confinement it cannot enforce, and
  * a settings dialog that lists one is a lie with a checkbox next to it.
  */
-void profile_print(const Profile *p)
+static void report(const Profile *p)
 {
-	printf("box         = %s\n", p->name);
+	char num[16];
+
+	rep_line("box", p->name);
 	if (p->base[0])
-		printf("base        = %s\n", p->base);
+		rep_line("base", p->base);
 	else if (p->image[0])
-		printf("image       = %s\n", p->image);
+		rep_line("image", p->image);
 	else
-		printf("base        = (none yet — the first launch records the pack)\n");
+		rep_line("base", R.json ? "" :
+		     "(none yet — the first launch records the pack)");
+	if (p->title[0])
+		rep_line("title", p->title);
 	/*
 	 * WHAT THE CONTAINER WAS MADE FROM, for a box that has one: `matches`
 	 * when its `v1.` label (BOX_PROFILE_LABEL) holds the file's create-time
@@ -1597,19 +1739,21 @@ void profile_print(const Profile *p)
 		if (!strncmp(label, "v1.", 3)) {
 			profile_create_digest(p, now, sizeof(now));
 			nk = profile_digest_diff(label, now, keys, sizeof(keys));
-			printf("created     = %-11s %s\n", nk > 0 ? "differs" : "matches",
+			if (nk > 0)
+				kb_strlcpy(R.differs, keys, sizeof(R.differs));
+			rep_row("created", nk > 0 ? "differs" : "matches",
 			       nk > 0 ? "the container was made with other create-time"
 					" values (label " BOX_PROFILE_LABEL ")"
 				      : "the container was made with these create-time"
 					" values (label " BOX_PROFILE_LABEL ")");
 			if (nk > 0)
-				printf("            ! the profile was written after this box"
+				rep_warn("the profile was written after this box"
 				       " was created: %s %s — %s once `kdos-box remove"
-				       " %s` has run and the box is made again\n", keys,
+				       " %s` has run and the box is made again", keys,
 				       nk == 1 ? "differs" : "differ",
 				       nk == 1 ? "it applies" : "they apply", p->name);
 		} else if (box_exists(p->name)) {
-			printf("created     = %-11s %s\n", "unrecorded",
+			rep_row("created", "unrecorded",
 			       "the container has no " BOX_PROFILE_LABEL " label,"
 			       " so nothing records what it was made with");
 		}
@@ -1627,22 +1771,23 @@ void profile_print(const Profile *p)
 		char scheme[64];
 
 		rules_scheme(p->accent, scheme, sizeof(scheme));
-		printf("accent      = %-11s title bars in %s (KWin rule kdos-box-%s)\n",
-		       accent_shown(p->accent), scheme, p->name);
+		rep_rowf("accent", accent_shown(p->accent),
+		     "title bars in %s (KWin rule kdos-box-%s)", scheme, p->name);
 		if (!accent_known(p->accent))
-			printf("            ! accent '%s' is no KDOS accent — title"
-			       " bars stay neutral (KDOSBox)\n", p->accent);
+			rep_warn("accent '%s' is no KDOS accent — title"
+			       " bars stay neutral (KDOSBox)", p->accent);
 	}
 	/*
 	 * EVERY GRANT IS NAMED WITH WHAT IT OPENS, and a name that opens nothing
 	 * is said to: a misspelt grant would otherwise read as a permission.
 	 */
 	if (!p->grant[0]) {
-		printf("grant       = none        KWin denies its windows the desktop-wide globals\n");
+		rep_row("grant", "none",
+		    "KWin denies its windows the desktop-wide globals");
 	} else {
 		char copy[sizeof(p->grant)], *save = NULL;
 
-		printf("grant       = %s\n", p->grant);
+		rep_line("grant", p->grant);
 		kb_strlcpy(copy, p->grant, sizeof(copy));
 		for (char *t = strtok_r(copy, " ,\t", &save); t;
 		     t = strtok_r(NULL, " ,\t", &save)) {
@@ -1650,13 +1795,14 @@ void profile_print(const Profile *p)
 
 			for (size_t i = 0; i < sizeof(GRANTS) / sizeof(*GRANTS); i++)
 				if (!strcmp(GRANTS[i].name, t)) {
-					printf("              %-17s %s\n", t,
-					       GRANTS[i].what);
+					rep_grant_line(t, GRANTS[i].what);
 					known = 1;
 				}
 			if (!known)
-				printf("            ! grant '%s' is no name KWin's sandbox "
-				       "policy or the bus proxy knows — it opens nothing\n",
+				rep_grant_line(t, NULL);
+			if (!known)
+				rep_warn("grant '%s' is no name KWin's sandbox "
+				       "policy or the bus proxy knows — it opens nothing",
 				       t);
 		}
 	}
@@ -1678,13 +1824,13 @@ void profile_print(const Profile *p)
 			    : "kdos-packd's upper, kept";
 		else if (lane == BOX_LANE_STORE && p->persist == PERSIST_EPHEMERAL)
 			how = "--rm";
-		printf("persistence = %-11s %s\n", persist_name(p->persist), how);
+		rep_row("persistence", persist_name(p->persist), how);
 		if (p->persist != PERSIST_PERSISTENT &&
 		    (lane == BOX_LANE_DISTROBOX ||
 		     (lane == BOX_LANE_STORE && p->persist == PERSIST_FROZEN)))
-			printf("            ! %s is not enforced — this box keeps its"
+			rep_warn("%s is not enforced — this box keeps its"
 			       " writes inside its container, and nothing discards"
-			       " them short of `kdos-box remove`\n",
+			       " them short of `kdos-box remove`",
 			       persist_name(p->persist));
 		/*
 		 * KEPT IS ONLY AS LONG AS THE FILESYSTEM UNDER THEM, and the
@@ -1709,18 +1855,18 @@ void profile_print(const Profile *p)
 				kb_strlcpy(where, h, sizeof(where));
 				free(h);
 				if (fs_is_overlay(where) || fs_in_memory(where))
-					printf("            ! the writes are in this"
+					rep_warn("the writes are in this"
 					       " live session's memory and end with"
 					       " it — a pack box keeps them only on"
-					       " an installed system\n");
+					       " an installed system");
 			} else {
 				podman_storage_dir(where, sizeof(where));
 				if (fs_in_memory(where))
-					printf("            ! the writes are on this"
+					rep_warn("the writes are on this"
 					       " live session's memory overlay and"
 					       " end with it — a `kdos persist`"
 					       " store keeps them from its next"
-					       " boot\n");
+					       " boot");
 			}
 		}
 	}
@@ -1735,18 +1881,16 @@ void profile_print(const Profile *p)
 	 * never ran.
 	 */
 	if (box_lane(p) == BOX_LANE_DISTROBOX) {
-		printf("network     = %-11s %s\n",
-		       p->netnone ? "none" : p->netns ? "private" : "host",
+		rep_row("network", p->netnone ? "none" : p->netns ? "private" : "host",
 		       p->netnone ? "--network none" :
 		       p->netns   ? "--unshare-netns" : "--network host");
-		printf("ipc         = %-11s %s\n", p->ipc ? "private" : "shared",
+		rep_row("ipc", p->ipc ? "private" : "shared",
 		       p->ipc ? "--unshare-ipc" : "--ipc host");
-		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
+		rep_row("devices", p->devsys ? "private" : "shared",
 		       p->devsys ? "--unshare-devsys" : "/dev and /sys bind-mounted");
-		printf("processes   = %-11s %s\n",
-		       profile_private_pids(p) ? "private" : "shared",
+		rep_row("processes", profile_private_pids(p) ? "private" : "shared",
 		       profile_private_pids(p) ? "--unshare-process" : "--pid host");
-		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
+		rep_row("home", p->privhome ? "private" : "shared",
 		       p->privhome ? "--home" : "the user's own $HOME");
 		/*
 		 * distrobox-init binds /run/media in at every start whatever the
@@ -1754,32 +1898,36 @@ void profile_print(const Profile *p)
 		 * not from a stick or a second disk.
 		 */
 		if (p->privhome)
-			printf("            ! home=private does not withhold /run/media"
+			rep_warn("home=private does not withhold /run/media"
 			       " — distrobox binds it in at every start, so the box"
-			       " reaches every mounted stick and second disk\n");
+			       " reaches every mounted stick and second disk");
 	} else {
-		printf("network     = %-11s %s\n",
-		       p->netnone ? "none" : p->netns ? "private" : "host",
+		rep_row("network", p->netnone ? "none" : p->netns ? "private" : "host",
 		       p->netnone ? "--network none" :
 		       p->netns   ? "a network namespace of its own (podman's rootless default)"
 				  : "--network host");
-		printf("ipc         = %-11s %s\n", p->ipc ? "private" : "shared",
+		rep_row("ipc", p->ipc ? "private" : "shared",
 		       p->ipc ? "an IPC namespace of its own (podman's default)"
 			      : "--ipc host");
-		printf("devices     = %-11s %s\n", p->devsys ? "private" : "shared",
+		rep_row("devices", p->devsys ? "private" : "shared",
 		       p->devsys ? "podman's own /dev and /sys"
 				 : "/dev and /sys bind-mounted");
 		if (profile_private_pids(p)) {
-			printf("processes   = %-11s a PID namespace of its own "
-			       "(podman's default); applications start at its "
-			       "tray pids", "private");
-			for (int i = 0; i < BOX_TRAY_PIDS; i++)
-				printf(" %ld", box_tray_pid(p->name, i));
-			putchar('\n');
+			char pids[128] = "";
+
+			for (int i = 0; i < BOX_TRAY_PIDS; i++) {
+				size_t l = strlen(pids);
+
+				snprintf(pids + l, sizeof(pids) - l, " %ld",
+					 box_tray_pid(p->name, i));
+			}
+			rep_rowf("processes", "private",
+			     "a PID namespace of its own (podman's default); "
+			     "applications start at its tray pids%s", pids);
 		} else
-			printf("processes   = %-11s --pid host\n", "shared");
+			rep_row("processes", "shared", "--pid host");
 		/* pack_box_create binds /run/media with a shared home alone. */
-		printf("home        = %-11s %s\n", p->privhome ? "private" : "shared",
+		rep_row("home", p->privhome ? "private" : "shared",
 		       p->privhome ? "its layer directory's home, bound at $HOME; no /run/media"
 				   : "the user's own $HOME and /run/media, bound in");
 	}
@@ -1791,9 +1939,9 @@ void profile_print(const Profile *p)
 	 * grant itself what its profile withholds.
 	 */
 	if (!p->privhome)
-		printf("            ! home=shared lets the box change what the next"
+		rep_warn("home=shared lets the box change what the next"
 		       " login runs (~/.config/autostart, ~/.bashrc); only"
-		       " home=private keeps its writes inside the box\n");
+		       " home=private keeps its writes inside the box");
 	/*
 	 * THE SOCKETS ARE THE RUNTIME DIRECTORY'S, AND ONLY A PRIVATE ONE CAN
 	 * WITHHOLD THEM. A pack box or a store box sees
@@ -1808,33 +1956,33 @@ void profile_print(const Profile *p)
 		int priv = box_lane(p) != BOX_LANE_DISTROBOX;
 		int x11 = profile_x11(p);
 
-		printf("wayland     = %-11s %s\n", p->wayland ? "yes" : "no",
+		rep_row("wayland", p->wayland ? "yes" : "no",
 		       p->wayland ? "a tagged socket from kdos-boxsock in its runtime directory"
 		       : priv ? "no Wayland socket in its runtime directory"
 		       : "the session's socket is still in reach");
 		if (!p->wayland && !priv)
-			printf("            ! wayland=no cannot be enforced — this box"
+			rep_warn("wayland=no cannot be enforced — this box"
 			       " shares the session's runtime directory, and the"
-			       " session's socket is in it\n");
-		printf("audio       = %-11s %s\n", p->audio ? "yes" : "no",
+			       " session's socket is in it");
+		rep_row("audio", p->audio ? "yes" : "no",
 		       p->audio ? "PipeWire and PulseAudio sockets linked into its runtime directory"
 		       : priv ? "no audio socket in its runtime directory"
 		       : "the session's audio sockets are still in reach");
 		if (!p->audio && !priv)
-			printf("            ! audio=no cannot be enforced — this box"
+			rep_warn("audio=no cannot be enforced — this box"
 			       " shares the session's runtime directory, PipeWire's"
-			       " socket included\n");
-		printf("x11         = %-11s %s\n", p->x11[0] ? p->x11 : "yes",
+			       " socket included");
+		rep_row("x11", p->x11[0] ? p->x11 : "yes",
 		       x11 ? "DISPLAY and the session's cookie: its X11 windows reach KWin untagged"
 		       : "no X11 cookie: Xwayland refuses it");
 		if (!x11 && !priv)
-			printf("            ! x11=no cannot be enforced — the session's"
+			rep_warn("x11=no cannot be enforced — the session's"
 			       " X11 cookie is in the runtime directory this box"
-			       " shares\n");
+			       " shares");
 		else if (!x11 && x11_cookie_exposed(p))
-			printf("            ! x11=no cannot be enforced — the session's"
+			rep_warn("x11=no cannot be enforced — the session's"
 			       " X11 cookie is where this box can read it ($XAUTHORITY"
-			       " under /tmp or a home it shares)\n");
+			       " under /tmp or a home it shares)");
 	}
 	/*
 	 * THE RENDERER, AND THE MACHINE'S ANSWER BESIDE IT. The key is a
@@ -1858,19 +2006,22 @@ void profile_print(const Profile *p)
 
 		if (reach)
 			box_render_node(node, sizeof(node));
-		printf("render      = %-11s %s\n",
-		       p->render[0] ? p->render : "auto",
+		rep_row("render", p->render[0] ? p->render : "auto",
 		       gpu	   ? node
 		       : !reach	   ? "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — no /dev/dri inside this box"
 		       : node[0]   ? "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — the profile refuses the card"
 				   : "LIBGL_ALWAYS_SOFTWARE=1 (advisory) — no 3D graphics on this machine");
 	}
-	printf("memory      = %-11s %s\n", p->memory[0] ? p->memory : "unlimited",
+	rep_row("memory", p->memory[0] ? p->memory : "unlimited",
 	       p->memory[0] ? "--memory" : "");
-	printf("cpus        = %-11s %s\n", p->cpus[0] ? p->cpus : "all",
+	rep_row("cpus", p->cpus[0] ? p->cpus : "all",
 	       p->cpus[0] ? "--cpus" : "");
-	if (p->pids)
-		printf("pids        = %-11d --pids-limit\n", p->pids);
+	/* The text leaves out a limit and a clock the profile does not set;
+	 * the JSON report names every key, 0 for none. */
+	if (p->pids || R.json) {
+		snprintf(num, sizeof(num), "%d", p->pids);
+		rep_row("pids", num, p->pids ? "--pids-limit" : "");
+	}
 	/*
 	 * WHAT HOLDS THE LIMITS IS A CGROUP, and which one depends on the box.
 	 * A pack box created in a login the user owns has a scope in that
@@ -1895,22 +2046,28 @@ void profile_print(const Profile *p)
 				 (rec < 0 && box_cgroup_parent(p->name, scope,
 							       sizeof(scope)));
 		}
+		/* About every limit set, so no one key's in the JSON. */
+		R.general = 1;
 		if (scoped)
-			printf("            ! the limits hold in the box's scope in"
+			rep_warn("the limits hold in the box's scope in"
 			       " the login that made it; a launch into it from"
 			       " another login runs outside the scope and is not"
-			       " held\n");
+			       " held");
 		else
-			printf("            ! the limits hold in the cgroup crun"
+			rep_warn("the limits hold in the cgroup crun"
 			       " makes the box beside the `session` cgroup of the"
 			       " login it starts in, which must be the user's: from"
 			       " a login whose cgroup is root's it does not start,"
 			       " and a launch into it from another login runs"
-			       " outside that cgroup and is not held\n");
+			       " outside that cgroup and is not held");
+		R.general = 0;
 	}
-	if (p->autostop_s)
-		printf("autostop    = %-11d seconds after start with no window,"
-		       " enforced by `kdos-box gc`\n", p->autostop_s);
+	if (p->autostop_s || R.json) {
+		snprintf(num, sizeof(num), "%d", p->autostop_s);
+		rep_row("autostop", num, p->autostop_s
+		    ? "seconds after start with no window, enforced by "
+		      "`kdos-box gc`" : "");
+	}
 	/*
 	 * ONE ROUTE, WHICHEVER WORD IS IN THE FILE. `kdos-appbox genlaunchers`
 	 * writes the entries, the shims and the mime cache for every installed
@@ -1918,21 +2075,22 @@ void profile_print(const Profile *p)
 	 * per-application route for a box that is neither. Neither of them
 	 * consults this key.
 	 */
-	printf("export      = %-11s %s\n", p->autoexport ? "auto" : "manual",
+	rep_row("export", p->autoexport ? "auto" : "manual",
 	       "`kdos-box export` is how one app gets a launcher");
 	if (p->autoexport)
-		printf("            ! export=auto is not a trigger — nothing"
+		rep_warn("export=auto is not a trigger — nothing"
 		       " exports by itself; `kdos-appbox genlaunchers` does"
-		       " every pack and store box\n");
+		       " every pack and store box");
 	if (p->privhome) {
 		char *h = profile_home(p->name);
 		/* A pack or store box has it at the user's home path, from the
 		 * layer directory's `home`; distrobox's --home is the path. */
 		if (box_lane(p) != BOX_LANE_DISTROBOX)
-			printf("home-path   = %s/home (seen in the box as %s)\n", h,
-			       kb_home_dir());
+			rep_linef("home-path", "%s/home%s%s%s", h,
+			      R.json ? "" : " (seen in the box as ",
+			      R.json ? "" : kb_home_dir(), R.json ? "" : ")");
 		else
-			printf("home-path   = %s\n", h);
+			rep_line("home-path", h);
 		free(h);
 	}
 	/*
@@ -1947,7 +2105,7 @@ void profile_print(const Profile *p)
 	 * and this key is what binds the render nodes back in by themselves.
 	 * Both states are printed as what they are.
 	 */
-	printf("gpu         = %-11s %s\n", p->gpu ? "yes" : "no",
+	rep_row("gpu", p->gpu ? "yes" : "no",
 	       !p->devsys	 ? "follows `devices` — the host's /dev is shared whole"
 	       : p->gpu		 ? "--volume /dev/dri"
 				 : "no device nodes reach it");
@@ -1961,12 +2119,13 @@ void profile_print(const Profile *p)
 	 * takes the audio SOCKETS away, above; the sound card is a device.
 	 */
 	if (!p->devsys && (!p->audio || !p->gpu))
-		printf("            ! audio=%s gpu=%s cannot take a device away"
+		rep_warn("audio=%s gpu=%s cannot take a device away"
 		       " — /dev is shared whole, so the sound card and the"
-		       " graphics card follow `devices`\n",
+		       " graphics card follow `devices`",
 		       p->audio ? "yes" : "no", p->gpu ? "yes" : "no");
+	R.general = 1;
 	for (int i = 0; i < p->nunknown; i++)
-		printf("            ! boxes/%s.conf: unknown key '%s'\n", p->name,
+		rep_warn("boxes/%s.conf: unknown key '%s'", p->name,
 		       p->unknown[i]);
 	for (int i = 0; i < p->nbad; i++) {
 		char key[64];
@@ -1975,10 +2134,67 @@ void profile_print(const Profile *p)
 		snprintf(key, sizeof(key), "%.*s",
 			 (int)strcspn(p->badvalue[i], "="), p->badvalue[i]);
 		rule = profile_value_rule(key);
-		printf("            ! boxes/%s.conf: '%s' — %s takes %s; the "
-		       "line is ignored\n", p->name, p->badvalue[i], key,
+		rep_warn("boxes/%s.conf: '%s' — %s takes %s; the "
+		       "line is ignored", p->name, p->badvalue[i], key,
 		       rule ? rule : "another value");
 	}
+}
+
+void profile_print(const Profile *p)
+{
+	memset(&R, 0, sizeof(R));
+	report(p);
+}
+
+/* `"a, b"` as the JSON strings of a list. */
+static void json_list(KbBuf *j, const char *list)
+{
+	char copy[256], *save = NULL;
+	int n = 0;
+
+	kb_strlcpy(copy, list, sizeof(copy));
+	for (char *t = strtok_r(copy, ", ", &save); t;
+	     t = strtok_r(NULL, ", ", &save)) {
+		if (n++)
+			kb_buf_str(j, ",");
+		json_text(j, t);
+	}
+}
+
+void profile_print_json(const Profile *p)
+{
+	static const char *const LANES[] = { "pack", "store", "distrobox" };
+	KbBuf j = {0};
+
+	memset(&R, 0, sizeof(R));
+	R.json = 1;
+	kb_strlcpy(R.container, "absent", sizeof(R.container));
+	report(p);
+	rep_row_end();
+	kb_buf_str(&j, "{\"box\":");
+	json_text(&j, p->name);
+	kb_buf_str(&j, ",\"title\":");
+	json_text(&j, p->title);
+	kb_buf_printf(&j, ",\"lane\":\"%s\",\"kept\":%s,\"container\":\"%s\","
+		      "\"differs\":[", LANES[box_lane(p)],
+		      !strcmp(R.container, "absent") && profile_is_kept(p->name)
+		      ? "true" : "false", R.container);
+	json_list(&j, R.differs);
+	kb_buf_str(&j, "],\"homePath\":");
+	json_text(&j, R.homepath);
+	kb_buf_str(&j, ",\"keys\":{");
+	kb_buf_add(&j, R.keys.p, R.keys.n);
+	kb_buf_str(&j, "},\"grants\":[");
+	kb_buf_add(&j, R.grants.p ? R.grants.p : "", R.grants.n);
+	kb_buf_str(&j, "],\"warnings\":[");
+	kb_buf_add(&j, R.top.p ? R.top.p : "", R.top.n);
+	kb_buf_str(&j, "]}\n");
+	fputs(j.p, stdout);
+	kb_buf_free(&j);
+	kb_buf_free(&R.keys);
+	kb_buf_free(&R.warns);
+	kb_buf_free(&R.top);
+	kb_buf_free(&R.grants);
 }
 
 int image_exists(const char *image)
@@ -2181,8 +2397,11 @@ static int run_distrobox_create(const KbArgv *a, const char *name)
 
 			*nl = '\0';
 			strip_csi(buf);
-			if (open_line || !distrobox_tail(buf, name, &tail))
+			if (open_line || !distrobox_tail(buf, name, &tail)) {
 				fprintf(stderr, "%s\n", buf);
+				if (*buf)
+					pack_box_set_error("%s", buf);
+			}
 			open_line = 0;
 			len -= used;
 			memmove(buf, buf + used, len);
@@ -2210,6 +2429,8 @@ static int run_distrobox_create(const KbArgv *a, const char *name)
 			return -1;
 	return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
 }
+
+char box_make_token[40];
 
 int box_create(const Profile *p)
 {
@@ -2259,8 +2480,8 @@ int box_create(const Profile *p)
 		kb_argv_add(&a, "/run/cups:/run/cups");
 	}
 	/* KDOS's distribution defaults, read-only at the host's path, for the
-	 * XDG_CONFIG_DIRS every launch sets, and the host's fonts where
-	 * fontconfig looks for local ones (pack_box_create says why). */
+	 * XDG_CONFIG_DIRS every launch sets, the host's fonts where fontconfig
+	 * looks for local ones, and its GTK themes (pack_box_create says why). */
 	if (kb_is_dir(BOX_KDOS_XDG)) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, BOX_KDOS_XDG ":" BOX_KDOS_XDG ":ro");
@@ -2268,6 +2489,10 @@ int box_create(const Profile *p)
 	if (kb_is_dir("/usr/share/fonts")) {
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
+	}
+	if (kb_is_dir("/usr/share/themes")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/themes:" BOX_HOST_THEMES ":ro");
 	}
 	/*
 	 * THE RENDER NODES, FOR A BOX THAT HAS NO /dev OF THE HOST'S.
@@ -2319,6 +2544,13 @@ int box_create(const Profile *p)
 		snprintf(label, sizeof(label), BOX_PROFILE_LABEL "=%s", digest);
 		add_flag(flags, sizeof(flags), "--label", label);
 	}
+	if (box_make_token[0]) {
+		char label[sizeof(box_make_token) + sizeof(BOX_MAKE_LABEL) + 1];
+
+		snprintf(label, sizeof(label), BOX_MAKE_LABEL "=%s",
+			 box_make_token);
+		add_flag(flags, sizeof(flags), "--label", label);
+	}
 	kb_argv_add(&a, "--additional-flags");
 	kb_argv_add(&a, flags);
 	kb_argv_end(&a);
@@ -2361,16 +2593,18 @@ int box_create(const Profile *p)
  */
 #define SETUP_SINCE_MARGIN 2
 
-int box_setup_done(const char *box)
+/* This start's output of the box's init, appended to `out` (which ends in a
+ * NUL that is not counted): podman's exit status, or -1 when the box is not
+ * running. */
+static int setup_read(const char *box, KbBuf *out)
 {
 	KbArgv a = {0};
-	KbBuf out = {0};
 	char st[160] = "", run[8] = "", since[48];
 	long long ss, fs;
 	long sn, fn;
 	struct tm tm;
 	time_t t;
-	int rc, done;
+	int rc;
 
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "inspect");
@@ -2386,7 +2620,7 @@ int box_setup_done(const char *box)
 	    sscanf(st, "%7s %lld %ld %lld %ld", run, &ss, &sn, &fs, &fn) != 5 ||
 	    strcmp(run, "true") || sn < 0 || sn > 999999999 ||
 	    fn < 0 || fn > 999999999)
-		return 0;
+		return -1;
 	ss -= SETUP_SINCE_MARGIN;
 	if (fs > ss || (fs == ss && fn > sn)) {
 		ss = fs;
@@ -2394,7 +2628,7 @@ int box_setup_done(const char *box)
 	}
 	t = (time_t)ss;
 	if (!gmtime_r(&t, &tm))
-		return 0;
+		return -1;
 	snprintf(since, sizeof(since), "%04d-%02d-%02dT%02d:%02d:%02d.%09ldZ",
 		 tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
 		 tm.tm_hour, tm.tm_min, tm.tm_sec, sn);
@@ -2406,13 +2640,33 @@ int box_setup_done(const char *box)
 	kb_argv_add(&a, since);
 	kb_argv_add(&a, box);
 	kb_argv_end(&a);
-	rc = kb_run_capture_buf(&a, &out);
-	done = out.p && memmem(out.p, out.n, "container_setup_done", 20) != NULL;
-	kb_buf_free(&out);
-	if (done || rc == 0)
-		return done;
+	rc = kb_run_capture_buf(&a, out);
+	kb_buf_add(out, "", 0);
+	return rc;
+}
 
-	memset(&a, 0, sizeof(a));
+/* A watch asks three times a second, and a warning podman prints at every call
+ * would bury what the caller says. */
+static int setup_log(const char *box, KbBuf *out)
+{
+	int verbose = kb_proc_verbose, rc;
+
+	kb_proc_verbose = 0;
+	rc = setup_read(box, out);
+	kb_proc_verbose = verbose;
+	return rc;
+}
+
+/* The answer a log gives: its marker, or, for a log podman could not read
+ * (`rc` is not 0), /.containersetupdone. */
+static int setup_answer(const char *box, const KbBuf *out, int rc)
+{
+	KbArgv a = {0};
+
+	if (out->p && memmem(out->p, out->n, "container_setup_done", 20))
+		return 1;
+	if (rc <= 0)
+		return 0;
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "exec");
 	kb_argv_add(&a, box);
@@ -2421,6 +2675,59 @@ int box_setup_done(const char *box)
 	kb_argv_add(&a, "/.containersetupdone");
 	kb_argv_end(&a);
 	return kb_run(&a) == 0;
+}
+
+int box_setup_done(const char *box)
+{
+	KbBuf out = {0};
+	int rc = setup_log(box, &out);
+	int done = setup_answer(box, &out, rc);
+
+	kb_buf_free(&out);
+	return done;
+}
+
+/*
+ * The log is read whole at every poll and `line` is given only what it has
+ * not had: the log's `--since` is this start's, so each reading begins with
+ * the one before it. A line is handed on once its newline is there. A box
+ * found not running twice running has stopped: one such answer alone can be
+ * the moment between `podman start` and the init's own start.
+ */
+int box_setup_watch(const char *box, int seconds,
+		    void (*line)(const char *text))
+{
+	long long end = mono_ms() + seconds * 1000LL;
+	size_t seen = 0;
+	int down = 0;
+
+	for (;;) {
+		KbBuf out = {0};
+		int rc = setup_log(box, &out), done;
+
+		down = rc < 0 ? down + 1 : 0;
+		while (rc >= 0 && line && out.p && seen < out.n) {
+			char *at = out.p + seen;
+			char *nl = memchr(at, '\n', out.n - seen);
+
+			if (!nl)
+				break;
+			*nl = '\0';
+			seen = (size_t)(nl - out.p) + 1;
+			at[strcspn(at, "\r")] = '\0';
+			line(at);
+			*nl = '\n';
+		}
+		done = setup_answer(box, &out, rc);
+		kb_buf_free(&out);
+		if (done)
+			return 0;
+		if (down > 1)
+			return -3;
+		if (mono_ms() >= end)
+			return -1;
+		usleep(300000);
+	}
 }
 
 /* Whether the box has EVER finished a setup, on any start: the marker

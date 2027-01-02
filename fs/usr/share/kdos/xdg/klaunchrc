@@ -1,0 +1,22 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   How long the desktop shows that an application is starting.
+#
+# A boxed application's first launch starts its box before its program, and
+# that takes longer than the five seconds both of Plasma's signs last: the
+# task in the panel and the bouncing cursor would go while the program is
+# still on its way. Each ends when the window opens, so a longer limit shows
+# only for a launch that is slow or that opens no window. kdos-appbox's
+# "Starting" notice stands for the same time.
+# ---------------------------------
+
+[BusyCursorSettings]
+Timeout=30
+
+[TaskbarButtonSettings]
+Timeout=30

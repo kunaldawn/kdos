@@ -127,6 +127,9 @@ public:
      * running on its own. */
     Q_INVOKABLE void openTerminal();
     Q_INVOKABLE void dismissMessage();
+    /* The Boxes application's New Box window: making a box takes minutes
+     * and outlives System Settings, so it is not done here. */
+    Q_INVOKABLE void newBox();
 
 public Q_SLOTS:
     void load() override;

@@ -35,6 +35,13 @@ void kb_set_oom_handler(kb_oom_fn fn);
 /* Prefixes kb_die/kb_warn and the OOM message. */
 void kb_set_progname(const char *name);
 
+/* Keeps this program's own static data in 4 KiB pages. Where transparent huge
+ * pages are on for every program, the first byte written in an aligned 2 MiB
+ * of .bss takes all of it, so a program with megabytes of static tables calls
+ * this first in main(). It is not prctl(PR_SET_THP_DISABLE), which an exec'd
+ * child inherits: a service would lose huge pages with its supervisor. */
+void kb_small_pages(void);
+
 void kb_die(const char *fmt, ...)
 	__attribute__((noreturn, format(printf, 1, 2)));
 void kb_warn(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

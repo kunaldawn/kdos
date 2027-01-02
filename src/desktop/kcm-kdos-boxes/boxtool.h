@@ -83,6 +83,8 @@ Q_SIGNALS:
     /* A line of output from a running act, for a progress line. A query's
      * output is never reported. */
     void progress(const QString &line);
+    /* All of a running act's output, as it comes. */
+    void output(const QString &text);
 
 private:
     void runFrom(const QList<std::pair<QString, QStringList>> &steps, int index, Callback done);

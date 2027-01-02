@@ -65,14 +65,38 @@ check_status() {
 # early, and the supervised one could then never take its name — so a call
 # made before the name is owned is refused with ServiceUnknown instead.
 # org.freedesktop.DBus has an owner as soon as the bus accepts connections.
+#
+# The ten seconds are /proc/uptime's, in hundredths: chrony may step the clock
+# during the boot. It asks a hundred times a second at most, because nine
+# scripts of a boot wait here and each waits out the last pause in full.
 wait_bus_name() {
-    local i
-    for ((i = 0; i < 100; i++)); do
-        dbus-send --system --print-reply --dest=org.freedesktop.DBus / \
-            org.freedesktop.DBus.NameHasOwner "string:$1" 2>/dev/null |
-            grep -q 'boolean true' && return 0
-        sleep 0.1
+    local now end
+    read -r now _ < /proc/uptime
+    end=$((10#${now/./} + 1000))
+    until dbus-send --system --print-reply --dest=org.freedesktop.DBus / \
+        org.freedesktop.DBus.NameHasOwner "string:$1" 2>/dev/null |
+        grep -q 'boolean true'; do
+        read -r now _ < /proc/uptime
+        if [ "${now/./}" -ge "$end" ]; then
+            echo "[WARN] $1 is not on the system bus after 10 seconds"
+            return 1
+        fi
+        sleep 0.01
     done
-    echo "[WARN] $1 is not on the system bus after 10 seconds"
-    return 1
+    return 0
+}
+
+# `wait_bus_name_later NAME` is for a daemon whose name only the session
+# needs. While rcS runs the scripts it writes the name to BOOT_WAITS and
+# returns, so the scripts after it run beside the daemon's start; rcS waits
+# for every name there before it ends, and so before the display manager can
+# start. At any other time (`service start`) there is no such file, and it
+# waits at once.
+BOOT_WAITS=/run/kdos/boot-waits
+wait_bus_name_later() {
+    if [ -f "$BOOT_WAITS" ]; then
+        printf '%s\n' "$1" >> "$BOOT_WAITS"
+    else
+        wait_bus_name "$1"
+    fi
 }

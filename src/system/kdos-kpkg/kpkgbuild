@@ -10,7 +10,7 @@
 
 name        = kdos-kpkg
 version     = 1.0.0
-release     = 1
+release     = 2
 description = kpkg, the KDOS package manager, and what puts a package's /etc defaults in place
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT AND (BSD-2-Clause OR CC0-1.0)

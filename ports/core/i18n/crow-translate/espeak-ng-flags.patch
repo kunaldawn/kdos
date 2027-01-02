@@ -1,0 +1,18 @@
+Subject: compile the bundled espeak-ng with the build's own C flags
+
+The sub-build is given a fixed CMAKE_C_FLAGS, which drops the hardening and the
+path remapping every other object gets.
+
+To offer upstream: office/crow-translate
+
+--- a/CMakeLists.txt	2027-01-01 15:01:41.427845152 +0530
++++ b/CMakeLists.txt	2027-01-01 15:01:41.454363936 +0530
+@@ -417,7 +417,7 @@
+             -DUSE_SPEECHPLAYER:BOOL=OFF
+             -DEXTRA_cmn:BOOL=ON
+             -DEXTRA_ru:BOOL=ON
+-            "-DCMAKE_C_FLAGS=-D_FILE_OFFSET_BITS=64 -I${CMAKE_CURRENT_SOURCE_DIR}/src/3rdparty/espeak-ng/src/ucd-tools/src/include"
++            "-DCMAKE_C_FLAGS=${CMAKE_C_FLAGS} -D_FILE_OFFSET_BITS=64 -I${CMAKE_CURRENT_SOURCE_DIR}/src/3rdparty/espeak-ng/src/ucd-tools/src/include"
+         BUILD_BYPRODUCTS
+             ${ESPEAKNG_STATIC_LIB}
+             ${UCD_STATIC_LIB}

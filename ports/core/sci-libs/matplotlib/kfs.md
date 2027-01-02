@@ -1,17 +1,11 @@
 ## About
-
-Matplotlib is a Python library that draws 2D plots. This port builds the Agg raster backend,
-which produces images made of pixels, and the PDF, PS and SVG writers. The interactive GUI
-backends need toolkit bindings that this port does not depend on.
+Matplotlib is a Python library for 2D plots. It writes pictures, PDF, PostScript and SVG. It has no
+window of its own, because no toolkit is in `depends`.
 
 ## Notes
+Keep `runtime = fonttools`. Saving a PDF or PostScript file imports it from a submodule that the
+[run-time needs](../../../../docs/kdos/03-architecture/packaging.md#run-time-needs) record does not
+read. Without the line a prebuilt install saves only PNG.
 
-The recipe carries the line `runtime = fonttools`. A `runtime =` line names ports that the
-package loads by name when it runs, in a way that none of its installed files shows.
-
-Saving a figure as PDF or PostScript embeds subset fonts through
-`matplotlib/backends/_backend_pdf_ps.py`, which imports `fontTools`. The import is in a submodule
-that the [run-time needs](../../../../docs/kdos/03-architecture/packaging.md#run-time-needs)
-record, written when a package is installed, does not read. [fonttools](#port-fonttools) is also
-a build-only port. So without the word `fonttools` on that line, a prebuilt install would leave
-fonttools out, and `savefig` to a `.pdf` or `.ps` would fail while PNG works.
+Keep `system-freetype`, `system-libraqm` and `system-qhull`. Each default downloads a copy, and the
+build has no network.

@@ -26,3 +26,4 @@ calibre
 
 arianna
 xournalpp
+yacreader

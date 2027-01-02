@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AppImage
+Comment=Install an AppImage in a box, or run it once
+Exec=kdos-appimage %f
+Icon=application-x-executable
+Terminal=false
+StartupNotify=true
+NoDisplay=true
+Categories=Qt;KDE;System;
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;

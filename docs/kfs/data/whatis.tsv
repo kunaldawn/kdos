@@ -11,11 +11,25 @@ HPXcvt	1	Reorganise HEALPix data into a 2-D FITS image	wcslib
 ModemManager	8	mobile broadband modem management daemon	modemmanager
 NetworkManager	8	network management daemon	networkmanager
 NetworkManager-dispatcher	8	Dispatch user scripts for NetworkManager	networkmanager
+PTAInterpolate	1	Interpolate intermediate images between stereo photos.	libpano13
+PTBatcherGUI	1	Hugin batch processor	hugin
+PTblender	1	Colour and brightness correction of panoramas	libpano13
+PTcrop	1	Crop TIFF images	libpano13
+PTinfo	1	Display information about a panotools-generated image	libpano13
+PTmasker	1	Compute stitching masks	libpano13
+PTmender	1	Replacement for PTStitcher	libpano13
+PToptimizer	1	Wrapper around control point optimization routines	libpano13
+PTroller	1	Merge several images into a single one	libpano13
+PTtiff2psd	1	Convert a set of TIFF files into a Photoshop PSD file	libpano13
+PTtiffdump	1	Compare two TIFF images	libpano13
+PTuncrop	1	Uncrop TIFF images	libpano13
 R	1	a language for data analysis and graphics	R
 Rscript	1	front end for scripting with R	R
 SoapySDRUtil	1	query and change module information of SoapySDR	soapysdr
 Xserver	1	X Window System display server	xwayland
 Xwayland	1	an X server for running X clients under Wayland.	xwayland
+YACReader	1	launch YACReader application.	yacreader
+YACReaderLibrary	1	launch YACReaderLibrary application.	yacreader
 a2ping	1	convert between PS, EPS and PDF and other page description formats	texlive
 a2x	1	A toolchain manager for AsciiDoc (converts Asciidoc text files to other file formats)	asciidoc
 a52dec	1	decode ATSC A/52 audio streams	a52dec
@@ -83,6 +97,7 @@ akaiextract	1	Extract audio samples from an AKAI media or AKAI disk image file.	
 al175	8	Driver for Eltek UPS models with AL175 alarm module	nut
 albatross	1	a tool for finding fonts that contain a given (Unicode) glyph.	texlive
 aleph	1	extended TeX with Unicode and bidirectional typesetting support	texlive
+align_image_stack	1	Align overlapping images for HDR or focus stack creation	hugin
 alimask	1	calculate and add column mask to a multiple sequence alignment	hmmer
 allcm	1	force the most important Computer-Modern-fonts to be calculated	texlive
 allec	1	force the most important ec-fonts to be calculated	texlive
@@ -101,6 +116,7 @@ ampctl	1	control radio amplifiers	hamlib
 ampctld	1	TCP amplifier control daemon	hamlib
 amstex	1	structured mathematical text formatting and typesetting	texlive
 annot-tsv	1	transfer annotations from one TSV (tab-separated values) file into another	htslib
+antimicrox	1	map keyboard keys and mouse controls to a gamepad	antimicrox
 any2djvu	1	Convert .ps/.ps.gz/.pdf to .djvu	djvulibre
 anytopnm	1	convert an arbitrary type of image file to PBM, PGM, or PPM	netpbm
 apc_modbus	8	Driver for APC Smart-UPS Modbus protocol	nut
@@ -148,6 +164,7 @@ arm-none-eabi-readelf	1	display information about ELF files	binutils-arm-none-ea
 arm-none-eabi-size	1	list section sizes and total size of binary files	binutils-arm-none-eabi
 arm-none-eabi-strings	1	print the sequences of printable characters in files	binutils-arm-none-eabi
 arm-none-eabi-strip	1	discard symbols and other data from object files	binutils-arm-none-eabi
+arm2hpdl	1	Add HP download header/trailer to an ARM ELF binary.	foo2zjs
 arpd	8	userspace arp daemon.	iproute2
 arping	8	send ARP REQUEST to a neighbour host	iputils
 arptables-nft	8	ARP table administration (nft-based)	iptables
@@ -209,6 +226,7 @@ autoheader	1	Create a template header for configure	autoconf
 autoinst	1	wrapper around the LCDF TypeTools, for installing and using OpenType fonts in LaTeX.	texlive
 autom4te	1	Generate files and scripts thanks to M4	autoconf
 automake-1.20	1	Generate Makefile.in files for configure from Makefile.am	automake
+autooptimiser	1	Optimize image positions	hugin
 autopoint	1	copies standard gettext infrastructure	gettext
 autoreconf	1	Update generated configuration files	autoconf
 autoscan	1	Generate a preliminary configure.ac	autoconf
@@ -578,6 +596,7 @@ caddy-validate	8	Tests whether a configuration file is valid	caddy
 caddy-version	8	Prints the version	caddy
 cal	1	display a calendar	util-linux
 calcurse	1	terminal-based organizer for interactive and command line use	calcurse
+calibrate_lens_gui	1	Lens distortion calibration by straight line feature identification	hugin
 calibre	1	calibre calibre [options] [path_to_ebook or calibre url ...] Launch the main calibre Graphical User Interface and optionally add the e-book at	calibre
 calibre-customize	1	calibre-customize calibre-customize options Customize calibre by loading external plugins.	calibre
 calibre-debug	1	calibre-debug calibre-debug [options] Various command line interfaces useful for debugging calibre. With no options,	calibre
@@ -657,6 +676,7 @@ cec-follower	1	An application to emulate CEC followers	v4l-utils
 cef5conv	1	convert a TeX document in Big 5 encoding containing CEF macros into `preprocessed' form.	texlive
 cefconv	1	convert a TeX document containing CEF macros into `preprocessed' form.	texlive
 cefsconv	1	convert a TeX document in SJIS encoding containing CEF macros into `preprocessed' form.	texlive
+celeste_standalone	1	Cloud identification	hugin
 celestia-qt6	1	A real-time visual space simulation	celestia
 celestia-sdl	1	A real-time visual space simulation	celestia
 celluloid	1	A simple GTK+ frontend for mpv	celluloid
@@ -678,6 +698,7 @@ chcpu	8	configure CPUs	util-linux
 chdosattr	1	change DOS file attributes	exfatprogs
 cheatmake	1	fool make into not rebuilding certain files	kde-dev-scripts
 checkXML6	1	An XML lint tool for KDE DocBook XML documents	kdoctools
+checkpto	1	Helper program for Hugins assistant	hugin
 chem	1	embed chemical structure diagrams in groff documents	groff
 chewing-cli	1	Tools of the Chewing (酷音) intelligent Zhuyin input method.	libchewing
 chewing-cli-dump	1	Dump the dictionary entries into tsi.src formatted stream	libchewing
@@ -760,6 +781,8 @@ cp	1	copy files and directories	coreutils
 cpack	1	CPack Command-Line Reference	cmake
 cpaldjvu	1	DjVuDocument encoder for low-color images.	djvulibre
 cpan	1	easily interact with CPAN from the command line	perl
+cpclean	1	Remove wrong control points by statistical methods	hugin
+cpfind	1	Feature matching for panoramic stitching	hugin
 cpio	1	copy files to and from archives	cpio
 cpp	1	The C Preprocessor	gcc
 cpuwalk.bt	8	Sample which CPUs are executing processes.. Uses bpftrace/eBPF.	bpftrace
@@ -974,6 +997,7 @@ ddcutil	1	Query and change monitor settings	ddcutil
 ddjvu	1	Command line DjVu decoder.	djvulibre
 ddrescue	1	data recovery tool	ddrescue
 ddrescuelog	1	tool for ddrescue mapfiles	ddrescue
+ddstdecode	1	Decode a Ricoh DDST stream into human readable form.	foo2zjs
 deallocvt	1	deallocate unused virtual consoles	kbd
 debugfs	8	ext2/ext3/ext4 file system debugger	e2fsprogs
 debuginfod	8	debuginfo-related http file-server daemon	elfutils
@@ -983,6 +1007,7 @@ decode-dimms	1	decode the information found in memory module SPD EEPROMs	i2c-too
 decode-vaio	1	decode the information found in the Sony Vaio laptop identification EEPROMs	i2c-tools
 decode_aprs	1	Convert APRS raw data to human readable form.	direwolf
 defrag.f2fs	8	relocate blocks in a given area to the specified region	f2fs-tools
+deghosting_mask	1	Creates mask for removing ghosting in images	hugin
 deja-dup	1	a desktop backup tool	deja-dup
 delaunay	1	constructs the constrained Delaunay triangulation of the input	gts
 delpart	8	tell the kernel to forget about a partition	util-linux
@@ -994,6 +1019,8 @@ deluged	1	A BitTorrent client daemon	deluge
 demandoc	1	emit only text of UNIX manuals	mandoc
 depmod	8	Generate modules.dep and map files.	kmod
 derb	1	disassemble a resource bundle	icu
+deskflow	1	Keyboard and mouse sharing utility (GUI)	deskflow
+deskflow-core	1	Keyboard and mouse sharing utility	deskflow
 desktop-file-edit	1	Installation and edition of desktop files	desktop-file-utils
 desktop-file-install	1	Installation and edition of desktop files	desktop-file-utils
 desktop-file-validate	1	Validate desktop entry files	desktop-file-utils
@@ -1140,6 +1167,7 @@ ebook-edit	1	ebook-edit ebook-edit [opts] [path_to_ebook] [name_of_file_inside_b
 ebook-meta	1	ebook-meta ebook-meta ebook_file [options] Read/Write metadata from/to e-book files.	calibre
 ebook-polish	1	ebook-polish ebook-polish [options] input_file [output_file] Polishing books is all about putting the shine of perfection onto	calibre
 ebook-viewer	1	ebook-viewer ebook-viewer [options] file View an e-book.	calibre
+ebrowse	1	create a class hierarchy database	emacs
 ebtables-nft	8	Ethernet bridge frame table administration (nft-based)	iptables
 echo	1	display a line of text	coreutils
 echoscu	1	DICOM verification (C-ECHO) SCU	dcmtk
@@ -1162,13 +1190,17 @@ elf2tag	1	output a tagfile for the avrdude disasm command	avrdude
 elfedit	1	update ELF header and program property of ELF files	binutils
 elogind	8	Login manager	elogind
 elogind-inhibit	1	Execute a program with an inhibition lock taken	elogind
+emacs	1	GNU project Emacs editor	emacs
+emacsclient	1	tells a running Emacs to visit a file	emacs
 emccalib	1	Adjust ini tuning variables on the fly with save option	linuxcnc
+enblend	1	manual page for enblend 4.2	enblend-enfuse
 enc2xs	1	Perl Encode Module Generator	perl
 encguess	1	guess character encodings of files	perl
 enchant-2	1	a spellchecker	enchant
 enchant-lsmod-2	1	list provider and dictionary information	enchant
 encode_keychange	1	produce the KeyChange string for SNMPv3	net-snmp
 endless-sky	6	a space exploration and combat game.	endless-sky
+enfuse	1	manual page for enfuse 4.2	enblend-enfuse
 enosys	1	utility to make syscalls fail with ENOSYS	util-linux
 entr	1	run arbitrary commands when files change	entr
 env	1	run a program in a modified environment	coreutils
@@ -1209,6 +1241,7 @@ esl-shuffle	1	shuffling sequences or generating random ones	hmmer
 esl-ssdraw	1	create postscript secondary structure diagrams	hmmer
 esl-translate	1	translate DNA sequence in six frames into individual ORFs	hmmer
 esl-weight	1	calculate sequence weights in MSA(s)	hmmer
+etags	1	generate tag file for Emacs, vi	emacs
 etapro	8	Driver for ETA UPS equipment	nut
 etex	1	extended (plain) TeX	texlive
 ethtool	8	query or control network driver and hardware settings	ethtool
@@ -1261,6 +1294,7 @@ eza	1	a modern replacement for ls	eza
 f2fs_io	8	f2fs ioctl utility	f2fs-tools
 f2fscrypt	8	f2fs filesystem encryption utility	f2fs-tools
 f2fslabel	8	Change the label on an f2fs volume	f2fs-tools
+f3d	1	fast and minimalist 3D viewer	f3d
 f3read	1	test real flash memory capacity	f3
 faad	1	Process an Advanced Audio Codec stream	faad2
 factor	1	factor numbers	coreutils
@@ -1345,6 +1379,52 @@ flameshot	1	Powerful yet simple-to-use screenshot software	flameshot
 flare	6	action role-playing engine	flare-engine
 flarq	1	ARQ data transfer utility for fldigi	fldigi
 flashrom	8	detect, read, write, verify and erase flash chips	flashrom
+flatpak	1	Build, install and run applications and runtimes	flatpak
+flatpak-build	1	Build in a directory	flatpak
+flatpak-build-bundle	1	Create a single-file bundle from a local repository	flatpak
+flatpak-build-commit-from	1	Create new commits based on existing one (possibly from another repository)	flatpak
+flatpak-build-export	1	Create a repository from a build directory	flatpak
+flatpak-build-finish	1	Finalize a build directory	flatpak
+flatpak-build-import-bundle	1	Import a file bundle into a local repository	flatpak
+flatpak-build-init	1	Initialize a build directory	flatpak
+flatpak-build-sign	1	Sign an application or runtime	flatpak
+flatpak-build-update-repo	1	Create a repository from a build directory	flatpak
+flatpak-config	1	Manage configuration	flatpak
+flatpak-create-usb	1	Copy apps and/or runtimes onto removable media.	flatpak
+flatpak-document-export	1	Export a file to a sandboxed application	flatpak
+flatpak-document-info	1	Show information about exported files	flatpak
+flatpak-document-unexport	1	Stop exporting a file	flatpak
+flatpak-documents	1	List exported files	flatpak
+flatpak-enter	1	Enter an application or runtimes sandbox	flatpak
+flatpak-history	1	Show history	flatpak
+flatpak-info	1	Show information about an installed application or runtime	flatpak
+flatpak-install	1	Install an application or runtime	flatpak
+flatpak-kill	1	Stop a running application	flatpak
+flatpak-list	1	List installed applications and/or runtimes	flatpak
+flatpak-make-current	1	Make a specific version of an app current	flatpak
+flatpak-mask	1	Mask out updates and automatic installation	flatpak
+flatpak-override	1	Override application requirements	flatpak
+flatpak-permission-remove	1	Remove permissions	flatpak
+flatpak-permission-reset	1	Reset permissions	flatpak
+flatpak-permission-set	1	Set permissions	flatpak
+flatpak-permission-show	1	Show permissions	flatpak
+flatpak-permissions	1	List permissions	flatpak
+flatpak-pin	1	Pin runtimes to prevent automatic removal	flatpak
+flatpak-preinstall	1	Install flatpaks that are part of the operating system	flatpak
+flatpak-ps	1	Enumerate running instances	flatpak
+flatpak-remote-add	1	Add a remote repository	flatpak
+flatpak-remote-delete	1	Delete a remote repository	flatpak
+flatpak-remote-info	1	Show information about an application or runtime in a remote	flatpak
+flatpak-remote-ls	1	Show available runtimes and applications	flatpak
+flatpak-remote-modify	1	Modify a remote repository	flatpak
+flatpak-remotes	1	List remote repositories	flatpak
+flatpak-repair	1	Repair a flatpak installation	flatpak
+flatpak-repo	1	Show information about a local repository	flatpak
+flatpak-run	1	Run an application or open a shell in a runtime	flatpak
+flatpak-search	1	Search for applications and runtimes	flatpak
+flatpak-spawn	1	Run commands in a sandbox	flatpak
+flatpak-uninstall	1	Uninstall an application or runtime	flatpak
+flatpak-update	1	Update an application or runtime	flatpak
 fldigi	1	digital modem program for hamradio operators	fldigi
 flex	1	the fast lexical analyser generator	flex
 flock	1	manage locks from shell scripts	util-linux
@@ -1363,6 +1443,27 @@ fontforge	1	create, modify, and view font files	fontforge
 fontimage	1	produce a font thumbnail image	fontforge
 fontinst	1	utility to run TeX as fontinst	texlive
 fontlint	1	check a font	fontforge
+foo2ddst	1	Convert Ghostscript pbmraw into a DDST printer stream	foo2zjs
+foo2ddst-wrapper	1	Convert Postscript into a DDST printer stream	foo2zjs
+foo2hbpl2	1	Convert Ghostscript pbmraw or bitcmyk format into a ZJS printer stream	foo2zjs
+foo2hbpl2-wrapper	1	Convert Postscript into a ZJS printer stream	foo2zjs
+foo2hiperc	1	Convert Ghostscript pbmraw or bitcmyk format into a HIPERC printer stream	foo2zjs
+foo2hiperc-wrapper	1	Convert Postscript into a HIPERC printer stream	foo2zjs
+foo2hp	1	Convert Ghostscript pbmraw or bitcmyk format into a ZJS printer stream	foo2zjs
+foo2hp2600-wrapper	1	Convert Postscript into a ZJS printer stream	foo2zjs
+foo2lava	1	Convert Ghostscript pbmraw or bitcmyk format into a LAVAFLOW or a OPL printer stream	foo2zjs
+foo2lava-wrapper	1	Convert Postscript into a LAVAFLOW or OPL printer stream	foo2zjs
+foo2oak	1	Convert Ghostscript pbmraw, pgmraw or bitcmyk format into an OAKT printer stream	foo2zjs
+foo2oak-wrapper	1	Convert Postscript into an OAKT printer stream	foo2zjs
+foo2qpdl	1	Convert Ghostscript pbmraw or bitcmyk format into a QPDL printer stream	foo2zjs
+foo2qpdl-wrapper	1	Convert Postscript into a QPDL printer stream	foo2zjs
+foo2slx	1	Convert Ghostscript pbmraw or bitcmyk format into a SLX printer stream	foo2zjs
+foo2slx-wrapper	1	Convert Postscript into a SLX printer stream	foo2zjs
+foo2xqx	1	Convert Ghostscript pbmraw into a XQX printer stream	foo2zjs
+foo2xqx-wrapper	1	Convert Postscript into a XQX printer stream	foo2zjs
+foo2zjs	1	Convert Ghostscript pbmraw or bitcmyk format into a ZJS printer stream	foo2zjs
+foo2zjs-pstops	1	Add PS code for foo2*-wrapper	foo2zjs
+foo2zjs-wrapper	1	Convert Postscript into a ZJS printer stream	foo2zjs
 foomatic-addpjloptions	8	Format PJL option information the for foomatic database	foomatic-db-engine
 foomatic-combo-xml	1	<put a short description here>	foomatic-db-engine
 foomatic-compiledb	1	Compile the Foomatic printer/driver database	foomatic-db-engine
@@ -1409,6 +1510,7 @@ fsfreeze	8	suspend access to a filesystem (Ext3/4, ReiserFS, JFS, XFS)	util-linu
 fsstat	1	Display general details of a file system	sleuthkit
 fstopgm	1	convert a Usenix FaceSaver(tm) file into a PGM image	netpbm
 fstrim	8	discard unused blocks on a mounted filesystem	util-linux
+fulla	1	Correct lens distortion, vignetting and chromatic aberration	hugin
 funzip	1	filter for extracting from a ZIP archive in a pipe	unzip
 fuse	1	Sinclair ZX Spectrum emulator	fuse-emulator
 fuse-overlayfs	1	combine directory trees in userspace	fuse-overlayfs
@@ -1610,6 +1712,7 @@ genl-ctrl-list	8	List available kernel-side Generic Netlink families	libnl
 genrb	1	compile a resource bundle	icu
 gensprep	8	compile StringPrep data from files filtered by filterRFC3454.pl	icu
 gentest	1	Run random generic SMB operations against two SMB servers and show the differences in behavior	samba
+geocpset	1	adds control points based on geometric position	hugin
 geod	1	Geodesic computations	proj
 geotifcp	1	Copy TIFF with updated GeoTIFF Metadata	libgeotiff
 getcap	8	examine file capabilities	libcap
@@ -1895,6 +1998,7 @@ gimp-console-3.2	1	an image manipulation and paint program.	gimp
 gimptool-3.2	1	script to perform various GIMPy functions	gimp
 gio	1	GIO commandline tool	glib
 gio-querymodules	1	GIO module cache creation	glib
+gipddecode	1	Decode a GIPD stream into human readable form.	foo2zjs
 git	1	the stupid content tracker	git
 git-add	1	Add file contents to the index	git
 git-am	1	Apply a series of patches from a mailbox	git
@@ -2119,6 +2223,7 @@ glmark2-gbm	1	OpenGL (ES) 2.0 benchmark suite	glmark2
 glmark2-wayland	1	OpenGL (ES) 2.0 benchmark suite	glmark2
 glow	1	Render markdown on the CLI, with pizzazz!	glow
 gm	1	command-line utility to create, edit, compare, convert, or display images	graphicsmagick
+gmic	1	Perform image processing operations using the G'MIC framework.	gmic
 gml2gv	1	GML-DOT converters	graphviz
 gmoccapy	1	TOUCHY LinuxCNC Graphical User Interface	linuxcnc
 gmsh	1	3D finite element mesh generator with built-in CAD engine and post-processor	gmsh
@@ -2324,6 +2429,7 @@ hatari_profile	1	Post-processor for Hatari profiler data	hatari
 hatariui	1	Python/Gtk UI for Hatari	hatari
 hbf2gf	1	convert a CJK bitmap font into subfonts usable by TeX and Omega.	texlive
 hbmgui	1	Vismach Virtual Machine GUI	linuxcnc
+hbpldecode	1	Decode a HBPL stream into human readable form.	foo2zjs
 hciattach	1	attach serial devices via UART HCI to BlueZ stack	bluez
 hciconfig	1	Configure Bluetooth devices	bluez
 hcitool	1	Configure Bluetooth connections	bluez
@@ -2341,6 +2447,7 @@ hexdump	1	display file contents in hexadecimal, decimal, octal, or ascii	util-li
 hexyl	1	a command-line hex viewer	hexyl
 hfind	1	Lookup a hash value in a hash database	sleuthkit
 hid2hci	1	Bluetooth HID to HCI mode switching utility	bluez
+hipercdecode	1	Decode a HIPERC stream into human readable form.	foo2zjs
 hipstopgm	1	convert a HIPS file into a PGM image	netpbm
 hmac256	1	Compute an HMAC-SHA-256 MAC	libgcrypt
 hmmalign	1	align sequences to a profile	hmmer
@@ -2371,6 +2478,12 @@ htsfile	1	identify high-throughput sequencing data files	htslib
 httppower	8	communicate with HTTP based power distribution units	powerman
 huawei-ups2000	8	Driver for Huawei UPS2000 (1kVA-3kVA) UPS with USB or RS-232 serial Modbus connection.	nut
 hugetop	1	report huge page information	procps-ng
+hugin	1	Hugin panorama creator	hugin
+hugin_executor	1	stitch a hugin project	hugin
+hugin_hdrmerge	1	Merge overlapping images	hugin
+hugin_lensdb	1	Tool for lens database maintenance	hugin
+hugin_stacker	1	stack overlapping images to a single image	hugin
+hugin_stitch_project	1	Stitch a hugin project	hugin
 hunspell	1	spell checker, stemmer and morphological analyzer	hunspell
 hunzip	1	decompress and decrypt hzip files to the standard output	hunspell
 hurl	1	run and test HTTP requests.	hurl
@@ -2407,6 +2520,7 @@ icat	1	Output the contents of a file based on its inode number.	sleuthkit
 icontopbm	1	replaced by sunicontopnm	netpbm
 iconv	1	convert text from one character encoding to another	man-pages
 iconvconfig	8	create iconv module configuration cache	man-pages
+icpfind	1	Use heuristic control-point detection strategies	hugin
 icu-config	1	output ICU build options	icu
 icuexportdata	1	Writes text files with Unicode properties data from ICU.	icu
 icupkg	8	extract or modify an ICU .dat archive	icu
@@ -2794,11 +2908,14 @@ kdestroy	1	destroy Kerberos tickets	krb5
 kdesu	1	Runs a program with elevated privileges	kde-cli-tools
 kdiff3	1	Tool for Comparison and Merge of Files and Folders	kdiff3
 kdos	1	The front door to the machine from a prompt: what it is, what is wrong with it, its look, its applications, its updates and its session	kdos-doc
+kdos-about	1	About KDOS, the window with the version, the licences and the credits: --page overview|licences|credits	kdos-doc
 kdos-appbox	1	Launch, install and export boxed applications; open a file in a throwaway box; generate launchers	kdos-doc
+kdos-appimage	1	AppImage, the window a double-clicked AppImage opens, which installs it in a box or runs it once: kdos-appimage FILE	kdos-doc
 kdos-banner	1	The login banner	kdos-doc
 kdos-bb	1	the AAlib demo	kdos-bb
 kdos-bootctl	1	A/B root slot selection, trial and confirmation, the slots' kernels on the ESP, the boot entries, the splash's motion, boot menu and console colours	kdos-doc
 kdos-box	1	Manage boxes: create, enter, freeze, export, snapshot, profile	kdos-doc
+kdos-boxes	1	Boxes, the window that makes boxes and looks after them: kdos-boxes [--new] [BOX]	kdos-doc
 kdos-boxinit	1	Process 1 inside a pack box	kdos-doc
 kdos-boxsock	1	Open a launcher's tagged Wayland socket in a box, so KWin knows a window's box: kdos-boxsock [-s confined|tagged] BOX [LAUNCHER-ID]	kdos-doc
 kdos-discover-catalog	1	Write Discover's AppStream catalogue of installed ports or a binary host's: --root DIR, --out FILE, --origin NAME, --package NAME	kdos-doc
@@ -2806,7 +2923,7 @@ kdos-dm	1	Run SDDM on tty1 from /etc/inittab, and give a password prompt on that
 kdos-doc	1	Open the KDOS book at a page, in the Help Center, the browser, or lynx on a console: kdos-doc [CHAPTER/PAGE[#ANCHOR]]	kdos-doc
 kdos-energy	1	The per-application energy report; --json, ping	kdos-doc
 kdos-energyd	8	Per-application energy attribution: which application is using the processor's power	kdos-doc
-kdos-fetch-app	1	Install an application from another distribution into a distrobox; --box, --image, --remove	kdos-doc
+kdos-fetch-app	1	Install an application of another distribution into a box; --box, --image, --remove	kdos-doc
 kdos-fetch-static	1	Fetch one static binary and verify it: kdos-fetch-static NAME URL SHA256	kdos-doc
 kdos-fwask	1	Ask once, per network, whether to let in a service a session program serves when the firewall turns its connections away	kdos-doc
 kdos-getty	1	Load the console font, palette and keymap onto a VT, then run a getty: kdos-getty TTY GETTY [ARGS...]	kdos-doc
@@ -2830,11 +2947,11 @@ kdos-session-wrapper	1	SDDM's session command: start Plasma from a login shell, 
 kdos-settingsd	8	org.freedesktop.hostname1, timedate1 and locale1 on the system bus, over the files KDOS keeps	kdos-doc
 kdos-sfx	1	Play a system sound (login, notify, error and six more) in the kdos or winter voice; render DIR writes a theme	kdos-doc
 kdos-share	1	Send files to another machine over croc; --clipboard sends the clipboard	kdos-doc
-kdos-shot	1	Screenshots through Spectacle, to the clipboard and /Pictures/Screenshots: region (the default), screen (also full), window, qr	kdos-doc
+kdos-shot	1	Take a screenshot to the clipboard and /Pictures/Screenshots: region (the default), screen, full for every screen, window, or qr to read a code	kdos-doc
 kdos-splash	1	The boot splash, a fade or Phosphor mode's CRT power-on; skip closes a skipped stage, handoff leaves SDDM the last frame, preview draws one	kdos-doc
 kdos-syncthing	1	Syncthing, given a LAN-only configuration the first time it runs	kdos-doc
 kdos-sysupdated	8	org.freedesktop.sysupdate1 and io.kdos.Slots1 on the system bus: system updates into the inactive A/B slot, for Discover and System Settings	kdos-doc
-kdos-theme	1	Generate the identity kit for an accent at build time: kde-colors, konsole, wallpaper, greeter-globals, greeter-picture, contrast and three more	kdos-doc
+kdos-theme	1	Generate an accent's files at build time: kde-colors, konsole, wallpaper, greeter-globals, lock-picture, contrast and four more	kdos-doc
 kdos-updatedb	1	Rebuild this user's own plocate index, scoped to $HOME	kdos-doc
 kdos-webapps	1	Web Apps, the window over kdos webapp; --add SITE adds one at once	kdos-doc
 kdos-windows-program	1	What a double-clicked Windows program opens while Wine is not installed: what does its job here	kdos-doc
@@ -2867,6 +2984,7 @@ klog	1	The Ham Radio Logging program	klog
 kmod	8	Program to manage Linux Kernel modules	kmod
 kmouth	1	A type-and-say front end for speech synthesizers	kmouth
 kmplot	1	Mathematical function plotter	kmplot
+kmymoney	1	the personal finances manager by KDE	kmymoney
 koreader	1	document viewer	koreader
 korg2gig	1	Convert sound files from KORG to GigaStudio format.	libgig
 korgdump	1	List information about sound files in KORG synthesizer format.	libgig
@@ -2912,6 +3030,7 @@ latexdiff-vc	1	wrapper script that calls latexdiff for different versions of a f
 latexminted	1	Python executable for the LaTeX minted package	texlive
 latexmk	1	generate LaTeX document	texlive
 latexrevise	1	selectively remove markup and text from latexdiff output	texlive
+lavadecode	1	Decode a LAVAFLOW stream into human readable form.	foo2zjs
 lcdgps	1	LCD client for gpsd	gpsd
 ld	1	The GNU linker	binutils
 ld.lld	1	ELF linker from the LLVM project	lld
@@ -3021,6 +3140,7 @@ liebert-esp2	8	Driver for Liebert UPS, using the ESP-II serial protocol	nut
 liebert-gxe	8	Driver for Liebert GXE series UPS, using the YDN23 serial protocol	nut
 limine	1	Multiplexer to several Limine-related utilities.	limine
 lineardelta	1	Vismach Virtual Machine GUI	linuxcnc
+linefind	1	Detect vertical features in images	hugin
 link	1	call the link function to create a link to a file	coreutils
 linkicc	1	little cms device link generator.	lcms2
 linuxcnc	1	LinuxCNC (The Enhanced Machine Controller)	linuxcnc
@@ -3736,6 +3856,7 @@ nmtui-hostname	1	Text User Interface for controlling NetworkManager	networkmanag
 nngcat	1	command line access to Scalability Protocols	nng
 node	1	server-side JavaScript runtime	nodejs
 nohup	1	run a command immune to hangups, with output to a non-tty	coreutils
+nona	1	Stitch a panorama image	hugin
 nop	1	pretty-print graph file	graphviz
 notepad	1	Wine text editor	wine
 notify-send	1	a program to send desktop notifications	libnotify
@@ -4344,6 +4465,7 @@ nvme-zns-zone-mgmt-send	1	Zone Management Send command	nvme-cli
 nvme-zns-zrwa-flush-zone	1	Flush LBAs associated with a ZRWA to a zone	nvme-cli
 nvtop	1	interactive GPU process viewer	nvtop
 oLschema2ldif	1	Converts LDAP schemas to LDB-compatible LDIF	samba
+oakdecode	1	Decode an OAKT printer stream into human readable form.	foo2zjs
 oathtool	1	Open AuTHentication (OATH) one-time password tool	oath-toolkit
 obabel	1	a converter for chemistry and molecular modeling data files	openbabel
 obchiral	1	print molecular chirality information	openbabel
@@ -4481,6 +4603,7 @@ opj_compress	1	This program reads in an image of a certain type and converts it 
 opj_decompress	1	This program reads in a jpeg2000 image and converts it to another image type. It is part of the OpenJPEG library. Valid input image extensions are .j2k, .jp2, .j2c, .jpt Valid output image extensions are .bmp, .pgm, .pgx, .png, .pnm, .ppm, .raw, .tga, .tif . For PNG resp. TIF it needs libpng resp. libtiff .	openjpeg
 opj_dump	1	This program reads in a jpeg2000 image and dumps the contents to stdout. It is part of the OpenJPEG library. Valid input image extensions are .j2k, .jp2, .jpt	openjpeg
 opl2ofm	1	convert Omega and TeX property list (opl) files to font metric (ofm) files	texlive
+opldecode	1	Decode a Raster Object (opl) stream into human readable form.	foo2zjs
 opt	1	LLVM optimizer	llvm
 optex	1	OPmac and Plain TeX for LuaHBTeX engine.	texlive
 optipng	1	optimize Portable Network Graphics (PNG) files	optipng
@@ -4501,6 +4624,52 @@ osinfo-query	1	Query information in the database	libosinfo
 ospam	1	An SGML/XML markup stream editor	opensp
 ospcat	1	SGML print catalog	opensp
 ospent	1	Concatenates entities in an SGML/XML document	opensp
+ostree	1	Manage multiple bootable versioned filesystem trees	ostree
+ostree-admin	1	Use one of the ostree admin commands	ostree
+ostree-admin-cleanup	1	Delete untagged deployments and repository objects	ostree
+ostree-admin-config-diff	1	Diff current /etc configuration versus default	ostree
+ostree-admin-deploy	1	Checkout a revision as the new default deployment	ostree
+ostree-admin-init-fs	1	Initialize a new root filesystem	ostree
+ostree-admin-instutil	1	Utility functions intended primarily for operating system installation programs	ostree
+ostree-admin-lock-finalization	1	Change whether staged deployment will be queued for next boot	ostree
+ostree-admin-os-init	1	Soft-deprecated alias for stateroot-init	ostree
+ostree-admin-pin	1	Explicitly retain deployment at a given index	ostree
+ostree-admin-post-copy	1	Fix up sysroot after a (file based) copy	ostree
+ostree-admin-prepare-soft-reboot	1	Prepare the target deployment (via index) for soft reboot	ostree
+ostree-admin-set-default	1	Make deployment at a given index the default for the next boot	ostree
+ostree-admin-set-origin	1	Change the "origin" (location for upgrades)	ostree
+ostree-admin-stateroot-init	1	Initialize empty state for a given operating system	ostree
+ostree-admin-status	1	List deployments	ostree
+ostree-admin-switch	1	Construct new tree from current origin and deploy it, if it changed	ostree
+ostree-admin-undeploy	1	Delete deployment at a given index	ostree
+ostree-admin-unlock	1	Prepare the current deployment for hotfix or development	ostree
+ostree-admin-upgrade	1	Construct new tree from current origin and deploy it, if it changed	ostree
+ostree-cat	1	Display or concatenate contents of files	ostree
+ostree-checkout	1	Check out a commit into a filesystem	ostree
+ostree-checksum	1	Checksum a file or directory	ostree
+ostree-commit	1	Commit a new revision	ostree
+ostree-config	1	Change configuration settings	ostree
+ostree-create-usb	1	Put the given refs on an external drive for P2P distribution.	ostree
+ostree-diff	1	Compare a directory against a revision	ostree
+ostree-export	1	Generate a tar archive from an OSTree commit	ostree
+ostree-find-remotes	1	Find remotes to serve the given refs	ostree
+ostree-fsck	1	Check the repository for consistency	ostree
+ostree-gpg-sign	1	Sign a commit	ostree
+ostree-init	1	Initialize a new empty repository	ostree
+ostree-log	1	Show log starting at a commit or ref	ostree
+ostree-ls	1	List file paths	ostree
+ostree-prepare-root	1	Change the view of a mounted root filesystem to an ostree deployment	ostree
+ostree-prune	1	Search for unreachable objects	ostree
+ostree-pull	1	Download data from a remote repository	ostree
+ostree-pull-local	1	Copy data from a source repository	ostree
+ostree-refs	1	List refs	ostree
+ostree-remote	1	Control remote repository configuration	ostree
+ostree-reset	1	Reset a ref to a previous commit	ostree
+ostree-rev-parse	1	Output the target of a rev	ostree
+ostree-show	1	Output a metadata object	ostree
+ostree-sign	1	Sign a commit	ostree
+ostree-static-delta	1	Manage static delta files	ostree
+ostree-summary	1	Regenerate or view the summary metadata file	ostree
 osx	1	An SGML to XML converter	opensp
 ot2kpx	1	extract kerning information from OpenType fonts	texlive
 otfinfo	1	report information about OpenType fonts	texlive
@@ -4631,6 +4800,9 @@ panelui	1	interface buttons to LinuxCNC or HAL	linuxcnc
 pango-list	1	Pango font enumeration	pango
 pango-segmentation	1	Pango text segmentation	pango
 pango-view	1	Pango text viewer	pango
+pano_modify	1	Change output parameters of project file	hugin
+pano_trafo	1	Transform image coordinates.	hugin
+panoinfo	1	List details about the libpano13 library	libpano13
 paper	1	print paper size information	libpaper
 par2	1	PAR 2.0 compatible file verification and repair tool.	par2cmdline-turbo
 parallel	1	build and execute shell command lines from standard input in parallel	parallel
@@ -4780,8 +4952,7 @@ perf-record	1	Run a command and record its profile into perf.data	perf
 perf-report	1	Read perf.data (created by perf record) and display the profile	perf
 perf-sched	1	Tool to trace/measure scheduler properties (latencies)	perf
 perf-script	1	Read perf.data (created by perf record) and display trace output	perf
-perf-script-perl	1	Process trace data with a Perl script	perf
-perf-script-python	1	Process trace data with a Python script	perf
+perf-script-python	1	Process trace data with a Python script using perf module	perf
 perf-stat	1	Run a command and gather performance counter statistics	perf
 perf-test	1	Runs sanity tests.	perf
 perf-timechart	1	Tool to visualize total system behavior during a workload	perf
@@ -5493,6 +5664,7 @@ prezip-bin	1	prefix zip delta word list compressor/decompressor	aspell
 printafm	1	Print the metrics from a Postscript font in AFM format using ghostscript	ghostscript
 printcbm	1	list a Commodore BASIC file (DEPRECATED)	xa
 printenv	1	print all or part of environment	coreutils
+printer-profile	1	Profile using X-Rite ColorMunki and Argyll CMS	foo2zjs
 printf	1	format and print data	coreutils
 printf_gettext	1	translate format string and apply it	gettext
 printf_ngettext	1	translate format string and apply it	gettext
@@ -5550,6 +5722,13 @@ ptargrep	1	Apply pattern matching to the contents of files in a tar archive	perl
 ptekf	1	p-enc Kanji Filter	texlive
 ptex	1	Japanese "Publishing TeX"	texlive
 ptftopl	1	Convert Japanese p font metric (JFM) files to property list	texlive
+pto_gen	1	Generate a Hugin project file from a list of images.	hugin
+pto_lensstack	1	modify assigned lenses and stack in pto files	hugin
+pto_mask	1	Apply a mask	hugin
+pto_merge	1	Merges two or more Hugin project files	hugin
+pto_move	1	Move a project file with all images in it.	hugin
+pto_template	1	Apply a template file	hugin
+pto_var	1	change image variables inside Hugin .pto project files	hugin
 ptouch-print	1	a command line tool to use Brother Ptouch label printers	ptouch-print
 ptx	1	produce a permuted index of file contents	coreutils
 puma560gui	1	Vismach Virtual Machine GUI	linuxcnc
@@ -5617,6 +5796,7 @@ qmt_map2jnx	1	convert map to JNX	qmapshack
 qmt_rgb2pct	1	a rgb2pct replacement that does not need python	qmapshack
 qoitopam	1	Convert QOI format (Quite OK Image format) to Netpbm.	netpbm
 qpdf	1	PDF transformation software	qpdf
+qpdldecode	1	Decode a QPDL stream into human readable form.	foo2zjs
 qphotorec	8	Recover lost files from harddisk, digital camera and cdrom	testdisk
 qpwgraph	1	A PipeWire Graph Qt GUI Interface	qpwgraph
 qqwing	1	A tool for generating and solving Sudoku puzzles	qqwing
@@ -6003,6 +6183,8 @@ sim_lsmplugin	1	LibStorageMgmt simulator python plugin	libstoragemgmt
 sim_pin	1	GUI for displaying and setting one or more HAL inputs	linuxcnc
 simc_lsmplugin	1	LibstorageMgmt Simulator C Plugin	libstoragemgmt
 simulate_probe	1	simulate a probe input	linuxcnc
+siril	1	image processing tool for astronomy and other applications	siril
+siril-cli	1	image processing tool for astronomy and other applications	siril
 sirtopnm	1	convert a Solitaire file to PNM	netpbm
 sixel2png	1	convert DEC SIXEL images into PNG format images	libsixel
 size	1	list section sizes and total size of binary files	binutils
@@ -6027,6 +6209,7 @@ slirp4netns	1	User-mode networking for unprivileged network namespaces	slirp4net
 sln	8	create symbolic links	man-pages
 sload.f2fs	8	load directories and files into the device directly	f2fs-tools
 slsh	1	Interpreter for S-Lang scripts	slang
+slxdecode	1	Decode a SLX stream into human readable form.	foo2zjs
 sm-notify	8	send reboot notifications to NFS peers	nfs-utils
 smartctl	8	Control and Monitor Utility for SMART Disks	smartmontools
 smartd	8	SMART Disk Monitoring Daemon	smartmontools
@@ -6298,6 +6481,7 @@ tc-tbf	8	Token Bucket Filter	iproute2
 tc-tunnel_key	8	Tunnel metadata manipulation	iproute2
 tc-u32	8	universal 32bit traffic control filter	iproute2
 tc-vlan	8	vlan manipulation module	iproute2
+tca_correct	1	Calculate transverse chromatic aberration	hugin
 tclsh	1	Simple shell containing Tcl interpreter	tcl
 tcpaccept.bt	8	Trace TCP passive connections (accept()). Uses bpftrace/eBPF	bpftrace
 tcpconnect.bt	8	Trace TCP active connections (connect()). Uses Linux bpftrace/eBPF	bpftrace
@@ -6698,6 +6882,7 @@ uptime	1	Tell how long the system has been running.	procps-ng
 usb-devices	1	print USB device details	usbutils
 usb_modeswitch	1	control the mode of 'multi-state' USB devices	usb_modeswitch
 usb_modeswitch_dispatcher	1	Linux wrapper for usb_modeswitch (not intended for direct invocation)	usb_modeswitch
+usb_printerid	1	prints the ID of the printer on a USB port	foo2zjs
 usbhid-dump	8	dump USB HID device report descriptors and streams	usbutils
 usbhid-ups	8	Driver for USB/HID UPS equipment	nut
 usbmuxd	8	Expose a socket to multiplex connections from and to iOS devices.	usbmuxd
@@ -6731,6 +6916,7 @@ vdpa	8	vdpa management tool	iproute2
 vdpa-dev	8	vdpa device configuration	iproute2
 vdpa-mgmtdev	8	vdpa management device view	iproute2
 ve-direct	8	Driver for Victron UPS unit running on VE.Direct serial protocol	nut
+verdandi	1	Blend images using watershed algorithm.	hugin
 verilator	1	Lint, compile and simulate SystemVerilog code using C++/SystemC	verilator
 verilator_coverage	1	Verilator coverage analyzer	verilator
 verilator_gantt	1	Create Gantt chart of Verilator multi-threaded execution	verilator
@@ -6807,6 +6993,7 @@ vgsplit	8	Move physical volumes into a new or existing volume group	lvm2
 vhdiinfo	1	determines information about a Virtual Hard Disk (VHD) image file	libvhdi
 vhdimount	1	mounts a Virtual Hard Disk (VHD) image file	libvhdi
 victronups	8	Driver for IMV/Victron UPS unit Match, Match Lite, NetUps	nut
+vig_optimize	1	Optimise photometric parameters	hugin
 vigpg	1	open and edit an encrypted file	byobu
 viking	1	program to manage GPS data	viking
 vips	1	run vips operations from the command line	libvips
@@ -6856,6 +7043,7 @@ vslvminfo	1	determines information about a Linux Logical Volume Manager (LVM) vo
 vslvmmount	1	mounts a Linux Logical Volume Manager (LVM) volume system	libvslvm
 vstp	1	VisioBraille file transferring	brltty
 vvp	1	Icarus Verilog vvp runtime engine	iverilog
+vym	1	View Your Mind	vym
 w	1	Show who is logged on and what they are doing.	procps-ng
 w3m	1	a text based web browser and pager	w3m
 w3mman	1	an interface to the on-line reference manuals via w3m(1)	w3m
@@ -7082,6 +7270,7 @@ xorrisofs	1	Emulation of ISO 9660 program mkisofs by program xorriso	libisoburn
 xournalpp	1	open-source hand note-taking program	xournalpp
 xournalpp-thumbnailer	1	creates thumbnails	xournalpp
 xpmtoppm	1	convert an X11 pixmap to a PPM image	netpbm
+xqxdecode	1	Decode a XQX stream into human readable form.	foo2zjs
 xsettingsd	1	provides settings to X11 applications	xsettingsd
 xsltproc	1	command line XSLT processor	libxslt
 xsubpp	1	compiler to convert Perl XS code into C code	perl
@@ -7140,6 +7329,7 @@ zipmerge	1	merge zip archives	libzip
 zipnote	1	write the comments in zipfile to stdout, edit comments and rename files in zipfile	zip
 zipsplit	1	split a zipfile into smaller zipfiles	zip
 ziptool	1	modify zip archives	libzip
+zjsdecode	1	Decode a ZjStream into human readable form.	foo2zjs
 zless	1	file perusal filter for crt viewing of compressed text	gzip
 zlib-flate	1	raw zlib compression program	qpdf
 zmore	1	file perusal filter for crt viewing of compressed text	gzip

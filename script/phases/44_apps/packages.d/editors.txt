@@ -30,3 +30,5 @@ kdev-php
 kdev-python
 ghostwriter
 kimagemapeditor
+novelwriter
+emacs

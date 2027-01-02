@@ -49,26 +49,16 @@
 /* box.c's rule: a container name, a profile filename and a path component. */
 #define name_ok box_name_ok
 
-static char *box_dir(const char *box)
+char *box_dir(const char *box)
 {
 	char *p = kb_calloc(1, MAX_LINE);
 	snprintf(p, MAX_LINE, "%s/.local/share/kdos/boxes/%s", kb_home_dir(), box);
 	return p;
 }
 
-static int podman(const char *const *words, int n)
-{
-	KbArgv a = {0};
-	kb_argv_add(&a, "podman");
-	for (int i = 0; i < n; i++)
-		kb_argv_add(&a, words[i]);
-	kb_argv_end(&a);
-	return kb_run(&a);
-}
-
 /* ── list ──────────────────────────────────────────────────────────────── */
 
-static unsigned long long dir_bytes(const char *path)
+unsigned long long dir_bytes(const char *path)
 {
 	char **names = kb_listdir(path, NULL);
 	unsigned long long total = 0;
@@ -226,6 +216,13 @@ static int store_repo_has(const char *repos, const char *ref)
  * be created until the application is installed again. The field is left out
  * of every other row, and of every row when `podman images` fails.
  *
+ * `lane` is what made the box (`pack`, `store`, `distrobox`), or `unmanaged`
+ * for a container with no profile that is not one of this program's: a
+ * distrobox somebody made by hand, or no box at all. `kept` is a profile
+ * `remove` left whose container is gone, `title` the profile's, `exports` the
+ * launcher ids `export` wrote for the box and `snapshots` how many it has.
+ * None of them costs a podman call.
+ *
  * THE LABEL IS READ WITH `{{.Label "manager"}}`. `podman ps` formats a row
  * through its reporter type, whose `Labels` METHOD returns the labels as one
  * comma-joined string and shadows the map beneath it, so `index .Labels` and
@@ -242,6 +239,7 @@ static int store_repo_has(const char *repos, const char *ref)
  */
 static int cmd_box_list(int json)
 {
+	static const char *const LANES[] = { "pack", "store", "distrobox" };
 	KbBuf out = {0};
 	KbArgv a = {0};
 	char *line, *save;
@@ -348,6 +346,8 @@ static int cmd_box_list(int json)
 		kb_buf_str(&j, "[");
 	char *repos = NULL;
 	int repos_read = 0;
+	int nex = 0;
+	BoxExport *ex = json ? box_exports(&nex) : NULL;
 
 	for (int i = 0; i < nrows; i++) {
 		Profile p;
@@ -356,8 +356,11 @@ static int cmd_box_list(int json)
 		unsigned long long disk;
 		const char *base;
 		char conf[32];
+		int has, nshot = 0, n = 0;
+		char *sd;
+		char **shots;
 
-		profile_load(&p, rows[i].name);
+		has = profile_load(&p, rows[i].name);
 		disk = !created ? 0 : dir_bytes(bd) +
 		       (strncmp(p.base, "pack:", 5) ? rows[i].rw : 0);
 		free(bd);
@@ -386,6 +389,26 @@ static int cmd_box_list(int json)
 		kb_json_str(&j, conf);
 		kb_buf_str(&j, ",\"manager\":");
 		kb_json_str(&j, rows[i].manager);
+		kb_buf_printf(&j, ",\"lane\":\"%s\",\"kept\":%s,\"title\":",
+			      created && !has && strcmp(rows[i].manager, "kdos-box")
+			      ? "unmanaged" : LANES[box_lane(&p)],
+			      !created && profile_is_kept(rows[i].name)
+			      ? "true" : "false");
+		json_text(&j, p.title);
+		kb_buf_str(&j, ",\"exports\":[");
+		for (int k = 0; k < nex; k++)
+			if (!strcmp(ex[k].box, rows[i].name)) {
+				if (n++)
+					kb_buf_str(&j, ",");
+				json_text(&j, ex[k].launcher);
+			}
+		bd = box_dir(rows[i].name);
+		sd = kb_path_join(bd, "snapshots");
+		shots = kb_listdir(sd, &nshot);
+		kb_buf_printf(&j, "],\"snapshots\":%d", shots ? nshot : 0);
+		kb_strv_free(shots);
+		free(sd);
+		free(bd);
 		if (box_lane(&p) == BOX_LANE_STORE) {
 			if (!repos_read) {
 				repos = store_repos();
@@ -399,6 +422,7 @@ static int cmd_box_list(int json)
 		kb_buf_str(&j, "}");
 	}
 	free(repos);
+	free(ex);
 	if (json) {
 		kb_buf_str(&j, "]\n");
 		fputs(j.p, stdout);
@@ -417,58 +441,8 @@ static int cmd_box_list(int json)
 	return 0;
 }
 
-/* ── create ────────────────────────────────────────────────────────────── */
+/* ── the profile verb ──────────────────────────────────────────────────── */
 
-/*
- * `image:` IS AN ONLINE OPERATION AND SAYS SO BEFORE IT DOES ANYTHING. It
- * fetches unsigned content from somebody else's registry; KDOS_REQUIRE_SIG
- * does not cover it and pretending otherwise would be dishonest. The medium's
- * own bases are the trusted set.
- *
- * AN IMAGE ALREADY IN THE LOCAL STORE IS USED AS IT IS. `podman pull` always
- * asks a registry, even for an image built here: `kdos/<id>` resolves to
- * `localhost/kdos/<id>`, no registry answers at localhost, and every store
- * install would fail at the box after its image had built.
- */
-static int base_pull(const char *ref)
-{
-	const char *w[3];
-
-	w[0] = "image";
-	w[1] = "exists";
-	w[2] = ref;
-	if (podman(w, 3) == 0)
-		return 0;
-
-	fprintf(stderr,
-		"==> %s is an OCI image: this reaches the network and fetches\n"
-		"    content nobody in /etc/kdos/keys has signed. The packs on\n"
-		"    your medium are the offline, verifiable alternative.\n", ref);
-	w[0] = "pull";
-	w[1] = ref;
-	return podman(w, 2);
-}
-
-/* The profile as a create found it: deleted when the create wrote it, its
- * old text back when one was there (a profile `remove` kept). */
-static void profile_restore(const char *box, const char *was)
-{
-	char *pp = profile_path(box);
-
-	if (was)
-		kb_write_file_atomic(pp, was);
-	else
-		unlink(pp);
-	free(pp);
-}
-
-/*
- * ONE key=value WORD OF A COMMAND LINE, set or refused. A refusal dies with
- * one line ending `nothing was written`, so a caller that checks every word
- * before it writes leaves the profile as it found it. A word profile_load()
- * would merely report is an error here: the person who typed it is present to
- * correct it, and a refused value read as its default could widen the box.
- */
 /* The names in the ", "-separated list `of` that are not in `in`, into `out`
  * in the same form; returns how many. */
 static int keys_not_in(const char *of, const char *in, char *out, size_t n)
@@ -496,210 +470,43 @@ static int keys_not_in(const char *of, const char *in, char *out, size_t n)
 	return count;
 }
 
-static void profile_arg(Profile *p, const char *arg)
+/*
+ * ONE key=value WORD OF A COMMAND LINE, set or refused. A refusal dies with
+ * one line ending `nothing was written`, so a caller that checks every word
+ * before it writes leaves the profile as it found it. A word profile_load()
+ * would merely report is an error here: the person who typed it is present to
+ * correct it, and a refused value read as its default could widen the box.
+ */
+int profile_word(Profile *p, const char *arg, char *why, size_t n)
 {
 	char key[64];
 
-	if (!strchr(arg, '='))
-		kb_die("'%s' is not key=value — nothing was written", arg);
+	if (!strchr(arg, '=')) {
+		snprintf(why, n, "'%s' is not key=value — nothing was written",
+			 arg);
+		return -1;
+	}
+	/* The profile is one key a line: a word with a line break in it would
+	 * write a second key nobody checked. */
+	if (strpbrk(arg, "\r\n")) {
+		snprintf(why, n, "%.*s: a value is one line — nothing was "
+			 "written", (int)strcspn(arg, " \t="), arg);
+		return -1;
+	}
 	switch (profile_set(p, arg)) {
 	case 0:
-		return;
+		return 0;
 	case -2:
 		snprintf(key, sizeof(key), "%.*s", (int)strcspn(arg, " \t="),
 			 arg);
-		kb_die("'%s': %s takes %s — nothing was written", arg, key,
-		       profile_value_rule(key));
+		snprintf(why, n, "'%s': %s takes %s — nothing was written", arg,
+			 key, profile_value_rule(key));
+		return -1;
 	default:
-		kb_die("unknown key in '%s' — nothing was written", arg);
+		snprintf(why, n, "unknown key in '%s' — nothing was written",
+			 arg);
+		return -1;
 	}
-}
-
-/*
- * NOTHING IS WRITTEN UNTIL THE COMMAND LINE IS KNOWN GOOD. Every key=value is
- * read into the profile before its file is touched, and a word with no `=`,
- * an unknown key or a base that names nothing — none at all, `image:` with no
- * reference, `pack:` with no id, `box:` of a box with no pack or image base —
- * or a store base whose image is not in the local store ends the create with one line and leaves the file as it was. A create that
- * fails after that puts the profile back as it found it (profile_restore), so
- * neither a refusal nor a failure leaves a box behind for `list` and the
- * Boxes page to show as not created. One that succeeds writes the boxes'
- * window rules again, so the new box's title bar takes its accent at once.
- */
-static int cmd_box_create(int argc, char **argv)
-{
-	Profile p;
-	const char *box;
-	char merged[MAX_LINE];
-	char *pp, *was;
-	int rc;
-
-	if (argc < 1) {
-		fprintf(stderr, "usage: kdos-box create <name> [key=value ...]\n");
-		return 2;
-	}
-	/* podman's stderr reaches the person from the first podman call on —
-	 * see PODMAN'S OWN ERROR below. */
-	kb_proc_verbose = 1;
-	box = argv[0];
-	if (!name_ok(box))
-		kb_die(BOX_NAME_RULE);
-	if (box_exists(box)) {
-		kb_warn("%s already exists", box);
-		return 1;
-	}
-
-	profile_load(&p, box);
-	for (int i = 1; i < argc; i++)
-		profile_arg(&p, argv[i]);
-
-	/*
-	 * `box:<src>` RESOLVES TO <src>'S OWN BASE, IN PLACE. Clone another
-	 * box's LOWER stack, not its upper: a clone starts from the same
-	 * software with an empty workspace, which is what somebody asking for
-	 * one means. `kdos-box clone` copies the upper as well and is the other
-	 * verb. The resolved base is what is saved and what the lanes below
-	 * take; saving `box:` would resolve it again for ever.
-	 */
-	if (!strncmp(p.base, "box:", 4)) {
-		Profile src;
-		if (!name_ok(p.base + 4))
-			kb_die("box:<name> — " BOX_NAME_RULE);
-		profile_load(&src, p.base + 4);
-		if ((strncmp(src.base, "pack:", 5) || !src.base[5]) &&
-		    (strncmp(src.base, "image:", 6) || !src.base[6]))
-			kb_die("%s has no pack or image base to clone — nothing "
-			       "was written", p.base + 4);
-		kb_strlcpy(p.base, src.base, sizeof(p.base));
-	}
-	if (!strcmp(p.base, "pack:") || !strcmp(p.base, "image:"))
-		kb_die("%s: base=%s names no %s — nothing was written", box,
-		       p.base, p.base[0] == 'p' ? "pack id" : "image reference");
-	if (strncmp(p.base, "pack:", 5) && strncmp(p.base, "image:", 6))
-		kb_die("%s: a box is made of something — base=pack:<id>, "
-		       "base=image:<ref> or base=box:<name>", box);
-	if (strpbrk(p.base, " \t"))
-		kb_die("%s: base=%s is not one word — nothing was written", box,
-		       p.base);
-	/*
-	 * A STORE IMAGE NEVER COMES FROM A REGISTRY. `kdos/<id>` is built on
-	 * this machine by `kdos app install`, so when it is not in the local
-	 * store a pull can only fail, after saying it reaches the network; the
-	 * one way to the box is the install, which builds the image and makes
-	 * the application's own box with the profile it finds. A box of any
-	 * other name is created afterwards, by this verb, from the image the
-	 * install built, so its refusal sends the create back round, not on to
-	 * a box the install never makes.
-	 */
-	if (box_lane(&p) == BOX_LANE_STORE) {
-		const char *w[3] = {"image", "exists", p.base + 6};
-		const char *id = p.base + 6 + sizeof(STORE_IMG_PREFIX) - 1;
-		char spec[MAX_LINE];
-		int rc = podman(w, 3);
-
-		/* A Debian package's box is `deb.<package>` with each `+` of
-		 * the package written `_`; it is installed as `deb:<package>`.
-		 * No Debian package name holds `_`, so the mapping reverses. */
-		if (!strncmp(id, "deb.", 4)) {
-			snprintf(spec, sizeof(spec), "deb:%s", id + 4);
-			for (char *c = spec; *c; c++)
-				if (*c == '_')
-					*c = '+';
-		} else {
-			kb_strlcpy(spec, id, sizeof(spec));
-		}
-		/* `image exists` answers 1 for an absent image; anything else
-		 * is podman failing, which says nothing about the install. */
-		if (rc == 1 && !strcmp(box, id))
-			kb_die("%s: its application is not installed — `kdos app "
-			       "install %s` builds its image and makes the box "
-			       "— nothing was written", box, spec);
-		if (rc == 1)
-			kb_die("%s: its image kdos/%s is not installed — `kdos "
-			       "app install %s` builds it, then this create can "
-			       "run — nothing was written", box, id, spec);
-		if (rc != 0)
-			kb_die("%s: podman could not look for %s in the local "
-			       "store (exit %d) — nothing was written", box,
-			       p.base + 6, rc);
-	}
-
-	pp = profile_path(box);
-	was = kb_read_whole(pp, NULL);
-	free(pp);
-	profile_save(&p);
-
-	/*
-	 * PODMAN'S OWN ERROR IS THE POINT OF THIS VERB. `kb_run` sends a
-	 * child's stderr to /dev/null unless kb_proc_verbose is set, which is
-	 * right for the launch path — a click must not spray container
-	 * plumbing at a desktop — and exactly wrong here: `kdos-box create` is
-	 * a person asking for a box once, and when podman refuses, its
-	 * sentence is the whole diagnosis; without this a failed create shows
-	 * only `exit 125`. `pack_box_ensure`, which is what a launch calls, is
-	 * left quiet.
-	 */
-	kb_proc_verbose = 1;
-
-	/* The box's private runtime directory is a volume source of every
-	 * create below but distrobox's, and podman refuses a missing one. */
-	if (box_lane(&p) != BOX_LANE_DISTROBOX && rundir_prepare(&p) != 0) {
-		rc = 1;
-	} else if (!strncmp(p.base, "pack:", 5)) {
-		rc = pack_compose(box, p.base + 5, merged, sizeof(merged));
-		if (rc != 0) {
-			if (rc < 0)
-				kb_warn("kdos-packd is not running");
-			else
-				kb_warn("%s", merged);
-			rc = 1;
-		} else if ((rc = pack_box_create(&p, merged, NULL, 0, 0)) != 0) {
-			pack_decompose(box);
-			/*
-			 * A CREATE THAT FAILS MUST SAY SO. pack_box_create
-			 * prints podman's last line, and there are runs where
-			 * podman prints nothing at all — a bare exit 125 reads
-			 * as nothing. The one cause this program can name
-			 * for itself is the live session: an overlay upper
-			 * cannot sit on overlayfs, which is what $HOME is on a
-			 * booted ISO, and it is the same reading `kdos doctor`
-			 * already reports. Anything else is podman's to
-			 * explain and this says which exit status it gave.
-			 */
-			if (fs_is_overlay(kb_home_dir()))
-				kb_warn("%s: $HOME is on overlayfs (a live "
-					"session), so a box's overlay upper "
-					"has nowhere to go — a persistent box "
-					"needs an installed system", box);
-			else
-				kb_warn("%s: podman could not create the box "
-					"(exit %d)", box, rc);
-		}
-	} else if (base_pull(p.base + 6) != 0) {
-		kb_warn("could not fetch %s", p.base + 6);
-		rc = 1;
-	} else {
-		kb_strlcpy(p.image, p.base + 6, sizeof(p.image));
-		/* An image this machine built for the store is made the way a
-		 * pack box is, with its own runtime directory; anybody else's
-		 * image is distrobox's, whose init expects the session's. */
-		rc = box_lane(&p) == BOX_LANE_STORE
-			? pack_box_create(&p, NULL, NULL, 0, 0) : box_create(&p);
-	}
-	if (rc != 0) {
-		profile_restore(box, was);
-		free(was);
-		return rc;
-	}
-	free(was);
-	box_rules_refresh();
-
-	/* The line that enters a box is this program's, printed here for
-	 * every lane; box_create drops distrobox's own "To enter, run:" and
-	 * the `distrobox enter` under it. */
-	printf("%s created — enter it with: kdos-box enter %s\n", box, box);
-	profile_print(&p);
-	return 0;
 }
 
 /*
@@ -710,7 +517,7 @@ static int cmd_box_create(int argc, char **argv)
  * already written, and leaving it out for a profile with no base sends them
  * to a create that is refused.
  */
-static void die_not_created(const char *box)
+void die_not_created(const char *box)
 {
 	Profile p;
 	int has;
@@ -1045,36 +852,6 @@ static int cmd_box_enter(int argc, char **argv)
 
 /* ── apps, export ──────────────────────────────────────────────────────── */
 
-static int box_known(const char *box);
-
-static int cmd_box_apps(const char *box)
-{
-	KbArgv a = {0};
-	char *buf = kb_calloc(1, 1 << 16);
-
-	if (!name_ok(box))
-		kb_die(BOX_NAME_RULE);
-	/* A name that is no box is answered as every other verb answers it,
-	 * before the start below tries to make one. */
-	if (!box_known(box))
-		kb_die("there is no box named %s", box);
-	if (pack_box_start(box) != 0)
-		kb_die("could not start %s", box);
-	kb_argv_add(&a, "podman");
-	kb_argv_add(&a, "exec");
-	kb_argv_add(&a, box);
-	kb_argv_add(&a, "/bin/sh");
-	kb_argv_add(&a, "-c");
-	/* The one shell in this file, and it runs INSIDE the box over a fixed
-	 * string with nothing interpolated into it. */
-	kb_argv_add(&a, "ls /usr/share/applications 2>/dev/null | sed 's/\\.desktop$//'");
-	kb_argv_end(&a);
-	if (kb_run_capture(&a, buf, 1 << 16) == 0)
-		fputs(buf, stdout);
-	free(buf);
-	return 0;
-}
-
 /*
  * AN EXPORTED LAUNCHER IS NAMED WITH ITS LAUNCHER ID, `<box>.<stem>.desktop`,
  * the stem being the command it runs: KWin gives every window of the launch
@@ -1097,9 +874,15 @@ static int cmd_box_apps(const char *box)
  * <app> IS A DESKTOP ID OR A COMMAND. `kdos-box apps` lists the box's desktop
  * ids, and an id is not a program — `org.gnome.TextEditor` runs
  * `gnome-text-editor` — so an id that names an entry in the box's
- * /usr/share/applications has its Exec, Name, Comment and Icon read from that
- * entry, and its icon copied out of the box (export_box_icon). A word that
- * names no entry is taken as the command itself.
+ * /usr/share/applications has its Exec, Name, Comment, Icon and the rest of
+ * struct box_entry read from that entry, and its icon copied out of the box
+ * (export_box_icon). A command that is a menu entry's whole Exec is exported
+ * as that entry, and a word that names neither is taken as the command itself.
+ *
+ * ITS FILE TYPES ARE CLAIMED, NEVER TAKEN. MimeType puts the program in Open
+ * With; nothing here writes a default, so a type that has one keeps it. For a
+ * type with none, Plasma takes the first desktop file by name, which can be
+ * this one.
  */
 struct box_entry {
 	char exec[512];
@@ -1107,7 +890,24 @@ struct box_entry {
 	char comment[256];
 	char icon[256];
 	char wmclass[128];
+	char generic[160];
+	char mime[2048];
+	char keywords[512];
+	int  terminal;
 };
+
+/* A `;` list, without the last item when the field cut it: a type or a word
+ * with its end missing is another one. */
+static void copy_list(char *dst, size_t n, const char *src)
+{
+	kb_strlcpy(dst, src, n);
+	if (strlen(src) >= n) {
+		char *semi = strrchr(dst, ';');
+
+		semi = semi ? semi + 1 : dst;
+		*semi = '\0';
+	}
+}
 
 static int box_read_entry(const char *box, const char *app,
 			  struct box_entry *e, int start)
@@ -1157,6 +957,14 @@ static int box_read_entry(const char *box, const char *app,
 			kb_strlcpy(e->icon, line + 5, sizeof(e->icon));
 		else if (!strncmp(line, "StartupWMClass=", 15) && !e->wmclass[0])
 			kb_strlcpy(e->wmclass, line + 15, sizeof(e->wmclass));
+		else if (!strncmp(line, "GenericName=", 12) && !e->generic[0])
+			kb_strlcpy(e->generic, line + 12, sizeof(e->generic));
+		else if (!strncmp(line, "MimeType=", 9) && !e->mime[0])
+			copy_list(e->mime, sizeof(e->mime), line + 9);
+		else if (!strncmp(line, "Keywords=", 9) && !e->keywords[0])
+			copy_list(e->keywords, sizeof(e->keywords), line + 9);
+		else if (!strncmp(line, "Terminal=", 9))
+			e->terminal = !strncmp(line + 9, "true", 4);
 	}
 	free(buf);
 	return e->exec[0] != 0;
@@ -1267,8 +1075,8 @@ static int export_box_icon(const char *box, const char *icon, const char *lid)
  * ~/.local/bin linked to kdos-appbox; the icons export copied for an entry,
  * named with its launcher id, go with it. Nothing else in either directory is
  * touched, and a box whose name is another's with a suffix (`t4` and
- * `t4.x`) keeps its own. KService's cache is rebuilt when anything went, so
- * the menu drops the rows now. Returns how many files were removed.
+ * `t4.x`) keeps its own. The type index and KService's cache are rebuilt when
+ * anything went, so the menu and Open With drop the rows now. Returns how many files were removed.
  */
 static int box_unexport_all(const char *box)
 {
@@ -1327,20 +1135,11 @@ static int box_unexport_all(const char *box)
 		free(p);
 	}
 	kb_strv_free(names);
+	if (n)
+		launchers_reindex(dir);
 	free(bin);
 	free(dir);
 	free(data);
-
-	if (n && kb_have_prog("kbuildsycoca6")) {
-		KbArgv a = {0};
-		int v = kb_proc_verbose;
-
-		kb_argv_add(&a, "kbuildsycoca6");
-		kb_argv_end(&a);
-		kb_proc_verbose = 0;
-		kb_run(&a);
-		kb_proc_verbose = v;
-	}
 	return n;
 }
 
@@ -1390,7 +1189,7 @@ static int box_has_command(const char *box, const char *app)
 static int cmd_box_export(const char *box, const char *app, int undo)
 {
 	char *skel, *entry, *shim, *bin;
-	char id[512], key[256], lid[192];
+	char id[512], key[256], lid[192], of[192];
 	struct box_entry be;
 	int found;
 
@@ -1400,6 +1199,9 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 	if (!name_ok(box) || !app || !*app || app[0] == '-')
 		usage_die("usage: kdos-box %s <box> <app>",
 		       undo ? "unexport" : "export");
+	if (!undo && !desktop_id_ok(app))
+		kb_die("an application's name with a control character in it "
+		       "is not exported");
 	/* A box that is not a container, a profile or an installed pack's id
 	 * — the boxes `kdos-box run` accepts — is a typo, and an export of it
 	 * would be a Start menu row and a command that open nothing. Asked
@@ -1411,6 +1213,17 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 	 * starting one to learn which shim to delete costs a box start, and
 	 * the exported entry below names the command as well. */
 	found = box_read_entry(box, app, &be, !undo);
+	/*
+	 * A COMMAND A MENU ENTRY RUNS IS EXPORTED AS THAT ENTRY. The desktop id
+	 * is the bus name the box may own, and a program that registers its id
+	 * (GApplication, KDBusService) exits at once without it: exported as a
+	 * bare command it is a terminal that closes and no window.
+	 */
+	if (!undo && !found && box_app_of_command(box, app, of, sizeof(of)) &&
+	    box_read_entry(box, of, &be, 0)) {
+		app = of;
+		found = 1;
+	}
 	/*
 	 * A WORD THAT NAMES NO ENTRY MUST BE A COMMAND THE BOX HAS, or the
 	 * launcher and the shim run nothing. Only an answer of "no" refuses:
@@ -1485,6 +1298,8 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 			n += unlink(alt) == 0;
 			free(alt);
 		}
+		if (n)
+			launchers_reindex(skel);
 		printf("%s@%s: %d removed\n", app, box, n);
 	} else {
 		KbBuf d = {0};
@@ -1546,22 +1361,39 @@ static int cmd_box_export(const char *box, const char *app, int undo)
 			kb_buf_printf(&d, "Icon=%s\n",
 				      export_box_icon(box, icon, lid) > 0
 				      ? lid : icon);
-			kb_buf_printf(&d, "Terminal=false\n");
+			/* A program that draws in a terminal (an editor, a
+			 * mail client) opens nothing without one. */
+			kb_buf_printf(&d, "Terminal=%s\n",
+				      be.terminal ? "true" : "false");
+			if (be.generic[0])
+				kb_buf_printf(&d, "GenericName=%s\n", be.generic);
+			if (be.mime[0])
+				kb_buf_printf(&d, "MimeType=%s\n", be.mime);
 		} else {
 			kb_buf_printf(&d, "Comment=%s in the box %s\n", app,
 				      box);
 			kb_buf_printf(&d, "Icon=utilities-terminal\n");
 			kb_buf_printf(&d, "Terminal=true\n");
 		}
-		kb_buf_printf(&d, "StartupWMClass=%s\n", lid);
+		kb_buf_printf(&d, "StartupWMClass=%s\n",
+			      launcher_wmclass(key, be.wmclass, lid));
 		kb_buf_printf(&d, "Categories=X-KDOS-Box;\n");
-		kb_buf_printf(&d, "Keywords=box;%s;\n", box);
+		kb_buf_printf(&d, "Keywords=%s%sbox;%s;\n", be.keywords,
+			      be.keywords[0] &&
+			      be.keywords[strlen(be.keywords) - 1] != ';'
+			      ? ";" : "", box);
 		kb_buf_printf(&d, "X-KDOS-Box=%s\nX-KDOS-Export=true\n", box);
+		/* What was exported, word for word: the launcher id holds the
+		 * command with the characters an id cannot carry folded. */
+		kb_buf_printf(&d, "X-KDOS-Export-Id=%s\n", app);
 		if (strchr(app, '.'))
 			kb_buf_printf(&d, "X-KDOS-Upstream=%s\n", app);
+		if (found)
+			launcher_renamed_from(&d, app);
 		kb_write_all(entry, d.p, d.n);
 		kb_buf_free(&d);
 		kb_buf_free(&line);
+		launchers_reindex(skel);
 
 		unlink(shim);
 		if (symlink("/usr/local/bin/kdos-appbox", shim) != 0)
@@ -1584,6 +1416,21 @@ static int cmd_box_export(const char *box, const char *app, int undo)
  * changed, the artefact is the diff — and it deltas against a previous freeze
  * like any other pack.
  */
+/*
+ * A store or development box has no layer of its own to copy: what it writes
+ * is in podman's container. "Nothing written" would be false of a box with
+ * packages installed in it, so the base is named as the reason.
+ */
+static void need_pack_box(const char *box, const char *verb)
+{
+	Profile p;
+
+	profile_load(&p, box);
+	if (p.base[0] && strncmp(p.base, "pack:", 5))
+		kb_die("%s is not a pack box, and only a pack box can %s: what "
+		       "it writes stays inside its container", box, verb);
+}
+
 static int cmd_box_freeze(int argc, char **argv)
 {
 	Profile p;
@@ -1618,8 +1465,10 @@ static int cmd_box_freeze(int argc, char **argv)
 		char run[MAX_LINE];
 		snprintf(run, sizeof(run), "/run/user/%u/kdos/boxes/%s/upper",
 			 (unsigned)getuid(), box);
-		if (!kb_is_dir(run))
+		if (!kb_is_dir(run)) {
+			need_pack_box(box, "be frozen");
 			kb_die("%s has no writable layer to freeze", box);
+		}
 		kb_strlcpy(upper, run, sizeof(upper));
 		kb_warn("%s is running ephemerally — freezing the tmpfs upper",
 			box);
@@ -1675,12 +1524,18 @@ static int cmd_box_import(int argc, char **argv)
 	const char *base;
 
 	if (argc < 1) {
-		fprintf(stderr, "usage: kdos-box import <file.kpack> [as <name>]\n");
+		fprintf(stderr, "usage: kdos-box import <file.kpack> [as <name> "
+				"[--wait] [--progress=json] [key=value ...]]\n");
 		return 2;
 	}
 	file = argv[0];
-	if (argc >= 3 && !strcmp(argv[1], "as"))
+	/* Before the pack is installed: a name no box can have would leave
+	 * the pack and no box. */
+	if (argc >= 3 && !strcmp(argv[1], "as")) {
+		if (!name_ok(argv[2]))
+			kb_die(BOX_NAME_RULE);
 		kb_strlcpy(name, argv[2], sizeof(name));
+	}
 
 	if (!kb_path_exists(file))
 		kb_die("%s is not here", file);
@@ -1704,19 +1559,18 @@ static int cmd_box_import(int argc, char **argv)
 		kb_die("%s", msg[0] ? msg : "kdos-packd is not running");
 	}
 	free(dst);
-	printf("%s\n", msg);
+	/* With `as`, stdout is the create's, which can be one JSON object a
+	 * line. */
+	fprintf(name[0] ? stderr : stdout, "%s\n", msg);
 
 	if (name[0]) {
-		char kv[256];
-		char *cargv[2];
+		char pbase[256];
 		/* `install` answered `<id> <version>`; the id is what a box's
 		 * base names. */
 		char *id = strtok(msg, " ");
 
-		snprintf(kv, sizeof(kv), "base=pack:%s", id ? id : "");
-		cargv[0] = name;
-		cargv[1] = kv;
-		return cmd_box_create(2, cargv);
+		snprintf(pbase, sizeof(pbase), "pack:%s", id ? id : "");
+		return box_make_over(name, pbase, argc - 3, argv + 3);
 	}
 	return 0;
 }
@@ -1733,7 +1587,7 @@ static int cmd_box_import(int argc, char **argv)
  * can read or write, so a directory the box made opaque is copied as a plain
  * one: after a rollback the packs' files under it show through again.
  */
-static int userns_tree(const char *op, const char *from, const char *to)
+int userns_tree(const char *op, const char *from, const char *to)
 {
 	KbArgv a = {0};
 
@@ -1793,8 +1647,10 @@ static int cmd_box_snapshot(const char *box, const char *tag)
 	snprintf(from, sizeof(from), "%s/upper", bd);
 	snprintf(to, sizeof(to), "%s/snapshots/%s", bd, tag);
 	free(bd);
-	if (!kb_is_dir(from))
+	if (!kb_is_dir(from)) {
+		need_pack_box(box, "have snapshots");
 		kb_die("%s has nothing written to snapshot", box);
+	}
 	if (kb_path_exists(to))
 		kb_die("%s already has a snapshot called %s", box, tag);
 	if (kb_mkdir_p(to) != 0)
@@ -1809,26 +1665,30 @@ static int cmd_box_snapshot(const char *box, const char *tag)
 	return 0;
 }
 
-static int cmd_box_snapshots(const char *box)
+/* `kdos-box snapshot-remove <box> <tag>`. The tag is one name, so it reaches
+ * nothing outside the box's snapshots, and a link of that name is refused: a
+ * removal follows the directory it is given. */
+static int cmd_box_snapshot_remove(const char *box, const char *tag)
 {
-	char *bd = box_dir(box);
+	char *bd;
 	char dir[MAX_LINE];
-	char **names;
+	struct stat st;
+	unsigned long long bytes;
 
-	snprintf(dir, sizeof(dir), "%s/snapshots", bd);
+	if (!name_ok(box) || !name_ok(tag))
+		usage_die("usage: kdos-box snapshot-remove <box> <tag>");
+	bd = box_dir(box);
+	snprintf(dir, sizeof(dir), "%s/snapshots/%s", bd, tag);
 	free(bd);
-	names = kb_listdir(dir, NULL);
-	if (!names || !*names) {
-		printf("%s has no snapshots\n", box);
-		kb_strv_free(names);
-		return 0;
-	}
-	for (char **n = names; *n; n++) {
-		char *p = kb_path_join(dir, *n);
-		printf("  %-24s %8s\n", *n, kb_human_size(dir_bytes(p)));
-		free(p);
-	}
-	kb_strv_free(names);
+	if (lstat(dir, &st) != 0)
+		kb_die("%s has no snapshot called %s", box, tag);
+	if (!S_ISDIR(st.st_mode))
+		kb_die("%s is not a directory", dir);
+	bytes = dir_bytes(dir);
+	if (box_tree_remove(dir) != 0)
+		kb_die("%s could not be removed", dir);
+	printf("%s snapshot %s removed (%s)\n", box, tag,
+	       kb_human_size(bytes));
 	return 0;
 }
 
@@ -2032,6 +1892,74 @@ static void release_image(const Profile *p)
 }
 
 /*
+ * LETS GO OF THE BOX'S STACK, before anything under its directory is deleted.
+ * 0 when no overlay is mounted over the upper, -1 with the reason in `msg`
+ * when one is or may be. A mounted stack outlives kdos-packd, so a daemon
+ * that does not answer proves nothing for a directory holding the `work` only
+ * a stack has.
+ */
+int box_stack_release(const char *box, char *msg, size_t n)
+{
+	char req[256];
+	char *bd, *work;
+	int rc, had;
+
+	snprintf(req, sizeof(req), "decompose %s", box);
+	rc = packd_ask(req, msg, n);
+	if (rc == 0 || (rc == 1 && strstr(msg, "is not composed")))
+		return 0;
+	if (rc == 1)
+		return -1;
+	bd = box_dir(box);
+	work = kb_path_join(bd, "work");
+	had = kb_path_exists(work);
+	free(work);
+	free(bd);
+	kb_strlcpy(msg, "kdos-packd is not running", n);
+	return had ? -1 : 0;
+}
+
+/*
+ * THE BOX'S DIRECTORIES: its layer directory, and its private home where
+ * $XDG_DATA_HOME puts that elsewhere. Deleted only once kdos-packd has let go
+ * of the box's stack, since an upper deleted under a mounted overlay leaves a
+ * root nothing can read; and never through a link, which would delete what it
+ * points at. Returns how many went, -1 when one is still there, with the
+ * reason printed.
+ */
+static int data_remove(const char *box)
+{
+	char *d[2] = { box_dir(box), profile_home(box) };
+	char msg[512];
+	int n = 0;
+
+	for (int i = 0; i < 2 && n >= 0; i++) {
+		struct stat st;
+
+		if (lstat(d[i], &st) != 0)
+			continue;
+		if (!S_ISDIR(st.st_mode)) {
+			kb_warn("%s is not a directory and is left alone", d[i]);
+			n = -1;
+		} else if (box_stack_release(box, msg, sizeof(msg)) != 0) {
+			kb_warn("%s's root could not be released, so %s is "
+				"kept: %s", box, d[i], msg);
+			n = -1;
+		} else if (box_tree_remove(d[i]) != 0) {
+			kb_warn("%s could not be removed", d[i]);
+			n = -1;
+		} else {
+			printf("  and its writable layer, snapshots and home in "
+			       "%s are deleted\n", d[i]);
+			n++;
+		}
+	}
+	free(d[0]);
+	free(d[1]);
+	return n;
+}
+
+/*
  * A PROFILE `remove` KEPT ON PURPOSE CARRIES BOX_KEPT_MARK AT ITS TOP (box.c),
  * and the `profile` verb writes it back for a box with no container. A remove
  * that finds no container deletes only a profile without it — one a failed
@@ -2049,8 +1977,13 @@ static void release_image(const Profile *p)
  * stop sequence's own podman calls reaches the terminal. A remove that took
  * anything writes the boxes' window rules again, so a removed box's rule
  * leaves kwinrulesrc.
+ *
+ * `data`, which only `--purge --data` asks for, deletes the box's directories
+ * too: its writable layer, its snapshots and its private home, the one thing
+ * no other verb gives back. Without it they are named. They are found with no
+ * container and no profile as well, since an earlier remove leaves them.
  */
-static int cmd_box_remove(const char *box, int force, int purge)
+static int cmd_box_remove(const char *box, int force, int purge, int data)
 {
 	KbArgv a = {0};
 	KbArgv q = {0};
@@ -2096,10 +2029,12 @@ static int cmd_box_remove(const char *box, int force, int purge)
 			       box);
 		if (had && purge)
 			release_image(&p);
+		int gone = data ? data_remove(box) : 0;
+
 		print_unexported(box, ex);
-		if (had || ex) {
+		if (had || ex || gone) {
 			box_rules_refresh();
-			return 0;
+			return gone < 0;
 		}
 		kb_warn("there is no box named %s", box);
 		return 1;
@@ -2152,6 +2087,7 @@ static int cmd_box_remove(const char *box, int force, int purge)
 		char *bd = box_dir(box);
 		int ex = box_unexport_all(box);
 
+		rc = 0;
 		if (purge) {
 			unlink(pp);
 			printf("%s removed, and its profile %s deleted\n", box,
@@ -2162,7 +2098,9 @@ static int cmd_box_remove(const char *box, int force, int purge)
 			printf("%s removed — its profile is kept in %s\n", box,
 			       pp);
 		}
-		if (kb_is_dir(bd))
+		if (data)
+			rc = data_remove(box) < 0;
+		else if (kb_is_dir(bd))
 			printf("  and its writable layer, snapshots and home in "
 			       "%s\n", bd);
 		print_unexported(box, ex);
@@ -2170,7 +2108,7 @@ static int cmd_box_remove(const char *box, int force, int purge)
 		free(pp);
 	}
 	box_rules_refresh();
-	return 0;
+	return rc;
 }
 
 /*
@@ -2308,21 +2246,26 @@ static int box_usage(FILE *to, int rc)
 	fprintf(to,
 "usage: kdos-box list [--json]\n"
 "       kdos-box create <name> [base=pack:<id>|image:<ref>|box:<name>] [key=value ...]\n"
+"                       [--dry-run] [--wait] [--progress=json]\n"
+"       kdos-box bases  [--json]            what base= can name here\n"
 "       kdos-box enter  <name> [command ...] | --window\n"
 "       kdos-box run    [-l <launcher-id>] <name> <app> [args ...]\n"
-"       kdos-box apps   <name>\n"
+"       kdos-box apps   <name> [--json]\n"
+"       kdos-box install <name> <package> ...\n"
 "       kdos-box export <name> <app>        also: unexport\n"
 "       kdos-box freeze <name> [out.kpack]  the writable layer, as one pack\n"
 "       kdos-box import <file.kpack> [as <name>]\n"
-"       kdos-box clone  <src> <dst>\n"
-"       kdos-box snapshot <name> [tag]      also: snapshots, rollback\n"
-"       kdos-box start | restart <name>\n"
+"       kdos-box clone  <src> <dst> [key=value ...]\n"
+"       kdos-box snapshot <name> [tag]      also: rollback, snapshot-remove\n"
+"       kdos-box snapshots <name> [--json]\n"
+"       kdos-box start  <name> [--wait]     also: restart\n"
 "       kdos-box stop   <name> ...          SIGTERM, 10 s, then SIGKILL\n"
-"       kdos-box remove <name> [--force] [--purge]\n"
+"       kdos-box remove <name> [--force] [--purge [--data]]\n"
 "                                         --force removes a running box,\n"
 "                                         --purge deletes its profile and\n"
-"                                         releases an image no box uses\n"
-"       kdos-box profile <name> [key=value ...]\n"
+"                                         releases an image no box uses,\n"
+"                                         --data deletes what it wrote\n"
+"       kdos-box profile <name> [--json] [key=value ...]\n"
 "       kdos-box gc [--dry-run] [--session-end]\n"
 "\nAn app box and a dev box differ in three profile keys, not in kind:\n"
 "`persistence`, `base` and `export`.\n");
@@ -2332,7 +2275,7 @@ static int box_usage(FILE *to, int rc)
 /* 1 when `box` is a container, a profile or an installed pack's id: what a
  * launch of it can start from. A pack box takes its name from its pack and
  * has neither until its first launch composes it. */
-static int box_known(const char *box)
+int box_known(const char *box)
 {
 	char *pp = profile_path(box);
 	int known = kb_path_exists(pp) || box_exists(box);
@@ -2365,6 +2308,7 @@ int box_main(int argc, char **argv)
 	cmd = argv[0];
 
 #define BCMD(s) (!strcmp(cmd, s))
+#define JSON(i) (!strcmp(argv[i], "--json"))
 	if (BCMD("--help") || BCMD("-h") || BCMD("help"))
 		return box_usage(stdout, 0);
 	/* `<verb> --help` asks for the usage, whatever the verb: no box name
@@ -2423,8 +2367,12 @@ int box_main(int argc, char **argv)
 				"<app> [args ...]\n");
 		return 2;
 	}
-	if (BCMD("apps") && argc > 1)
-		return cmd_box_apps(argv[1]);
+	if (BCMD("bases") && (argc == 1 || (argc == 2 && JSON(1))))
+		return cmd_box_bases(argc == 2);
+	if (BCMD("install"))
+		return cmd_box_install(argc - 1, argv + 1);
+	if (BCMD("apps") && (argc == 2 || (argc == 3 && JSON(2))))
+		return cmd_box_apps(argv[1], argc == 3);
 	if (BCMD("export") && argc > 2)
 		return cmd_box_export(argv[1], argv[2], 0);
 	if (BCMD("unexport") && argc > 2)
@@ -2433,78 +2381,18 @@ int box_main(int argc, char **argv)
 		return cmd_box_freeze(argc - 1, argv + 1);
 	if (BCMD("import"))
 		return cmd_box_import(argc - 1, argv + 1);
-	if (BCMD("clone") && argc > 2) {
-		Profile src;
-		char kv[320], from[MAX_LINE], to[MAX_LINE];
-		char *cargv[2];
-		char *bd, *nd;
-		int has;
-
-		if (!name_ok(argv[1]) || !name_ok(argv[2]))
-			kb_die(BOX_NAME_RULE);
-		has = profile_load(&src, argv[1]);
-		if (!has && !box_exists(argv[1]))
-			kb_die("there is no box named %s", argv[1]);
-		if (!src.base[0])
-			kb_die("%s has no pack or image base to clone", argv[1]);
-		snprintf(kv, sizeof(kv), "base=%s", src.base);
-		cargv[0] = argv[2];
-		cargv[1] = kv;
-		if (cmd_box_create(2, cargv) != 0)
-			return 1;
-		/* A clone copies the WORK as well as the software; that is the
-		 * difference between `clone` and `create base=box:<name>`. The
-		 * copy is made in the box's user namespace, as a snapshot's is,
-		 * into a new box whose stack is released first, so no overlay
-		 * reads its upper while it is written. A store box has no upper
-		 * and its clone copies nothing. A copy that fails is a failed
-		 * clone, its partial upper removed: the new box would otherwise
-		 * start with part of the work and nothing to say which part. */
-		bd = box_dir(argv[1]);
-		nd = box_dir(argv[2]);
-		snprintf(from, sizeof(from), "%s/upper", bd);
-		snprintf(to, sizeof(to), "%s/upper", nd);
-		free(bd);
-		free(nd);
-		if (kb_is_dir(from)) {
-			if (!strncmp(src.base, "pack:", 5)) {
-				char req[256], msg[512];
-
-				snprintf(req, sizeof(req), "decompose %s", argv[2]);
-				if (packd_ask(req, msg, sizeof(msg)) == 1 &&
-				    !strstr(msg, "is not composed"))
-					kb_die("%s's root is mounted and could not be "
-					       "released, so %s's work was not "
-					       "copied into it: %s", argv[2],
-					       argv[1], msg);
-			}
-			if (kb_mkdir_p(to) != 0 ||
-			    userns_tree("cp", from, to) != 0) {
-				if (box_tree_remove(to) != 0)
-					kb_die("could not copy %s's work into %s, "
-					       "and the partial copy %s could not "
-					       "be removed", argv[1], argv[2], to);
-				kb_die("could not copy %s's work; %s was created "
-				       "with an empty writable layer", argv[1],
-				       argv[2]);
-			}
-		}
-		printf("%s cloned to %s\n", argv[1], argv[2]);
-		return 0;
-	}
+	if (BCMD("clone") && argc > 2)
+		return cmd_box_clone(argc - 1, argv + 1);
 	if (BCMD("snapshot") && argc > 1)
 		return cmd_box_snapshot(argv[1], argc > 2 ? argv[2] : NULL);
-	if (BCMD("snapshots") && argc > 1)
-		return cmd_box_snapshots(argv[1]);
+	if (BCMD("snapshots") && (argc == 2 || (argc == 3 && JSON(2))))
+		return cmd_box_snapshots(argv[1], argc == 3);
+	if (BCMD("snapshot-remove") && argc == 3)
+		return cmd_box_snapshot_remove(argv[1], argv[2]);
 	if (BCMD("rollback") && argc > 2)
 		return cmd_box_rollback(argv[1], argv[2]);
-	if (BCMD("start") && argc > 1) {
-		if (!name_ok(argv[1]))
-			kb_die(BOX_NAME_RULE);
-		if (!box_exists(argv[1]))
-			die_not_created(argv[1]);
-		return pack_box_start(argv[1]);
-	}
+	if (BCMD("start") && argc > 1)
+		return cmd_box_start(argc - 1, argv + 1);
 	if (BCMD("stop") && argc > 1)
 		return cmd_box_stop((const char *const *)argv + 1, argc - 1);
 	if (BCMD("restart") && argc > 1) {
@@ -2513,7 +2401,7 @@ int box_main(int argc, char **argv)
 		return pack_box_start(argv[1]);
 	}
 	if (BCMD("remove")) {
-		int force = 0, purge = 0;
+		int force = 0, purge = 0, data = 0;
 		const char *name = NULL;
 
 		for (int i = 1; i < argc; i++) {
@@ -2521,23 +2409,32 @@ int box_main(int argc, char **argv)
 				force = 1;
 			else if (!strcmp(argv[i], "--purge"))
 				purge = 1;
+			else if (!strcmp(argv[i], "--data"))
+				data = 1;
 			else if (!name && argv[i][0] != '-')
 				name = argv[i];
 			else
 				name = NULL, i = argc;
 		}
-		if (!name || argc - 1 != 1 + force + purge) {
+		/* --data alone would delete a box's work and keep the
+		 * profile that says it is there. */
+		if (!name || argc - 1 != 1 + force + purge + data ||
+		    (data && !purge)) {
 			fprintf(stderr, "usage: kdos-box remove <name> [--force] "
-					"[--purge]\n");
+					"[--purge [--data]]\n");
 			return 2;
 		}
-		return cmd_box_remove(name, force, purge);
+		return cmd_box_remove(name, force, purge, data);
 	}
 	if (BCMD("profile") && argc > 1) {
 		Profile p;
 		if (!name_ok(argv[1]))
 			kb_die(BOX_NAME_RULE);
 		int had = profile_load(&p, argv[1]);
+		if (argc == 3 && JSON(2)) {
+			profile_print_json(&p);
+			return 0;
+		}
 		if (argc > 2) {
 			Profile orig = p;
 			char before[sizeof(p.accent)];
@@ -2545,16 +2442,20 @@ int box_main(int argc, char **argv)
 			char label[PROFILE_DIGEST_MAX + 32];
 			char keys[256], changed[256], back[256];
 			Profile old = p;
-			int only_accent, ncreate, nchanged, nback = 0;
+			int only_look, ncreate, nchanged, nback = 0;
 			int exists = box_exists(argv[1]);
 			int kept = profile_is_kept(argv[1]) && !exists;
 
 			kb_strlcpy(before, p.accent, sizeof(before));
 			/* Every word is checked before the file is touched:
-			 * profile_arg() dies on the first bad one, so a typo
+			 * the loop dies on the first bad one, so a typo
 			 * among good words writes none of them. */
-			for (int i = 2; i < argc; i++)
-				profile_arg(&p, argv[i]);
+			for (int i = 2; i < argc; i++) {
+				char why[1024];
+
+				if (profile_word(&p, argv[i], why, sizeof(why)))
+					kb_die("%s", why);
+			}
 			/* A WRITE THAT CHANGES NOTHING IS NOT MADE, and says so:
 			 * any other line names a change to come. The file must
 			 * exist and hold no word the load refused or did not
@@ -2576,11 +2477,12 @@ int box_main(int argc, char **argv)
 			 * flag: it is written again now, and KWin told. */
 			if (strcmp(before, p.accent))
 				box_rules_refresh();
-			/* Whether anything but the accent changed, field by
-			 * field. */
+			/* Whether anything but the accent and the title
+			 * changed, field by field: neither is read by a create
+			 * or a launch. */
 			memcpy(old.accent, p.accent, sizeof(old.accent));
-			only_accent = strcmp(before, p.accent) &&
-				      !memcmp(&old, &p, sizeof(p));
+			memcpy(old.title, p.title, sizeof(old.title));
+			only_look = !memcmp(&old, &p, sizeof(p));
 			/*
 			 * THE CREATE-TIME KEYS NAMED ARE THOSE THAT DIFFER FROM
 			 * WHAT THE CONTAINER WAS MADE WITH, its `v1.` label, as
@@ -2611,9 +2513,15 @@ int box_main(int argc, char **argv)
 			/* Only a box with a container is removed and made
 			 * again: removing one without a container deletes the
 			 * profile just written. */
-			if (only_accent)
+			if (only_look && !strcmp(orig.title, p.title) &&
+			    strcmp(before, p.accent))
 				printf("%s: written — the title-bar colour "
 				       "changes now.\n", argv[1]);
+			else if (only_look && strcmp(orig.title, p.title))
+				printf("%s: written — %s now.\n", argv[1],
+				       strcmp(before, p.accent)
+				       ? "its title and the title-bar colour change"
+				       : "its title changes");
 			else if (!exists && ncreate)
 				printf("%s: written — it applies when the box "
 				       "is created.\n", argv[1]);
@@ -2669,7 +2577,8 @@ int box_main(int argc, char **argv)
 	 * exists, so the usage shows what it takes rather than calling it
 	 * unknown. */
 	if (BCMD("apps") || BCMD("export") || BCMD("unexport") ||
-	    BCMD("clone") || BCMD("snapshot") || BCMD("snapshots") ||
+	    BCMD("bases") || BCMD("clone") || BCMD("snapshot") ||
+	    BCMD("snapshots") || BCMD("snapshot-remove") ||
 	    BCMD("rollback") || BCMD("start") || BCMD("stop") ||
 	    BCMD("restart") || BCMD("profile"))
 		return box_usage(stderr, 2);

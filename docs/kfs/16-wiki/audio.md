@@ -1,178 +1,91 @@
 # Audio
 
-This page is for getting sound out of a KDOS machine and fixing it when there is none. It covers:
-
-- choosing an output and its volume;
-- playing from an ssh login or a root shell;
-- keeping the mixer levels across boots;
-- what to check when nothing plays or the sound breaks up.
-
-Three programs and one kernel layer carry the sound:
-
-- [PipeWire]{.idx} is the sound server: the program that takes the sound of every running program
-  and sends it to the sound card. It is started once per user, at that user's first login.
-- [WirePlumber]{.idx} decides where each stream of sound goes.
-- `pipewire-pulse` serves programs written for PulseAudio, an older sound server.
-- [ALSA]{.idx} is the kernel's sound layer, under PipeWire. It is all there is when nobody is
-  logged in.
-
-A Bluetooth headset is paired on [Bluetooth](bluetooth.md) and then behaves as any other output
-here.
+[PipeWire]{.idx} mixes the sound of every program and sends it to the sound card. [WirePlumber]{.idx}
+chooses where each stream goes, and `pipewire-pulse` serves programs written for PulseAudio. Under them
+is [ALSA]{.idx}, the kernel's sound layer. A headset paired on [Bluetooth](bluetooth.md) is one more
+output.
 
 ## Installation
 
 | Part | Ports |
 |:--|:--|
 | The sound server | [pipewire](#port-pipewire), with `pipewire-pulse`, its ALSA plugin and its own `libjack.so.0` |
-| The session manager | [wireplumber](#port-wireplumber), which also provides `wpctl` |
-| ALSA | [alsa-lib](#port-alsa-lib), [alsa-utils](#port-alsa-utils) (`alsactl`, [`alsamixer`]{.idx}, `aplay`, `speaker-test`), [alsa-ucm-conf](#port-alsa-ucm-conf) |
+| The session manager | [wireplumber](#port-wireplumber), with `wpctl` |
+| ALSA | [alsa-lib](#port-alsa-lib), [alsa-ucm-conf](#port-alsa-ucm-conf), [alsa-utils](#port-alsa-utils) (`alsactl`, [`alsamixer`]{.idx}, `aplay`, `speaker-test`) |
 | Firmware for Intel's [audio]{.idx} DSP | [sof-firmware](#port-sof-firmware) |
-| The desktop's volume control | [plasma-pa](#port-plasma-pa): the volume applet in the [panel]{.idx}'s tray, the **Sound** page of System Settings and the volume keys |
+| The volume applet, the **Sound** page and the volume keys | [plasma-pa](#port-plasma-pa) |
 
-Every image carries them, so there is nothing to install.
+Every image carries them. PipeWire, WirePlumber and `pipewire-pulse` are
+[user services](session-and-environment.md#the-per-user-services): they start at your first login, on
+the desktop or at a console, and stop at your last logout.
 
-No system service runs PipeWire. PipeWire, WirePlumber and `pipewire-pulse` are three
-[user services](../../kdos/06-reference/glossary.md#user-service): programs that run as one user
-for as long as that user is logged in. Their scripts are in `/etc/kdos/user-services/`.
-[turnstile](../../kdos/06-reference/glossary.md#turnstile) starts them under the user's own
-[`ksvc`](../../kdos/06-reference/glossary.md#ksvc), the supervisor that keeps a service running.
-It starts them at the user's first login of any kind: the desktop, a console on `tty2` or the
-serial line. It stops them at the last logout.
+One system service concerns sound. `50_alsa` restores the card's mixer levels at boot and saves them at
+shutdown. The installer offers it, on by default.
 
-`wireplumber` and `pipewire-pulse` are supervised to restart with `pipewire`. From
-`fs/etc/kdos/user-services/20_pipewire.sh`:
-
-<!-- kfs:include fs/etc/kdos/user-services/20_pipewire.sh lines=10-18 pin=a75f53d663ad -->
-
-See [The user's services](../../kdos/03-architecture/session.md#the-users-services) and
-[Session and environment](session-and-environment.md#the-per-user-services).
-
-One service script concerns sound, `50_alsa`. It restores the cards' mixer levels at boot and
-saves them at shutdown. The mixer levels are the volume and mute settings of the sound card
-itself. The script is part of the base filesystem. The installer offers it as a choice, on by
-default:
-
-<!-- kfs:include src/system/kinstall-core/conf.c lines=69-75 pin=09936ab49b18 -->
-
-There is no [JACK]{.idx} server and no PulseAudio daemon. JACK is another sound server, made for
-music production. Programs written for either still work: JACK programs load PipeWire's
-`libjack.so.0`, and PulseAudio programs talk to `pipewire-pulse`. See
-[JACK programs on the host](../../kdos/03-architecture/session.md#jack-programs-on-the-host).
+Programs written for PulseAudio or [JACK]{.idx} work as they are.
 
 ## Configuration
 
-This section says which files shape the sound, so that you know where to look when you want to
-change something.
-
 ### /etc/alsa/conf.d/99-kdos-pipewire.conf
 
-This is the one file that decides where a plain ALSA program's sound goes. A plain ALSA program is
-one that speaks only ALSA and knows nothing of PipeWire.
+This file decides where a program that speaks only ALSA plays. It has two devices:
 
-The file defines two devices and points ALSA's `default` at one of them. The environment variable
-`KDOS_ALSA_DEFAULT` chooses which. When it is unset, `default` is PipeWire. The mixer control is
-left on the card, so `alsamixer` keeps working when PipeWire is what went wrong. The comments at
-the top of the file give the rule behind each part; these are its definitions:
+| Name | Plays to |
+|:--|:--|
+| `kdos_pipewire` | PipeWire. This is `default` |
+| `kdos_card` | The sound card itself. Only one of PipeWire and this can hold the card |
 
-<!-- kfs:include fs/etc/alsa/conf.d/99-kdos-pipewire.conf lines=27-82 pin=32ff7b3a68d3 -->
+The variable `KDOS_ALSA_DEFAULT` makes the other one the default for one command. Put definitions of
+your own in another file in [`/etc/alsa/conf.d`]{.idx}, and read
+[the rules for that file](../../kdos/03-architecture/session.md#reaching-the-graph-from-a-plain-alsa-program-on-the-host)
+first: a redefinition without its `!`, or a `kdos_card` of type `plug`, breaks every ALSA program.
 
-`kdos_card` is the sound card with no server in between. It is exclusive: while a program holds
-it PipeWire cannot open the card, and the other way round.
+### PipeWire's own configuration
 
-`kdos_card` is a pass-through, `type empty`, and it has to be. A `plug` is alsa-lib's layer that
-converts sound to a format the device accepts. `default` is already a `plug`, and `sysdefault`,
-alsa-lib's own default device for a card, starts with one. A third `plug` between them makes
-alsa-lib abort any program that opens `default`.
+Upstream's files are in `/usr/share/pipewire` and `/usr/share/wireplumber`, and an upgrade replaces
+them. Put a change in a `.conf.d` directory instead: under [`/etc/pipewire/`]{.idx term="/etc/pipewire"}
+for the machine, or `~/.config/pipewire/` and `~/.config/wireplumber/` for yourself.
 
-Why the file lives in [`/etc/alsa/conf.d`]{.idx} and why every redefinition carries its `!` are in
-[Reaching the graph from a plain ALSA program on the host](../../kdos/03-architecture/session.md#reaching-the-graph-from-a-plain-alsa-program-on-the-host).
-
-### /etc/pipewire/pipewire.conf.d/99-kdos-vm.conf
-
-This file matters only when KDOS runs in a virtual machine. PipeWire works in cycles, and its
-[quantum](../../kdos/06-reference/glossary.md#quantum) is the number of frames it processes per
-cycle. A frame is one sample of sound for every channel. Under a hypervisor, the program that runs
-a virtual machine, the quantum is raised to keep more audio in the card. On real hardware the rule
-does not match and PipeWire keeps its own defaults:
+KDOS adds one such file, `/etc/pipewire/pipewire.conf.d/99-kdos-vm.conf`. Under a hypervisor, and
+nowhere else, it enlarges the [quantum](../../kdos/06-reference/glossary.md#quantum), the block of sound
+PipeWire handles at a time:
 
 <!-- kfs:include fs/etc/pipewire/pipewire.conf.d/99-kdos-vm.conf lines=38-48 pin=3d3c189a4c9e -->
 
-The measurements behind the numbers are in
-[The quantum, and why a virtual machine gets a bigger one](../../kdos/03-architecture/session.md#the-quantum-and-why-a-virtual-machine-gets-a-bigger-one).
+### The mixer levels
 
-PipeWire's and WirePlumber's own configuration is upstream's, under `/usr/share/pipewire` and
-`/usr/share/wireplumber`. The next upgrade replaces the files under `/usr/share`, so do not edit
-them. Add an override as a file in a `.conf.d` directory instead:
-
-- [`/etc/pipewire/`]{.idx term="/etc/pipewire"} for the machine;
-- `~/.config/pipewire/` and `~/.config/wireplumber/` for one user.
-
-### The mixer levels: 50_alsa and /var/lib/alsa
-
-The `50_alsa` service script restores the mixer levels when the machine starts and saves them when
-it shuts down:
+`50_alsa` keeps the levels in `/var/lib/alsa/asound.state`:
 
 <!-- kfs:include fs/etc/init.d/50_alsa.sh -->
 
-The saved state is `/var/lib/alsa/asound.state`, in the directory alsa-utils creates:
-
-<!-- kfs:include ports/core/audio-io/alsa-utils/build.sh lines=28-28 pin=e5b05593ea5f -->
-
 ### Real-time priority
 
-A thread at real-time priority is run by the kernel ahead of ordinary programs. PipeWire wants
-that for its audio threads, so that a busy machine does not make the sound click.
-
-PipeWire runs its threads at real-time priority only when its PAM session allows it. PAM
-(Pluggable Authentication Modules) is the set of libraries that checks a login and sets up its
-session, and its `pam_limits` module applies resource limits to that session. turnstile starts the
-user's services inside its own PAM session. There, `pam_limits` applies pipewire's
-`/etc/security/limits.d/25-pw-rlimits.conf` to members of the `audio` group: real-time priority 95,
-nice -19 and 4 MiB of locked memory. Nice is the priority of an ordinary thread, where a lower
-number means a higher priority. Locked memory is memory the kernel may not move out to disk.
-
-KDOS adds a floor of real-time priority 1 for every login, which KWin uses, from
-`fs/etc/security/limits.d/30-kdos.conf`:
-
-<!-- kfs:include fs/etc/security/limits.d/30-kdos.conf -->
-
-A member of `audio` keeps 95: a group entry outranks `*`, the entry for every login. You can see
-for each thread whether the limit took effect. This command lists each thread of the `pipewire`
-process with its scheduling class and its real-time priority:
+PipeWire's audio threads run ahead of ordinary programs, so that a busy machine does not click. Members
+of the `audio` group may use real-time priority 95, nice -19 and 4 MiB of locked memory, from
+`/etc/security/limits.d/25-pw-rlimits.conf`. Check that it took effect:
 
 ```bash
 ps -L -o pid,cls,rtprio,comm -p "$(pgrep -x pipewire)"
 ```
 
-It lists PipeWire's `data-loop.0` thread as `FF` (`SCHED_FIFO`, a real-time class) with a
-real-time priority of 88; a `TS` there, the ordinary class, is a thread that was not promoted.
+The `data-loop.0` thread shows class `FF` with priority 88. `TS` means that it was not promoted.
 
 ## Usage
 
 ### Choosing the output and its volume
 
-In the desktop:
+Click the volume applet in the system tray. It lists every output, input and playing application, with a
+slider for each. System Settings → **Sound** sets a device's profile (stereo, surround, HDMI) and
+balance.
 
-1. Click the volume applet in the system tray. It lists every output and input, with a slider
-   each, and the stream of each application playing. Pick the default output there.
-2. System Settings → **Sound** sets each device's profile (stereo, surround, HDMI), its balance
-   and the default output and input.
-3. The volume keys change the default output's volume, with an on-screen display.
-
-From a terminal, `wpctl` does the same. A sink is PipeWire's word for an output.
+From a terminal:
 
 ```bash
-wpctl status
-wpctl set-default <id>
+wpctl status                                  # devices, outputs (sinks) and streams
+wpctl set-default <id>                        # the number wpctl status prints
 wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
 wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 ```
-
-- `wpctl status` lists the devices, sinks and streams PipeWire has.
-- `wpctl set-default <id>` makes one sink the default output. The `<id>` is the number
-  `wpctl status` prints beside each sink.
-- `wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+` raises the default output's volume by 5%.
-- `wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle` mutes the default output, or unmutes it.
 
 ### Testing the output
 
@@ -180,40 +93,26 @@ wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 speaker-test -c 2 -t wav -l 1
 ```
 
-This plays a voice naming each channel once. It plays through ALSA's `default`, which is PipeWire
-unless `KDOS_ALSA_DEFAULT` names another device, so it needs a login that has PipeWire: the
-desktop, or a console login. `pw-play <file>` plays a file into PipeWire directly.
+A voice names each channel once. `pw-play <file>` plays a file.
 
 ### Playing from an ssh login or a root shell
 
-Some logins have no PipeWire, and a program started from one needs to be pointed at the card.
-
-A console login on `tty2` or the serial line starts the user's PipeWire like the desktop does.
-These have none:
-
-- an ssh login of a user with no other login, because OpenSSH opens no PAM session;
-- root;
-- anything `init` starts.
-
-Play straight to the card instead, by setting `KDOS_ALSA_DEFAULT` for the one command:
+Root, anything `init` starts, and an ssh login of a user who is not logged in otherwise have no
+PipeWire. Play straight to the card:
 
 ```bash
 KDOS_ALSA_DEFAULT=kdos_card aplay sound.wav
 ```
 
-`kdos_card` is exclusive, so the command fails while a user's PipeWire holds the card, with
-`audio open error: Resource busy`, and the session has no sound while the program plays.
+`audio open error: Resource busy` means that somebody's PipeWire holds the card.
 
 ### Keeping mixer levels
 
-1. Set the levels with `alsamixer` (`F6` chooses the card).
-2. Save them at once, rather than waiting for the next shutdown:
+Set the levels in `alsamixer`, where `F6` chooses the card. They are saved at shutdown, or at once with:
 
-   ```bash
-   sudo alsactl store
-   ```
-
-   This writes the levels to `/var/lib/alsa/asound.state`, which the next boot restores.
+```bash
+sudo alsactl store
+```
 
 ### Restarting the sound server
 
@@ -221,107 +120,66 @@ KDOS_ALSA_DEFAULT=kdos_card aplay sound.wav
 service --user restart pipewire
 ```
 
-This restarts your own PipeWire. `wireplumber` and `pipewire-pulse` restart with it.
-`service --user status` shows all three. Programs that were playing reconnect or need restarting,
-according to the program.
+WirePlumber and `pipewire-pulse` restart with it.
 
 ## Tips
 
-- `aplay -L` lists the PCM names ALSA knows; a PCM is ALSA's name for a device that plays or
-  records. The two from `99-kdos-pipewire.conf` are among them: "Default Audio Device (PipeWire)"
-  and "Sound Card (no sound server)". Run it after any edit of an ALSA configuration file before
-  believing anything else.
-- `aplay -l` lists the cards and their devices; `cat /proc/asound/cards` does the same without
-  alsa-utils.
-- `pw-top` shows every node with its quantum and its `ERR` column, the count of underruns. A node
-  is PipeWire's word for a device or a stream. An underrun is a moment when the audio ran out
-  before the next block arrived.
-  `pw-metadata -n settings` shows the quantum in force.
-- `defaults.pcm.card` and `defaults.ctl.card` in `~/.asoundrc` choose the card `kdos_card` and
-  `sysdefault` open, and the card `alsamixer` shows first. They do not move the session's sound,
-  which goes through PipeWire.
-- The microphone privacy lamp in the system tray lights only while a recording stream is running;
-  a click mutes or unmutes every microphone capture.
-- After an upgrade of pipewire or alsa-lib, `kdos restarts` lists the processes still running the
-  old code.
+- `aplay -L` lists the names ALSA knows. Run it after every edit of an ALSA file. `aplay -l` lists the
+  cards.
+- `pw-top` shows every stream with its quantum, and in `ERR` the gaps it has had.
+- `defaults.pcm.card` and `defaults.ctl.card` in `~/.asoundrc` choose the card that `kdos_card` and
+  `alsamixer` use. They do not move the desktop's sound.
+- `kdos restarts` lists the programs still running old code after an upgrade of pipewire or alsa-lib.
 
 ## Troubleshooting
 
-**Nothing plays in the desktop session.**
+**Nothing plays on the desktop.**
 
-1. Check that PipeWire is running and that it has a sink:
+1. Check that PipeWire runs and has an output:
 
    ```bash
    service --user status pipewire
    wpctl status
    ```
 
-   The services' logs are `$XDG_RUNTIME_DIR/ksvc/kdos-svc.pipewire.log` and the same for
-   `wireplumber`.
+   The logs are `$XDG_RUNTIME_DIR/ksvc/kdos-svc.pipewire.log` and `kdos-svc.wireplumber.log`.
 
-2. If `wpctl status` lists no sinks, another program may hold the card. The owner of the first
-   playback stream is in:
+2. If there is no output, another program may hold the card. `cat /proc/asound/card0/pcm0p/sub0/status`
+   gives its `owner_pid`. Close that program.
+3. If the output is there and silent, check its volume and mute, then the card's levels in `alsamixer`.
 
-   ```bash
-   cat /proc/asound/card0/pcm0p/sub0/status
-   ```
+**`Host is down`.** This login has no PipeWire. Use `KDOS_ALSA_DEFAULT=kdos_card` as above.
 
-   Under PipeWire its `owner_pid` is the PipeWire daemon. Another process there is a program that
-   opened the card directly, through `kdos_card`, `hw:` or `sysdefault`; close it.
+**`Unknown PCM`.** `KDOS_ALSA_DEFAULT` names a device that does not exist. `aplay -L` lists the names.
 
-3. If the sink exists and is silent, check its volume and mute in the volume applet or with
-   `wpctl status`, then the card's own levels in `alsamixer`.
+**`default is not a compound`.** An edit wrote `pcm.default` where it must be `pcm.!default`.
 
-**A program fails with `Host is down`.** There is no PipeWire for that login. Run it
-with `KDOS_ALSA_DEFAULT=kdos_card`, as in
-[Playing from an ssh login or a root shell](#playing-from-an-ssh-login-or-a-root-shell).
+**A console program plays and nothing is heard.** The card is muted, as it can be before any level is
+saved. Unmute it in `alsamixer`, then run `sudo alsactl store`.
 
-**A program fails with `Unknown PCM`.** `KDOS_ALSA_DEFAULT` names a device that is not defined.
-alsa-lib prints `Unknown PCM <name>`, and `aplay` then prints `audio open error: No such file or
-directory`. `aplay -L` lists the names that are defined.
+**Sound stutters in a virtual machine.** Check the quantum with `pw-metadata -n settings`, and
+[raise it](../../kdos/03-architecture/session.md#the-quantum-and-why-a-virtual-machine-gets-a-bigger-one).
 
-**Every ALSA program fails after an edit, with `default is not a compound`.** A redefinition of a
-name ALSA already has lacks its `!`. Write `pcm.!default`, not `pcm.default`. Check with
-`aplay -L`.
+**An Intel laptop has no sound card.** `kdos doctor` checks the SOF firmware, and
+`sudo dmesg | grep -i sof` shows what the driver asked for. See
+[Microcode and firmware](microcode-and-firmware.md).
 
-**A console program plays and nothing is heard.** The card may be muted. `50_alsa` applies the
-card's defaults when there is no saved state, and its log, `/run/kdos-init.alsa.log`, then reads
-`No saved mixer state — applying card defaults...`. Unmute in `alsamixer`, then run
-`sudo alsactl store`. It writes `/var/lib/alsa/asound.state`, which the next boot restores.
-`service status alsa` only reports `[ OK ] alsa: alsactl available`: there is no daemon behind it.
-
-**The sound stutters in a virtual machine.** An emulated card has no clock of its own. Check that
-the larger quantum is in force with `pw-metadata -n settings`, and watch `pw-top`'s `ERR` column
-while it plays. Nothing appears in `dmesg`, the kernel's log: the underrun is the player's, not
-the card's.
-
-**An Intel laptop has no sound card.** A machine whose audio runs through Intel's DSP (digital
-signal processor) needs the SOF (Sound Open Firmware) firmware and topology files. `kdos doctor`
-checks both in its Hardware section, and `dmesg | grep -i sof` shows what the driver asked for.
-
-**A boxed application has no sound, or takes the card from everything else.** See
+**A boxed application has no sound, or takes the card.** See
 [Reaching the graph from inside a box](../../kdos/03-architecture/session.md#reaching-the-graph-from-inside-a-box).
 
 ## Known gaps
 
-- [`kdos doctor` cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have):
-  with no SOF device the SOF check reports only that the firmware is installed,
-  `SOF firmware installed (no SOF audio device here)`, and says nothing about the topology files
 - [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
   FireWire audio interfaces, and PipeWire's ROC streaming, LC3plus and LDAC decoding
-- [Broad hardware support is not a goal](../../kdos/06-reference/known-gaps.md#broad-hardware-support-is-not-a-goal)
 
 ## See also
 
-- [Audio](../../kdos/03-architecture/session.md#audio): how the session starts PipeWire, and why it is built as it is
-- [The system tray](../../kdos/04-programs/plasma-shell.md#the-system-tray): the tray's audio applet,
-  and the privacy lamps that show what is recording
-- [Session, screen and media](../../kdos/02-user-guide/desktop.md#session-screen-and-media): the volume and microphone keys
-- [Services](../../kdos/02-user-guide/administration.md#services): `50_alsa` in the boot order
-- [Bluetooth](bluetooth.md), [udev and device groups](udev-and-device-groups.md),
-  [Users and groups](users-and-groups.md), [Microcode and firmware](microcode-and-firmware.md)
+- [Audio](../../kdos/03-architecture/session.md#audio): how the session runs PipeWire
+- [Session, screen and media](../../kdos/02-user-guide/desktop.md#session-screen-and-media): the volume
+  keys
+- [udev and device groups](udev-and-device-groups.md), [Users and groups](users-and-groups.md)
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 428.* Previous: [427. Printing and scanning](printing-and-scanning.md) · [Contents](../README.md) · Next: [429. Displays and scaling](displays-and-scaling.md)
+*Part XVI. System administration, chapter 430.* Previous: [429. Printing and scanning](printing-and-scanning.md) · [Contents](../README.md) · Next: [431. Displays and scaling](displays-and-scaling.md)

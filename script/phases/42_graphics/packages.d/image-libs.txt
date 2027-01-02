@@ -38,3 +38,4 @@ chafa
 gexiv2
 opencolorio
 openimageio
+gmic

@@ -49,3 +49,4 @@ libnova
 
 # The servers and drivers that run a telescope, its camera and its focuser.
 libindi
+libxisf

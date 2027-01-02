@@ -26,6 +26,8 @@ zeal
 accessibility-inspector
 kapptemplate
 kcachegrind
+hotspot
+heaptrack
 kdebugsettings
 kde-dev-scripts
 kde-dev-utils

@@ -643,6 +643,7 @@ static int fixture_install(const char *store, const char *name)
 
 int main(int argc, char **argv)
 {
+	kb_small_pages();
 	kb_set_progname("kdos-packd");
 
 	if (argc > 2 && !strcmp(argv[1], "--fixture")) {

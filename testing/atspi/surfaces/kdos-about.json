@@ -1,0 +1,14 @@
+{
+  "app": "kdos-about",
+  "settle": 5,
+  "steps": [],
+  "mask": [
+    {
+      "name": "^(Version|Build|Linux kernel|C library|KDE Plasma|Processor|Memory): "
+    },
+    {
+      "name": "^KDOS \\d+\\.\\d+"
+    }
+  ],
+  "allow_unnamed": []
+}

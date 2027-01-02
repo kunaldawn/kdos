@@ -15,12 +15,13 @@
  *
  * THE RTC IS UTC, ALWAYS. The kernel reads it as UTC at boot (RTC_HCTOSYS)
  * and writes the system clock back into it every eleven minutes while chrony
- * has the clock synchronised (RTC_SYSTOHC, and chrony.conf's `rtcsync`), so a
- * local-time RTC would be rewritten in UTC within minutes and the next boot
- * would start hours off. LocalRTC is therefore false and SetLocalRTC refuses
- * true. A clock set by hand is not synchronised, so the kernel never writes
- * it back; SetTime writes the RTC itself, or the time set would last only
- * until the next boot.
+ * has the clock synchronised (RTC_SYSTOHC, and chrony.conf's `rtcsync`). It
+ * takes the RTC for local time only once settimeofday() has given it a time
+ * zone, and nothing in KDOS does: an RTC set to local time would be read as
+ * UTC at the next boot, and written back in UTC once chrony had set the clock.
+ * LocalRTC is therefore false and SetLocalRTC refuses true. A clock set by
+ * hand is not synchronised, so the kernel never writes it back; SetTime
+ * writes the RTC itself, or the time set would last only until the next boot.
  * ---------------------------------
  */
 

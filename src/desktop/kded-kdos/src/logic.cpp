@@ -129,4 +129,31 @@ bool accountOnlyRun(const QString &markerPath, bool firstEvaluation, bool forced
     return firstEvaluation && !forced && !QFileInfo::exists(markerPath);
 }
 
+QString systemVersion(const QString &releaseFile)
+{
+    QFile file(releaseFile);
+
+    if (file.open(QIODevice::ReadOnly)) {
+        const QStringList lines = QString::fromUtf8(file.read(4096)).split(QLatin1Char('\n'));
+
+        for (const QString &line : lines) {
+            if (line.startsWith(QLatin1String("VERSION="))) {
+                const QString value = line.mid(8).remove(QLatin1Char('"')).trimmed();
+
+                if (!value.isEmpty()) {
+                    return value;
+                }
+            }
+        }
+    }
+    return QSysInfo::productVersion();
+}
+
+bool homeFilesStale(const QString &markerPath, const QString &version)
+{
+    QFile file(markerPath);
+
+    return !file.open(QIODevice::ReadOnly) || QString::fromUtf8(file.read(256)).trimmed() != version;
+}
+
 }

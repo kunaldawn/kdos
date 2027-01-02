@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = aqbanking
+version     = 6.9.2
+release     = 1
+_file       = 654
+source      = $name-$version.tar.gz::https://www.aquamaniac.de/rdm/attachments/download/$_file/$name-$version.tar.gz
+sha256      = 244b5f7a139f829928f5cdc3f5f7488517b3e8aa63625a92741c3efc1892bb3f  aqbanking-6.9.2.tar.gz
+description = Online banking library and command-line tools — FinTS/HBCI, OFX Direct Connect and bank file formats
+homepage    = https://www.aquamaniac.de/rdm/projects/aqbanking
+license     = GPL-2.0-only OR GPL-3.0-only
+depends     = pkgconf gettext libintl gwenhywfar gmp

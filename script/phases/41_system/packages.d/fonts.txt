@@ -86,6 +86,11 @@ font-cursor-misc
 font-carlito
 font-caladea
 
+# One small face for Chinese, Japanese and Korean, which the base image
+# carries; noto-cjk, larger than the image has room for, comes before it
+# wherever both are installed.
+font-droid-fallback
+
 libspiro
 
 ttf-jetbrains-mono

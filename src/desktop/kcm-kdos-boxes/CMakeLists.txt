@@ -28,7 +28,7 @@ include(FeatureSummary)
 include(ECMDeprecationSettings)
 
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Core Gui Qml Quick)
-find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS ColorScheme Config CoreAddons I18n KCMUtils Service)
+find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS ColorScheme Config CoreAddons I18n KCMUtils KIO Service)
 
 ecm_set_disabled_deprecation_versions(QT 6.11.0 KF 6.31.0)
 
@@ -36,29 +36,43 @@ ecm_set_disabled_deprecation_versions(QT 6.11.0 KF 6.31.0)
 # QML engine's translation domain to the plugin id.
 add_definitions(-DTRANSLATION_DOMAIN=\"kcm_kdos_boxes\")
 
-add_library(kcm_kdos_boxes_static STATIC
+# What the page and the Boxes application share: the listing, a profile, the
+# colours and the runs of kdos-box.
+add_library(kdos_boxes_common STATIC
     accentmodel.cpp accentmodel.h
-    boxesmodule.cpp boxesmodule.h
     boxlistmodel.cpp boxlistmodel.h
     boxprofile.cpp boxprofile.h
     boxtool.cpp boxtool.h
     confinement.cpp confinement.h
+    launch.cpp launch.h
 )
-set_property(TARGET kcm_kdos_boxes_static PROPERTY POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(kcm_kdos_boxes_static PUBLIC
+set_property(TARGET kdos_boxes_common PROPERTY POSITION_INDEPENDENT_CODE ON)
+target_include_directories(kdos_boxes_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(kdos_boxes_common PUBLIC
     KF6::ColorScheme
     KF6::ConfigCore
     KF6::CoreAddons
     KF6::I18n
-    KF6::KCMUtilsQuick
+    KF6::KIOGui
     KF6::Service
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
 )
 
+add_library(kcm_kdos_boxes_static STATIC
+    boxesmodule.cpp boxesmodule.h
+)
+set_property(TARGET kcm_kdos_boxes_static PROPERTY POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(kcm_kdos_boxes_static PUBLIC
+    kdos_boxes_common
+    KF6::KCMUtilsQuick
+)
+
 kcmutils_add_qml_kcm(kcm_kdos_boxes SOURCES plugin.cpp)
 target_link_libraries(kcm_kdos_boxes PRIVATE kcm_kdos_boxes_static)
+
+add_subdirectory(app)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

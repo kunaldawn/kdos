@@ -18,6 +18,7 @@ make
 make DESTDIR=$PKG install
 
 rm -f "$PKG/etc/ngircd.conf"
+install -Dm644 doc/sample-ngircd.conf "$PKG/etc/ngircd.conf.example"
 
 install -d "$PKG/etc/init.d"
 cat > "$PKG/etc/init.d/79_ngircd.sh" <<'KDOS_SH'
@@ -32,7 +33,7 @@ case "$1" in
     start)
         [ ! -x "$DAEMON" ] && { echo "[SKIP] $NAME: $DAEMON not found"; exit 0; }
         if [ ! -s "$CONF" ]; then
-            echo "[SKIP] $NAME: no $CONF (/usr/share/doc/ngircd/sample-ngircd.conf is the template)"
+            echo "[SKIP] $NAME: no $CONF ($CONF.example is the template)"
             exit 0
         fi
         if ! getent passwd ngircd >/dev/null; then

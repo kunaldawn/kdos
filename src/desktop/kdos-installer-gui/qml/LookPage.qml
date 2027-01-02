@@ -115,7 +115,7 @@ WizardPage {
                 anchors.leftMargin: 2
                 width: parent.height
                 height: parent.height - 2
-                color: Kirigami.Theme.highlightColor
+                color: Kirigami.Theme.focusColor
             }
         }
         Rectangle {
@@ -126,7 +126,7 @@ WizardPage {
             width: parent.width * 0.5
             height: screen.bar
             radius: height / 2
-            color: Kirigami.Theme.highlightColor
+            color: Kirigami.Theme.focusColor
         }
     }
 

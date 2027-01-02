@@ -207,6 +207,15 @@ Welcome.ScrollablePage {
         }
 
         Kdos.Point {
+            icon: "distributor-logo-kdos"
+            title: i18ndc("kdos-welcome", "@title", "About KDOS")
+            text: i18ndc("kdos-welcome", "@info", "Which release this is, the licence of every package on the machine, and the projects KDOS is made from.")
+            action: i18ndc("kdos-welcome", "@action:button", "About KDOS")
+            actionIcon: "help-about"
+            onTriggered: page.open(["kdos-about"])
+        }
+
+        Kdos.Point {
             icon: "start-here-kdos"
             title: i18ndc("kdos-welcome", "@title", "This tour")
             text: i18ndc("kdos-welcome", "@info", "Welcome Center can be opened again at any time from the application launcher.")

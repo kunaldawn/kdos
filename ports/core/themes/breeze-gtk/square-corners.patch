@@ -1,0 +1,217 @@
+Subject: Square the corners of the GTK 3 and GTK 4 themes
+
+Every corner radius but those of round shapes comes from the one variable
+$r, which is zero. The switch, the slider's handle, the radio button and
+GTK's circular buttons keep theirs.
+
+KDOS-only: a stylesheet cannot read breezerc, where SquareCorners is set.
+
+diff -ruN a/src/_functions.scss b/src/_functions.scss
+--- a/src/_functions.scss
++++ b/src/_functions.scss
+@@ -258,9 +258,9 @@
+ 	Inactive: $InactiveIntensityEffect,
+ );
+ 
+-$r: 1.25mm; // standard radius
++$r: 0px; // standard radius
+ 
+-$window-border-radius: 5px;
++$window-border-radius: $r;
+ 
+ @function internal_insensitive($c) {
+ 	@return internal_Color(
+diff -ruN a/src/gtk3/widgets/_app_notifications.scss b/src/gtk3/widgets/_app_notifications.scss
+--- a/src/gtk3/widgets/_app_notifications.scss
++++ b/src/gtk3/widgets/_app_notifications.scss
+@@ -9,7 +9,7 @@
+ 	@extend %osd;
+ 	padding: 10px;
+ 	border-top-width: 0px;
+-	border-radius: 0px 0px 3px 3px;
++	border-radius: 0px 0px $r $r;
+ 	&:backdrop {
+ 		background-image: none;
+ 	}
+diff -ruN a/src/gtk3/widgets/_lists.scss b/src/gtk3/widgets/_lists.scss
+--- a/src/gtk3/widgets/_lists.scss
++++ b/src/gtk3/widgets/_lists.scss
+@@ -23,7 +23,7 @@
+ list {
+ 	color: gtk("@theme_fg_color");
+ 	background: gtk("@theme_base_color");
+-	border-radius: 3px;
++	border-radius: $r;
+ 	&.content {
+ 		border: 1px solid gtk("@borders");
+ 	}
+diff -ruN a/src/gtk3/widgets/_menus.scss b/src/gtk3/widgets/_menus.scss
+--- a/src/gtk3/widgets/_menus.scss
++++ b/src/gtk3/widgets/_menus.scss
+@@ -192,7 +192,7 @@
+ 	&:hover {
+ 		background-color: gtkalpha(gtk("@theme_selected_bg_color"), 0.3);
+ 		border: 1px solid gtk("@theme_button_decoration_focus");
+-		border-radius: 4px;
++		border-radius: $r;
+ 	}
+ 	&:selected {
+ 		background-color: gtk("@theme_selected_bg_color");
+diff -ruN a/src/gtk3/widgets/_notebook.scss b/src/gtk3/widgets/_notebook.scss
+--- a/src/gtk3/widgets/_notebook.scss
++++ b/src/gtk3/widgets/_notebook.scss
+@@ -53,10 +53,10 @@
+ 		}
+ 
+ 		@each $_tab, $_border,
+-			$_radius_first, $_radius_last in (top, bottom, 3px 0px 0px 0px, 0px 3px 0px 0px),
+-			(bottom, top, 0px 0px 0px 3px, 0px 0px 3px 0px),
+-			(left, right, 3px 0px 0px 0px, 0px 0px 0px 3px),
+-			(right, left, 0px 3px 0px 0px, 0px 0px 3px 0px)
++			$_radius_first, $_radius_last in (top, bottom, $r 0px 0px 0px, 0px $r 0px 0px),
++			(bottom, top, 0px 0px 0px $r, 0px 0px $r 0px),
++			(left, right, $r 0px 0px 0px, 0px 0px 0px $r),
++			(right, left, 0px $r 0px 0px, 0px 0px $r 0px)
+ 		{
+ 			&.#{$_tab} {
+ 				> tabs {
+diff -ruN a/src/gtk3/widgets/_progressbar.scss b/src/gtk3/widgets/_progressbar.scss
+--- a/src/gtk3/widgets/_progressbar.scss
++++ b/src/gtk3/widgets/_progressbar.scss
+@@ -127,7 +127,7 @@
+ 	trough {
+ 		border: 1px solid;
+ 		padding: 2px;
+-		border-radius: 3px;
++		border-radius: $r;
+ 		@include entry(normal);
+ 
+ 		&:backdrop {
+diff -ruN a/src/gtk3/widgets/_scrollbar.scss b/src/gtk3/widgets/_scrollbar.scss
+--- a/src/gtk3/widgets/_scrollbar.scss
++++ b/src/gtk3/widgets/_scrollbar.scss
+@@ -176,7 +176,7 @@
+ 		transition-duration: 0.1s;
+ 		min-width: 6px;
+ 		min-height: 30px;
+-		border-radius: 15px;
++		border-radius: $r;
+ 		background-clip: padding-box;
+ 		background-image: gtkoverlay(gtk("@theme_bg_color"), gtkalpha(gtk("@theme_button_foreground_normal"), 0.5*0.5*0.7));
+ 		box-shadow: 0 0 0 1px gtkalpha(gtk("@theme_button_foreground_normal"), 0.5*0.7*0.9) inset;
+diff -ruN a/src/gtk3/widgets/_spinbutton.scss b/src/gtk3/widgets/_spinbutton.scss
+--- a/src/gtk3/widgets/_spinbutton.scss
++++ b/src/gtk3/widgets/_spinbutton.scss
+@@ -68,11 +68,11 @@
+ 			}
+ 
+ 			&:dir(ltr):last-child {
+-				border-radius: 0 3px 3px 0;
++				border-radius: 0 $r $r 0;
+ 			}
+ 
+ 			&:dir(rtl):first-child {
+-				border-radius: 3px 0 0 3px;
++				border-radius: $r 0 0 $r;
+ 			}
+ 		}
+ 	}
+@@ -163,12 +163,12 @@
+ 		}
+ 
+ 		%top_button {
+-			border-radius: 3px 3px 0 0;
++			border-radius: $r $r 0 0;
+ 			border-style: solid solid none solid;
+ 		}
+ 
+ 		%bottom_button {
+-			border-radius: 0 0 3px 3px;
++			border-radius: 0 0 $r $r;
+ 			border-style: none solid solid solid;
+ 		}
+ 	}
+diff -ruN a/src/gtk4/widgets/_app_notifications.scss b/src/gtk4/widgets/_app_notifications.scss
+--- a/src/gtk4/widgets/_app_notifications.scss
++++ b/src/gtk4/widgets/_app_notifications.scss
+@@ -9,7 +9,7 @@
+ 	@extend %osd;
+ 	padding: 10px;
+ 	border-top-width: 0px;
+-	border-radius: 0px 0px 3px 3px;
++	border-radius: 0px 0px $r $r;
+ 	&:backdrop {
+ 		background-image: none;
+ 	}
+diff -ruN a/src/gtk4/widgets/_lists.scss b/src/gtk4/widgets/_lists.scss
+--- a/src/gtk4/widgets/_lists.scss
++++ b/src/gtk4/widgets/_lists.scss
+@@ -23,7 +23,7 @@
+ list {
+ 	color: gtk("@theme_fg_color");
+ 	background: gtk("@theme_base_color");
+-	border-radius: 3px;
++	border-radius: $r;
+ 	&.content {
+ 		border: 1px solid gtk("@borders");
+ 	}
+diff -ruN a/src/gtk4/widgets/_notebook.scss b/src/gtk4/widgets/_notebook.scss
+--- a/src/gtk4/widgets/_notebook.scss
++++ b/src/gtk4/widgets/_notebook.scss
+@@ -53,10 +53,10 @@
+ 		}
+ 
+ 		@each $_tab, $_border,
+-			$_radius_first, $_radius_last in (top, bottom, 3px 0px 0px 0px, 0px 3px 0px 0px),
+-			(bottom, top, 0px 0px 0px 3px, 0px 0px 3px 0px),
+-			(left, right, 3px 0px 0px 0px, 0px 0px 0px 3px),
+-			(right, left, 0px 3px 0px 0px, 0px 0px 3px 0px)
++			$_radius_first, $_radius_last in (top, bottom, $r 0px 0px 0px, 0px $r 0px 0px),
++			(bottom, top, 0px 0px 0px $r, 0px 0px $r 0px),
++			(left, right, $r 0px 0px 0px, 0px 0px 0px $r),
++			(right, left, 0px $r 0px 0px, 0px 0px $r 0px)
+ 		{
+ 			&.#{$_tab} {
+ 				> tabs {
+diff -ruN a/src/gtk4/widgets/_progressbar.scss b/src/gtk4/widgets/_progressbar.scss
+--- a/src/gtk4/widgets/_progressbar.scss
++++ b/src/gtk4/widgets/_progressbar.scss
+@@ -127,7 +127,7 @@
+ 	trough {
+ 		border: 1px solid;
+ 		padding: 2px;
+-		border-radius: 3px;
++		border-radius: $r;
+ 		@include entry(normal);
+ 
+ 		&:backdrop {
+diff -ruN a/src/gtk4/widgets/_scrollbar.scss b/src/gtk4/widgets/_scrollbar.scss
+--- a/src/gtk4/widgets/_scrollbar.scss
++++ b/src/gtk4/widgets/_scrollbar.scss
+@@ -169,7 +169,7 @@
+ 		transition-duration: 0.1s;
+ 		min-width: 6px;
+ 		min-height: 30px;
+-		border-radius: 15px;
++		border-radius: $r;
+ 		background-clip: padding-box;
+ 		background-image: gtkoverlay(gtk("@theme_bg_color"), gtkalpha(gtk("@theme_button_foreground_normal"), 0.5*0.5*0.7));
+ 		box-shadow: 0 0 0 1px gtkalpha(gtk("@theme_button_foreground_normal"), 0.5*0.7*0.9) inset;
+diff -ruN a/src/gtk4/widgets/_spinbutton.scss b/src/gtk4/widgets/_spinbutton.scss
+--- a/src/gtk4/widgets/_spinbutton.scss
++++ b/src/gtk4/widgets/_spinbutton.scss
+@@ -102,12 +102,12 @@
+ 		}
+ 
+ 		button.up {
+-			border-radius: 3px 3px 0 0;
++			border-radius: $r $r 0 0;
+ 			border-style: solid solid none solid;
+ 		}
+ 
+ 		button.down {
+-			border-radius: 0 0 3px 3px;
++			border-radius: 0 0 $r $r;
+ 			border-style: none solid solid solid;
+ 		}
+ 	}

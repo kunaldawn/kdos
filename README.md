@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kunaldawn/kdos/releases/tag/v0.4"><b>Download KDOS 0.4</b></a> · <a href="https://kdos.dev/books/"><b>Read the books</b></a> · <a href="https://kdos.dev/"><b>kdos.dev</b></a>
+  <a href="https://github.com/kunaldawn/kdos/releases/tag/v0.5"><b>Download KDOS 0.5</b></a> · <a href="https://kdos.dev/books/"><b>Read the books</b></a> · <a href="https://kdos.dev/"><b>kdos.dev</b></a>
 </p>
 
 <p align="center"><sub>x86-64 · UEFI or BIOS · a live ISO under 2.2 GB</sub></p>
@@ -36,12 +36,12 @@ KDOS also makes choices that most distributions do not, and each choice has a co
 - **[No systemd init](https://kdos.dev/features/#no-systemd-init)**: Most distributions start with systemd, a large program that brings the system up and runs its background services. KDOS starts with sysvinit, a much smaller one, and shell scripts you can read. A separate program, elogind, gives Plasma the logins and sessions it needs.
 - **[Plasma, the KDOS way](https://kdos.dev/features/#plasma-the-kdos-way)**: The desktop is KDE Plasma 6.8.4 on Wayland, the display system that puts windows on the screen, with KDE's applications (KDE Gear 26.12.0). KDOS adds its own settings pages, widgets, effects and look.
 - **[Updates you can undo](https://kdos.dev/features/#updates-you-can-undo)**: On a whole-disk install of 31 GiB or more, KDOS keeps a second copy of the system. An update is written whole into that second copy. If the updated copy does not start, the computer goes back to the version that worked.
-- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,519 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
+- **[Software three ways](https://kdos.dev/features/#software-three-ways)**: You can get software in three ways. Install any of 2,562 packages prebuilt. Build one on your own machine from its recipe. Or run a Debian application in a container of its own, kept apart from the rest of the system, which KDOS calls a box.
 - **[Signed end to end](https://kdos.dev/features/#signed-end-to-end)**: The recipes, the package list, every package and every update are signed. A signature shows who made a file and that nobody has changed it since. Your machine checks the signature before it installs anything.
 
 ## See it
 
-Every picture is KDOS 0.4, photographed in a virtual machine, which is a computer simulated inside a program. The [tour](https://kdos.dev/tour/) has all of them, with captions.
+Every picture is KDOS 0.5, photographed in a virtual machine, which is a computer simulated inside a program. The [tour](https://kdos.dev/tour/) has all of them, with captions.
 
 <table>
 <tr>
@@ -72,29 +72,29 @@ Start here. It says what KDOS is and why it is built this way, how to install an
 
 For readers who want to see how KDOS is built. It goes step by step, in the manner of *Linux From Scratch*, with an entry for every package, and it has the commands for looking after a running machine.
 
-*17 parts · 456 chapters · an entry for each of the 2,519 packages · HTML and PDF*
+*17 parts · 458 chapters · an entry for each of the 2,562 packages · HTML and PDF*
 
 [Read KDOS from Scratch](https://kdos.dev/kfs/) · [KDOS from Scratch as PDF](https://kdos.dev/kfs/kfs.pdf)
 
 ## Try KDOS
 
-KDOS 0.4 is an early release made by one person and tested in virtual machines. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not work yet.
+KDOS 0.5 is an early release made by one person and tested in virtual machines. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not work yet.
 
-**[Download KDOS 0.4](https://github.com/kunaldawn/kdos/releases/tag/v0.4)** · **[Install guide](#install)** · **[Verify the download](#check-it)**
+**[Download KDOS 0.5](https://github.com/kunaldawn/kdos/releases/tag/v0.5)** · **[Install guide](#install)** · **[Verify the download](#check-it)**
 
 ## Latest release
 
-**[KDOS 0.4](https://kdos.dev/news/v0.4/)**, 1 January 2027. More networks from the live ISO, installing beside Windows, a repair mode, hibernation, ten more applications and offline installs.
+**[KDOS 0.5](https://kdos.dev/news/v0.5/)**, 3 January 2027. Twenty-five more applications, Flatpak and AppImage, a Boxes application, About KDOS, a tidier look, Linux 7.4 and two shorter books.
 
 Every release has a page of its own under [News](https://kdos.dev/news/).
 
 ## Get KDOS
 
-KDOS 0.4 comes as one file, a *live ISO* of under 2.2 GB. An ISO is a disc image: a single file that holds a whole disc's contents. A live one starts the whole KDOS desktop from a USB stick or in a virtual machine, without touching your disks. If you like it, the same image installs KDOS onto a disk.
+KDOS 0.5 comes as one file, a *live ISO* of under 2.2 GB. An ISO is a disc image: a single file that holds a whole disc's contents. A live one starts the whole KDOS desktop from a USB stick or in a virtual machine, without touching your disks. If you like it, the same image installs KDOS onto a disk.
 
 This page takes you from the download to an installed, up-to-date system. The steps here are the short version, and [Getting started](docs/kdos/02-user-guide/getting-started.md) in the KDOS book is the long one.
 
-KDOS 0.4 is an early release by one person, tested in virtual machines rather than on a range of real computers. Try it in a virtual machine or from a USB stick before you install it anywhere that matters. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
+KDOS 0.5 is an early release by one person, tested in virtual machines rather than on a range of real computers. Try it in a virtual machine or from a USB stick before you install it anywhere that matters. [Status and limits](https://kdos.dev/specs/#status-and-limits) says what works and what does not yet.
 
 ### What it needs
 
@@ -120,12 +120,12 @@ An NVIDIA RTX 50, the Cirrus and TI amplifiers of some laptops' speakers and les
 
 #### Download
 
-The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.4) on GitHub has the ISO and the files that prove it is KDOS's. Download all four into one folder:
+The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.5) on GitHub has the ISO and the files that prove it is KDOS's. Download all four into one folder:
 
-- [`kdos-v0.4.iso`](https://github.com/kunaldawn/kdos/releases/download/v0.4/kdos-v0.4.iso), the live ISO
-- [`SHA256SUMS`](https://github.com/kunaldawn/kdos/releases/download/v0.4/SHA256SUMS), the list of the release files' checksums
-- [`SHA256SUMS.sig`](https://github.com/kunaldawn/kdos/releases/download/v0.4/SHA256SUMS.sig), KDOS's signature over that list
-- [`kdos-release.pub`](https://github.com/kunaldawn/kdos/releases/download/v0.4/kdos-release.pub), the public release key that checks the signature, id `ccb53bac7fdba3cd`
+- [`kdos-v0.5.iso`](https://github.com/kunaldawn/kdos/releases/download/v0.5/kdos-v0.5.iso), the live ISO
+- [`SHA256SUMS`](https://github.com/kunaldawn/kdos/releases/download/v0.5/SHA256SUMS), the list of the release files' checksums
+- [`SHA256SUMS.sig`](https://github.com/kunaldawn/kdos/releases/download/v0.5/SHA256SUMS.sig), KDOS's signature over that list
+- [`kdos-release.pub`](https://github.com/kunaldawn/kdos/releases/download/v0.5/kdos-release.pub), the public release key that checks the signature, id `ccb53bac7fdba3cd`
 
 #### Check it
 
@@ -134,12 +134,12 @@ A checksum is a short string of letters and digits computed from a file's conten
 On Linux, open a terminal in the folder you downloaded to and run this command. It takes the ISO's and the key's lines from the list, computes the checksum of those two files and compares them with it. It works with every Linux's `sha256sum`, BusyBox's among them:
 
 ```sh
-grep -e ' kdos-v0.4.iso$' -e ' kdos-release.pub$' SHA256SUMS | sha256sum -c
+grep -e ' kdos-v0.5.iso$' -e ' kdos-release.pub$' SHA256SUMS | sha256sum -c
 ```
 
-It must print `kdos-v0.4.iso: OK`, and `kdos-release.pub: OK` for the key.
+It must print `kdos-v0.5.iso: OK`, and `kdos-release.pub: OK` for the key.
 
-On Windows, run `Get-FileHash kdos-v0.4.iso` in PowerShell. On macOS, run `shasum -a 256 kdos-v0.4.iso`. Either one must print the hash on the `kdos-v0.4.iso` line of `SHA256SUMS` (PowerShell prints it in capitals).
+On Windows, run `Get-FileHash kdos-v0.5.iso` in PowerShell. On macOS, run `shasum -a 256 kdos-v0.5.iso`. Either one must print the hash on the `kdos-v0.5.iso` line of `SHA256SUMS` (PowerShell prints it in capitals).
 
 That catches a broken or altered download. But a list downloaded beside the file proves only that the two agree, not who made them. The signature proves the list itself came from KDOS's release key. That check is optional. On Linux, with OpenSSL 3 and `xxd`:
 
@@ -158,7 +158,7 @@ Here is what those lines do:
 - The third takes that key's signature out of `SHA256SUMS.sig`.
 - The last prints `Signature Verified Successfully` when the signature matches.
 
-On a machine already running KDOS, `kdos verify kdos-v0.4.iso` does both checks.
+On a machine already running KDOS, `kdos verify kdos-v0.5.iso` does both checks.
 
 #### Boot it in a virtual machine…
 
@@ -176,7 +176,7 @@ You can also start QEMU from a terminal. The commands below need QEMU and OVMF (
 # sparse: it takes only what is written to it, not the 192 GiB it may grow to
 qemu-img create -f qcow2 kdos.qcow2 192G
 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
-    -bios /usr/share/ovmf/OVMF.fd -cdrom kdos-v0.4.iso \
+    -bios /usr/share/ovmf/OVMF.fd -cdrom kdos-v0.5.iso \
     -drive file=kdos.qcow2,format=qcow2 \
     -device virtio-vga -device virtio-net-pci,netdev=n \
     -netdev user,id=n -usb -device usb-tablet
@@ -201,7 +201,7 @@ Writing the ISO erases everything on the stick, so use one that holds nothing yo
 On Linux, find the stick with `lsblk`, which lists the disks and sticks the computer can see. Match the stick by its size, and make sure it is not one of your disks. Then use its name in place of `/dev/sdX` in this command, which copies the ISO onto the stick. It needs `sudo`, which runs a command as the administrator, because it writes straight to a device:
 
 ```sh
-sudo dd if=kdos-v0.4.iso of=/dev/sdX \
+sudo dd if=kdos-v0.5.iso of=/dev/sdX \
     bs=4M status=progress conv=fsync
 ```
 
@@ -266,9 +266,9 @@ Software comes three ways. Discover, the software centre, shows all three side b
 
 | Way | What it is | From a terminal |
 |---|---|---|
-| **Native, prebuilt** | Any of the 2,519 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
+| **Native, prebuilt** | Any of the 2,562 ports, such as LibreOffice, GIMP, Krita, Blender, Thunderbird or Wine, compiled for this release and downloaded from its signed package server. Discover labels it *Prebuilt* | `sudo kdos update install <name>` |
 | **Native, built here** | The same port, compiled on your machine from its recipe. Discover labels it *Built from source* | `sudo kdos update install --source <name>` |
-| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 95 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
+| **Boxed** | A Debian application, built on demand into a *box*, a container of its own: Discover offers the desktop applications in Debian's catalogue, less a short list that cannot work in a box, and `kdos app` the 91 applications of KDOS's own catalogue. A box keeps the application's libraries apart from the system, not your files from the application: it [shares your home folder](docs/kdos/06-reference/known-gaps.md#a-box-is-not-a-security-boundary-against-you). Discover labels it *Box app* | `kdos app install <id>` |
 
 Each native application with a menu entry has been started on KDOS, but they have [not been used in earnest](docs/kdos/06-reference/known-gaps.md#the-native-applications-have-been-opened-not-used), so expect rough edges.
 
@@ -286,7 +286,7 @@ kdos app install app.scribus           # a boxed application
 
 #### For a computer with no network
 
-The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.4) also has every prebuilt package of the release, in two forms. Take the one that suits you:
+The [release page](https://github.com/kunaldawn/kdos/releases/tag/v0.5) also has every prebuilt package of the release, in two forms. Take the one that suits you:
 
 - **Application volumes**, the files whose names start with `kdos-apps-`. Copy them as they are to a second USB stick, into a folder named `kdos-apps`. Any stick will do, FAT32 ones included, and you can leave out the last volumes, which hold the games. On KDOS, open the stick in the file manager, then use Discover after a **Refresh**, or `sudo kdos update install <name>`.
 - **The full offline ISO**, the live ISO with the packages already on it, for one large stick. It comes in parts to join first. The release page has the commands for Linux, macOS and Windows.

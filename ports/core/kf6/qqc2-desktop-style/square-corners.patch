@@ -1,0 +1,27 @@
+Subject: Take a zero corner radius from breezerc's SquareCorners
+
+Kirigami draws its cards, messages and highlights with
+Units.cornerRadius, which the style leaves at Kirigami's constant. With
+[Common] SquareCorners=true in breezerc the Breeze widget style and
+window decoration have square corners; the units read the same key, so
+the items Kirigami draws itself match the ones the widget style draws.
+Off by default.
+
+To offer upstream: frameworks/qqc2-desktop-style.
+
+diff -ruN a/kirigami-plasmadesktop-integration/plasmadesktopunits.cpp b/kirigami-plasmadesktop-integration/plasmadesktopunits.cpp
+--- a/kirigami-plasmadesktop-integration/plasmadesktopunits.cpp
++++ b/kirigami-plasmadesktop-integration/plasmadesktopunits.cpp
+@@ -32,6 +32,12 @@
+         updateAnimationSpeed();
+     });
+     updateAnimationSpeed();
++
++    // breezerc's SquareCorners squares the widget style and the decoration,
++    // and Kirigami's own rectangles beside them.
++    if (KConfigGroup(KSharedConfig::openConfig(QStringLiteral("breezerc")), QStringLiteral("Common")).readEntry("SquareCorners", false)) {
++        setcornerRadius(0);
++    }
+ }
+ 
+ // Copy from plasma-framework/src/declarativeimports/core/units.cpp, since we don't want to depend on plasma-framework here

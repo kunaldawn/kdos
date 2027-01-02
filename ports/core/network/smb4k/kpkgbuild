@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = smb4k
+version     = 4.0.9
+release     = 1
+source      = https://downloads.sourceforge.net/$name/$name-$version.tar.xz
+sha256      = 2eb9112e40eb6603c18e7b251c71f4f18371ad491aceeb6599209bba0ab9b766  smb4k-4.0.9.tar.xz
+description = Finds and mounts Windows and Samba shares, with bookmarks, profiles and a panel widget
+homepage    = https://smb4k.sourceforge.io/
+license     = GPL-2.0-or-later
+depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtdeclarative kauth kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdbusaddons kdnssd kdoctools ki18n kiconthemes kjobwidgets kio knotifications solid kstatusnotifieritem kwallet kwidgetsaddons kwindowsystem kxmlgui kirigami libplasma qtkeychain kdsoap kdsoap-ws-discovery-client samba cifs-utils util-linux iproute2 rsync
+runtime     = cifs-utils rsync

@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = foo2zjs
+version     = 20261211
+release     = 1
+_debian     = 6e2653667e7c38c147d65fcff5f28f25186a97ea
+source      = $name-$version.tar.xz::https://snapshot.debian.org/file/$_debian
+sha256      = 40e024c6460b979cd8dd6358f183c98fd27b1ba6d4afdfa56857f64f4cc5096a  foo2zjs-20261211.tar.xz
+description = CUPS drivers for ZjStream, XQX and other host-based laser printers: HP LaserJet 1018 to P2035, Minolta, Oki, Samsung
+homepage    = https://github.com/OpenPrinting/foo2zjs
+license     = GPL-2.0-or-later
+depends     = cups cups-filters ghostscript jbigkit lcms2 bc

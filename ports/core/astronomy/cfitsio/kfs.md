@@ -1,14 +1,11 @@
-## Notes
-CFITSIO reads and writes FITS, the standard astronomical data format. Repology, a website that
-tracks packages across distributions, matches two security advisories against 4.7.0, and both are
-open in this build. Each is an out-of-bounds read on a crafted FITS file: the library reads memory
-outside the data it was given.
+## About
+CFITSIO reads and writes FITS, the picture and table format of astronomy.
 
-- CVE-2026-111124 is in the dither unquantizing of `imcompress.c`. For a zero or negative
-  `ZDITHER0` seed it reads before the random-number table. The CFITSIO project has no fix for it
-  yet.
-- CVE-2026-111125 is in the HCOMPRESS tile decoder, which reads past the compressed tile. The
-  project fixed it after 4.7.0 by adding the input's size as a new argument to the exported
-  `fits_hdecompress()` and `fits_hdecompress64()`. That changes the library's interface, the set
-  of functions other programs call, so KDOS takes the fix with the release that carries it and
-  not as a patch here.
+## Notes
+- **Two open advisories**, both reads past a buffer on a crafted file: CVE-2026-111124 has no fix, and
+  the fix of CVE-2026-111125 changes the signature of `fits_hdecompress()`. Take both with an upstream
+  release, never as a patch.
+- **`-D_GNU_SOURCE`**: `drvrnet.c` calls `gethostbyname()`, which musl hides without it, even with
+  `--disable-curl`.
+- **`F77=gfortran`** makes a missing Fortran compiler stop configure. Without it the library loses its
+  Fortran API.

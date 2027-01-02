@@ -1,0 +1,11 @@
+{
+  "app": "kdos-boxes --new",
+  "settle": 5,
+  "steps": [],
+  "mask": [
+    {
+      "name": "\\b\\d+([.,]\\d+)? ?([KMGT]i?B|%)\\b"
+    }
+  ],
+  "allow_unnamed": []
+}

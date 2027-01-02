@@ -134,12 +134,12 @@
 #include "kcolor.h"
 
 #define SPL_SCHEME(id, lbl, tname, p, dm, sec, urg, dp, txt, var, pd, bd)     \
-	{ #id, KCOL_HEX(p), KCOL_HEX(dm), KCOL_HEX(sec), KCOL_HEX(urg),       \
+	{ #id, KCOL_HEX(p), KCOL_HEX(dm), KCOL_HEX(urg),                      \
 	  KCOL_HEX(dp), KCOL_HEX(txt), KCOL_HEX(pd) },
 
 static const struct spl_scheme {
 	const char *name;
-	uint32_t primary, dim, secondary, urgent, deep, text, pdark;
+	uint32_t primary, dim, urgent, deep, text, pdark;
 } SPL_SCHEMES[] = { KCOL_SCHEMES(SPL_SCHEME) };
 
 #define SPL_NSCHEME ((int)(sizeof(SPL_SCHEMES) / sizeof(SPL_SCHEMES[0])))
@@ -209,6 +209,23 @@ static uint32_t spl_tag(uint32_t pdark, uint32_t primary, uint32_t deep)
 	return c;
 }
 
+/*
+ * AMBER IS AMBER UNDER EVERY ACCENT: the beak, the running step and the sweep
+ * are libkcolor's KCOL_AMBER, the colour the desktop's splash takes from the
+ * scheme's Neutral role, so the two splashes draw one penguin. On a light
+ * ground its channels are scaled down together, which keeps the hue, until it
+ * holds the same floor the tagline does.
+ */
+static uint32_t spl_amber(uint32_t deep)
+{
+	uint32_t c = KCOL_AMBER;
+	int pct = 100;
+
+	while (pct > 0 && spl_contrast(c, deep) < SPL_TAG_FLOOR)
+		c = spl_mix(0, KCOL_AMBER, --pct);
+	return c;
+}
+
 static void spl_peng_pal(uint32_t glow, uint32_t amber, uint32_t phos,
 			 uint32_t phosdim);
 
@@ -225,7 +242,7 @@ static int spl_accent(const char *name)
 		C_PHOSDIM = s->pdark;
 		C_TAG = spl_tag(s->pdark, s->primary, s->deep);
 		C_DIM = s->dim;
-		C_AMBER = s->secondary;
+		C_AMBER = spl_amber(s->deep);
 		C_ALARM = s->urgent;
 		C_TEXT = s->text;
 		C_DEEP = s->deep;

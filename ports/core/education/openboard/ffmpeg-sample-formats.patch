@@ -1,0 +1,25 @@
+Subject: ask FFmpeg for the audio encoder's sample formats
+
+AVCodec has no sample_fmts field from libavcodec 63 on.
+avcodec_get_supported_config() returns the same list from 61.13 on.
+
+--- a/src/podcast/ffmpeg/UBFFmpegVideoEncoder.cpp
++++ b/src/podcast/ffmpeg/UBFFmpegVideoEncoder.cpp
+@@ -448,7 +448,16 @@
+         }
+ 
+         c->bit_rate = 96000;
+-        c->sample_fmt  = audioCodec->sample_fmts ? audioCodec->sample_fmts[0] : AV_SAMPLE_FMT_FLTP;// FLTP by default for AAC
++        // FLTP by default for AAC
++        c->sample_fmt  = AV_SAMPLE_FMT_FLTP;
++#if LIBAVCODEC_VERSION_INT < AV_VERSION_INT(61, 13, 100)
++        if (audioCodec->sample_fmts)
++            c->sample_fmt = audioCodec->sample_fmts[0];
++#else
++        const void* sampleFormats = nullptr;
++        if (avcodec_get_supported_config(nullptr, audioCodec, AV_CODEC_CONFIG_SAMPLE_FORMAT, 0, &sampleFormats, nullptr) >= 0 && sampleFormats)
++            c->sample_fmt = static_cast<const AVSampleFormat*>(sampleFormats)[0];
++#endif
+         c->sample_rate = mAudioSampleRate;
+ 
+ #if LIBAVUTIL_VERSION_INT < AV_VERSION_INT(57, 25, 100)

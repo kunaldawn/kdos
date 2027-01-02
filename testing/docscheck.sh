@@ -44,6 +44,9 @@
 # includes docs/kdos. docs/kfs states no count by hand; its package pages
 # are generated.
 #
+# THE LENGTH of every page is held to its line in testing/bookbudget.tsv by
+# testing/bookbudget.py (BUDGET), on a whole-book run and for a PAGE alike.
+#
 # Anchors are testing/anchorcheck.py's and the chapter footers
 # testing/booknav.py's; `make check` runs all three.
 
@@ -163,6 +166,14 @@ fi
 # not recomputed.
 if [ "$whole" = 1 ] && printf '%s\n' "${books[@]}" | grep -qx docs/kdos; then
     python3 testing/bookcounts.py || rc=1
+fi
+
+# The length of each page, against its limit. A run of one book names its
+# pages; a run of both also refuses a line of the table with no page.
+if [ "$whole" = 1 ] && [ "${#books[@]}" -eq 2 ]; then
+    python3 testing/bookbudget.py || rc=1
+else
+    python3 testing/bookbudget.py "${files[@]}" || rc=1
 fi
 
 [ $rc -eq 0 ] && echo "docscheck: ok"

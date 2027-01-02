@@ -28,6 +28,8 @@ Flow {
     id: picker
 
     required property string current
+    /* The AccentModel. Null while the page is torn down. */
+    required property var accents
 
     signal picked(string accentId)
 
@@ -45,7 +47,7 @@ Flow {
     Repeater {
         id: swatchRepeater
 
-        model: kcm.accents
+        model: picker.accents
 
         delegate: QQC2.AbstractButton {
             id: swatch
@@ -84,9 +86,8 @@ Flow {
 
             /* Neutral checked for an accent no swatch names is what is
              * shown, not a choice: only a click makes it one, so opening
-             * such a box leaves the page unmodified. `kcm` is null while
-             * the page is torn down. */
-            readonly property bool standsIn: accentId === "session" && kcm !== null && kcm.accents.indexOf(picker.current) < 0
+             * such a box leaves the page unmodified. */
+            readonly property bool standsIn: accentId === "session" && picker.accents !== null && picker.accents.indexOf(picker.current) < 0
 
             onCheckedChanged: {
                 if (checked && picker.current !== accentId && !standsIn) {

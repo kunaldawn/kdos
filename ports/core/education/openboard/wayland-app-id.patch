@@ -1,0 +1,15 @@
+Subject: give the window the desktop entry's name as its Wayland app id
+
+Without it Qt builds the app id from the organisation's domain, and no desktop
+entry matches the window.
+
+--- a/src/core/UBApplication.cpp
++++ b/src/core/UBApplication.cpp
+@@ -106,6 +106,7 @@
+     setOrganizationName("Open Education Foundation");
+     setOrganizationDomain("oe-f.org");
+     setApplicationName("OpenBoard");
++    setDesktopFileName("ch.openboard.OpenBoard");
+ 
+ #ifdef Q_OS_OSX
+     // With Qt 6.9 on macOS 15 (at least), icons aren't shown in menus. This forces their display.

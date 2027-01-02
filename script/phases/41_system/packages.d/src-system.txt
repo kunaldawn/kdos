@@ -39,6 +39,10 @@ kdos-pack
 # would look for its loader there.
 kdos-boxinit
 
+# The loader file a program built for glibc names: it says that the program
+# cannot run here and that a box can. Nothing in the tree links or loads it.
+kdos-stubld
+
 # The book under /usr/share/doc/kdos, kdos(7), and a manual page per kdos-*
 # command, rendered from docs/kdos by lowdown.
 kdos-doc

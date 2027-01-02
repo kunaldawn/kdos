@@ -8,8 +8,8 @@
  *   TerminalBanner — the KDOS letters, as every source file of the tree opens
  *
  * The block-letter KDOS of the banner that heads every recipe and source
- * file, in the fixed-width font and the link colour, the accent held to the
- * text floor; under it the banner's rule and, in the place of its tagline,
+ * file, in the fixed-width font and the active text colour, the accent held
+ * to the text floor; under it the banner's rule and, in the place of its tagline,
  * the release as `release` names it (Backend.releaseName: "KDOS 0.3 — Winter
  * edition"). The letters are the box-drawing and block characters the fixed
  * face carries, so they join only in that face: the art is never drawn in
@@ -51,7 +51,7 @@ ColumnLayout {
         text: banner.art
         textFormat: Text.PlainText
         font.family: Kirigami.Theme.fixedWidthFont.family
-        color: Kirigami.Theme.linkColor
+        color: Kirigami.Theme.activeTextColor
         Accessible.ignored: true
     }
     QQC2.Label {

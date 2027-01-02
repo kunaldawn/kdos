@@ -24,6 +24,8 @@
 zim
 qownnotes
 gramps
+tellico
+workrave
 
 akonadi-calendar-tools
 kalarm

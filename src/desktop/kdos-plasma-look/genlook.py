@@ -138,6 +138,8 @@ class Scheme:
         self.view_alt = role("Colors:View", "BackgroundAlternate")
         self.view_fg = role("Colors:View", "ForegroundNormal")
         self.view_inactive = role("Colors:View", "ForegroundInactive")
+        self.view_hover = role("Colors:View", "DecorationHover")
+        self.view_focus = role("Colors:View", "DecorationFocus")
         self.button_bg = role("Colors:Button", "BackgroundNormal")
         self.button_fg = role("Colors:Button", "ForegroundNormal")
         self.button_hover = role("Colors:Button", "DecorationHover")
@@ -464,7 +466,7 @@ def write_jpeg(path, raster, scratch):
 def mascot_palette(sc, mark):
     """kdos-splash's peng_pal in this scheme's roles: index 1 is the mascot's
     body, 2 its rim (the text mixed towards the mascot's glow colour), 3
-    secondary, 4 the accent (the Window DecorationFocus), 5 the accent's dark
+    the Neutral role's amber, 4 the accent (the Window DecorationFocus), 5 the accent's dark
     (the Window DecorationHover)."""
     return {
         1: mark.body,
@@ -765,6 +767,8 @@ def css_classes(sc):
         ("ButtonText", sc.button_fg), ("ButtonBackground", sc.button_bg),
         ("ButtonHover", sc.button_hover), ("ButtonFocus", sc.button_focus),
         ("TooltipText", sc.tip_fg), ("TooltipBackground", sc.tip_bg),
+        ("ViewBackground", sc.view_bg), ("ViewHover", sc.view_hover),
+        ("ViewFocus", sc.view_focus),
     ]
 
 
@@ -826,13 +830,24 @@ def frame(svg, prefix, ox, oy, border, layers, margins, insets=None, extra_hints
     for name, (x, y, w, h) in cells.items():
         x, y = ox + x, oy + y
         kids = [svg.rect(None, x, y, w, h)]
+        box = (x, y, w, h)
         for layer in layers:
+            x, y, w, h = box
             cls, op, where = layer[0], layer[1], layer[2]
             if where == "fill" or (where == "center" and name == "center"):
                 kids.append(svg.rect(None, x, y, w, h, cls, op))
             elif where == "line":
                 side, px = layer[3], layer[4]
                 if side not in name:
+                    continue
+                # A corner's two lines meet without overlapping, or a
+                # translucent outline shows a darker dot there.
+                if side in ("left", "right") and h > px:
+                    for end in ("top", "bottom"):
+                        if end in name and (cls, op, "line", end, px) in layers:
+                            y, h = y + (px if end == "top" else 0), h - px
+                elif side in ("left", "right") and any(
+                        e in name and (cls, op, "line", e, px) in layers for e in ("top", "bottom")):
                     continue
                 if side == "top":
                     kids.append(svg.rect(None, x, y, w, px, cls, op))
@@ -1151,6 +1166,141 @@ def theme_switch(sc):
     return text
 
 
+# ── the elements a Plasma style shares between its widgets ───────────────
+#
+# Every file below exists so that KSvg does not fall through to Breeze's, which
+# rounds them. Each holds every prefix and hint Breeze's has that a component
+# of the shell asks for: a frame with no margin hint pads its content by its
+# border, one pixel here, and nothing reports it. EDGE is the outline of a
+# thing that is only there, TRACK of one that takes input.
+EDGE = ("Text", 0.25)
+# A hint element of no size: an element with a zero side counts as missing.
+ZERO = 0.001
+
+
+def outlined(cls, op, px=1):
+    return [(cls, op, "line", s, px) for s in SIDES]
+
+
+def frames(sc, specs):
+    """One file of frames, a (prefix, border, layers, margins, insets) each."""
+    svg = Svg(sc)
+    y = 0
+    for prefix, border, layers, margins, insets in specs:
+        y = frame(svg, prefix, 0, y, border, layers, margins, insets=insets)
+    return svg, y
+
+
+# The text field: the scheme's View ground in a track outline. The hover and
+# focus frames are laid over it with no outset, which a margin hint of ZERO
+# says; the frame of a field reached by the keyboard is twice as wide.
+def theme_lineedit(sc):
+    svg, y = frames(sc, [
+        ("base", 1, [("ViewBackground", 1.0, "fill")] + outlined(*TRACK), uniform(6), None),
+        ("hover", 1, outlined("ViewHover", 1.0), uniform(ZERO), None),
+        ("focus", 1, outlined("ViewFocus", 1.0), uniform(ZERO), None),
+        ("focusframe", 2, outlined("ViewFocus", 1.0, 2), uniform(ZERO), None),
+    ])
+    svg.add(svg.rect("hint-focus-over-base", 0, y, 2, 2))
+    return svg.text()
+
+
+# A row under the pointer or chosen by the keyboard. The plain text colour is
+# drawn on `hover`, so its fill is the selection thinned; `selected` carries
+# the selection's own text.
+def theme_viewitem(sc):
+    m = uniform(4)
+    return frames(sc, [
+        ("normal", 1, [], m, None),
+        ("hover", 1, [("Highlight", 0.3, "fill")] + outlined("ViewHover", 1.0), m, None),
+        ("selected", 1, [("Highlight", 0.85, "fill")] + outlined("ViewFocus", 1.0), m, None),
+        ("selected+hover", 1, [("Highlight", 1.0, "fill")] + outlined("ViewFocus", 1.0), m, None),
+    ])[0].text()
+
+
+def theme_listitem(sc):
+    m = uniform(6)
+    svg, y = frames(sc, [
+        ("normal", 1, [], m, None),
+        ("hover", 1, [("Highlight", 0.16, "fill")] + outlined("ViewHover", 1.0), m, None),
+        ("pressed", 1, [("Highlight", 0.3, "fill")] + outlined("ViewFocus", 1.0), m, None),
+        ("section", 1, [("Text", 0.08, "fill")], m, None),
+    ])
+    svg.add(svg.rect("separator", 0, y, 40, 1, *EDGE))
+    return svg.text()
+
+
+# A popup's header and footer. No fill of their own: the heading is laid over
+# the dialog to its edges, and a fill would cover the dialog's accent outline.
+def theme_plasmoidheading(sc):
+    m = uniform(7)
+    return frames(sc, [
+        ("header", 1, [EDGE + ("line", "bottom", 1)], m, None),
+        ("footer", 1, [EDGE + ("line", "top", 1)], m, None),
+    ])[0].text()
+
+
+# The current tab and the open applet on a panel: the accent line on the side
+# that faces what the tab opens, over the running task's own faint fill.
+def theme_tabbar(sc):
+    flat = {"left": 6, "right": 6, "top": 10, "bottom": 10}
+    return frames(sc, [
+        (loc + "-active-tab", 4, [("Highlight", 0.16, "fill"), (ACCENT, 1.0, "line", edge, 3)], m, None)
+        for loc, edge, m in (
+            ("south", "top", flat), ("north", "bottom", flat),
+            ("east", "left", {"left": 8, "right": 4, "top": 6, "bottom": 6}),
+            ("west", "right", {"left": 4, "right": 8, "top": 6, "bottom": 6}))
+    ])[0].text()
+
+
+# A widget on the desktop and a popup inside a window: the dialog's plate,
+# which fills its item, where Breeze's leaves room for a shadow (its insets).
+def theme_background(sc):
+    return frames(sc, [("", 1, [("Background", 1.0, "fill")] + outlined(ACCENT, 1.0),
+                        uniform(8), uniform(ZERO))])[0].text()
+
+
+def theme_translucentbackground(sc):
+    return frames(sc, [("", 1, [("Background", 0.85, "fill")] + outlined("Text", 0.35),
+                        uniform(6), uniform(ZERO))])[0].text()
+
+
+def theme_frame(sc):
+    m = uniform(6)
+    return frames(sc, [
+        ("plain", 1, outlined(*EDGE), m, None),
+        ("raised", 1, [("Background", 1.0, "fill")] + outlined(*EDGE), dict(m, bottom=8), None),
+        ("sunken", 1, [("ViewBackground", 1.0, "fill")] + outlined(*TRACK), m, None),
+    ])[0].text()
+
+
+def theme_scrollbar(sc):
+    zero, gap = uniform(ZERO), uniform(6)
+    svg, y = frames(sc, [
+        ("slider", 1, [("Text", 0.45, "fill")], zero, gap),
+        ("mouseover-slider", 1, [("ViewFocus", 1.0, "fill")], zero, gap),
+        ("background-vertical", 1, [("Text", 0.08, "fill")], zero, gap),
+        ("background-horizontal", 1, [("Text", 0.08, "fill")], zero, gap),
+    ])
+    svg.add(svg.rect("hint-scrollbar-size", 0, y, 6, 6))
+    svg.add(svg.rect("private-hint-show-separator", 10, y, 2, 2))
+    return svg.text()
+
+
+# The global menu and the window list draw the selection's text on a hovered
+# or open item, so both are the whole selection.
+def theme_menubaritem(sc):
+    m = uniform(8)
+    on = [("Highlight", 1.0, "fill")] + outlined("ViewFocus", 1.0)
+    return frames(sc, [("normal", 1, [], m, None), ("hover", 1, on, m, None),
+                       ("pressed", 1, on, m, None)])[0].text()
+
+
+def theme_toolbar(sc):
+    return frames(sc, [("", 1, [("Background", 1.0, "fill")] + outlined(*EDGE),
+                        uniform(4), None)])[0].text()
+
+
 def svgz(path, text):
     """gzip with no name and no timestamp, so the bytes depend on the text."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1159,25 +1309,33 @@ def svgz(path, text):
             z.write(text.encode("utf-8"))
 
 
-def write_desktoptheme(args, sc):
-    root = os.path.join(args.pkg, "usr/share/plasma/desktoptheme/kdos")
-    copy_tree(os.path.join(args.src, "desktoptheme"), root)
-    panel, dialog, tooltip = theme_panel(sc), theme_dialog(sc), theme_tooltip(sc)
+def theme_files(sc):
+    """Every SVG of the style, by its path in the theme's directory."""
+    out = {}
     # The solid/ copies are what an opaque panel, a solid dialog and every
     # PlasmaComponents tooltip and menu ask for by path. Without them KSvg
     # falls through to the Breeze theme's rounded ones.
-    for sub in ("", "solid/"):
-        svgz(os.path.join(root, sub + "widgets/panel-background.svgz"), panel)
-        svgz(os.path.join(root, sub + "dialogs/background.svgz"), dialog)
-        svgz(os.path.join(root, sub + "widgets/tooltip.svgz"), tooltip)
-    svgz(os.path.join(root, "widgets/button.svgz"), theme_button(sc))
-    svgz(os.path.join(root, "widgets/tasks.svgz"), theme_tasks(sc))
-    svgz(os.path.join(root, "widgets/pager.svgz"), theme_pager(sc))
-    svgz(os.path.join(root, "widgets/slider.svgz"), theme_slider(sc))
-    svgz(os.path.join(root, "widgets/bar_meter_horizontal.svgz"), theme_bar_meter(sc))
-    svgz(os.path.join(root, "widgets/radiobutton.svgz"), theme_radiobutton(sc))
-    svgz(os.path.join(root, "widgets/checkmarks.svgz"), theme_checkmarks(sc))
-    svgz(os.path.join(root, "widgets/switch.svgz"), theme_switch(sc))
+    for name, make in (("widgets/panel-background", theme_panel), ("dialogs/background", theme_dialog),
+                       ("widgets/tooltip", theme_tooltip), ("widgets/background", theme_background)):
+        out[name] = out["solid/" + name] = make(sc)
+    for name, make in (("button", theme_button), ("tasks", theme_tasks), ("pager", theme_pager),
+                       ("slider", theme_slider), ("bar_meter_horizontal", theme_bar_meter),
+                       ("bar_meter_vertical", theme_bar_meter), ("radiobutton", theme_radiobutton),
+                       ("checkmarks", theme_checkmarks), ("switch", theme_switch),
+                       ("lineedit", theme_lineedit), ("viewitem", theme_viewitem),
+                       ("listitem", theme_listitem), ("plasmoidheading", theme_plasmoidheading),
+                       ("tabbar", theme_tabbar), ("translucentbackground", theme_translucentbackground),
+                       ("frame", theme_frame), ("scrollbar", theme_scrollbar),
+                       ("menubaritem", theme_menubaritem), ("toolbar", theme_toolbar)):
+        out["widgets/" + name] = make(sc)
+    return out
+
+
+def write_desktoptheme(args, sc):
+    root = os.path.join(args.pkg, "usr/share/plasma/desktoptheme/kdos")
+    copy_tree(os.path.join(args.src, "desktoptheme"), root)
+    for name, text in theme_files(sc).items():
+        svgz(os.path.join(root, name + ".svgz"), text)
 
 
 # ─── the desk templates ───────────────────────────────────────────────────
