@@ -179,6 +179,31 @@ private Q_SLOTS:
         write(marker, QByteArray());
         QVERIFY(!Kdos::accountOnlyRun(marker, true, false));
     }
+
+    void systemVersion()
+    {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        const QString path = root.filePath(QStringLiteral("kdos-release"));
+
+        QCOMPARE(Kdos::systemVersion(path), QSysInfo::productVersion());
+        write(path, "# record\nVERSION=\"0.5+047d4b99779b\"\nBUILD_ID=\"047d4b99779b\"\n");
+        QCOMPARE(Kdos::systemVersion(path), QStringLiteral("0.5+047d4b99779b"));
+    }
+
+    void homeFilesStale()
+    {
+        QTemporaryDir home;
+        QVERIFY(home.isValid());
+        const QString marker = home.filePath(QStringLiteral("accent-synced"));
+
+        QVERIFY(Kdos::homeFilesStale(marker, QStringLiteral("0.5")));
+        write(marker, QByteArray());
+        QVERIFY(Kdos::homeFilesStale(marker, QStringLiteral("0.5")));
+        write(marker, "0.5\n");
+        QVERIFY(!Kdos::homeFilesStale(marker, QStringLiteral("0.5")));
+        QVERIFY(Kdos::homeFilesStale(marker, QStringLiteral("0.5.1")));
+    }
 };
 
 QTEST_GUILESS_MAIN(LogicTest)

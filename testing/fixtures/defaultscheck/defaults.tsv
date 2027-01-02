@@ -66,6 +66,8 @@ PlasmaDiscoverUpdates	Global	RequiredNotificationInterval	86400	kdos	the tray sa
 PlasmaDiscoverUpdates	Global	RequiredNotificationInterval	-1	live	no update notice on a live medium
 
 # Windows and desktops
+klaunchrc	BusyCursorSettings	Timeout	30	kdos	the starting cursor outlasts a box's first launch
+klaunchrc	TaskbarButtonSettings	Timeout	30	kdos	so does the starting task in the panel
 kwinrc	Desktops	Number	4	kdos	four desktops
 kwinrc	Desktops	Rows	1	kdos	in one row
 kwinrc	Plugins	krohnkiteEnabled	false	kdos	auto-tiling bundled, off
@@ -87,7 +89,7 @@ kscreenlockerrc	Daemon	Timeout	10	kdos	locks at 10 minutes
 kscreenlockerrc	Daemon	LockGrace	5	kdos	5 seconds of grace
 kscreenlockerrc	Daemon	LockOnResume	true	kdos	locks on resume
 kscreenlockerrc	Greeter][LnF][General	alwaysShowClock	true	kdos	the lock screen's clock
-kscreenlockerrc	Greeter][Wallpaper][org.kde.image][General	Image	file:///usr/share/wallpapers/KDOS-Bone/	kdos	bone's wallpaper
+kscreenlockerrc	Greeter][Wallpaper][org.kde.image][General	Image	file:///usr/share/kdos/greeter/bone/lock.png	kdos	bone's dimmed wallpaper
 powerdevilrc	AC][Display	DimDisplayIdleTimeoutSec	300	kdos	dims at 5 minutes
 powerdevilrc	AC][Display	TurnOffDisplayIdleTimeoutSec	900	kdos	off at 15 minutes
 powerdevilrc	AC][SuspendAndShutdown	PowerButtonAction	8	kdos	the power button shuts down

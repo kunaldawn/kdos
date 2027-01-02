@@ -10,7 +10,7 @@
 
 name        = pipewire
 version     = 1.6.12
-release     = 3
+release     = 4
 source      = https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/$version/pipewire-$version.tar.bz2
 sha256      = 21f8e48f8cd0eaf9ade514c5088c267317d2e99c947277841a8480e721147e23  pipewire-1.6.12.tar.bz2
 description = Audio and video stream router (replaces PulseAudio; carries Wayland screencast)

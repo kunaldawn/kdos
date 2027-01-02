@@ -98,6 +98,11 @@ bool BoxRow::isAppBox() const
     return base == u"pack:"_s + name || base == u"image:kdos/"_s + name || (base.isEmpty() && name.startsWith(u"app."_s));
 }
 
+bool BoxRow::isUnmanaged() const
+{
+    return lane == "unmanaged"_L1;
+}
+
 QString BoxRow::exportId() const
 {
     /* `kdos-appbox export` takes a catalogue id: the pack a pack box is
@@ -130,6 +135,25 @@ BoxListModel::BoxListModel(BoxTool *tool, QObject *parent)
     m_poll->setInterval(PollMs);
     connect(m_poll, &QTimer::timeout, this, &BoxListModel::refresh);
     m_poll->start();
+}
+
+bool BoxListModel::isActive() const
+{
+    return m_poll->isActive();
+}
+
+void BoxListModel::setActive(bool active)
+{
+    if (active == m_poll->isActive()) {
+        return;
+    }
+    if (active) {
+        m_poll->start();
+        refresh();
+    } else {
+        m_poll->stop();
+    }
+    Q_EMIT activeChanged();
 }
 
 int BoxListModel::rowCount(const QModelIndex &parent) const
@@ -174,6 +198,9 @@ QVariant BoxListModel::data(const QModelIndex &index, int role) const
         return r.confinementReason;
     case SubtitleRole: {
         QStringList parts{stateText(r.state, r.kept)};
+        if (r.isUnmanaged()) {
+            parts << i18nc("@info a box made outside KDOS", "Not managed by KDOS");
+        }
         if (r.isRunning() && !r.confinement.isEmpty()) {
             parts << confinementText(r.confinement);
         }
@@ -194,6 +221,10 @@ QVariant BoxListModel::data(const QModelIndex &index, int role) const
         return r.exportId();
     case KeptRole:
         return r.kept;
+    case LaneRole:
+        return r.lane;
+    case AppBoxRole:
+        return r.isAppBox();
     }
     return {};
 }
@@ -218,6 +249,8 @@ QHash<int, QByteArray> BoxListModel::roleNames() const
         {SubtitleRole, "subtitle"},
         {ExportIdRole, "exportId"},
         {KeptRole, "kept"},
+        {LaneRole, "lane"},
+        {AppBoxRole, "appBox"},
     };
 }
 
@@ -245,6 +278,64 @@ const BoxRow *BoxListModel::row(const QString &name) const
 {
     const int i = indexOf(name);
     return i < 0 ? nullptr : &m_rows.at(i);
+}
+
+QVariantMap BoxListModel::describe(const QString &name) const
+{
+    const BoxRow *row = this->row(name);
+    QVariantMap m;
+    m.insert(u"listed"_s, row != nullptr);
+    if (row) {
+        m.insert(u"title"_s, row->title);
+        m.insert(u"displayName"_s, row->displayName);
+        m.insert(u"iconName"_s, row->iconName);
+        m.insert(u"base"_s, row->base);
+        m.insert(u"lane"_s, row->lane);
+        m.insert(u"accent"_s, row->accent);
+        m.insert(u"unmanaged"_s, row->isUnmanaged());
+        m.insert(u"snapshots"_s, row->snapshots);
+        m.insert(u"state"_s, row->state);
+        m.insert(u"stateText"_s, stateText(row->state, row->kept));
+        m.insert(u"kept"_s, row->kept);
+        m.insert(u"appBox"_s, row->isAppBox());
+        /* A store box whose image is gone, the application's own box or a
+         * box made on its image: only installing the application again
+         * builds the image its create needs. */
+        m.insert(u"appMissing"_s, row->base.startsWith(u"image:kdos/"_s) && row->imageMissing);
+        /* Its application comes from a file the person opens, not from
+         * Discover. */
+        m.insert(u"appImage"_s, row->isAppBox() && row->name.startsWith(u"appimage."_s));
+        /* An installed store application whose box is not made has its
+         * settings and its image left: deleting the settings releases the
+         * image too, and the application no longer starts. */
+        m.insert(u"settingsNeeded"_s, row->base == u"image:kdos/"_s + row->name && !row->hasContainer() && !row->imageMissing);
+        m.insert(u"exports"_s, row->exports);
+        m.insert(u"running"_s, row->isRunning());
+        m.insert(u"created"_s, row->hasContainer());
+        /* Only a pack box writes outside its container (kdos-packd's
+         * upper); a store box or a distrobox one keeps every write inside,
+         * so removing its container deletes them. */
+        m.insert(u"writesInside"_s, !row->base.startsWith(u"pack:"_s));
+        m.insert(u"confinement"_s, row->confinement);
+        m.insert(u"confinementText"_s, confinementText(row->confinement));
+        m.insert(u"confinementReason"_s, row->confinementReason);
+        m.insert(u"exportId"_s, row->exportId());
+        m.insert(u"disk"_s, row->diskText());
+    } else {
+        m.insert(u"displayName"_s, name);
+        m.insert(u"iconName"_s, u"preferences-security"_s);
+        m.insert(u"stateText"_s, isLoaded() ? stateText(QString()) : QString());
+        m.insert(u"running"_s, false);
+        m.insert(u"created"_s, false);
+        m.insert(u"kept"_s, false);
+        m.insert(u"appBox"_s, false);
+        m.insert(u"unmanaged"_s, false);
+        m.insert(u"appMissing"_s, false);
+        m.insert(u"appImage"_s, false);
+        m.insert(u"settingsNeeded"_s, false);
+        m.insert(u"exports"_s, QStringList());
+    }
+    return m;
 }
 
 QString BoxListModel::stateText(const QString &state, bool kept)
@@ -293,6 +384,9 @@ QList<BoxRow> BoxListModel::parseListing(const QString &output)
             continue;
         }
         r.base = o.value(u"base"_s).toString();
+        r.lane = o.value(u"lane"_s).toString();
+        r.title = o.value(u"title"_s).toString().simplified();
+        r.snapshots = qMax(0, o.value(u"snapshots"_s).toInt());
         r.state = o.value(u"state"_s).toString();
         r.persistence = o.value(u"persistence"_s).toString();
         r.accent = o.value(u"accent"_s).toString();
@@ -364,6 +458,9 @@ void BoxListModel::nameRow(BoxRow &row, const QList<BoxEntry> &entries)
      * the box's own name. */
     if (!named && row.isAppBox() && row.name.startsWith(u"app."_s) && row.name.size() > 4) {
         row.displayName = row.name.mid(4);
+    }
+    if (!row.title.isEmpty()) {
+        row.displayName = row.title;
     }
 }
 

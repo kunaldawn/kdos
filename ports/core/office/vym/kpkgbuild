@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = vym
+version     = 3.0.0
+release     = 1
+source      = https://github.com/insilmaril/$name/archive/refs/tags/v$version.tar.gz
+sha256      = 11163897d54a0b7ba53668b3d8a5c080fffc43b49396cc132aa17819f369fea1  vym-3.0.0.tar.gz
+description = Mind-map editor — branches, notes, links and tasks, with export to HTML, PDF, LaTeX and more
+homepage    = https://www.insilmaril.de/vym/
+license     = GPL-2.0-only
+depends     = cmake ninja qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qttools dbus shared-mime-info zip unzip

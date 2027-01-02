@@ -1,0 +1,16 @@
+Subject: read a PDF's title through the reference poppler 26.04 returns
+
+Object::getString() returns a reference to the string, not a pointer, from
+poppler 26.04 on.
+
+--- a/src/pdf/XPDFRenderer.cpp
++++ b/src/pdf/XPDFRenderer.cpp
+@@ -179,7 +179,7 @@
+             if (title.isString())
+             {
+ #if POPPLER_VERSION_MAJOR > 0 || POPPLER_VERSION_MINOR >= 72
+-                return QString(title.getString()->c_str());
++                return QString(title.getString().c_str());
+ #else
+                 return QString(title.getString()->getCString());
+ #endif

@@ -1,0 +1,23 @@
+Subject: dir: fail, not crash, when a remote needs a repository that is not there
+
+flatpak_dir_maybe_ensure_repo() lets a system-wide installation go without a
+repository, since the system helper would make it. Built without the helper,
+flatpak_dir_modify_remote() went on with no repository, and
+flatpak_installation_add_remote() on the system-wide installation crashed its
+caller when somebody other than root ran it. Make the repository at the point
+where it is about to be written, so the caller gets the error that it cannot.
+
+To offer upstream: flatpak/flatpak.
+
+--- a/common/flatpak-dir.c
++++ b/common/flatpak-dir.c
+@@ -16629,6 +16629,9 @@
+       return TRUE;
+     }
+ 
++  if (!flatpak_dir_ensure_repo (self, cancellable, error))
++    return FALSE;
++
+   metalink = g_key_file_get_string (config, group, "metalink", NULL);
+   if (metalink != NULL && *metalink != 0)
+     url = g_strconcat ("metalink=", metalink, NULL);

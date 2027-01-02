@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = jellyfin-desktop
+version     = 2.0.0
+release     = 1
+source      = https://github.com/jellyfin/jellyfin-desktop/archive/refs/tags/v$version.tar.gz
+sha256      = 782e0e7f916efa04b8714ca895f60276320c9682f6c82aea6ff3b82bce466ee7  jellyfin-desktop-2.0.0.tar.gz
+description = Jellyfin Desktop: client for a Jellyfin home media server, playing its films, series and music through mpv
+homepage    = https://github.com/jellyfin/jellyfin-desktop
+license     = GPL-2.0-only
+depends     = cmake ninja pkgconf python3 qt6-qtbase qt6-qtdeclarative qt6-qtwebchannel qt6-qtwebengine qt6-qtwayland mpvqt mpv libcec sdl2-compat libglvnd zlib hicolor-icon-theme

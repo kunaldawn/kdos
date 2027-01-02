@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = libxisf
+version     = 0.2.18
+release     = 1
+source      = https://gitea.nouspiro.space/nou/libXISF/archive/v$version.tar.gz
+sha256      = b539bb67fd8412fa533a2c78583312432dddb9d483a86d42abd4eebf154c7507  libxisf-0.2.18.tar.gz
+description = Read and write XISF, the picture format of the PixInsight astronomy program
+homepage    = https://gitea.nouspiro.space/nou/libXISF
+license     = GPL-3.0-or-later
+depends     = cmake ninja pkgconf lz4 pugixml zlib zstd

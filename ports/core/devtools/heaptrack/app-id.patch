@@ -1,0 +1,15 @@
+Subject: Match the desktop entry to the window's app_id
+
+To offer upstream: sdk/heaptrack
+
+--- a/src/analyze/gui/org.kde.heaptrack.desktop
++++ b/src/analyze/gui/org.kde.heaptrack.desktop
+@@ -7,7 +7,7 @@
+ Icon=heaptrack
+ # FIXME: write docs!
+ # X-DocPath=kcachegrind/index.html
+-StartupWMClass=heaptrack_gui
++StartupWMClass=org.kde.heaptrack
+ Terminal=false
+ Name=Heaptrack
+ Name[ca]=Heaptrack

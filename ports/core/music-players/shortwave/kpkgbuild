@@ -1,0 +1,28 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = shortwave
+version     = 5.1.0
+release     = 1
+_openssl_sys = 0.9.117
+_openssl    = 0.10.81
+source      = $name-$version.tar.gz::https://gitlab.gnome.org/World/Shortwave/-/archive/$version/Shortwave-$version.tar.gz
+source      = https://crates.io/api/v1/crates/openssl-sys/$_openssl_sys/download#/openssl-sys-$_openssl_sys.tar.gz
+source      = https://crates.io/api/v1/crates/openssl/$_openssl/download#/openssl-$_openssl.tar.gz
+sha256      = ce4a97beea1092bf7527d0d495f10ea7c6d2f48b31cf3259ee943f1d3602849b  shortwave-5.1.0.tar.gz
+sha256      = 916b51023a371424e1a9b93cdac72ea598f0b83804693620833b54e1205ecb6b  shortwave-vendor-5.1.0.tar.xz
+sha256      = b47e7e6bb2c38cd930d25a23b40fa52e068c10e85f3e03a7f5ba5aaca5713695  openssl-sys-0.9.117.tar.gz
+sha256      = 77823a27f0babb03091cb9ed9ef80af3b39dbc82f97e8fa530374b7dafd87a45  openssl-0.10.81.tar.gz
+description = Internet radio player with a station directory and recording (GTK 4, libadwaita)
+homepage    = https://gitlab.gnome.org/World/Shortwave
+license     = GPL-3.0-or-later
+depends     = meson ninja pkgconf rust clang git gettext desktop-file-utils glib cairo pango gdk-pixbuf graphene gtk4 libadwaita libshumate glycin gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad lcms2 libseccomp sqlite openssl dbus
+runtime     = gst-plugins-good gst-plugins-bad glycin
+vendoring   = rust

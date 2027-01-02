@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = hugin
+version     = 2026.0.0
+release     = 1
+source      = https://downloads.sourceforge.net/hugin/$name-$version.tar.bz2
+sha256      = 61de89179d97c2b601b4636ba17dfdcf25d423e75f6ad50f86acbdd9bff4dde4  hugin-2026.0.0.tar.bz2
+description = Panorama stitcher: aligns, corrects and blends overlapping photographs
+homepage    = https://hugin.sourceforge.io/
+license     = GPL-2.0-or-later
+depends     = cmake ninja pkgconf gettext perl gzip swig python3 wxwidgets gtk3 glib libpano13 vigra enblend-enfuse exiv2 openexr imath libtiff lcms2 fftw openblas sqlite libepoxy libglvnd glu mesa libX11 hicolor-icon-theme shared-mime-info exiftool
+runtime     = enblend-enfuse exiftool

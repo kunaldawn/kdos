@@ -64,7 +64,7 @@ static int split_dirs(const char *dirs, char out[][512], int n, int max)
  * and the menu scan, which is what makes a user's own .desktop override the
  * shipped one rather than duplicating it.
  */
-static int data_dirs(char out[][512], int max)
+int kxdg_data_dirs(char out[][512], int max)
 {
 	const char *home = getenv("XDG_DATA_HOME");
 	const char *dirs = getenv("XDG_DATA_DIRS");
@@ -99,7 +99,7 @@ static int config_dirs(char out[][512], int max)
 static int desktop_find(const char *id, char *out, size_t n)
 {
 	char dirs[16][512];
-	int nd = data_dirs(dirs, 16);
+	int nd = kxdg_data_dirs(dirs, 16);
 
 	for (int i = 0; i < nd; i++) {
 		snprintf(out, n, "%.400s/applications/%.150s", dirs[i], id);
@@ -169,7 +169,7 @@ int kxdg_handlers(const char *mime, KxdgHandler *c, int max, int *defaulted)
 {
 	char dirs[16][512], cdirs[16][512], path[600], dpre[80], cfgdir[512];
 	const char *cfg = getenv("XDG_CONFIG_HOME");
-	int nd = data_dirs(dirs, 16);
+	int nd = kxdg_data_dirs(dirs, 16);
 	int have_pre = kb_desktop_prefix(dpre, sizeof(dpre));
 	int n = 0, dflt = 0, ncd;
 

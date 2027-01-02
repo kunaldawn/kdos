@@ -10,7 +10,14 @@
  * `kdos checklist --json` says which items this machine has and whether each
  * is done or dismissed:
  *
- *   {"version":1,"items":[{"id":"backup","done":false,"dismissed":false},…]}
+ *   {"version":1,"items":[{"id":"backup","done":false,"dismissed":false,"known":true},…]}
+ *
+ * The probe starts no daemon, so it can run during the login. "known" is
+ * false on an item nobody has looked at yet, which is firmware until
+ * `kdos checklist check` has asked fwupd. That call starts fwupd, so the
+ * model makes it only while the list is on screen, once each time it is
+ * shown, and never before the model is checkDelay seconds old: a list that
+ * opens with the session must not add fwupd to the login.
  *
  * The words and what each item opens live here, keyed by id, so they are
  * translated with the rest of the desktop and nothing the probe prints is
@@ -20,6 +27,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QProcess>
 #include <QQmlEngine>
 #include <QStringList>
@@ -32,6 +40,8 @@ struct ChecklistEntry {
     QString id;
     bool done = false;
     bool dismissed = false;
+    /* False: nobody has looked yet, and `done` says nothing. */
+    bool known = true;
 };
 
 struct ChecklistText {
@@ -64,10 +74,17 @@ class ChecklistModel : public QAbstractListModel
     Q_PROPERTY(bool finished READ finished NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
-    /* Seconds between probes while an item is open; 0 runs it only on
-     * refresh(). Dismissed and done items are not probed for again once
-     * everything is finished. */
+    /* Whether a list over this model is on screen; ChecklistView sets it. */
+    Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY shownChanged)
+    /* An item is not known yet and the list on screen is finding out. */
+    Q_PROPERTY(bool checking READ checking NOTIFY changed)
+    /* Seconds between probes while an item is open and the list is shown;
+     * while it is not, only the tray entry reads the model and a probe a
+     * minute serves it. 0 probes only on refresh(). Dismissed and done items
+     * are not probed for again once everything is finished. */
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
+    /* Seconds from the model's making to the first fwupd check it may run. */
+    Q_PROPERTY(int checkDelay READ checkDelay WRITE setCheckDelay NOTIFY checkDelayChanged)
 
 public:
     enum Roles {
@@ -79,6 +96,7 @@ public:
         DoneRole,
         DismissedRole,
         OptionalRole,
+        KnownRole,
     };
     Q_ENUM(Roles)
 
@@ -96,6 +114,11 @@ public:
     QString problem() const;
     int interval() const;
     void setInterval(int seconds);
+    bool shown() const;
+    void setShown(bool shown);
+    bool checking() const;
+    int checkDelay() const;
+    void setCheckDelay(int seconds);
 
     Q_INVOKABLE void refresh();
     /* Runs the item's command; false when it cannot be started. */
@@ -110,12 +133,16 @@ public:
 Q_SIGNALS:
     void changed();
     void intervalChanged();
+    void shownChanged();
+    void checkDelayChanged();
 
 private:
     void probeFinished(int code, QProcess::ExitStatus status);
     void apply(const QList<ChecklistEntry> &entries);
     void runKdos(const QStringList &arguments);
     void schedule();
+    void maybeCheck();
+    void checkFinished();
 
     QList<ChecklistEntry> m_entries;
     QProcess *m_probe = nullptr;
@@ -124,6 +151,13 @@ private:
     QString m_problem;
     int m_interval = 5;
     QTimer m_timer;
+    bool m_shown = false;
+    /* The check has been made since the list was last shown. */
+    bool m_checked = false;
+    QProcess *m_check = nullptr;
+    int m_checkDelay = 90;
+    QElapsedTimer m_age;
+    QTimer m_checkTimer;
 };
 
 } // namespace Kdos

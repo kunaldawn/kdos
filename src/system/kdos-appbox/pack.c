@@ -433,6 +433,8 @@ int pack_box_create(const Profile *p, const char *merged,
 	/* What the container is made from, for profile_print to compare. */
 	profile_create_digest(p, digest, sizeof(digest));
 	kb_argv_addf(&a, "--label=" BOX_PROFILE_LABEL "=%s", digest);
+	if (box_make_token[0])
+		kb_argv_addf(&a, "--label=" BOX_MAKE_LABEL "=%s", box_make_token);
 	kb_argv_add(&a, "--security-opt");
 	kb_argv_add(&a, "label=disable");
 	kb_argv_add(&a, "--security-opt");
@@ -725,6 +727,31 @@ int pack_box_create(const Profile *p, const char *merged,
 		kb_argv_add(&a, "--volume");
 		kb_argv_add(&a, "/usr/share/fonts:" BOX_HOST_FONTS ":ro");
 	}
+	/*
+	 * THE HOST'S GTK THEMES, read-only. Every launch names the session's
+	 * in GTK_THEME, and GTK draws its own light default for a name it
+	 * finds no theme under, which is every box whose packages hold no
+	 * Breeze. All of them and not that one: Breeze's dark style sheet
+	 * imports its sibling Breeze-Dark's.
+	 */
+	if (kb_is_dir("/usr/share/themes")) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, "/usr/share/themes:" BOX_HOST_THEMES ":ro");
+	}
+
+	/*
+	 * THE ACCENTS' Qt 5 PALETTES, read-only at the host's own path. The
+	 * home a box shares holds the qt5ct.conf `kdos theme` writes, which
+	 * names its palette by that path, and a Qt 5 application whose row
+	 * gives it qt5ct finds nothing there without this and paints in Qt's
+	 * light one. A box with a private home reads the distribution's
+	 * qt5ct.conf, from the directory bound above, and it names the same
+	 * path.
+	 */
+	if (kb_is_dir(BOX_QT5CT_COLORS)) {
+		kb_argv_add(&a, "--volume");
+		kb_argv_add(&a, BOX_QT5CT_COLORS ":" BOX_QT5CT_COLORS ":ro");
+	}
 
 	/*
 	 * kdos-boxinit is STATIC and is bind-mounted in from the host: the
@@ -817,8 +844,8 @@ static int pack_box_home_bound(const char *box, const Profile *p)
  * with the reason set, when the start must not go on (box_scope_verdict).
  * Only a box whose profile's base is
  * `pack:<id>` is a pack box here, the rule box_unstick keeps: a box with no
- * profile — a distrobox somebody made with `distrobox create`, kdos-fetch-app's
- * among them — shares the session's runtime directory by design and keeps
+ * profile — a distrobox somebody made with `distrobox create` — shares the
+ * session's runtime directory by design and keeps
  * everything installed in it inside its container, and a store box keeps its
  * writes there too, so neither is ever removed by a start or a launch.
  */

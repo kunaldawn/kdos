@@ -1,692 +1,279 @@
 # The initramfs init
 
-This chapter is for anyone who needs to know what happens between the boot menu and the login
-screen. You would read it to debug a machine that drops to the rescue shell, or to change how KDOS
-finds its root, the filesystem that holds the system and becomes `/`.
-
-`init` is the first program the kernel runs, as process 1. It lives in the
-[initramfs](../../kdos/06-reference/glossary.md#initramfs), the small filesystem the kernel unpacks
-into memory at boot, which [the previous chapter](090-initramfs.md) builds. It is a bash script
-that `090_initramfs.sh` writes from a here-document, a block of text held inside another script.
-This chapter walks through it in the order it runs:
-
-1. the early mounts and the splash;
-2. the [rescue shell]{.idx} every failure ends in;
-3. the device manager, [RAID]{.idx} and the filesystem modules;
-4. the [kernel command line]{.idx};
-5. the [A/B slot]{.idx term="A/B slots"}, LVM and the unlock;
-6. one of the two ways to a root: an installed disk, or the live medium.
-
-For each stage it says what the script does when the stage fails.
-
-This chapter shows the code. The reasons behind it are in
-[Boot and init](../../kdos/03-architecture/boot-and-init.md), which explains why the stages are in
-this order and what each protects against. The sections to read there run from
-[The initramfs](../../kdos/03-architecture/boot-and-init.md#the-initramfs) to
-[Tools that must be util-linux's](../../kdos/03-architecture/boot-and-init.md#tools-that-must-be-util-linuxs).
-This chapter does not repeat them.
+`init` is the first program the kernel runs, as process 1. It is a bash script that
+[the previous step](090-initramfs.md) writes into the initramfs. This page goes through it in the
+order it runs. Read it to debug a machine that stops in the [rescue shell]{.idx}, or to change how
+KDOS finds its root. The reasons for the order are in
+[Boot and init](../../kdos/03-architecture/boot-and-init.md#the-initramfs).
 
 ## Reading the excerpts
 
-The excerpts are quoted from the step script, not from the finished `init`. In them, every `$` that
-belongs to `init` appears as `\$` and every backquote as `` \` ``.
-[The init script](090-initramfs.md#the-init-script) explains why. Read `\$ROOT_UUID` as
-`$ROOT_UUID`. After a build, `build/initramfs/init` holds the script as the kernel runs it.
+The excerpts come from the step's script, where every `$` of `init` is written `\$` and every backquote
+`` \` `` ([why](090-initramfs.md#the-init-script)). `build/initramfs/init` is the script without them.
 
-The script is tested without booting anything. `testing/selftest.sh` extracts the here-document the
-same way, undoing the escapes, and checks its syntax with `bash -n`. It then runs six of its
-functions against stub programs, which are stand-ins for the real ones:
-
-- `esp_keymap`
-- `unlock_root`
-- `activate_lvm`
-- `find_persist` (with the `uptime_cs` and `usb_scan` it calls)
-- `persist_dev`
-- `rescue`
-
-The variables `PASS_TTY`, `CRYPT_MAPPER_DIR`, `LVM_BIN` and `USB_DEVICES` that you will see below
-exist so that the test can point those functions somewhere else. `persist_dev` and `rescue` have no
-such variables, and the test points its copies of them at a fake `/sys` and fake terminals.
+`testing/selftest.sh` checks the syntax and runs `esp_keymap`, `unlock_root`, `activate_lvm`,
+`find_persist`, `persist_dev` and `rescue` against stub programs. Run it after any edit, before you
+build an image.
 
 ## The stages at a glance
 
-The script works in named stages. It announces each one on the splash, the boot picture with a
-progress bar, with `kdos-splash step`, and closes it with `ok` or `fail`. The progress bar counts
-to a total, and the script adds that total up as it learns which stages it will run.
-
-Each section below is named after the stage it covers, which is the label in the first column of
-this table. Where the table says a program "is carried", it means the initramfs includes that
-program.
+Each stage shows its name on the splash. A stage you add must also be counted with `sp_total`, or the
+progress bar is full too early.
 
 | Stage | Runs when | When it fails |
 |:--|:--|:--|
-| `DEVICE MANAGER` | always | nothing is checked; the stage closes as passed |
-| `RAID` | `/bin/mdadm` is carried | ignored: assembling nothing is the ordinary case |
-| `FILESYSTEM MODULES` | always | a line per module that would not load; the boot goes on |
-| `BOOT SLOT` | the command line has `bootstate=UUID=` and `/bin/kdos-bootctl` is carried | the `root=` of the command line is kept; the stage closes as passed |
-| `VOLUME GROUPS` | `root=UUID=` or `cryptdevice=` is given, `lvm` is carried, and `blkid` reports physical volumes not yet activated | the stage is marked failed and the boot goes on |
-| `UNLOCKING` | `cryptdevice=` is set | rescue shell: `Failed to unlock …` |
-| `HIBERNATED SESSION` | a hibernated session's note was on the ESP | the session is dropped and the boot goes on |
-| `ROOT DEVICE` | `root=UUID=` is set | rescue shell: `Disk boot failed: no root at UUID=… with /sbin/init on it` |
-| `MOUNTING ROOT` | the root was found | the same rescue shell, when `/sbin/init` is not on what was mounted |
-| `BOOT MEDIA` | there is no `root=UUID=` | rescue shell: `Failed to find the KDOS live medium.` |
-| `SYSTEM IMAGE` | the medium was found | rescue shell: `Failed to set up a loop device for system.sfs` or `Failed to mount system.sfs` |
-| `OVERLAY ROOT` | `system.sfs` is mounted | a broken persistence store falls back to a session in memory; rescue shell only if `/newroot` is not a directory |
-| `SWITCHING ROOT` | the last stage on both paths | live medium: rescue shell, `Error: /sbin/init not found in new root!` |
+| `DEVICE MANAGER` | always | nothing is checked |
+| `RAID` | `mdadm` is carried | ignored: most machines have no array |
+| `FILESYSTEM MODULES` | always | a line for each module; the boot goes on |
+| `BOOT SLOT` | the command line has `bootstate=UUID=` and `kdos-bootctl` is carried | the `root=` of the command line is kept |
+| `VOLUME GROUPS` | a disk boot finds LVM volumes | marked failed; the boot goes on |
+| `UNLOCKING` | there is a `cryptdevice=` | rescue shell |
+| `HIBERNATED SESSION` | the ESP holds a hibernated session's note | the session is dropped; the boot goes on |
+| `ROOT DEVICE` | there is a `root=UUID=` | rescue shell |
+| `MOUNTING ROOT` | the root was found | rescue shell when it has no `/sbin/init` |
+| `BOOT MEDIA` | there is no `root=UUID=` | rescue shell |
+| `SYSTEM IMAGE` | the medium was found | rescue shell |
+| `OVERLAY ROOT` | `system.sfs` is mounted | a bad persistence store falls back to a session in memory |
+| `SWITCHING ROOT` | last | live medium: rescue shell when there is no `/sbin/init` |
+
+What each message means, and what to do, is in
+[the wiki's table](../16-wiki/initramfs-and-rescue.md#troubleshooting).
 
 ## The early mounts
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=562-580 pin=142f276345e9 -->
 
-The script starts by setting up the few things every later line depends on.
+Output goes to [`/dev/console`]{.idx}, the last `console=` on the command line: the serial port on the
+live medium's quiet entries, the screen on its verbose entry and on an installed machine.
 
-`PATH` is `/bin` alone, the directory the step filled.
-
-Everything the script prints goes to [`/dev/console`]{.idx}. That is the last `console=` on the
-kernel command line. On the live medium's quiet entries that is the serial port. On its verbose
-entry and on an installed machine's entries it is the screen. See
-[Command-line parameters KDOS reads](../../kdos/03-architecture/boot-and-init.md#command-line-parameters-kdos-reads).
-
-Then the script mounts the filesystems the kernel provides: `/proc`, `/sys`, `/dev` as devtmpfs
-(the kernel's own filesystem of device files), `/dev/pts` and a `/dev/shm` with `nosuid,nodev`.
-None of the mounts is checked.
-
-[devpts]{.idx}, the filesystem at `/dev/pts` that holds pseudo-terminals, the kind a terminal
-window or a remote login uses, gets `gid=5,mode=620,ptmxmode=666`. With these options a new
-terminal belongs to the `tty` group with mode 620, so `write` and `wall` reach it, and
-`/dev/pts/ptmx` is open to every user. The mount moves into the real root with `/dev` and nothing
-mounts it again, so these are the booted system's options. The kernel's own are the opener's
-group, 600 and 000.
+`/dev` moves into the real root later and is never mounted again. So the [devpts]{.idx} options here
+are the ones the running system has.
 
 ## The splash
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=582-617 pin=aca8c21c488d -->
 
-The splash is the picture and progress bar you see while the machine boots. The script starts it
-in the background, with its own input and output thrown away, and a set of small helper functions
-send it commands. Each helper does nothing when the splash is not carried, and returns 0 whatever
-happens, so a splash that fails can never stop the boot.
+The splash runs in the background, and every helper returns 0, so it can never stop a boot. It draws
+only with `quiet` on the command line.
 
-The commands travel through the FIFO `/dev/.kdos-splash`. A FIFO is a special file that one
-program writes to and another reads from. Once `/dev` has moved into the new root, no helper can
-reach it. For that reason two helpers are called on both paths before `/dev` moves:
-
-- `sp_root_release` runs `KDOS_SPLASH_ROOT=/newroot kdos-splash release`. That command reads the
-  mounted root's `/etc/kdos-release` (its `/etc/os-release` when it has none) and has the splash
-  name that release in place of the initramfs's copy, which an installed machine keeps across every
-  update that is not a slot image.
-- `sp_release` acts only on an `emergency` boot, where it runs `kdos-splash quit`. On such a boot
-  the real init runs `sulogin`, the program that asks for the root password, before `rcS`, the
-  script it runs next to bring the system up. `rcS` is the one thing that stops the splash on a
-  normal boot, so a splash still drawing would hide the prompt and keep the keyboard's console
-  showing a frozen bar. On every other boot `sp_release` does nothing and the splash survives the
-  switch.
-
-The commands are listed in
-[The splash](../../kdos/03-architecture/boot-and-init.md#the-splash).
-
-What you see of the script's own messages depends on where `/dev/console` points:
-
-- On an installed machine `/dev/console` is the screen. The kernel's text console waits to take
-  over the framebuffer, the screen's pixels, until something is printed on it. The script's first
-  line, `KDOS Init Starting...`, has therefore already ended the console's deferred takeover of
-  the framebuffer before the splash starts. A drawing splash puts the terminal into graphics mode,
-  so on a quiet boot the later lines go into the terminal's buffer rather than over the picture.
-- The live medium's quiet entries print on the serial line and leave the splash alone.
-- The live medium's verbose entry prints on the screen. It has no `quiet` on its command line, so
-  `kdos-splash run` exits at once and the messages are all the screen shows.
+Its FIFO is in `/dev`, so nothing sent after `/dev` moves reaches it. Two helpers therefore run just
+before the move: `sp_root_release` names the release being booted, and `sp_release` stops the splash on
+an `emergency` boot, where it would cover the password prompt.
 
 ## The rescue shell
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=619-704 pin=89a4a9e20983 -->
 
-The rescue shell is where you land when the machine cannot boot: a command prompt inside the
-initramfs, with a message saying what failed. `rescue MESSAGE [HINT]` is the function that opens
-it, and it is the end of every path that cannot boot. It first does three things:
+Every failure that stops a boot ends in `rescue MESSAGE [HINT]`. It shows the reason on the splash for
+four seconds, writes pending data to the disks, and opens a shell on the screen. When `/dev/console` is
+a serial line, a second shell opens there. [Using the rescue shell](../16-wiki/initramfs-and-rescue.md#using-the-rescue-shell)
+says what you can do in it.
 
-1. It shows the message on the splash as a detail line and, on a quiet boot, holds it there for
-   `RESCUE_HOLD`, four seconds, so it can be read before the fade. Then it quits the splash, which
-   hands the screen back.
-2. It runs `sync`, which writes pending data to the disks. A failure after the root was mounted
-   leaves a disk mounted read-write. `Ctrl+Alt+Del` syncs nothing, because the kernel answers it
-   with an immediate restart until init takes it over.
-3. It reads the active consoles from `/sys/class/tty/console/active`; the last name there is the
-   one `/dev/console` is.
+Three rules hold for changes to this function:
 
-What follows depends on that console.
-
-**When `/dev/console` is a virtual terminal** (`tty0`, `tty1` and so on), one of the kernel's text
-terminals on the screen and keyboard, there is one screen, and the message is printed on it once,
-followed by:
-
-- the hint, when one is given;
-- a line saying this is a rescue shell;
-- `RESCUE_RESTART`: `Ctrl+Alt+Del restarts at once; run sync first if you changed a disk.`
-
-The script then opens an interactive shell on that terminal with `setsid -c -w` and waits for it.
-`setsid -c -w` makes the terminal the shell's controlling terminal, the terminal whose Ctrl+C
-reaches the programs the shell runs. `/dev/console` can never be one, and a shell there has no job
-control.
-
-The shell runs in a loop, so an `exit` opens a fresh shell. Every shell, whatever its exit status,
-is followed by a second's wait before the next. The wait keeps the loop from spinning when a shell
-cannot start, or when one reads end-of-file at once from a hung-up line.
-
-**When `/dev/console` is a serial line**, the message and the hint are printed there. They also go
-to `tty1`, with:
-
-- the rescue-shell line;
-- `RESCUE_VERBOSE`: `The boot menu's '(verbose)' entry shows the boot log on this screen.`;
-- the same restart line;
-- `Devices tried:` and `RESCUE_TRIED` under the hint, when a failed medium scan set it.
-
-In this case there are two shells, one on the screen and one on the serial line:
-
-- On `tty1`, `setsid -f` detaches a process that runs `setsid -c -w /bin/sh -i` in a loop. Each
-  shell there is a session with `tty1` as its controlling terminal, and an `exit` opens a fresh
-  one. It is not a background job of the init's shell, which has no job control: bash would start
-  such a job with SIGINT ignored, and Ctrl+C on `tty1` would reach nothing.
-- On `/dev/console`, the script itself runs a shell in the same kind of loop. An `exit` on the
-  serial line, or an input that ends the shell, opens a fresh one.
-
-Every fixed line and every hint is 80 columns or fewer. They are printed before the deferred
-takeover by fbcon, the kernel's framebuffer console, has widened the console, and a longer line
-wraps.
-
-Process 1 never returns from `rescue` on either branch, because its exit panics the kernel with
-`Attempted to kill init`. There is no `reboot` program in the initramfs, so `Ctrl+Alt+Del` is the
-restart. See [The rescue shell](../../kdos/03-architecture/boot-and-init.md#the-rescue-shell) for
-how to restart from it, and [The initramfs](090-initramfs.md#the-gnu-programs) for the programs it
-has.
+- It must never return, and `init` must never exit. The kernel panics when process 1 ends.
+- Open the screen's shell on the terminal itself with `setsid -c`, never on `/dev/console`. A shell
+  there has no job control, and Ctrl+C reaches nothing; the one on the serial line has to live with it.
+- Keep every line at 80 columns or fewer, which is the width of the screen at that moment.
 
 ## Device manager
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=706-729 pin=94024aaa294d -->
 
-Before the script can look for a disk, the drivers for the hardware have to be loaded and every
-disk needs its device file under `/dev`. This stage starts the device manager, udev, and waits for
-it to finish that work.
+`udevd` starts, the kernel replays the events of every device it found before `udevd` ran, and
+`udevadm settle` waits until they are handled. `/dev` then has a node for every disk found so far.
 
-`sp_total 2` counts this stage and `FILESYSTEM MODULES`, the two every boot runs. Then three
-commands run in turn:
-
-1. `udevd --daemon` starts the device manager.
-2. The two `udevadm trigger` calls ask the kernel to replay the `add` event of every subsystem and
-   then of every device present since boot. Nobody was listening for those events when they first
-   happened.
-3. `udevadm settle` waits until [udev]{.idx} has handled them all.
-
-After this, `/dev` holds a node for every disk the kernel has found, and the modules udev loads for
-the hardware are in.
-
-`udev_release` is the end of this `udevd`. It is called on every path just before `/dev` moves
-into the new root: `udevadm settle` drains what is still queued and `udevadm control --exit` stops
-the daemon. One left running would cause three things:
-
-- It survives `switch_root` with its program and libraries deleted under it.
-- The root's `/etc/init.d/01_udev.sh` starts a second beside it.
-- `kdos restarts` names it on every boot as a process running replaced code.
+`udev_release` stops this `udevd` just before `/dev` moves. A daemon left running would compete with the
+one the real root starts.
 
 ## RAID
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=731-753 pin=50958f709bd4 -->
 
-A RAID array is several disks combined so that they appear as one. This stage puts any arrays
-together before anything looks for a root, so a root on an array is visible to every lookup that
-follows.
-
-`mdadm --assemble --scan` reads the RAID superblock on each device and assembles every array it
-finds, with no configuration file. Its exit status is thrown away, because a machine with no array
-makes it fail. `udevadm settle` then waits for the arrays' own devices.
+Arrays are assembled before anything looks for a root, from the superblocks on the disks.
+[RAID]{.idx} needs no configuration file here.
 
 ## Filesystem modules
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=755-768 pin=4afab6607b04 -->
 
-This stage loads four kernel modules, parts of the kernel that are loaded when they are needed.
-`loop`, `isofs`, `squashfs` and `overlay` are what the live path needs. A module that will not load
-prints a line and the boot goes on; one that is built into the kernel loads as a no-op. When there
-is no `/dev/loop0`, it is made by hand, block device major 7, minor 0.
+These four modules are what the live medium needs.
 
 ## The kernel command line
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=770-799 pin=77729ffd3989 -->
 
-The kernel command line is the line of settings the boot menu entry passes to the kernel. The
-script reads it from `/proc/cmdline` word by word and keeps six things:
-
-- `root=UUID=`
-- `cryptdevice=`
-- `bootstate=UUID=`
-- `kdos_slot=`
-- `single` or `emergency`, which are handed to the real init at the end;
-- `quiet`, which sets `SPLASH_QUIET`. The splash draws only on a boot with `quiet`, and `rescue`
-  and `unlock_root` read the variable to know whether it does.
-
-The live medium's entries pass `root=/dev/ram0`, which matches none of the patterns, so `ROOT_UUID`
-stays empty there. An empty `ROOT_UUID` is what sends the script down the live path.
-
-`INIT_ARG` is cleared first. The kernel passes every `name=value` it does not recognise to init as
-an environment variable, so a stray `INIT_ARG=` on the command line would otherwise arrive set.
+The [kernel command line]{.idx} decides the path: with a `root=UUID=` this is a disk boot, and without
+one it is a live boot. `single` and `emergency` are handed to the real init at the end. Every word KDOS
+reads is in
+[Command-line parameters KDOS reads](../../kdos/03-architecture/boot-and-init.md#command-line-parameters-kdos-reads).
 
 ## The unlock function
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=801-846 pin=ddbd2f350d11 -->
 
-When the root is encrypted, the script has to ask for the passphrase and open the encrypted
-container before it can mount anything. The container is a LUKS volume, LUKS being the Linux
-format for an encrypted disk. This section defines the functions that do it.
-
-The comment sets out the `cryptdevice=` syntax and the two different UUIDs it involves. The three
-`: "${VAR:=default}"` lines give `PASS_TTY`, `CRYPT_MAPPER_DIR` and `LOADKEYS` their real values
-(`/dev/tty1`, `/dev/mapper` and `/bin/loadkeys`) unless the environment already set them, which
-only the self-test does. `KEYMAP` starts empty.
-
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=848-858 pin=d34648fbe975 -->
 
-`esp_keymap` finds out which keyboard layout to use for the passphrase. It sets `KEYMAP` from the
-first line of `EFI/kdos/keymap` under the [ESP](../../kdos/06-reference/glossary.md#esp) it is
-given. It takes the line only when it is a map name: not empty, not starting with `.` or `-`, and
-made only of letters, digits and `_ . + -`. Anything else, or a missing file, leaves `KEYMAP`
-empty.
-
-The check is strict because the file is on a FAT partition anybody holding the disk can edit, and
-`loadkeys` would read a path or an option as readily as a name. The installer and kdos-settingsd
-write the file; the [Boot slot](#boot-slot) block below calls this function.
+`esp_keymap` takes the keyboard layout for the prompt from the first line of `EFI/kdos/keymap` on the
+[ESP](../../kdos/06-reference/glossary.md#esp). Anybody who holds the disk can edit that file, so only a
+plain map name is accepted, never a path or an option.
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=860-921 pin=0440d7683092 -->
 
-`unlock_root` opens the encrypted container. It accepts `UUID=<luks-uuid>:<name>` or
-`/dev/<node>:<name>`, and anything else is an error. The name is the mapper name: the opened
-container appears as `/dev/mapper/<name>`. An empty name becomes `kdosroot`. Given a UUID, it asks `blkid -U` once a second, for up to ten seconds, for the device holding that
-container. It fails when no device turns up, or when the initramfs carries no `cryptsetup`.
+`unlock_root` takes `UUID=<luks-uuid>:<name>` or `/dev/<node>:<name>`; an empty name becomes
+`kdosroot`. It waits up to ten seconds for the device, loads the keyboard layout, and allows three
+tries. Without a valid layout the prompt types US. The passphrase is fed to `cryptsetup` on standard
+input, never as an argument, because every process can read another's arguments.
 
-Before the first try, when `KEYMAP` is set, it runs `$LOADKEYS -q -u -C $PASS_TTY $KEYMAP` once,
-so the passphrase is typed with the machine's console map. `-u` loads the map in Unicode mode,
-because the passphrase was set in a UTF-8 session. A map that fails to load leaves the kernel's US
-map, and the prompt runs anyway. With no `KEYMAP` the US map is the only one.
-
-Then it allows three tries. On each one it:
-
-1. shows `DISK PASSPHRASE (attempt N of 3)` on the splash, or
-   `Disk passphrase (attempt N of 3): ` on `PASS_TTY` when no splash draws, and never the mapper
-   name;
-2. reads a line from `tty1` with `read -r -s`, which does not echo;
-3. feeds the passphrase to `cryptsetup open --key-file=-` on its standard input.
-
-An attempt succeeds only when `cryptsetup` exits 0 and the mapped device exists under
-`/dev/mapper`. The variable is cleared after every attempt.
-
-The function has two failure codes. A `cryptdevice=` that cannot be used returns 1, and the third
-wrong passphrase returns 2, so that its caller can tell the two apart in the rescue shell's reason.
-The design of the prompt is in
+It returns 1 when the container cannot be opened at all, and 2 after three wrong passphrases. See
 [Unlocking an encrypted root](../../kdos/03-architecture/boot-and-init.md#unlocking-an-encrypted-root).
-
-The function is only defined here. It runs in the `UNLOCKING` stage, after the slot selection below,
-which may change the container it is given.
 
 ## Boot slot
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=923-1026 pin=35068706299a -->
 
-A machine with A/B slots has two root filesystems, A and B (see
-[root slot](../../kdos/06-reference/glossary.md#root-slot)). This stage decides which one this boot
-uses. The state it decides from is kept in a file on the ESP, and the command line names the ESP
-that holds it.
+On a machine with [A/B slots]{.idx term="A/B slots"}, `bootstate=UUID=` names the ESP. The script mounts
+it and asks `kdos-bootctl` three things:
 
-The script loads `vfat`, waits up to ten seconds for that ESP, and mounts it at `/esp`. It then
-puts its questions to `kdos-bootctl`, both against `/esp/EFI/kdos/bootstate`:
+1. `select` prints the filesystem to boot, and counts the attempt.
+2. `crypt` prints the encrypted container that filesystem is in, if any.
+3. `hibernate claim` says whether a hibernated session may be woken by this slot and this kernel.
 
-1. `select`, given the entry's `kdos_slot=` when it has one, prints the filesystem UUID to boot and
-   counts the attempt in the state file. When its decision moves the next boot, it also rewrites
-   the boot menu on the ESP. Its messages go to the console. It is told to read `/proc/cmdline`
-   (`KDOS_CMDLINE`), because a state file away from `/boot/efi` reads no command line otherwise,
-   and the `kdos_menu=trial` there is how it tells a confirmed entry picked from a trial menu
-   from a firmware fallback.
-2. `crypt <uuid>` prints the LUKS container that filesystem is inside, if it is in one.
-
-A third call, `hibernate claim`, asks whether a hibernated session is waiting and may be woken by
-this slot on this kernel. Its status goes into `HIB_RC` (0 wake it, 1 refuse it, 2 nothing is
-waiting) and the swap area it names into `HIBERNATED`. A refused session loses its note here.
-
-While the ESP is still mounted, `esp_keymap /esp` reads `EFI/kdos/keymap` into `KEYMAP` for the
-unlock: the ESP is not mounted again before the passphrase prompt. Then the ESP is unmounted.
-
-The answers replace what the command line said. A UUID from `select` replaces `ROOT_UUID`, and a
-container from `crypt` replaces `CRYPTDEV`, always under the mapper name `kdosroot`.
-
-When there is no ESP, no state file or no answer, the script prints which, keeps the command
-line's `root=` and closes the stage as passed. A machine whose slot state cannot be read still
-boots the root its menu entry names.
-
-The verbs and the state file are in
-[A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection) and
-[A slot knows its own container](../../kdos/03-architecture/boot-and-init.md#a-slot-knows-its-own-container).
+The answers replace `root=` and `cryptdevice=`. With no ESP, no state file or no answer, the command line
+stands. This block must run before the unlock, because it names the container to open, and it reads
+everything it needs while the ESP is mounted. How a slot is chosen is in
+[A/B slot selection](../../kdos/03-architecture/boot-and-init.md#ab-slot-selection).
 
 ## Volume groups
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1028-1074 pin=bda25eb0d9fd -->
 
-LVM is the Linux volume manager. It gathers disks or partitions, called physical volumes, into a
-volume group, and divides the group into logical volumes that hold filesystems. A root on a
-logical volume cannot be found until its volume group has been activated, which is what
-`activate_lvm` does.
-
-`activate_lvm` is called from three places: here, after the unlock, and on each pass of the wait for
-the root. Each call works like this:
-
-1. It asks `blkid -t TYPE=LVM2_member -o device` for the physical volumes. It returns at once when
-   there are none, or when the list is the one the last call activated.
-2. The first call that finds any loads the snapshot, thin, cache and write-cache targets with
-   `modprobe -q -a`.
-3. Each call that goes on adds a `VOLUME GROUPS` stage and runs `lvm vgchange -aay --sysinit`,
-   which activates every logical volume set to activate automatically. `--sysinit` leaves out the
-   monitoring daemon and background polling, and does not fail on locking, three things an
-   initramfs cannot provide.
-
-A failure marks the stage failed and nothing more; if the root was on that group, the root lookup
-reports it missing.
-
-The line after the function makes the first call only when `root=UUID=` or `cryptdevice=` is set, so
-the live medium never runs `lvm` here. See
+A root on a logical volume has no device until its group is active. `activate_lvm` runs here, again
+after the unlock, and on each pass of the wait for the root, because LVM can be inside an encrypted
+container or the other way round. It starts `lvm` only when there are physical volumes it has not
+activated yet. The live medium never runs it here. See
 [Activating volume groups](../../kdos/03-architecture/boot-and-init.md#activating-volume-groups).
 
 ## Unlocking
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1076-1096 pin=758c5dbefd1e -->
 
-This is the stage where you type the disk passphrase. When `CRYPTDEV` is set, by the command line
-or by the slot, `unlock_root` runs in a stage of its own.
-
-Once it succeeds, udev is given time to settle, because the filesystem inside the container has
-only just appeared. `activate_lvm` then runs again for a volume group inside the container.
-
-A failed unlock is the first stage that opens the rescue shell. It gives one of two reasons:
-
-- three wrong passphrases: `Wrong passphrase three times. Ctrl+Alt+Del restarts and asks again.`
-- a container that cannot be opened at all: `Failed to unlock <cryptdevice>`
+This runs when the command line or the slot names a container. Three wrong passphrases end in the
+rescue shell with a hint to restart, which gives three more. Any other failure ends there with
+`Failed to unlock <cryptdevice>`.
 
 ## Hibernated session
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1098-1151 pin=830a7018a302 -->
 
-This stage runs only when `claim` named a swap area. For a session it accepted, `wake_session` waits
-up to ten seconds for that area, mounts the ESP again to delete the note, and hands the device to
-`kdos-bootctl hibernate resume`. On a machine whose container was opened it asks for an encrypted
-swap area, whatever the note says. When the kernel wakes the session, the saved system replaces this
-one and nothing after that line runs.
-
-For a session that was refused, or that did not wake, `drop` gives the swap area its own signature
-back, and the boot goes on to the root. See
+When the kernel wakes a saved session, nothing below this runs. The note on the ESP is deleted before
+the attempt, so a session that hangs the machine is tried only once. On a machine whose root is
+encrypted, a session is woken only from encrypted swap. A session that is refused or does not wake is
+dropped, and its swap area works as swap again. This must stay before the root is checked and mounted,
+because either would write to a filesystem the saved session still has open. See
 [Hibernation](../../kdos/03-architecture/boot-and-init.md#hibernation).
 
 ## The installed root
-
-This is the path an installed machine takes. The script finds the root filesystem on a disk, mounts
-it and hands the boot over to it.
 
 ### Root device
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1153-1173 pin=93a2f192a555 -->
 
-With `ROOT_UUID` set, this is a disk boot. The path adds its three stages and asks `blkid -U` for
-the root once a second for up to ten seconds. It runs `activate_lvm` before each try, so that a
-volume group on a disk that appears late is activated in time. The first try is made at once: udev
-has settled already, and on most machines it succeeds.
+The root is looked up by UUID once a second, for up to ten seconds.
 
 ### Mounting and switching root
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1174-1234 pin=f3e7a84ac282 -->
 
-The script first checks the filesystem. It reads the type with `blkid -o value -s TYPE`. When the
-initramfs carries `e2fsck`, an ext2, ext3 or ext4 root is checked with `e2fsck -p`, which repairs
-what is safe to repair without asking. An exit status of 4 or more means errors were left; the
-script prints the status, shows `ROOT FILESYSTEM HAS ERRORS - RUN e2fsck` on the splash and mounts
-the root anyway. The reasons are in
-[Checking the root](../../kdos/03-architecture/boot-and-init.md#checking-the-root).
+An ext2, ext3 or ext4 root is first checked with `e2fsck -p`. Errors it cannot repair are shown on the
+splash, and the boot goes on ([why](../../kdos/03-architecture/boot-and-init.md#checking-the-root)).
+The root is then mounted read-write. The test that counts is whether it has an executable `/sbin/init`.
 
-The root is mounted at `/newroot` with no type and no options, so `mount` probes the type and mounts
-it read-write. The mount's own status is not tested. The test that follows is whether
-`/newroot/sbin/init` is executable, which also fails when nothing was mounted.
+Before the real init reads anything, `kdos-bootctl settle` replaces each `/etc` file an update kept from
+an earlier release, if nobody edited it; see
+[Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc). A failure
+there does not stop the boot.
 
-When that test passes, the script does the following in order:
-
-1. `kdos-bootctl settle /newroot`, when `kdos-bootctl` is carried, puts this release's copy of each
-   `/etc` file an update kept from an earlier release in place, before `init` reads `inittab` or
-   `rcS`: each `.kdos-new` whose kept file still holds bytes a list in
-   `/usr/share/kdos/etc-pristine/` names replaces it, and the other pairs are listed in
-   `/var/lib/kdos/etc-kept`. On a root with no account `kdos`, each group membership of `kdos`
-   goes to the account numbered 1000, the owner, so a group an update added is the owner's.
-   `|| true` keeps a failure from stopping the boot; a root it could not
-   write is settled at the next boot. See
-   [Settling a slot's `/etc`](../../kdos/03-architecture/boot-and-init.md#settling-a-slots-etc).
-2. The splash draws `SWITCHING ROOT` and marks it done while `/dev` is still the initramfs's: its
-   FIFO is in `/dev`, and nothing this script sends after the move reaches it.
-3. `sp_root_release` has the splash name the release of the root just mounted.
-4. On an `emergency` boot, `sp_release` stops the splash and leaves the console in text mode; on
-   every other boot the splash survives the switch.
-5. `udev_release` stops this `udevd`, as on the live path.
-6. `/dev`, `/proc` and `/sys` are moved into the new root.
-7. [`switch_root`]{.idx} makes `/newroot` the root and runs `/sbin/init` there as process 1, with
-   `single` or `emergency` if the command line had one. `exec` means no line of this script runs
-   after it.
-
-When the root or its `/sbin/init` is not found, the stage is marked failed and the next line opens
-the rescue shell.
+`/dev`, `/proc` and `/sys` then move into the new root, and [`switch_root`]{.idx} starts its
+`/sbin/init`.
 
 ## The live medium
-
-This is the path taken when you boot the ISO from a USB stick or a disc, without installing. There
-is no root filesystem on a disk, so the script finds the medium, mounts the system image on it and
-builds a writable root over that image.
 
 ### Waiting for USB storage
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1237-1340 pin=4d82dbf65d60 -->
 
-A USB stick can take a moment to appear after the kernel starts. These three functions let the
-script wait for USB storage before it gives up on finding a persistence store, the filesystem that
-keeps a live session's changes between boots. The functions are defined before the live path and
-called once, from the overlay stage, to find that store.
-
-`uptime_cs` sets `NOW` to the uptime in hundredths of a second.
-
-`usb_scan` reads the USB device tree under `USB_DEVICES` and sets four variables:
-
-- `USB_BUSY` names every hub port whose `state` is not `not attached`, `configured` or
-  `suspended`, which is a device still being enumerated, and every interface of class `08` (mass
-  storage) with no `host*/target*/*/block/*` beneath it, which is a stick usb-storage has not
-  scanned yet.
-- `USB_SEEN` lists the names of the USB devices, root hubs included.
-- `USB_DISKS` lists the block devices found beneath the mass-storage interfaces.
-- `USB_HUB` is 1 when a device other than a root hub has device class `09`, a hub.
-
-`find_persist` calls `usb_scan` and then `blkid -L KDOS_PERSIST`, every tenth of a second. A
-lookup that answers sets `PERSIST` and returns 0. Otherwise it returns 1 in either of two cases:
-
-- `USB_BUSY` is empty, the quiet time has passed and `USB_DISKS` is what it was at the scan
-  before;
-- 10 seconds have passed since the first call.
-
-The quiet time is reset to now whenever `USB_SEEN` changes, and to one second from now when a hub
-is present. The extra second is there because a hub's empty ports report nothing between the hub
-being configured and its first connection being seen.
-
-One more rule covers a disk that has only just appeared. A disk's block device appears before the
-kernel has read its partition table, so a lookup started then can miss the partition that holds
-the store. That lookup opens the disk, and the open waits for the read. So when `USB_DISKS` has
-changed, the function makes one more lookup at once, without sleeping, before it gives up. A boot
-from a USB stick therefore makes two lookups.
-
-The function prints two messages. Before its first sleep it prints
-`Waiting for USB devices to settle before looking for a persistence store...`, and when the bound
-is reached `USB storage still settling after 10s; no persistence store found`.
+These functions look for the persistence store, a filesystem labelled `KDOS_PERSIST`. The store may be
+on a second stick that the kernel is still detecting, so `find_persist` looks until USB storage has
+settled, for 10 seconds at most. With nothing left to detect it does not wait.
 
 ### Boot media
 
 <!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1366-1517 pin=039fd82e4d08 -->
 
-With no `root=UUID=`, the script looks for the medium the image was booted from. It tries these
-devices in turn:
+The script looks for up to ten seconds at `/dev/mapper/ventoy` (the ISO file on a Ventoy stick), then at
+every optical, SCSI, virtio, NVMe and MMC device. The medium is the first one that holds `system.sfs`
+and whose `kdos-medium.id` equals the `kdos.medium=` of the command line. An entry written by hand
+without that word takes the first `system.sfs` found.
 
-- `/dev/mapper/ventoy`. Ventoy is a tool that boots ISO files copied onto a USB stick. This is
-  the device Ventoy's hook maps over the ISO file on a Ventoy stick; on any other boot it does not
-  exist.
-- Then every block node of `/dev/sr*`, `/dev/sd*`, `/dev/vd*`, `/dev/nvme*` and `/dev/mmcblk*`.
+Two rules matter if you change the scan:
 
-ISO9660 is the filesystem of an optical disc and of an ISO image. The script mounts each device
-that carries an ISO9660 descriptor on `/mnt/iso` and looks for `system.sfs` at its top. It stops at the first that has one and belongs to this boot, and keeps its name in
-`MEDIUM` for the persistence store.
+- Never mount a device before reading its ISO 9660 signature. A mount claims the disk, and stops Ventoy
+  from setting up its own device.
+- Never take a medium with another id. That would run this kernel with another release's modules, and
+  the installer would protect the wrong disk.
 
-**Which medium belongs to this boot.** The script reads this from the command line before the scan
-starts: `kdos.medium=<id>`, which every live entry of the medium's `limine.conf` carries, goes
-into `WANT_MEDIUM`. A node holding `system.sfs` is taken only when the first line of its
-`kdos-medium.id` equals that id. One with another id, or with no `kdos-medium.id`, is a second
-KDOS medium attached to the machine. The scan prints `<dev> is another KDOS medium (<id>), not
-<wanted>`, unmounts it and goes on. Taking it would boot this kernel with another release's
-`system.sfs` and its modules, and the installer would then call the wrong device the boot medium.
-
-A command line without `kdos.medium=`, from an entry written by hand, takes the first node that
-has `system.sfs`. The `Found KDOS media on <dev> (medium <id>)` line names the id it matched.
-[The ISO](110-iso.md#limineconf) shows where the id comes from.
-
-**How the scan runs.** The scan repeats every tenth of a second until ten seconds of uptime have
-passed since it started, with these rules:
-
-- A node that cannot be opened for reading is passed over without a read, and `WHY` records
-  `no medium` for it. This is an optical drive with no disc, or a card reader with no card, whose
-  open fails with `ENOMEDIUM` and which mount would only answer with `Can't open blockdev`. The
-  size in `/sys/class/block/<name>/size` is no test for this, because an empty optical drive
-  reports a guessed size rather than 0. The node is not recorded, so a disc that is still spinning
-  up is tried on a later pass.
-- A node that opens is read before anything mounts it: `dd` takes the five bytes at 32769, where
-  an ISO9660 primary volume descriptor carries `CD001`, through a plain read that claims nothing.
-  A node without them is `not ISO 9660` and is never mounted. The read comes first because a mount
-  opens its device exclusively, and Ventoy's hook builds `/dev/mapper/ventoy` over the stick while
-  the scan runs: a mount of the stick or of its exFAT partition at that moment makes the mapping
-  fail with `Device lookup failed (-EBUSY)`, and the boot is left without a medium. Only a node
-  with the descriptor is mounted, and a mount that still fails records
-  `ISO 9660 that does not mount`.
-- `CHECKED` lists, space-separated, every node that has mounted, and every node other than an
-  optical drive (`/dev/sr*`) without the descriptor or whose ISO9660 mount failed. A node on that
-  list is skipped on later passes, because a filesystem without `system.sfs` will not grow one and
-  a disk that is not ISO9660 will not become one. An optical drive is read again, for a disc still
-  spinning up.
-- `SEEN` lists every node the scan has come across. The first time a node is seen, on whichever
-  pass, the scan prints `Checking <dev>...`, and that first mount alone prints its errors.
-- `WHY`, an associative array, keeps what each node turned out to be: `no medium`,
-  `not ISO 9660`, `ISO 9660 that does not mount`, `ISO 9660 without system.sfs` or
-  `another KDOS medium (<id>)`, where `<id>` is `none` for a medium without `kdos-medium.id`.
-- An unmount that fails sets `STUCK` and ends the scan, because a second mount on a busy `/mnt/iso`
-  would stack on top of the first.
-
-**When nothing is found.** `FOUND=0` at the end, after the time is up or after a stuck unmount,
-makes the script report what it tried:
-
-1. It prints one line, `No KDOS media; tried:` and each node of `SEEN` with its `WHY`.
-2. It keeps the same list in `RESCUE_TRIED`, one node to a line (`  <dev>: <WHY>`, cut to 80
-   columns), at most eight lines and then `  ...and N more; the serial line lists every one.`, or
-   `  no block device appeared` when `SEEN` is empty. `rescue` shows it on `tty1` under a serial
-   console.
-3. It opens the rescue shell with `Failed to find the KDOS live medium.` and the hint
-   `MEDIA_HINT`, `Write the whole ISO with dd, Rufus DD mode or Ventoy; copied files cannot boot.`
-
-The scan relies on the medium's ISO9660 filesystem being at the start of the whole-disk node;
-[The ISO](110-iso.md#xorriso) shows how the image keeps it there.
+When nothing is found, the rescue shell lists each device and what it was. Those answers are in
+[Finding the root](../../kdos/03-architecture/boot-and-init.md#finding-the-root).
 
 ### System image
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1519-1540 pin=342c388bc0e9 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1519-1544 pin=951394673181 -->
 
-`system.sfs` is a file on the medium that holds the live system's root filesystem as SquashFS, a
-compressed read-only filesystem. To mount a file as a filesystem, the script attaches it to a loop
-device, a block device backed by a file.
-
-`losetup -f` prints the first unused loop device, with `/dev/loop0` as the fallback. `losetup -r`
-attaches `system.sfs` to it read-only, since it sits on a read-only filesystem, and the device is
-mounted at `/mnt/system` as [squashfs]{.idx term="SquashFS"}. A failure of either opens the rescue
-shell, the first with `Failed to set up a loop device for system.sfs` and the second with
-`Failed to mount system.sfs`.
+`system.sfs` is attached read-only to a loop device and mounted as
+[squashfs]{.idx term="SquashFS"}. Keep `threads=multi`: without it the kernel has one decompressor for
+the whole medium, and programs that read at the same time wait for each other.
 
 ### Overlay root
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1542-1626 pin=c7851769605c -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1546-1630 pin=c7851769605c -->
 
-The system image is read-only, but a running system has to write files. The root of a live session
-is therefore an [overlay]{.idx}: `system.sfs` as the read-only lower layer, and a writable upper
-layer where every change lands. The upper layer comes from one of two places.
+The root of a live session is an [overlay]{.idx}: `system.sfs` below, and a writable layer on top. That
+layer is the persistence store when there is a usable one, and otherwise memory, which is lost at
+power-off. `nopersist` on the command line skips the store.
 
-1. Unless the command line has `nopersist`, `find_persist` looks for a filesystem labelled
-   `KDOS_PERSIST`, waiting for USB storage as
-   [Waiting for USB storage](#waiting-for-usb-storage) describes. When one exists and is not of a
-   type that cannot hold an upper layer (vfat, exfat, ntfs, iso9660, squashfs), it is mounted at
-   `/mnt/persist`, and its `upper` and `work` directories are used.
-
-   How it is mounted depends on where it is. A store on the disk in `MEDIUM` is mounted through a
-   loop device that `persist_dev` sets up at the partition's offset and length, with direct I/O,
-   because the medium's whole-disk mount makes the kernel refuse to open any partition on that
-   disk. A store on another disk is mounted directly.
-
-   If the mount or the overlay over it fails, the store is unmounted, the loop is detached, and
-   the script goes on to the second choice.
-2. Otherwise a tmpfs, a filesystem held in memory, is mounted at `/mnt/overlay` and its `upper`
-   and `work` directories are used, and the session lasts until the machine is switched off.
-
-Every way the store can fail ends in the second choice and never in the rescue shell. The tmpfs
-overlay mount is not checked. What the store is and how `kdos persist` makes one is in
+A vfat, exfat, ntfs, iso9660 or squashfs store is refused. A store on the boot stick is mounted through
+a loop device, because the kernel holds the whole stick as the medium. A store that fails in any way
+costs only the persistence, never the boot. See
 [The live medium and persistence](../../kdos/03-architecture/boot-and-init.md#the-live-medium-and-persistence).
 
 ### Moving the mounts
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1628-1695 pin=f42f252c86aa -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1632-1699 pin=f42f252c86aa -->
 
-The new root is ready, and this block prepares the handover to it. The steps run in this order:
+The order is what matters:
 
-1. The mount points the real init expects are made in the new root.
-2. The splash draws `SWITCHING ROOT`. The stage is settled here, before `/dev` moves, since the
-   FIFO that carries the splash's commands is in `/dev`.
-3. The script looks for `/sbin/init`. A missing `/sbin/init` fails the stage, prints what `ls -l`
-   can see of it and opens the rescue shell while `/dev`, `/proc` and both of the image's mounts
-   are still where the initramfs left them.
-4. Once `/sbin/init` has been found, `umount -l` detaches the squashfs at `/mnt/system` and, on a
-   boot in RAM, the tmpfs at `/mnt/overlay`, and `rmdir` removes both mount points. The overlay
-   took private copies of its layers when it was mounted, so the root keeps reading them. The
-   detach comes before `/proc` moves, because util-linux `umount` finds its target in
-   `/proc/self/mountinfo` and without it detaches nothing.
-5. The stage is marked done, `sp_root_release` has the splash name the release of the overlay
-   root, and `udev_release` stops this `udevd`.
-6. `/dev`, `/proc` and `/sys` are moved into the new root.
-7. Two more mounts are moved: `/mnt/iso`, the medium itself, guarded by a test for `system.sfs` on
-   it, and `/mnt/persist` when a store is in use. Both have to be reachable by name from the
-   booted system.
+1. Look for `/sbin/init` first, while the rescue shell can still use everything.
+2. Detach the squashfs and the memory layer before `/proc` moves, because `umount` needs it. The overlay
+   keeps reading both.
+3. Finish with the splash and `udevd`, then move `/dev`, `/proc` and `/sys`.
+4. Move `/mnt/iso`, and `/mnt/persist` when a store is in use. The running system reads both by those
+   names.
 
 ### Switching root
 
-<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1698-1717 pin=dc14930c2ff2 -->
+<!-- kfs:include script/phases/70_image/090_initramfs.sh lines=1702-1721 pin=dc14930c2ff2 -->
 
-`switch_root` starts the real `/sbin/init` from the overlay, as on the installed path. Before it
-does, it deletes the initramfs's own files to give back their memory, and it never crosses into
-another mount. One mount still under `/mnt` would keep `/mnt` from going, with
-`switch_root: failed to unlink mnt: Directory not empty` on the console, which is why the squashfs
-and the tmpfs were detached above.
-
-On an `emergency` boot `sp_release` has already stopped the splash, before `/dev` moved, leaving
-the console in text mode. On every other boot the splash survives it, as the comment says.
-
-The last line of the script is a `rescue` too, so that `init` never runs off its end.
+`switch_root` deletes the initramfs's files to free their memory, and starts `/sbin/init`. The last line
+is a `rescue` too, so `init` never runs off its end.
 
 ## See also
 
 - [The initramfs](090-initramfs.md): how the tree this script runs in is built
-- [The sequence](../../kdos/03-architecture/boot-and-init.md#the-sequence): every stage of a boot,
-  from the firmware to the desktop
-- [When a boot stops](../../kdos/03-architecture/boot-and-init.md#when-a-boot-stops): what each
-  stage's failure looks like, and where to look
-- [Finding the root](../../kdos/03-architecture/boot-and-init.md#finding-the-root)
-- [rcS and the service scripts](../../kdos/03-architecture/boot-and-init.md#rcs-and-the-service-scripts):
-  what `/sbin/init` runs next
+- [When a boot stops](../../kdos/03-architecture/boot-and-init.md#when-a-boot-stops): which stage failed, and where to look
+- [rcS and the service scripts](../../kdos/03-architecture/boot-and-init.md#rcs-and-the-service-scripts): what `/sbin/init` runs next
 
 <!-- book-nav -->
 ---
 
-*Part XV. The image, chapter 381.* Previous: [380. The initramfs](090-initramfs.md) · [Contents](../README.md) · Next: [382. The pack store and the base pack](100-packs.md)
+*Part XV. The image, chapter 383.* Previous: [382. The initramfs](090-initramfs.md) · [Contents](../README.md) · Next: [384. The pack store and the base pack](100-packs.md)

@@ -36,9 +36,10 @@
 #define KD_KEYS     "/etc/kdos/keys/packs"
 
 /*
- * As many packs as an index can name. The table is a few megabytes of BSS,
- * which is demand-zero: only the packs actually scanned ever touch a page, so
- * a machine with six packs pays for six.
+ * As many packs as an index can name. The table is 16 MB of BSS,
+ * which is demand-zero: only the rows a scan fills ever touch a page, so a
+ * machine with six packs pays for six, as long as nothing clears or walks the
+ * table past kd_npack.
  */
 #define KD_PACKS    KPK_INDEX_MAX
 #define KD_BOXES    32
@@ -63,7 +64,6 @@ typedef struct {
 	KdOrigin origin;
 	unsigned long long size;
 	int refs;			/* boxes composed over it           */
-	int loop;			/* the loop device number, or -1    */
 } KdPack;
 
 typedef struct {

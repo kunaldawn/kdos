@@ -72,6 +72,7 @@ private Q_SLOTS:
     void sets();
     void packsAndBoxes();
     void debianLane();
+    void appImageLane();
     void hostPorts();
     void liveMediumPortNotes();
     void hostCatalogueListing();
@@ -93,6 +94,7 @@ private Q_SLOTS:
     void failedCheckIsSaid();
     void slotCheckFailureIsSaid();
     void noRoomForTheImageIsSaid();
+    void dataOnlyTheSlotHoldsIsSaid();
     void portRemovedOnRequest();
     void cancelClosesHelperStdin_data();
     void cancelClosesHelperStdin();
@@ -230,6 +232,8 @@ catalogue)
 	--updates) printf '%s' "$KDOS_TEST_UPDATES" ;;
 	*) cat "${KDOS_TEST_CATALOGUE:-$KDOS_TEST_FIXTURES/catalogue.tsv}" ;;
 	esac ;;
+appimage)
+	[ "$2" = list ] && echo '[{"spec":"appimage:org.example.tidy","box":"appimage.org.example.tidy","name":"Tidy","version":"2.5.1","sha256":"","source":"/home/x/Tidy.AppImage"}]' ;;
 install)
 	echo "==> building kdos/base"
 	if [ -n "$KDOS_TEST_FAIL" ]; then echo "  $2: the image did not build." >&2; echo "1 of 1 did not install" >&2; exit 1; fi
@@ -534,6 +538,23 @@ void BackendTest::packsAndBoxes()
     QCOMPARE(labels.first(), u"Network:"_s);
     QVERIFY(labels.contains(u"Desktop grants:"_s));
     QCOMPARE(work->boxWarnings().size(), 1);
+}
+
+void BackendTest::appImageLane()
+{
+    KdosResource *tidy = resource(u"appimage"_s, u"org.example.tidy"_s);
+    QVERIFY(tidy);
+    QCOMPARE(tidy->name(), u"Tidy"_s);
+    QCOMPARE(tidy->installedVersion(), u"2.5.1"_s);
+    QCOMPARE(tidy->state(), AbstractResource::Installed);
+    QCOMPARE(tidy->origin(), u"local"_s);
+    QCOMPARE(tidy->boxName(), u"appimage.org.example.tidy"_s);
+    QVERIFY(tidy->isRemovable());
+    QVERIFY(tidy->kdosNotice().contains(u"nobody checked"_s));
+    // Neither it nor a tried one's box is also a box of nobody's.
+    QVERIFY(!resource(u"box"_s, u"appimage.org.example.tidy"_s));
+    QVERIFY(!resource(u"box"_s, u"appimage.org.example.tidy.tw77"_s));
+    QVERIFY(!resource(u"appimage"_s, u"org.example.tidy.tw77"_s));
 }
 
 void BackendTest::debianLane()
@@ -1451,6 +1472,13 @@ void BackendTest::removeRuns()
     QCOMPARE(runToEnd(m_backend->removeApplication(gimp)), Transaction::DoneStatus);
     QVERIFY(toolLog().contains(u"kdos-appbox uninstall deb:gimp"_s));
 
+    KdosResource *tidy = resource(u"appimage"_s, u"org.example.tidy"_s);
+    QVERIFY(tidy);
+    clearLog();
+    QCOMPARE(runToEnd(m_backend->removeApplication(tidy)), Transaction::DoneStatus);
+    QVERIFY(toolLog().contains(u"kdos-appbox uninstall appimage:org.example.tidy"_s));
+    QVERIFY(toolLog().filter(u"--purge"_s).isEmpty());
+
     // A host port the binhost holds goes through pkexec and the helper,
     // after its dry run was asked about. While pkexec waits for the
     // password the install is in SetupStatus, Discover's "Waiting", and
@@ -2020,6 +2048,33 @@ void BackendTest::noRoomForTheImageIsSaid()
     QCOMPARE(message->message,
              u"The last update installed nothing: the disk space set aside for the new version is too small for it. (the image takes 5.3G)"_s);
     QVERIFY(!message->message.contains(u"building"_s));
+    delete std::exchange(m_backend, shared);
+    if (had.isNull())
+        qunsetenv("KDOS_UPDATE_DOC");
+    else
+        qputenv("KDOS_UPDATE_DOC", had);
+}
+
+void BackendTest::dataOnlyTheSlotHoldsIsSaid()
+{
+    // An image refused over files only the slot holds says so, with the trees
+    // and the commands update.c names.
+    const QString doc = m_dir.filePath(u"update-dataheld.json"_s);
+    QSaveFile f(doc);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(R"({"problem":"data-held","detail":"slot b: /srv, 1 file","channel":"https://kdos.example/rel","offer":null})");
+    QVERIFY(f.commit());
+    const QByteArray had = qgetenv("KDOS_UPDATE_DOC");
+    qputenv("KDOS_UPDATE_DOC", doc.toUtf8());
+    KdosBackend *shared = std::exchange(m_backend, new KdosBackend(this));
+    m_backend->setName(u"kdos-backend"_s);
+    QSignalSpy said(m_backend, &AbstractResourcesBackend::inlineMessageChanged);
+    QTRY_VERIFY_WITH_TIMEOUT(said.size() >= 1, 30000);
+    const auto message = said.last().at(0).value<QSharedPointer<InlineMessage>>();
+    QVERIFY(message);
+    QCOMPARE(message->type, InlineMessage::Warning);
+    QCOMPARE(message->message,
+             u"The last update installed nothing: it would have erased files that only the other system version on this computer holds. (slot b: /srv, 1 file)"_s);
     delete std::exchange(m_backend, shared);
     if (had.isNull())
         qunsetenv("KDOS_UPDATE_DOC");
@@ -2655,25 +2710,6 @@ Icon:
       height: 64
 ---
 Type: desktop-application
-ID: org.siril.Siril
-Package: siril
-ProjectLicense: GPL-3.0+
-Name:
-  C: Siril
-Summary:
-  C: Astronomical image processor
-Description:
-  C: <p>Siril aligns, stacks and enhances pictures of the sky.</p>
-Developer:
-  name:
-    C: Free-astro Team
-Icon:
-  cached:
-    - name: siril_org.siril.Siril.png
-      width: 64
-      height: 64
----
-Type: desktop-application
 ID: io.github.Hexchat
 Package: hexchat
 ProjectLicense: GPL-2.0+
@@ -2841,6 +2877,19 @@ static const QByteArray FeaturedPorts = R"(<?xml version="1.0" encoding="utf-8"?
     <icon type="stock">endless-sky</icon>
     <categories><category>Game</category><category>Simulation</category></categories>
     <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">0.10.16-1</value></custom>
+  </component>
+  <component type="desktop-application">
+    <id>org.siril.Siril</id>
+    <pkgname>siril</pkgname>
+    <name>Siril</name>
+    <summary>Astronomical image processor</summary>
+    <project_license>GPL-3.0-or-later</project_license>
+    <description><p>Calibrate, align, stack and enhance pictures of the night sky.</p></description>
+    <developer id="org.free-astro"><name>Free-astro Team</name></developer>
+    <launchable type="desktop-id">org.siril.Siril.desktop</launchable>
+    <icon type="stock">org.siril.Siril</icon>
+    <categories><category>Science</category><category>Astronomy</category></categories>
+    <custom><value key="KDOS::IconData">PIXEL</value><value key="KDOS::Version">1.4.6-1</value></custom>
   </component>
 </components>
 )";

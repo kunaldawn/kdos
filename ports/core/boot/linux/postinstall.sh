@@ -34,6 +34,17 @@ kernel_version() {
 		tr '\0' '\n' | head -n 1 | cut -d' ' -f1
 }
 
+# The release this package's kernel reports names its module directory, and the
+# port's version does not: linux 7.4 calls itself 7.4.0. The package's own
+# bzImage records it. Without it nothing below can tell this kernel's modules
+# from a stale tree, so nothing is removed.
+krel=$(kernel_version "$root/boot/vmlinuz-kdos")
+if [ -z "$krel" ] || [ ! -d "$root/lib/modules/$krel" ]; then
+	echo "ERROR: $root/boot/vmlinuz-kdos reports release '$krel'," \
+		"which has no directory in $root/lib/modules" >&2
+	exit 1
+fi
+
 esp_versions=
 for k in "$esp/vmlinuz" "$esp"/a/vmlinuz "$esp"/b/vmlinuz; do
 	[ -f "$k" ] && esp_versions="$esp_versions $(kernel_version "$k")"
@@ -50,16 +61,16 @@ running=
 for d in "$root"/lib/modules/*/; do
 	[ -d "$d" ] || continue
 	ver=$(basename "$d")
-	[ "$ver" = "$version" ] && continue
+	[ "$ver" = "$krel" ] && continue
 	[ "$ver" = "$running" ] && continue
 	case " $esp_versions " in *" $ver "*) continue ;; esac
 	echo "Removing stale kernel modules: $ver"
 	rm -rf "$d"
 done
 
-echo "Generating modules.dep for $version..."
+echo "Generating modules.dep for $krel..."
 if command -v depmod >/dev/null; then
-	depmod -b "${root:-/}" -a "$version"
+	depmod -b "${root:-/}" -a "$krel"
 else
 	echo "Warning: depmod not found, skipping."
 fi
@@ -84,13 +95,13 @@ if [ -z "$root" ] && [ "${PKG_OLD_VERSION:-}" = "$version-$release" ] &&
 	rd="$root/boot/initramfs-kdos.cpio.gz"
 	[ -f "$rd" ] || rd="$root/boot/initramfs.cpio.gz"
 	if [ -f "$rd" ] && cmp -s "$rd" "$dir/initramfs.cpio.gz" &&
-		[ "$(kernel_version "$dir/vmlinuz" 2>/dev/null)" = "$version" ] &&
+		[ "$(kernel_version "$dir/vmlinuz" 2>/dev/null)" = "$krel" ] &&
 		cmp -s "$root/boot/vmlinuz-kdos" "$dir/vmlinuz"; then
 		on_esp=1
 	fi
 fi
 if [ -n "$on_esp" ]; then
-	echo "linux $version is already on the ESP"
+	echo "linux $krel is already on the ESP"
 	exit 0
 fi
 
@@ -139,7 +150,7 @@ archive_modules() (
 build_initramfs() {
 	out="$1" base="$root/boot/initramfs.cpio.gz" list="$root/boot/initramfs.modules"
 	if [ ! -f "$base" ]; then
-		echo "No $base: cannot build an initramfs for $version"
+		echo "No $base: cannot build an initramfs for $krel"
 		return 1
 	fi
 	if [ -f "$list" ]; then
@@ -149,18 +160,18 @@ build_initramfs() {
 	fi
 	if [ -z "$mods" ]; then
 		echo "No module set in $list or $base: cannot build an" \
-			"initramfs for $version"
+			"initramfs for $krel"
 		return 1
 	fi
 	work=$(mktemp -d) || return 1
-	mkdir -p "$work/lib/modules/$version"
+	mkdir -p "$work/lib/modules/$krel"
 	for m in $mods; do
-		modprobe -d "${root:-/}" -S "$version" --show-depends "$m" 2>/dev/null
+		modprobe -d "${root:-/}" -S "$krel" --show-depends "$m" 2>/dev/null
 	done |
 	while read -r kind path _; do
 		[ "$kind" = insmod ] || continue
-		rel=${path#*/lib/modules/$version/}
-		dest=$work/lib/modules/$version/${rel%.zst}
+		rel=${path#*/lib/modules/$krel/}
+		dest=$work/lib/modules/$krel/${rel%.zst}
 		[ -e "$dest" ] && continue
 		mkdir -p "${dest%/*}"
 		case "$path" in
@@ -169,10 +180,10 @@ build_initramfs() {
 		esac
 	done
 	for f in modules.order modules.builtin modules.builtin.modinfo; do
-		[ -f "$root/lib/modules/$version/$f" ] &&
-			cp "$root/lib/modules/$version/$f" "$work/lib/modules/$version/"
+		[ -f "$root/lib/modules/$krel/$f" ] &&
+			cp "$root/lib/modules/$krel/$f" "$work/lib/modules/$krel/"
 	done
-	depmod -b "$work" "$version" &&
+	depmod -b "$work" "$krel" &&
 	(cd "$work" && find . | cpio -o -H newc 2>/dev/null) | gzip -9 > "$work.gz" &&
 	cat "$base" "$work.gz" > "$out"
 	rc=$?
@@ -188,7 +199,7 @@ if build_initramfs "$initrd.new"; then
 	mv -f "$initrd.new" "$initrd"
 else
 	rm -f "$initrd.new" "$initrd"
-	echo "Warning: no initramfs for $version — a deploy of this root" \
+	echo "Warning: no initramfs for $krel — a deploy of this root" \
 		"is refused until one is built"
 fi
 
@@ -203,10 +214,10 @@ if [ -n "$root" ]; then
 elif [ ! -d "$esp" ] || ! mountpoint -q /boot/efi 2>/dev/null; then
 	:
 elif ! command -v kdos-bootctl >/dev/null; then
-	echo "Warning: no kdos-bootctl — $version is not on the ESP"
+	echo "Warning: no kdos-bootctl — $krel is not on the ESP"
 else
-	echo "Putting $version on the ESP..."
+	echo "Putting $krel on the ESP..."
 	kdos-bootctl deploy / ||
-		echo "Warning: $version is not on the ESP; the next boot runs" \
+		echo "Warning: $krel is not on the ESP; the next boot runs" \
 			"the kernel it ran before"
 fi

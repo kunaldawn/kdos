@@ -118,7 +118,7 @@ _kdos_update() {
   case $words[2] in
     check) compadd -- --json --out --fetch ;;
     fetch) _arguments '--from[a URL or directory]:source:_files' '--binhost-only[the binhost index alone]' ;;
-    apply) compadd -- --image --binhost --source --acquire --arm --mount ;;
+    apply) compadd -- --image --binhost --source --acquire --arm --mount --drop-data ;;
     install)
       if [[ $PREFIX == -* ]]; then
         compadd -- --prebuilt --source --build-deps=prebuilt --build-deps=source --keep --root --dry-run --dev --deps --pending
@@ -169,7 +169,7 @@ _kdos() {
       compadd -- --ports --groups --apps ;;
     theme)
       if [[ $words[CURRENT-1] == style ]]; then _files
-      else compadd -a _kdos_accents; compadd next prev list current style --audit --account --from-plasma; fi ;;
+      else compadd -a _kdos_accents; compadd next prev list current style --audit --account --from-plasma --refresh; fi ;;
     phosphor)
       case $words[CURRENT-1] in
         phosphor) compadd on off status preset terminus fullscreen collapse unfold degauss ;;
@@ -193,7 +193,7 @@ _kdos() {
     privacy) compadd -- --json --watch mute unmute stop ;;
     checklist)
       case $words[CURRENT-1] in
-        checklist) compadd -- --json dismiss restore ;;
+        checklist) compadd -- --json check dismiss restore ;;
         dismiss) compadd backup phone language box firmware encryption ;;
       esac ;;
     backup) compadd run ;;
@@ -212,6 +212,7 @@ _kdos() {
     places) compadd add ;;
     status) compadd -- --bar ;;
     doctor) compadd -- --json --cve ;;
+    version) compadd -- --json ;;
     persist) compadd -- --json create reset --home --system --yes ;;
     help) compadd -- --keys --pager ;;
     remind) compadd -- in at tomorrow ls clear --ask ;;

@@ -1,0 +1,144 @@
+Subject: app: use the per-user installation by default for everybody but root
+
+A command that takes one installation used the system-wide one unless --user
+was given, and a command that takes several put it first, where a bundle and
+a .flatpakref file are installed. KDOS builds flatpak without its system
+helper, so only root can write a system-wide installation, and the command
+Flathub publishes, `flatpak remote-add --if-not-exists flathub <url>`, would
+fail for everybody else. The caller's own installation is the default now
+when the caller is not root; --system and --installation still name another.
+
+KDOS-only: upstream's default fits a build that has the system helper.
+
+--- a/app/flatpak-main.c
++++ b/app/flatpak-main.c
+@@ -318,6 +318,15 @@
+     }
+ }
+ 
++/* Without the system helper only root can write a system-wide installation, so
++ * everybody else's commands work on their own unless an option names another.
++ */
++static gboolean
++default_is_user (void)
++{
++  return getuid () != 0;
++}
++
+ gboolean
+ flatpak_option_context_parse (GOptionContext     *context,
+                               const GOptionEntry *main_entries,
+@@ -394,12 +403,20 @@
+            * must be set.
+            */
+ 
+-          /* If nothing is set, then we put the system dir first, which can be used as the default */
+-          if (opt_system || (!opt_user && opt_installations == NULL))
+-            g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
++          /* If nothing is set, then the first dir is used as the default */
++          if (default_is_user () && !opt_system && !opt_user && opt_installations == NULL)
++            {
++              g_ptr_array_add (dirs, flatpak_dir_get_user ());
++              g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
++            }
++          else
++            {
++              if (opt_system || (!opt_user && opt_installations == NULL))
++                g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
+ 
+-          if (opt_user || (!opt_system && opt_installations == NULL))
+-            g_ptr_array_add (dirs, flatpak_dir_get_user ());
++              if (opt_user || (!opt_system && opt_installations == NULL))
++                g_ptr_array_add (dirs, flatpak_dir_get_user ());
++            }
+ 
+           if (opt_installations != NULL)
+             {
+@@ -426,8 +443,16 @@
+ 
+               g_ptr_array_set_size (dirs, 0);
+               /* The first dir should be the default */
+-              g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
+-              g_ptr_array_add (dirs, flatpak_dir_get_user ());
++              if (default_is_user ())
++                {
++                  g_ptr_array_add (dirs, flatpak_dir_get_user ());
++                  g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
++                }
++              else
++                {
++                  g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
++                  g_ptr_array_add (dirs, flatpak_dir_get_user ());
++                }
+ 
+               system_dirs = flatpak_dir_get_system_list (cancellable, error);
+               if (system_dirs == NULL)
+@@ -453,10 +478,10 @@
+             return usage_error (context, _("Multiple installations specified for a command "
+                                            "that works on one installation"), error);
+ 
+-          if (opt_system || (!opt_user && opt_installations == NULL))
+-            dir = flatpak_dir_get_system_default ();
+-          else if (opt_user)
++          if (opt_user || (default_is_user () && !opt_system && opt_installations == NULL))
+             dir = flatpak_dir_get_user ();
++          else if (opt_system || opt_installations == NULL)
++            dir = flatpak_dir_get_system_default ();
+           else if (opt_installations != NULL)
+             {
+               dir = flatpak_dir_get_system_by_id (opt_installations[0], cancellable, error);
+--- a/doc/flatpak-install.xml
++++ b/doc/flatpak-install.xml
+@@ -108,9 +108,10 @@
+           this can manually changed with flatpak make-current.
+         </para>
+         <para>
+-          Unless overridden with the <option>--user</option> or the <option>--installation</option>
+-          option, this command installs the application or runtime in the default system-wide
+-          installation.
++          Unless overridden with the <option>--user</option>, <option>--system</option> or
++          <option>--installation</option> option, this command installs the application or runtime in
++          the installation that holds the remote. A bundle or a .flatpakref file goes to the per-user
++          installation, or to the default system-wide installation when root runs the command.
+         </para>
+ 
+     </refsect1>
+--- a/doc/flatpak-make-current.xml
++++ b/doc/flatpak-make-current.xml
+@@ -50,8 +50,8 @@
+             command is often not needed.
+         </para>
+         <para>
+-            Unless overridden with the <option>--user</option> or <option>--installation</option> options, this command
+-            changes the default system-wide installation.
++            Unless overridden with the <option>--user</option>, <option>--system</option> or <option>--installation</option>
++            options, this command changes the per-user installation, or the default system-wide installation when root runs it.
+         </para>
+ 
+     </refsect1>
+--- a/doc/flatpak-override.xml
++++ b/doc/flatpak-override.xml
+@@ -59,8 +59,8 @@
+             but the per-application overrides can override the global overrides.
+         </para>
+         <para>
+-            Unless overridden with the <option>--user</option> or <option>--installation</option> options, this command
+-            changes the default system-wide installation.
++            Unless overridden with the <option>--user</option>, <option>--system</option> or <option>--installation</option>
++            options, this command changes the per-user installation, or the default system-wide installation when root runs it.
+         </para>
+ 
+     </refsect1>
+--- a/doc/flatpak-remote-add.xml
++++ b/doc/flatpak-remote-add.xml
+@@ -50,8 +50,8 @@
+             extra options, such as the gpg key for the repo.
+         </para>
+         <para>
+-            Unless overridden with the <option>--user</option> or <option>--installation</option> options, this command
+-            changes the default system-wide installation.
++            Unless overridden with the <option>--user</option>, <option>--system</option> or <option>--installation</option>
++            options, this command changes the per-user installation, or the default system-wide installation when root runs it.
+         </para>
+ 
+     </refsect1>

@@ -47,6 +47,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -550,6 +551,12 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 	out[0] = 0;
 	if (!p)
 		return -1;
+	/* An AppImage's row (appimage_chain()): its `packages` is the file's
+	 * digest. */
+	if (parent && !strncmp(p->id, STORE_APPIMAGE_PREFIX,
+			       sizeof(STORE_APPIMAGE_PREFIX) - 1))
+		return appimage_containerfile(p->id, parent->id, p->packages,
+					      NULL, out, n);
 
 	/*
 	 * A BASE MAY NAME ITS OWN IMAGE. An `image` row points a base at the
@@ -896,7 +903,11 @@ static void build_log_path(const char *id, char *out, size_t n)
 		snprintf(dir, sizeof(dir), "%s/.cache/kdos-appbox",
 			 getenv("HOME") ? getenv("HOME") : "/tmp");
 	kb_mkdir_p(dir);
-	snprintf(out, n, "%s/build-%s.log", dir, id);
+	/* A throwaway's builds share its application's log: one named after the
+	 * pid would leave a file for every try. */
+	snprintf(out, n, "%s/build-%.*s.log", dir,
+		 store_try_box(id) ? (int)(strrchr(id, '.') - id)
+				   : (int)strlen(id), id);
 }
 
 static void build_log_tail(const char *path, int lines)
@@ -1042,6 +1053,31 @@ static void drop_replaced(const CatPack *const *chain, int n,
 	}
 }
 
+/* The name kdos/<id> back to the image `old`, and the one built since goes: a
+ * box that still stands on `old` is told apart from a newer one by the labels
+ * of the image its name finds. */
+static void image_back(const char *id, const char *old)
+{
+	char now[96], out[512];
+	KbArgv t = {0}, r = {0};
+
+	image_id(id, now, sizeof(now));
+	if (!old[0] || !strcmp(old, now))
+		return;
+	kb_argv_add(&t, "podman");
+	kb_argv_add(&t, "tag");
+	kb_argv_add(&t, old);
+	kb_argv_addf(&t, "%s%s", STORE_IMG_PREFIX, id);
+	kb_argv_end(&t);
+	if (kb_run_capture(&t, out, sizeof(out)) != 0 || !now[0])
+		return;
+	kb_argv_add(&r, "podman");
+	kb_argv_add(&r, "rmi");
+	kb_argv_add(&r, now);
+	kb_argv_end(&r);
+	kb_run_capture(&r, out, sizeof(out));
+}
+
 /* The first row, base-first, whose image is not its digest's — absent,
  * unlabelled or labelled for another catalogue; n when none is. Every row
  * above it is built FROM it, so an install and an update both build from
@@ -1059,12 +1095,24 @@ static int first_stale(const CatPack *const *chain, int n,
 	return n;
 }
 
+/*
+ * THE LABELS AN APPIMAGE'S IMAGE CARRIES ARE ARGUMENTS, never lines of its
+ * Containerfile: the name and the path are the file's author's and the
+ * person's, in any characters.
+ */
+typedef struct {
+	const char *ctx;	/* the build context; NULL for the empty one  */
+	const char *name, *version, *source;	/* NULL for no such label     */
+	int nopull;		/* every image it names is this machine's     */
+} BuildExtra;
+
+static int build_image(const char *id, const char *cf, const char *digest,
+		       const BuildExtra *x, int nocache, int dry);
+
 static int build_one(const CatPack *p, const CatPack *parent,
 		     const char *digest, int nocache, int dry)
 {
 	char cf[16384];
-	char tag[MAX_LINE], log[MAX_LINE + CAT_ID_MAX + 16];
-	KbArgv a = {0};
 	int rc;
 
 	rc = store_containerfile(p, parent, store_snapshot(), cf, sizeof(cf));
@@ -1077,7 +1125,32 @@ static int build_one(const CatPack *p, const CatPack *parent,
 		fprintf(stderr, "  %s: the Containerfile does not fit\n", p->id);
 		return -1;
 	}
-	snprintf(tag, sizeof(tag), "%s%s", STORE_IMG_PREFIX, p->id);
+	/* An AppImage built again is taken out of its own image, whose labels
+	 * the new one keeps. */
+	if (parent && !strncmp(p->id, STORE_APPIMAGE_PREFIX,
+			       sizeof(STORE_APPIMAGE_PREFIX) - 1)) {
+		char name[128], version[APPIMAGE_VERSION_MAX], source[4096];
+		BuildExtra x = { NULL, name, version, source, 1 };
+
+		store_image_label(p->id, APPIMAGE_LABEL "name", name,
+				  sizeof(name));
+		store_image_label(p->id, APPIMAGE_LABEL "version", version,
+				  sizeof(version));
+		store_image_label(p->id, APPIMAGE_LABEL "source", source,
+				  sizeof(source));
+		return build_image(p->id, cf, digest, &x, nocache, dry);
+	}
+	return build_image(p->id, cf, digest, NULL, nocache, dry);
+}
+
+static int build_image(const char *id, const char *cf, const char *digest,
+		       const BuildExtra *x, int nocache, int dry)
+{
+	char tag[MAX_LINE], log[MAX_LINE + CAT_ID_MAX + 16];
+	KbArgv a = {0};
+	int rc;
+
+	snprintf(tag, sizeof(tag), "%s%s", STORE_IMG_PREFIX, id);
 
 	if (dry) {
 		printf("--- %s\n%s", tag, cf);
@@ -1087,9 +1160,10 @@ static int build_one(const CatPack *p, const CatPack *parent,
 	fflush(stdout);
 
 	/*
-	 * THE BUILD CONTEXT IS AN EMPTY DIRECTORY. Nothing is COPY'd in, and
-	 * handing podman a real directory makes it read and hash whatever is
-	 * there for nothing.
+	 * THE BUILD CONTEXT IS AN EMPTY DIRECTORY, except for an AppImage's,
+	 * which holds that one file (appimage_stage()). Nothing is COPY'd in,
+	 * and handing podman a real directory makes it read and hash whatever
+	 * is there for nothing.
 	 */
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "build");
@@ -1099,20 +1173,38 @@ static int build_one(const CatPack *p, const CatPack *parent,
 	kb_argv_addf(&a, STORE_ROW_LABEL "=%s", digest);
 	if (nocache)
 		kb_argv_add(&a, "--no-cache");
+	if (x) {
+		const char *const v[][2] = {
+			{ "name", x->name }, { "version", x->version },
+			{ "source", x->source }
+		};
+
+		for (int i = 0; i < 3; i++) {
+			if (!v[i][1])
+				continue;
+			char enc[3 * 4096 + 1];
+
+			appimage_label_encode(v[i][1], enc, sizeof(enc));
+			kb_argv_add(&a, "--label");
+			kb_argv_addf(&a, APPIMAGE_LABEL "%s=%s", v[i][0], enc);
+		}
+		if (x->nopull)
+			kb_argv_add(&a, "--pull=never");
+	}
 	kb_argv_add(&a, "-f");
 	kb_argv_add(&a, "-");
-	kb_argv_add(&a, STORE_EMPTY_CTX);
+	kb_argv_add(&a, x && x->ctx ? x->ctx : STORE_EMPTY_CTX);
 	kb_argv_end(&a);
 	if (kb_proc_verbose)
 		return kb_run_feed_tty(&a, cf, strlen(cf));
-	build_log_path(p->id, log, sizeof(log));
+	build_log_path(id, log, sizeof(log));
 	rc = kb_run_feed_to_file(&a, cf, strlen(cf), log);
 	if (rc < 0) {
 		/* -1 is the log, not podman: nothing has run yet, so the build
 		 * still runs, on the terminal, rather than failing for want of
 		 * a cache directory. */
 		fprintf(stderr, "  %s: cannot write the build log %s (%s); "
-			"podman prints to the terminal instead\n", p->id, log,
+			"podman prints to the terminal instead\n", id, log,
 			strerror(errno));
 		return kb_run_feed_tty(&a, cf, strlen(cf));
 	}
@@ -1210,6 +1302,115 @@ static void entry_links(const char *cid, const char *dir)
 	kb_strv_free(files);
 }
 
+static int copy_out(const char *cid, const char *from, const char *to)
+{
+	KbArgv c = {0};
+
+	kb_argv_add(&c, "podman");
+	kb_argv_add(&c, "cp");
+	kb_argv_addf(&c, "%s:%s", cid, from);
+	kb_argv_add(&c, to);
+	kb_argv_end(&c);
+	return kb_run(&c);
+}
+
+/*
+ * A container of `image` to copy files out of, never started. NEVER PULLED: an
+ * application imported from an archive has no runtime image beside it, and
+ * podman would ask docker.io for a `kdos/<runtime>` that is nobody's here, on
+ * every regeneration, and take a stranger's for it.
+ */
+static int copy_container(const char *image, char *cid, size_t n)
+{
+	KbArgv a = {0};
+
+	cid[0] = '\0';
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "create");
+	kb_argv_add(&a, "--pull=never");
+	kb_argv_add(&a, image);
+	kb_argv_add(&a, "/bin/true");
+	kb_argv_end(&a);
+	if (kb_run_capture(&a, cid, n) != 0 || !cid[0])
+		return -1;
+	cid[strcspn(cid, "\r\n")] = 0;
+	return 0;
+}
+
+static void copy_done(const char *cid)
+{
+	KbArgv r = {0};
+
+	kb_argv_add(&r, "podman");
+	kb_argv_add(&r, "rm");
+	kb_argv_add(&r, cid);
+	kb_argv_end(&r);
+	kb_run(&r);
+}
+
+/*
+ * THE FILE TYPES THE ROW ITSELF ADDS, and not its runtime's: an image holds
+ * every package of its chain, and a runtime's types are the same under each
+ * application on it and none of them its own. A package the parent image has
+ * too, by name, is dropped; each parent's are copied out once a run, into a
+ * directory beside `root`, where genlaunchers does not take it for a box. A
+ * parent that cannot be read leaves the application without its types rather
+ * than with the runtime's. mimepkg.c reads what is left.
+ */
+static void extract_mime(const char *id, const char *cid, const char *dir,
+			 const char *root)
+{
+	const CatPack *p = cat_find(id);
+	char parent[CAT_ID_MAX] = "", img[CAT_ID_MAX + 16], pc[256];
+	char *to = kb_path_join(dir, "mime"), *mine, *up, *theirs;
+	char **names;
+
+	if (store_lane_box(id))
+		store_deb_parent(id, parent, sizeof(parent));
+	else if (p)
+		kb_strlcpy(parent, p->parent, sizeof(parent));
+	kb_mkdir_p(to);
+	if (!parent[0] || copy_out(cid, "/usr/share/mime/packages", to) != 0) {
+		free(to);
+		return;
+	}
+	mine = kb_path_join(to, "packages");
+	{
+		char beside[MAX_LINE + 16];
+
+		snprintf(beside, sizeof(beside), "%s.parents", root);
+		up = kb_path_join(beside, parent);
+	}
+	theirs = kb_path_join(up, "packages");
+	if (!kb_is_dir(up)) {
+		kb_mkdir_p(up);
+		snprintf(img, sizeof(img), "%s%s", STORE_IMG_PREFIX, parent);
+		if (copy_container(img, pc, sizeof(pc)) == 0) {
+			/* A parent with no such directory has no types to
+			 * tell apart, which is an answer; one that could not
+			 * be made a container of is none. */
+			if (copy_out(pc, "/usr/share/mime/packages", up) != 0)
+				kb_mkdir_p(theirs);
+			copy_done(pc);
+		}
+	}
+	names = kb_listdir(mine, NULL);
+	for (char **f = names; f && *f; f++) {
+		char *a = kb_path_join(mine, *f);
+		char *b = kb_path_join(theirs, *f);
+
+		if (!kb_is_dir(theirs) || kb_path_exists(b))
+			unlink(a);
+		free(b);
+		free(a);
+	}
+	kb_strv_free(names);
+	free(theirs);
+	free(up);
+	free(mine);
+	free(to);
+}
+
 /*
  * THE PACK WALK CANNOT SEE A STORE BOX. `genlaunchers` with no source asks
  * kdos-packd which packs are installed, and a store-built box is an IMAGE —
@@ -1219,8 +1420,9 @@ static void entry_links(const char *cid, const char *dir)
  *
  * `--packs-dir` is the shape that fits: one directory per id, each holding
  * the image's `usr/share/applications`, `usr/share/icons/hicolor`,
- * `usr/share/pixmaps` and the engine record STORE_ENGINES, which is what
- * `podman cp` gives from a built image.
+ * `usr/share/pixmaps`, the engine record STORE_ENGINES and the
+ * `usr/share/mime/packages` its own row added, which is what `podman cp`
+ * gives from a built image.
  * The icons are what genlaunchers copies out under the launcher id: without
  * them a launcher keeps upstream's icon name, which no icon theme on the host
  * carries, and the Start menu, the Task Manager and the Boxes page draw a
@@ -1235,67 +1437,34 @@ static int extract_entries(const char *id, const char *root)
 {
 	/* root is a runtime path and id a catalogue id; the destination holds
 	 * both plus a suffix, so it is sized for the sum rather than for one. */
-	char dir[MAX_LINE + CAT_ID_MAX + 32], src[MAX_LINE], cid[256] = "";
-	KbArgv a = {0};
+	char dir[MAX_LINE + CAT_ID_MAX + 32], img[CAT_ID_MAX + 16], cid[256];
 	int rc;
 
 	snprintf(dir, sizeof(dir), "%s/%s/usr/share", root, id);
 	if (kb_mkdir_p(dir) != 0)
 		return -1;
-
-	kb_argv_add(&a, "podman");
-	kb_argv_add(&a, "create");
-	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, id);
-	kb_argv_add(&a, "/bin/true");
-	kb_argv_end(&a);
-	if (kb_run_capture(&a, cid, sizeof(cid)) != 0 || !cid[0])
+	snprintf(img, sizeof(img), "%s%s", STORE_IMG_PREFIX, id);
+	if (copy_container(img, cid, sizeof(cid)) != 0)
 		return -1;
-	cid[strcspn(cid, "\r\n")] = 0;
 
-	snprintf(src, sizeof(src), "%s:/usr/share/applications", cid);
-	{
-		KbArgv c = {0};
-		kb_argv_add(&c, "podman");
-		kb_argv_add(&c, "cp");
-		kb_argv_add(&c, src);
-		kb_argv_add(&c, dir);
-		kb_argv_end(&c);
-		rc = kb_run(&c);
-	}
+	rc = copy_out(cid, "/usr/share/applications", dir);
 	if (rc == 0)
 		entry_links(cid, dir);
-	/* The icons and the engine record, none of them required: an image
-	 * with no hicolor tree or no pixmaps directory only leaves its
-	 * launcher without them, and one built with no engine record gets no
-	 * engine flags. */
+	/* The icons, the engine record and the file types, none of them
+	 * required: an image with no hicolor tree or no pixmaps directory only
+	 * leaves its launcher without them, and one built with no engine record
+	 * gets no engine flags. */
 	{
-		static const char *const from[3] = { "/usr/share/icons/hicolor",
-						     "/usr/share/pixmaps",
-						     STORE_ENGINES_DIR };
 		char to[sizeof(dir) + 8];
 
 		snprintf(to, sizeof(to), "%s/icons", dir);
 		kb_mkdir_p(to);
-		for (int i = 0; i < 3; i++) {
-			KbArgv c = {0};
-
-			snprintf(src, sizeof(src), "%s:%s", cid, from[i]);
-			kb_argv_add(&c, "podman");
-			kb_argv_add(&c, "cp");
-			kb_argv_add(&c, src);
-			kb_argv_add(&c, i ? dir : to);
-			kb_argv_end(&c);
-			kb_run(&c);
-		}
+		copy_out(cid, "/usr/share/icons/hicolor", to);
+		copy_out(cid, "/usr/share/pixmaps", dir);
+		copy_out(cid, STORE_ENGINES_DIR, dir);
 	}
-	{
-		KbArgv r = {0};
-		kb_argv_add(&r, "podman");
-		kb_argv_add(&r, "rm");
-		kb_argv_add(&r, cid);
-		kb_argv_end(&r);
-		kb_run(&r);
-	}
+	extract_mime(id, cid, dir, root);
+	copy_done(cid);
 	return rc;
 }
 
@@ -1351,11 +1520,14 @@ int store_launchers(int verbose)
 		if (prof.base[0] && strcmp(prof.base, img))
 			continue;
 
-		/* An app row, or a box of the Debian lane (`deb.<package>`,
-		 * which no row names). A runtime's applications directory is
+		/* An app row, or a box of the Debian or the AppImage lane
+		 * (`deb.<package>`, `appimage.<id>`, which no row names) that
+		 * is not a throwaway's. A runtime's applications directory is
 		 * whatever Debian's libraries dropped there and is not this
 		 * desktop's business. */
-		if (!strncmp(line, STORE_DEB_PREFIX, sizeof(STORE_DEB_PREFIX) - 1)) {
+		if (store_try_box(line))
+			continue;
+		if (store_lane_box(line)) {
 			if (extract_entries(line, root) == 0)
 				n++;
 			continue;
@@ -1385,6 +1557,7 @@ int store_launchers(int verbose)
 		kb_argv_add(&rm, "rm");
 		kb_argv_add(&rm, "-rf");
 		kb_argv_add(&rm, root);
+		kb_argv_addf(&rm, "%s.parents", root);
 		kb_argv_end(&rm);
 		kb_run(&rm);
 	}
@@ -1629,7 +1802,7 @@ int store_install_many(const char *const *ids, int n, int dry)
  * A RUNTIME IMAGE IS KEPT WHILE ANY REMAINING BOX'S CHAIN NAMES IT, and that
  * question is asked of the CATALOGUE rather than of podman: a dangling-image
  * sweep cannot tell a runtime nothing uses yet from one whose only application
- * is mid-install. A `deb.<P>` box has no catalogue row, so it is asked about
+ * is mid-install. A `deb.<P>` or `appimage.<id>` box has no catalogue row, so it is asked about
  * as the chain of the row its image is built on (store_deb_parent()):
  * without it, a Debian box would leave its runtime and the base looking
  * unused.
@@ -1657,8 +1830,7 @@ static int still_wanted(const char *img_id, const char *dropped)
 
 		if (!strcmp(line, dropped))
 			continue;
-		if (!strncmp(line, STORE_DEB_PREFIX,
-			     sizeof(STORE_DEB_PREFIX) - 1))
+		if (store_lane_box(line))
 			store_deb_parent(line, on, sizeof(on));
 		else
 			kb_strlcpy(on, line, sizeof(on));
@@ -1902,7 +2074,7 @@ static int deb_name(const char *spec, char *pkg, size_t pn, char *box,
  *
  *   KDE Frameworks 5       rt-qt   (plasma-integration is Qt 6 only, so a
  *                                   Frameworks 5 program takes qgtk3's
- *                                   route, as heaptrack does; one that also
+ *                                   route, as Okteta does; one that also
  *                                   pulls a Frameworks 6 library through a
  *                                   helper is still one)
  *   KDE Frameworks 6       rt-kde
@@ -2058,25 +2230,53 @@ static int deb_chain(const char *pkg, const char *box, const char *on,
 	return n + 1;
 }
 
-/* The row a Debian box's image was built on, from the image's own label,
- * written as it is built. An image without the label is on the base. */
-void store_deb_parent(const char *box, char *out, size_t n)
+/* `deb.<package>` or `appimage.<id>`: a box whose image no catalogue row
+ * describes and which names its own parent. */
+int store_lane_box(const char *box)
+{
+	return !strncmp(box, STORE_DEB_PREFIX, sizeof(STORE_DEB_PREFIX) - 1) ||
+	       !strncmp(box, STORE_APPIMAGE_PREFIX,
+			sizeof(STORE_APPIMAGE_PREFIX) - 1);
+}
+
+int store_try_box(const char *box)
+{
+	const char *t = strrchr(box, '.');
+
+	return t && !strncmp(t, ".tw", 3) && t[3] &&
+	       strspn(t + 3, "0123456789") == strlen(t + 3);
+}
+
+void store_image_label(const char *box, const char *label, char *out, size_t n)
 {
 	KbArgv a = {0};
-	char buf[CAT_ID_MAX + 8] = "";
+	char buf[3 * 4096 + 2];
 
-	kb_strlcpy(out, "base", n);
+	out[0] = 0;
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "image");
 	kb_argv_add(&a, "inspect");
 	kb_argv_add(&a, "--format");
-	kb_argv_add(&a, "{{index .Labels \"" STORE_PARENT_LABEL "\"}}");
+	kb_argv_addf(&a, "{{index .Labels \"%s\"}}", label);
 	kb_argv_addf(&a, "%s%s", STORE_IMG_PREFIX, box);
 	kb_argv_end(&a);
-	if (kb_run_capture(&a, buf, sizeof(buf)) != 0)
+	if (kb_run_capture(&a, buf, sizeof(buf)) != 0 ||
+	    !strcmp(buf, "<no value>"))
 		return;
-	buf[strcspn(buf, "\r\n")] = 0;
-	if (buf[0] && strcmp(buf, "<no value>") && cat_find(buf))
+	if (!strncmp(label, APPIMAGE_LABEL, sizeof(APPIMAGE_LABEL) - 1))
+		appimage_label_decode(buf);
+	kb_strlcpy(out, buf, n);
+}
+
+/* The row a lane box's image was built on, from the image's own label,
+ * written as it is built. An image without the label is on the base. */
+void store_deb_parent(const char *box, char *out, size_t n)
+{
+	char buf[CAT_ID_MAX + 8];
+
+	kb_strlcpy(out, "base", n);
+	store_image_label(box, STORE_PARENT_LABEL, buf, sizeof(buf));
+	if (buf[0] && cat_find(buf))
 		kb_strlcpy(out, buf, n);
 }
 
@@ -2165,17 +2365,14 @@ int store_deb_install(const char *spec, int dry)
 	return 0;
 }
 
-int store_deb_uninstall(const char *spec)
+/* A lane box gone: its container, its image, and the runtimes that nothing
+ * else needs. `spec` is how a person names it. */
+static int lane_uninstall(const char *spec, const char *box)
 {
-	char pkg[64], box[80], on[CAT_ID_MAX];
+	char on[CAT_ID_MAX];
 	KbArgv q = {0}, r = {0};
 	int rc;
 
-	if (deb_name(spec, pkg, sizeof(pkg), box, sizeof(box)) != 0) {
-		fprintf(stderr, "kdos-appbox: '%s' is not deb:<a Debian package "
-				"name>\n", spec);
-		return 1;
-	}
 	kb_argv_add(&q, "podman");
 	kb_argv_add(&q, "container");
 	kb_argv_add(&q, "exists");
@@ -2190,7 +2387,7 @@ int store_deb_uninstall(const char *spec)
 	/* Installed is a container or the package's own image, never the kept
 	 * profile, as in store_uninstall. */
 	if (rc == 1) {
-		char img[sizeof(box) + sizeof(STORE_IMG_PREFIX)];
+		char img[CAT_ID_MAX + 32 + sizeof(STORE_IMG_PREFIX)];
 
 		snprintf(img, sizeof(img), "%s%s", STORE_IMG_PREFIX, box);
 		if (!image_exists(img)) {
@@ -2238,6 +2435,343 @@ int store_deb_uninstall(const char *spec)
 	store_launchers(0);
 	printf("==> %s removed\n", spec);
 	return 0;
+}
+
+int store_deb_uninstall(const char *spec)
+{
+	char pkg[64], box[80];
+
+	if (deb_name(spec, pkg, sizeof(pkg), box, sizeof(box)) != 0) {
+		fprintf(stderr, "kdos-appbox: '%s' is not deb:<a Debian package "
+				"name>\n", spec);
+		return 1;
+	}
+	return lane_uninstall(spec, box);
+}
+
+/* ── the AppImage lane ─────────────────────────────────────────────────── */
+
+/*
+ * `appimage:<path>` is a file to install and `appimage:<id>` an installed
+ * one; a `/` tells them apart, which no id holds. The box is `appimage.<id>`
+ * over the image `kdos/appimage.<id>`, which is the file's payload unpacked
+ * over the row rt-appimage (appimage.c).
+ *
+ * The chain is that row's and, over it, a row of the lane's own that no
+ * catalogue line names: its `packages` field carries the file's SHA-256,
+ * which is what its Containerfile, and so its digest, is made from. `top`
+ * and `sha` outlive the call.
+ */
+static int appimage_chain(const char *box, const char *sha, CatPack *top,
+			  const CatPack *chain[CAT_CHAIN_MAX])
+{
+	int n = cat_chain(STORE_APPIMAGE_ROW, chain);
+
+	if (n < 1 || n >= CAT_CHAIN_MAX || strlen(sha) != 64 ||
+	    strspn(sha, "0123456789abcdef") != 64)
+		return -1;
+	memset(top, 0, sizeof(*top));
+	kb_strlcpy(top->id, box, sizeof(top->id));
+	kb_strlcpy(top->kind, "app", sizeof(top->kind));
+	kb_strlcpy(top->parent, STORE_APPIMAGE_ROW, sizeof(top->parent));
+	top->packages = (char *)sha;
+	chain[n] = top;
+	return n + 1;
+}
+
+/* `appimage:<id>` to its box; -1 for anything else. */
+static int appimage_box(const char *spec, char *box, size_t n)
+{
+	if (strncmp(spec, "appimage:", 9) || !appimage_id_ok(spec + 9))
+		return -1;
+	snprintf(box, n, STORE_APPIMAGE_PREFIX "%s", spec + 9);
+	return 0;
+}
+
+static int appimage_bad_spec(const char *spec)
+{
+	fprintf(stderr, "kdos-appbox: '%s' is not appimage:<an installed "
+		"AppImage's id> — `kdos-appbox appimage list` names them\n",
+		spec);
+	return 1;
+}
+
+int store_appimage_build(const char *box, const AppImage *ai, const char *ctx,
+			 int dry, char replaced[96])
+{
+	const CatPack *chain[CAT_CHAIN_MAX];
+	char dig[CAT_CHAIN_MAX][65], cf[16384];
+	BuildExtra x = { ctx, ai->name, ai->version, ai->path, 1 };
+	CatPack top;
+	int n = cat_chain(STORE_APPIMAGE_ROW, chain), rc;
+
+	replaced[0] = 0;
+	if (n < 1) {
+		fprintf(stderr, "kdos-appbox: the catalogue has no `"
+			STORE_APPIMAGE_ROW "` row to run an AppImage on\n");
+		return 1;
+	}
+	/*
+	 * THE RUNTIME IS DEBIAN'S AND COMES FROM THE NETWORK, ONCE. Without a
+	 * way out its build fails after minutes of retries with apt's
+	 * sentence about a name that did not resolve, so a computer that is
+	 * offline is told first.
+	 */
+	if (!dry) {
+		if (store_chain_digests(chain, n, dig) != 0)
+			return 1;
+		if (first_stale(chain, n, dig) < n && !appimage_online()) {
+			fprintf(stderr, "  the system AppImages run on here is "
+				"not on this computer yet, or a KDOS update "
+				"changed it since. It has to be downloaded, "
+				"and this computer is offline: connect it and "
+				"try again\n");
+			return 1;
+		}
+	}
+	if (build_chain(chain, n, ai->name, dry) != 0)
+		return 1;
+	n = appimage_chain(box, ai->sha256, &top, chain);
+	if (n < 2 || store_chain_digests(chain, n, dig) != 0 ||
+	    appimage_containerfile(box, STORE_APPIMAGE_ROW, ai->sha256, ai, cf,
+				   sizeof(cf)) != 0) {
+		fprintf(stderr, "  %s: its image has no Containerfile\n",
+			ai->name);
+		return 1;
+	}
+	/* A compressed payload opens to about three times the file. */
+	top.bytes = 3 * ai->size;
+	if (!dry) {
+		if (store_room(chain + n - 1, 1, ai->name) != 0)
+			return 1;
+		image_id(box, replaced, 96);
+	}
+	rc = build_image(box, cf, dig[n - 1], &x, 0, dry);
+	if (rc != 0) {
+		fprintf(stderr, "  %s: %s%s did not build\n", ai->name,
+			STORE_IMG_PREFIX, box);
+		return 1;
+	}
+	return 0;
+}
+
+/*
+ * A NEWER FILE OF AN INSTALLED APPLICATION REPLACES IT: the image is built
+ * first, so a file that does not build leaves the old application as it was,
+ * then the box is made again over it with its profile and its home kept. The
+ * same file again is already installed. An application that is open is not
+ * replaced: its box would be stopped under it, and what it has not saved lost.
+ * That is asked before the build and again after it, which takes minutes.
+ *
+ * A NEW BOX GETS A HOME OF ITS OWN, a network namespace that reaches the
+ * internet and none of this computer's own ports, and none of its devices but
+ * the graphics card: nobody has checked the program. `shared` is the person
+ * saying it may use their files; the settings page changes any of it later.
+ */
+int store_appimage_install(const char *spec, const char *sha256, int shared,
+			   int dry)
+{
+	char why[512], ctx[MAX_LINE], box[CAT_ID_MAX], real[4096];
+	char name[sizeof(((AppImage *)0)->name)];
+	const char *arg = spec + 9;
+	char old[1][96];
+	AppImage ai;
+	KbArgv a = {0};
+	int have, rc;
+
+	if (strncmp(spec, "appimage:", 9) || !strchr(arg, '/')) {
+		fprintf(stderr, "kdos-appbox: '%s' is not appimage:<path>, and "
+			"the path needs a / in it\n", spec);
+		return 1;
+	}
+	{
+		char *r = realpath(arg, NULL);
+
+		if (!r || strlen(r) >= sizeof(real)) {
+			fprintf(stderr, "  %s: %s\n", arg, strerror(errno));
+			free(r);
+			return 1;
+		}
+		kb_strlcpy(real, r, sizeof(real));
+		free(r);
+	}
+	if (!dry) {
+		printf("    reading %s\n", kb_basename(real));
+		fflush(stdout);
+	}
+	if (appimage_stage(real, sha256, &ai, ctx, sizeof(ctx), why,
+			   sizeof(why)) != 0) {
+		fprintf(stderr, "  %s: %s\n", kb_basename(real), why);
+		return 1;
+	}
+	kb_strlcpy(ai.path, real, sizeof(ai.path));
+	snprintf(box, sizeof(box), STORE_APPIMAGE_PREFIX "%s", ai.id);
+	have = !dry && box_exists(box);
+	if (have) {
+		char old[65];
+		Profile p;
+
+		profile_load(&p, box);
+		snprintf(why, sizeof(why), "image:%s%s", STORE_IMG_PREFIX, box);
+		if (strcmp(p.base, why)) {
+			fprintf(stderr, "  %s: a box called %s exists over %s, "
+				"not an AppImage's; `kdos-box remove %s` first\n",
+				ai.name, box, p.base, box);
+			appimage_unstage(ctx);
+			return 1;
+		}
+		store_image_label(box, APPIMAGE_LABEL "sha256", old,
+				  sizeof(old));
+		if (!strcmp(old, ai.sha256)) {
+			printf("==> appimage:%s is already installed\n", ai.id);
+			appimage_unstage(ctx);
+			return 0;
+		}
+		if (running_in_box(box, box)) {
+			fprintf(stderr, "  %s: it is open. Close it, then try "
+				"again\n", ai.name);
+			appimage_unstage(ctx);
+			return 1;
+		}
+		printf("    it replaces the installed %s and keeps its files\n",
+		       ai.name);
+		fflush(stdout);
+	}
+	rc = store_appimage_build(box, &ai, ctx, dry, old[0]);
+	appimage_unstage(ctx);
+	if (rc != 0 || dry)
+		return rc;
+
+	if (have && running_in_box(box, box)) {
+		image_back(box, old[0]);
+		fprintf(stderr, "  %s: it was opened meanwhile, and is still "
+			"the old application. Close it, then try again\n",
+			ai.name);
+		return 1;
+	}
+	if (have && drop_box(box, 0) != 0) {
+		image_back(box, old[0]);
+		fprintf(stderr, "  %s: the image built and the box did not stop; "
+			"it is still the old application\n", ai.name);
+		return 1;
+	}
+	kb_argv_add(&a, "kdos-box");
+	kb_argv_add(&a, "create");
+	kb_argv_add(&a, box);
+	kb_argv_addf(&a, "base=image:%s%s", STORE_IMG_PREFIX, box);
+	if (!have) {
+		/* The title is at most 80 bytes of one line, which
+		 * appimage_text() and the field's size make it. */
+		kb_strlcpy(name, ai.name, sizeof(name));
+		kb_argv_addf(&a, "title=%s", name);
+		kb_argv_addf(&a, "home=%s", shared ? "shared" : "private");
+		kb_argv_add(&a, "devices=private");
+		kb_argv_add(&a, "ipc=private");
+		kb_argv_add(&a, "network=private");
+		/* A profile an earlier one left behind hands on no grant. */
+		kb_argv_add(&a, "grant=");
+	}
+	kb_argv_end(&a);
+	rc = run_last_line(&a, why, sizeof(why));
+	/* Only now: until the old box is gone podman keeps its image. */
+	{
+		CatPack top = {0};
+		const CatPack *row = &top;
+
+		kb_strlcpy(top.id, box, sizeof(top.id));
+		drop_replaced(&row, 1, old);
+	}
+	if (rc != 0) {
+		fprintf(stderr, "  %s: the image built and the box did not: %s\n",
+			ai.name, why);
+		return 1;
+	}
+	store_launchers(0);
+	printf("==> appimage:%s installed\n", ai.id);
+	fflush(stdout);
+	return 0;
+}
+
+int store_appimage_command(const char *box, char *out, size_t n, char *id,
+			   size_t in, int *terminal)
+{
+	char root[MAX_LINE], dir[MAX_LINE + CAT_ID_MAX + 2];
+	int rc;
+
+	snprintf(root, sizeof(root), "%s/kdos-try-%ld", kb_runtime_dir(),
+		 (long)getpid());
+	snprintf(dir, sizeof(dir), "%s/%s", root, box);
+	rc = kb_mkdir_p(root) == 0 && extract_entries(box, root) == 0
+		? launcher_command(dir, box, out, n, id, in, terminal) : -1;
+	kb_rmtree(root);
+	snprintf(dir, sizeof(dir), "%s.parents", root);
+	kb_rmtree(dir);
+	return rc;
+}
+
+void store_appimage_try_rm(const char *tw)
+{
+	KbArgv r = {0};
+
+	throwaway_drop(tw);
+	kb_argv_add(&r, "podman");
+	kb_argv_add(&r, "rmi");
+	kb_argv_addf(&r, STORE_IMG_PREFIX "%s", tw);
+	kb_argv_end(&r);
+	kb_run(&r);
+}
+
+void store_appimage_sweep(void)
+{
+	KbArgv a = {0};
+	KbBuf out = {0};
+	char *l, *save;
+
+	kb_argv_add(&a, "podman");
+	kb_argv_add(&a, "image");
+	kb_argv_add(&a, "list");
+	kb_argv_add(&a, "--filter");
+	kb_argv_add(&a, "label=" APPIMAGE_LABEL "sha256");
+	kb_argv_add(&a, "--format");
+	kb_argv_add(&a, "{{.Repository}}");
+	kb_argv_end(&a);
+	if (kb_run_capture_buf(&a, &out) != 0) {
+		kb_buf_free(&out);
+		return;
+	}
+	for (l = out.p ? strtok_r(out.p, "\n", &save) : NULL; l;
+	     l = strtok_r(NULL, "\n", &save)) {
+		const char *box = strrchr(l, '/'), *t = strrchr(l, '.');
+		long pid;
+
+		box = box ? box + 1 : l;
+		if (!store_try_box(box) || !box_name_ok(box))
+			continue;
+		pid = strtol(t + 3, NULL, 10);
+		if (pid < 2 || kill((pid_t)pid, 0) == 0 || errno != ESRCH)
+			continue;
+		store_appimage_try_rm(box);
+	}
+	kb_buf_free(&out);
+}
+
+int store_appimage_uninstall(const char *spec)
+{
+	char box[CAT_ID_MAX], *h, *home;
+	int rc;
+
+	if (appimage_box(spec, box, sizeof(box)) != 0)
+		return appimage_bad_spec(spec);
+	rc = lane_uninstall(spec, box);
+	h = profile_home(box);
+	home = kb_path_join(h, "home");
+	if (!rc && kb_is_dir(home))
+		printf("    its own files are kept in %s;\n"
+		       "    `kdos-box remove %s --purge --data` deletes them\n",
+		       home, box);
+	free(home);
+	free(h);
+	return rc;
 }
 
 /* ── update ────────────────────────────────────────────────────────────── */
@@ -2379,7 +2913,7 @@ static void deb_pkg_of(const char *box, char *pkg, size_t n)
 static int update_one(const char *id, int dry, int named)
 {
 	const CatPack *chain[CAT_CHAIN_MAX];
-	char pkg[64], box[80], label[96], on[CAT_ID_MAX];
+	char pkg[64], box[80], label[96], on[CAT_ID_MAX], sha[65];
 	CatPack top;
 	int n;
 
@@ -2391,6 +2925,16 @@ static int update_one(const char *id, int dry, int named)
 		}
 		store_deb_parent(box, on, sizeof(on));
 		n = deb_chain(pkg, box, on, &top, chain);
+	} else if (!strncmp(id, "appimage:", 9)) {
+		if (appimage_box(id, box, sizeof(box)) != 0)
+			return -appimage_bad_spec(id);
+		if (!box_exists(box)) {
+			printf("==> %s is not installed\n", id);
+			return named ? -1 : 0;
+		}
+		store_image_label(box, APPIMAGE_LABEL "sha256", sha,
+				  sizeof(sha));
+		n = appimage_chain(box, sha, &top, chain);
 	} else {
 		kb_strlcpy(box, id, sizeof(box));
 		n = cat_chain(id, chain);
@@ -2410,9 +2954,12 @@ static int update_one(const char *id, int dry, int named)
 
 /*
  * EVERY STORE BOX, as `catalogue --updates` and `update --all` see them: the
- * catalogue's application boxes and the Debian lane's `deb.<package>` ones.
- * `fn` gets the id a person would name — the catalogue id or deb:<package> —
- * and the chain.
+ * catalogue's application boxes, the Debian lane's `deb.<package>` ones and
+ * the AppImages' `appimage.<id>` ones. `fn` gets the id a person would name —
+ * the catalogue id, deb:<package> or appimage:<id> — and the chain.
+ *
+ * AN APPIMAGE IS OUT OF DATE WHEN THE RUNTIME UNDER IT IS. Nothing here asks
+ * its publisher for a newer one: that is a newer file, opened by a person.
  */
 static int each_store_box(int (*fn)(const char *id, const CatPack *chain[],
 				   int n, void *ctx), void *ctx)
@@ -2433,9 +2980,12 @@ static int each_store_box(int (*fn)(const char *id, const CatPack *chain[],
 	for (line = strtok_r(boxes, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
 		const CatPack *chain[CAT_CHAIN_MAX];
-		char id[96], pkg[64], on[CAT_ID_MAX];
+		char id[96], pkg[64], on[CAT_ID_MAX], sha[65];
 		CatPack top;
 		int n;
+
+		if (store_try_box(line))
+			continue;
 
 		if (!strncmp(line, STORE_DEB_PREFIX,
 			     sizeof(STORE_DEB_PREFIX) - 1)) {
@@ -2443,6 +2993,13 @@ static int each_store_box(int (*fn)(const char *id, const CatPack *chain[],
 			snprintf(id, sizeof(id), "deb:%s", pkg);
 			store_deb_parent(line, on, sizeof(on));
 			n = deb_chain(pkg, line, on, &top, chain);
+		} else if (!strncmp(line, STORE_APPIMAGE_PREFIX,
+				    sizeof(STORE_APPIMAGE_PREFIX) - 1)) {
+			snprintf(id, sizeof(id), "appimage:%.63s",
+				 line + sizeof(STORE_APPIMAGE_PREFIX) - 1);
+			store_image_label(line, APPIMAGE_LABEL "sha256", sha,
+					  sizeof(sha));
+			n = appimage_chain(line, sha, &top, chain);
 		} else {
 			const CatPack *p = cat_find(line);
 
@@ -2523,7 +3080,8 @@ int store_update_many(const char *const *ids, int n, int all, int dry)
 		return failed;
 	}
 	for (int i = 0; i < n; i++) {
-		if (!strncmp(ids[i], "deb:", 4)) {
+		if (!strncmp(ids[i], "deb:", 4) ||
+		    !strncmp(ids[i], "appimage:", 9)) {
 			if (update_one(ids[i], dry, 1) != 0)
 				failed++;
 			continue;
@@ -2544,6 +3102,52 @@ int store_update_many(const char *const *ids, int n, int all, int dry)
 	if (failed)
 		fprintf(stderr, "%d did not update\n", failed);
 	return failed;
+}
+
+/* One installed AppImage, as Discover and `kdos app list` read it. */
+static int list_appimage(const char *id, const CatPack *chain[], int n,
+			 void *ctx)
+{
+	KbBuf *j = ctx;
+	const char *box = chain[n - 1]->id;
+	char name[128], version[APPIMAGE_VERSION_MAX], source[4096];
+
+	if (strncmp(id, "appimage:", 9))
+		return 0;
+	store_image_label(box, APPIMAGE_LABEL "name", name, sizeof(name));
+	store_image_label(box, APPIMAGE_LABEL "version", version,
+			  sizeof(version));
+	store_image_label(box, APPIMAGE_LABEL "source", source, sizeof(source));
+	kb_buf_printf(j, "%s{\"spec\":", j->n > 1 ? "," : "");
+	json_text(j, id);
+	kb_buf_str(j, ",\"box\":");
+	json_text(j, box);
+	kb_buf_str(j, ",\"name\":");
+	json_text(j, name[0] ? name : id + 9);
+	kb_buf_str(j, ",\"version\":");
+	json_text(j, version);
+	kb_buf_str(j, ",\"sha256\":");
+	json_text(j, chain[n - 1]->packages);
+	kb_buf_str(j, ",\"source\":");
+	json_text(j, source);
+	kb_buf_str(j, "}");
+	return 0;
+}
+
+int store_appimage_list(void)
+{
+	KbBuf j = {0};
+	char err[256];
+	int rc;
+
+	if (cat_load(NULL, err, sizeof(err)) != 0)
+		kb_die("%s", err);
+	kb_buf_str(&j, "[");
+	rc = each_store_box(list_appimage, &j);
+	kb_buf_str(&j, "]\n");
+	fputs(j.p, stdout);
+	kb_buf_free(&j);
+	return rc == 0 ? 0 : 1;
 }
 
 /* ── export ────────────────────────────────────────────────────────────── */

@@ -11,7 +11,7 @@
 
 name        = spacenavd
 version     = 1.4
-release     = 1
+release     = 2
 source      = https://github.com/FreeSpacenav/spacenavd/releases/download/v$version/spacenavd-$version.tar.gz
 sha256      = de57c7e16520c0ae6fa123108231d316aab69a74c1b2ee46972cfd4a3b0c43e0  spacenavd-1.4.tar.gz
 description = The 6-DoF 3D mouse daemon — serves 3Dconnexion devices to libspnav clients over /run/spnav.sock

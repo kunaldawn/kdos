@@ -1,0 +1,229 @@
+Subject: Square every widget's corners under breezerc's SquareCorners
+
+The widget style rounds its frames by a constant and has no setting for
+it, so beside a decoration with square corners every field, button, row
+and menu is still rounded. With [Common] SquareCorners=true, the key the
+decoration reads, the corner radius is zero in everything the style
+draws with one: frames, buttons, fields, list rows, tabs, check boxes,
+menus and their shadows, focus frames, the rubber band, scroll bars, and
+the grooves of sliders and progress bars. What is round by
+shape stays round: radio buttons, slider and dial handles and a round
+tool button. Off by default.
+
+To offer upstream: plasma/breeze.
+
+diff -ruN a/kstyle/breezehelper.cpp b/kstyle/breezehelper.cpp
+--- a/kstyle/breezehelper.cpp
++++ b/kstyle/breezehelper.cpp
+@@ -7,6 +7,7 @@
+ #include "breezehelper.h"
+ 
+ #include "breeze.h"
++#include "breezestyleconfigdata.h"
+ #include "breezepropertynames.h"
+ 
+ #include <KColorScheme>
+@@ -565,13 +566,15 @@
+         painter->setRenderHint(QPainter::Antialiasing);
+         QRectF frameRect(rect);
+ 
+-        qreal radius(Metrics::Frame_FrameRadius);
++        qreal radius(cornerRadius());
++        // what takes a seamless edge's outline off the menu, square or not
++        const qreal outset(Metrics::Frame_FrameRadius);
+ 
+         frameRect.adjust( //
+-            seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
+-            seamlessEdges.testFlag(Qt::TopEdge) ? -radius : 0,
+-            seamlessEdges.testFlag(Qt::RightEdge) ? radius : 0,
+-            seamlessEdges.testFlag(Qt::BottomEdge) ? radius : 0);
++            seamlessEdges.testFlag(Qt::LeftEdge) ? -outset : 0,
++            seamlessEdges.testFlag(Qt::TopEdge) ? -outset : 0,
++            seamlessEdges.testFlag(Qt::RightEdge) ? outset : 0,
++            seamlessEdges.testFlag(Qt::BottomEdge) ? outset : 0);
+ 
+         // set pen
+         if (outline.isValid()) {
+@@ -623,13 +626,15 @@
+     if (roundCorners) {
+         QRectF frameRect(widget->rect());
+ 
+-        qreal radius(Metrics::Frame_FrameRadius);
++        qreal radius(cornerRadius());
++        // what takes a seamless edge's outline off the menu, square or not
++        const qreal outset(Metrics::Frame_FrameRadius);
+ 
+         frameRect.adjust( //
+-            seamlessEdges.testFlag(Qt::LeftEdge) ? -radius : 0,
+-            seamlessEdges.testFlag(Qt::TopEdge) ? -radius : 0,
+-            seamlessEdges.testFlag(Qt::RightEdge) ? radius : 0,
+-            seamlessEdges.testFlag(Qt::BottomEdge) ? radius : 0);
++            seamlessEdges.testFlag(Qt::LeftEdge) ? -outset : 0,
++            seamlessEdges.testFlag(Qt::TopEdge) ? -outset : 0,
++            seamlessEdges.testFlag(Qt::RightEdge) ? outset : 0,
++            seamlessEdges.testFlag(Qt::BottomEdge) ? outset : 0);
+ 
+         // outline is always valid/drawn
+         frameRect = strokedRect(frameRect);
+@@ -734,7 +739,7 @@
+     const qreal roundRadius = std::max(rect.width(), rect.height()) / 2;
+     // Shadow
+     if (isActiveWindow && !(flat || down || checked) && enabled) {
+-        const qreal shadowRadius = roundButton ? roundRadius : Metrics::Frame_FrameRadius - PenWidth::Shadow / 2;
++        const qreal shadowRadius = roundButton ? roundRadius : cornerRadius(Metrics::Frame_FrameRadius - PenWidth::Shadow / 2);
+         renderRoundedRectShadow(painter, shadowedRect, shadowColor(palette), shadowRadius);
+     }
+ 
+@@ -864,7 +869,7 @@
+     }
+     painter->setPen(QPen(penBrush, PenWidth::Frame));
+ 
+-    const auto radius = Metrics::CheckBox_Radius;
++    const qreal radius = cornerRadius(Metrics::CheckBox_Radius);
+ 
+     painter->setBrush(palette.button().color().darker(sunken ? radioCheckSunkenDarkeningFactor : 100));
+     painter->drawRoundedRect(frameRect, radius, radius);
+@@ -911,7 +916,8 @@
+         painter->setPen(QPen(neutalHighlight ? neutralText(palette).lighter() : focusColor(palette), PenWidth::Frame));
+         painter->setBrush(Qt::NoBrush);
+ 
+-        painter->drawRoundedRect(frameRect.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::CheckBox_Radius, Metrics::CheckBox_Radius);
++        const qreal radius = cornerRadius(Metrics::CheckBox_Radius);
++        painter->drawRoundedRect(frameRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+ 
+         painter->restore();
+     }
+@@ -1092,7 +1098,7 @@
+ 
+     QRectF baseRect(rect);
+     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
+-    const qreal radius(0.5 * Metrics::Slider_GrooveThickness);
++    const qreal radius(cornerRadius(0.5 * Metrics::Slider_GrooveThickness));
+ 
+     // content
+     // content
+@@ -1215,7 +1221,7 @@
+ 
+     QRectF baseRect(rect);
+     baseRect.adjust(0.5, 0.5, -0.5, -0.5);
+-    const qreal radius(0.5 * Metrics::ProgressBar_Thickness);
++    const qreal radius(cornerRadius(0.5 * Metrics::ProgressBar_Thickness));
+ 
+     // content
+     if (fg.isValid()) {
+@@ -1238,7 +1244,7 @@
+     painter->setRenderHint(QPainter::Antialiasing, true);
+ 
+     const QRectF baseRect(rect);
+-    const qreal radius(0.5 * Metrics::ProgressBar_Thickness);
++    const qreal radius(cornerRadius(0.5 * Metrics::ProgressBar_Thickness));
+ 
+     // setup brush
+     QPixmap pixmap(horizontal ? 2 * Metrics::ProgressBar_BusyIndicatorSize : 1, horizontal ? 1 : 2 * Metrics::ProgressBar_BusyIndicatorSize);
+@@ -1284,7 +1290,7 @@
+     painter->setRenderHint(QPainter::Antialiasing, true);
+ 
+     const QRectF baseRect(rect);
+-    const qreal radius(0.5 * std::min({baseRect.width(), baseRect.height(), (qreal)Metrics::ScrollBar_SliderWidth}));
++    const qreal radius(cornerRadius(0.5 * std::min({baseRect.width(), baseRect.height(), (qreal)Metrics::ScrollBar_SliderWidth})));
+ 
+     painter->setPen(Qt::NoPen);
+     painter->setPen(QPen(transparentize(fg, frameIntensityBias()), 1.001));
+@@ -1488,7 +1494,7 @@
+         }
+         QPainterPath path = roundedPath(strokedRect(frameRect), corners, frameRadius(PenWidth::Frame));
+         painter->drawPath(path);
+-        QPainterPath highlightPath = roundedPath(highlightRect, corners, Metrics::Frame_FrameRadius);
++        QPainterPath highlightPath = roundedPath(highlightRect, corners, cornerRadius());
+         painter->setBrush(palette.color(QPalette::Highlight));
+         painter->setPen(Qt::NoPen);
+         painter->drawPath(highlightPath);
+@@ -1509,7 +1515,7 @@
+         }
+         painter->setBrush(bgBrush);
+         painter->setPen(Qt::NoPen);
+-        QPainterPath path = roundedPath(frameRect, corners, Metrics::Frame_FrameRadius);
++        QPainterPath path = roundedPath(frameRect, corners, cornerRadius());
+         painter->drawPath(path);
+     }
+ }
+@@ -1805,6 +1811,12 @@
+ }
+ 
+ //______________________________________________________________________________
++qreal Helper::cornerRadius(qreal radius)
++{
++    return StyleConfigData::squareCorners() ? 0.0 : radius;
++}
++
++//______________________________________________________________________________
+ QPainterPath Helper::roundedPath(const QRectF &rect, Corners corners, qreal radius) const
+ {
+     QPainterPath path;
+diff -ruN a/kstyle/breezehelper.h b/kstyle/breezehelper.h
+--- a/kstyle/breezehelper.h
++++ b/kstyle/breezehelper.h
+@@ -341,10 +341,13 @@
+ 
+     //@}
+ 
++    //* the given corner radius, or 0 when SquareCorners is set
++    static qreal cornerRadius(qreal radius = Metrics::Frame_FrameRadius);
++
+     //* frame radius
+-    constexpr qreal frameRadius(const int penWidth = PenWidth::NoPen, const qreal bias = 0) const
++    qreal frameRadius(const int penWidth = PenWidth::NoPen, const qreal bias = 0) const
+     {
+-        return qMax(Metrics::Frame_FrameRadius - (0.5 * penWidth) + bias, 0.0);
++        return cornerRadius(qMax(Metrics::Frame_FrameRadius - (0.5 * penWidth) + bias, 0.0));
+     }
+ 
+     //* frame radius with new pen width
+diff -ruN a/kstyle/breeze.kcfg b/kstyle/breeze.kcfg
+--- a/kstyle/breeze.kcfg
++++ b/kstyle/breeze.kcfg
+@@ -31,6 +31,11 @@
+        <default>0, 0, 0</default>
+     </entry>
+ 
++    <!-- every corner of every widget square -->
++    <entry name="SquareCorners" type = "Bool">
++        <default>false</default>
++    </entry>
++
+     <!-- close button -->
+     <entry name="OutlineCloseButton" type = "Bool">
+         <default>false</default>
+diff -ruN a/kstyle/breezestyle.cpp b/kstyle/breezestyle.cpp
+--- a/kstyle/breezestyle.cpp
++++ b/kstyle/breezestyle.cpp
+@@ -168,7 +168,7 @@
+             painter->setPen(c);
+             c.setAlphaF(c.alphaF() * Metrics::Blend_Value);
+             painter->setBrush(c);
+-            auto radius = Metrics::Frame_FrameRadius - (0.5 * PenWidth::Frame);
++            const qreal radius = Helper::cornerRadius(Metrics::Frame_FrameRadius - (0.5 * PenWidth::Frame));
+             painter->drawRoundedRect(QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+         }
+ 
+@@ -6644,8 +6644,8 @@
+     QRect innerRect = targetWidgetRect;
+     QRect outerRect = option->rect;
+ 
+-    qreal innerRadius = Metrics::Frame_FrameRadius;
+-    qreal outerRadius = innerRadius + vmargin;
++    qreal innerRadius = Helper::cornerRadius();
++    qreal outerRadius = Helper::cornerRadius(Metrics::Frame_FrameRadius + vmargin);
+ 
+     QPainterPath focusFramePath;
+     focusFramePath.setFillRule(Qt::OddEvenFill);
+@@ -6809,7 +6809,8 @@
+ 
+     painter->setPen(outline);
+     painter->setBrush(background);
+-    painter->drawRoundedRect(_helper->strokedRect(option->rect), Metrics::Frame_FrameRadius, Metrics::Frame_FrameRadius);
++    const qreal radius = Helper::cornerRadius();
++    painter->drawRoundedRect(_helper->strokedRect(option->rect), radius, radius);
+ 
+     painter->restore();
+     return true;

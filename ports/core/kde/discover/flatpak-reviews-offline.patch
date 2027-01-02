@@ -1,0 +1,26 @@
+Subject: flatpak: serve no reviews when discoverrc turns ratings off
+
+[Software] FetchOdrsRatings=false stops the download of every application's
+ratings, but the Flatpak backend still hands out its ODRS reviews backend,
+so opening a Flatpak's page requests that application's reviews from
+odrs.gnome.org and shows an empty rating. With the key false the backend has
+no reviews backend, and the page shows neither. The key defaults to true.
+
+To offer upstream: plasma/discover.
+
+--- a/libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp
++++ b/libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp
+@@ -2048,6 +2048,13 @@
+ 
+ AbstractReviewsBackend *FlatpakBackend::reviewsBackend() const
+ {
++    // [Software] FetchOdrsRatings=false turns ratings off. The reviews of one application are
++    // requested when its page opens, so a backend that keeps its reviews object still asks the
++    // ODRS server; without one no page shows a rating or requests a review.
++    const KConfigGroup softwareGroup(KSharedConfig::openConfig(), u"Software"_s);
++    if (!softwareGroup.readEntry("FetchOdrsRatings", true)) {
++        return nullptr;
++    }
+     return m_reviews.data();
+ }
+ 

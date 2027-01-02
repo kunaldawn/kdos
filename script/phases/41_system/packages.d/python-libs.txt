@@ -30,3 +30,6 @@ python3-cups
 
 # speech-dispatcher's spd-conf finds its files through it, and khal imports it.
 python3-pyxdg
+
+# novelWriter checks spelling through it.
+python3-pyenchant

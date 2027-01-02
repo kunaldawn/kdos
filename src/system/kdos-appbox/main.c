@@ -257,8 +257,8 @@ static void export_env(KbArgv *a, char env[][256], int n)
  * application would come up grey under an inert QT_QPA_PLATFORMTHEME.
  *
  * The box NAME is the catalogue id — that is what `store_install` creates it
- * as — or `deb.<package>`, the Debian lane's box, which takes the chain of
- * the row its image is built on (store_deb_parent(), one podman question per
+ * as — or `deb.<package>` or `appimage.<id>`, a box of the Debian or the
+ * AppImage lane, which takes the chain of the row its image is built on (store_deb_parent(), one podman question per
  * launch of such a box). A box whose name is neither is not a store box and
  * answers 0, leaving the label branches below to decide.
  */
@@ -273,7 +273,7 @@ static int store_env(const Profile *prof, KbArgv *a)
 		return 0;
 	if (cat_load(NULL, err, sizeof(err)) != 0)
 		return 0;
-	if (!strncmp(row, STORE_DEB_PREFIX, sizeof(STORE_DEB_PREFIX) - 1)) {
+	if (store_lane_box(row)) {
 		store_deb_parent(row, on, sizeof(on));
 		row = on;
 	}
@@ -409,6 +409,44 @@ static int box_tz(char *out, size_t n)
 		return 0;
 	kb_strlcpy(out, zone, n);
 	return 1;
+}
+
+/*
+ * THE LAUNCH'S ACTIVATION TOKEN. Whatever started this launch hands it
+ * XDG_ACTIVATION_TOKEN, and DESKTOP_STARTUP_ID for an X11 program: the proof
+ * that a person asked, which KWin wants before it raises a window. An
+ * application already open is given its next file by the new process and shows
+ * it with that process's token; without one KWin marks its task for attention
+ * and the window stays where it is.
+ *
+ * ONE TOKEN IS ONE LAUNCH'S. Both are taken out of this process's own
+ * environment before anything is started, so neither the box's conmon nor its
+ * keeper carries a spent one for the box's life, and only the application's
+ * own exec is given them. The values are printable text of a bounded length or
+ * they are nothing.
+ */
+static char act_token[256], act_startup[256];
+
+static void activation_take(void)
+{
+	static const struct {
+		const char *name;
+		char *to;
+	} v[] = {
+		{ "XDG_ACTIVATION_TOKEN", act_token },
+		{ "DESKTOP_STARTUP_ID", act_startup },
+	};
+
+	for (int i = 0; i < 2; i++) {
+		const char *e = getenv(v[i].name);
+		size_t n = e ? strlen(e) : 0, k = 0;
+
+		while (k < n && e[k] > 0x20 && e[k] < 0x7f)
+			k++;
+		if (n && n < sizeof(act_token) && k == n)
+			memcpy(v[i].to, e, n + 1);
+		unsetenv(v[i].name);
+	}
 }
 
 static void box_env(KbArgv *a, const Profile *prof, const char *pack,
@@ -631,6 +669,11 @@ static void box_env(KbArgv *a, const Profile *prof, const char *pack,
 	} else {
 		kb_argv_add(a, "DISPLAY=");
 	}
+	/* Last, so no `env` row of the catalogue or a pack stands over them. */
+	if (act_token[0])
+		kb_argv_addf(a, "XDG_ACTIVATION_TOKEN=%s", act_token);
+	if (act_startup[0])
+		kb_argv_addf(a, "DESKTOP_STARTUP_ID=%s", act_startup);
 }
 
 /*
@@ -833,7 +876,7 @@ static int run_pack(int argc, char **argv, int wait)
 							    : g_box,
 			   sizeof(id));
 
-	/* A failure follows the "Starting app" notification with podman's
+	/* A failure takes the place of the "Starting" notice with podman's
 	 * reason, so a click that opens nothing says why. */
 	if (pack_box_ensure(g_box, id[0] ? id : g_box) != 0) {
 		notify("App not started", pack_box_error());
@@ -859,6 +902,7 @@ static int run_pack(int argc, char **argv, int wait)
 	launch_prepare(&p, launcher, &l);
 
 	tracef("entering");
+	notice_end();
 	kb_argv_add(&a, "podman");
 	kb_argv_add(&a, "exec");
 	/*
@@ -1019,15 +1063,30 @@ static int run_common(int argc, char **argv, int wait)
 	char state[64];
 	const char *app = argv[0];
 
+	activation_take();
 	resolve_box(argc, argv);
 	if (!box_name_ok(g_box))
 		kb_die("'%s' is not a box name — " BOX_NAME_RULE, g_box);
 	profile_load(&p, g_box);
 	box_state(g_box, state, sizeof(state));
 
-	if (strcmp(state, "running"))
-		notify("Starting app", "Bringing up the app container — "
-				       "a few extra seconds.");
+	/* A box that is up opens its application at once; one that has to
+	 * start first says whose start is being waited for, until the
+	 * application is started in it. */
+	if (strcmp(state, "running")) {
+		const char *lid = resolve_launcher(argc, argv);
+		char name[160], icon[160], what[200];
+
+		if (launcher_face(lid, name, sizeof(name), icon,
+				  sizeof(icon)) != 0) {
+			kb_strlcpy(name, kb_basename(app), sizeof(name));
+			icon[0] = '\0';
+		}
+		snprintf(what, sizeof(what), "Starting %s", name);
+		notice_start(what, "Its box is starting first, which takes a "
+				   "few seconds.",
+			     icon[0] ? icon : "distributor-logo-kdos");
+	}
 
 	/*
 	 * A hung app (D-state I/O on fuse-overlayfs) can wedge the box in
@@ -1332,6 +1391,12 @@ static void usage(FILE *o)
 "                                           build an application again from\n"
 "                                           today's catalogue, keeping its box\n"
 "       kdos-appbox uninstall <id|group|deb:package>...\n"
+"       kdos-appbox install [--sha256=<hex>] [--home=private|shared]\n"
+"                           appimage:<path>\n"
+"                                           an AppImage, in a box of its own;\n"
+"                                           update and uninstall take\n"
+"                                           appimage:<id>\n"
+"       kdos-appbox appimage info <file> | icon <file> | list\n"
 "       kdos-appbox export <file.ktar> <id|group>...\n"
 "       kdos-appbox import <file.ktar> [<id>...]\n"
 "       kdos-appbox genlaunchers --packs <fs-root> | --packs --user\n"
@@ -1500,6 +1565,8 @@ int main(int argc, char **argv)
 			usage_die("usage: kdos-appbox keeper <box>");
 		return cmd_keeper(argv[i + 1]);
 	}
+	if (CMD("appimage"))
+		return cmd_appimage(argc - i - 1, argv + i + 1);
 	if (CMD("session"))
 		return cmd_session(argc - i - 1, argv + i + 1);
 	/* The catalogue, for the surfaces, and the parser's own assertions.
@@ -1523,31 +1590,65 @@ int main(int argc, char **argv)
 	if (CMD("boxes") && i + 1 < argc && !strcmp(argv[i + 1], "--selftest"))
 		return boxes_selftest();
 	if (CMD("install") || CMD("uninstall")) {
-		int dry = 0, first = i + 1, argn = 0;
-		const char *ids[CAT_MAX_PACKS];
+		int dry = 0, first = i + 1, argn = 0, shared = 0, nai = 0;
+		const char *ids[CAT_MAX_PACKS], *sha = "";
 
 		for (int k = first; k < argc; k++) {
 			if (!strcmp(argv[k], "--dry-run")) {
 				dry = 1;
 				continue;
 			}
+			if (CMD("install") && !strncmp(argv[k], "--sha256=", 9)) {
+				sha = argv[k] + 9;
+				if (strlen(sha) != 64 ||
+				    strspn(sha, "0123456789abcdefABCDEF") != 64)
+					usage_die("kdos-appbox: --sha256 takes "
+						  "64 hexadecimal digits");
+				continue;
+			}
+			if (CMD("install") && !strncmp(argv[k], "--home=", 7)) {
+				shared = !strcmp(argv[k] + 7, "shared") ? 2 : 1;
+				if (shared == 1 && strcmp(argv[k] + 7, "private"))
+					usage_die("kdos-appbox: --home is "
+						  "private or shared");
+				continue;
+			}
+			nai += !strncmp(argv[k], "appimage:", 9);
 			if (argn < CAT_MAX_PACKS)
 				ids[argn++] = argv[k];
 		}
 		if (!argn)
-			usage_die("usage: kdos-appbox %s <id|group|deb:package>... "
-			       "[--dry-run]", argv[i]);
+			usage_die("usage: kdos-appbox %s <id|group|deb:package|"
+			       "appimage:%s>... [--dry-run]", argv[i],
+			       CMD("install") ? "path" : "id");
+		/* A digest is one file's, and a home is asked about only for an
+		 * application nobody has checked. */
+		if ((sha[0] && (nai != 1 || argn != 1)) ||
+		    (shared && nai != argn))
+			usage_die("kdos-appbox: --sha256 goes with one "
+				  "appimage:<path>, and --home with appimage: "
+				  "alone");
 		{
 			char err[256];
 			if (cat_load(NULL, err, sizeof(err)) != 0)
 				kb_die("%s", err);
 		}
-		/* `deb:<package>` is Discover's Debian lane and names no
-		 * catalogue row, so it is taken out before the catalogue
-		 * expands the rest. */
+		/* `deb:<package>` is Discover's Debian lane and `appimage:` a
+		 * file somebody has: neither names a catalogue row, so they
+		 * are taken out before the catalogue expands the rest. */
 		{
 			int nrow = 0, failed = 0;
 			for (int k = 0; k < argn; k++) {
+				if (!strncmp(ids[k], "appimage:", 9)) {
+					setvbuf(stdout, NULL, _IOLBF, 0);
+					failed += CMD("install")
+						  ? store_appimage_install(
+							ids[k], sha,
+							shared == 2, dry)
+						  : store_appimage_uninstall(
+							ids[k]);
+					continue;
+				}
 				if (strncmp(ids[k], "deb:", 4)) {
 					ids[nrow++] = ids[k];
 					continue;
@@ -1578,8 +1679,8 @@ int main(int argc, char **argv)
 				ids[argn++] = argv[k];
 		}
 		if (all == !!argn)
-			usage_die("usage: kdos-appbox update <id|group|deb:package>... "
-				  "| --all [--dry-run]");
+			usage_die("usage: kdos-appbox update <id|group|deb:package|"
+				  "appimage:id>... | --all [--dry-run]");
 		if (cat_load(NULL, err, sizeof(err)) != 0)
 			kb_die("%s", err);
 		return store_update_many(ids, argn, all, dry);

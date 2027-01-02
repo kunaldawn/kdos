@@ -128,7 +128,8 @@ import sys
 GITHUB = "https://github.com/kunaldawn/kdos/blob/main/"
 RELEASES = "https://github.com/kunaldawn/kdos/releases/download/"
 BOOK = "docs/kfs"
-WORK_DIR = "/var/cache/kpkg/work"
+# The one sentence every package page carries about kpkg itself.
+KPKG_STEPS = "[Every step kpkg takes](#04-chroot-kpkg-install) applies to this port."
 
 # ──────────────────────────────────────────────────────────────────────────
 # Markdown escaping
@@ -428,11 +429,6 @@ def source_file(name, version, src, first):
         if src.endswith(suf):
             return "%s-%s.%s" % (name, version, ext)
     return base
-
-
-def is_tarball(f):
-    return f.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz",
-                       ".txz", ".tar"))
 
 
 BANNER_LINE = re.compile(r"^\s*(#|/?\*|//)?\s*([█╗╔╝╚═║]|-{5,}|KD's Homebrew)")
@@ -1721,49 +1717,11 @@ class Gen:
             return "*The port has no build.sh.*\n"
         return fence(strip_banner(p.build), "bash")
 
-    def what_kpkg_does(self, p):
-        d = p.decl
-        name, ver = d["name"], d["version"]
-        src_root = "%s/%s" % (WORK_DIR, name)
-        out = []
-        out.append("kpkg runs these steps, in this order, as root inside the chroot. "
-                   "The port directory is %s.\n" % code(p.chroot_dir))
-        toks = d["sha256"].split()
-        pairs = list(zip(toks[0::2], toks[1::2]))
-        out.append("**1. Verify every declared source.** Each file a %s line names, found "
-                   "in the port directory or in %s, must hash to its line; a mismatch stops "
-                   "the build before anything is unpacked.\n"
-                   % (code("sha256 ="), code("/var/cache/kpkg/sources")))
-        if pairs:
-            out.append(fence("cd %s\n" % p.chroot_dir +
-                             "\n".join("echo '%s  %s' | sha256sum -c -" % (h, f) for h, f in pairs), "bash"))
-        out.append("**2. Unpack.** The work directory is emptied and the first source is "
-                   "unpacked into %s with its top directory stripped; any later tarball "
-                   "lands unstripped beside it in %s, and a file that is not a tarball is "
-                   "copied into %s.\n" % (code("$SRC"), code("$SRC_ROOT"), code("$SRC")))
-        cmds = ["SRC_ROOT=%s" % src_root, "SRC=$SRC_ROOT/%s-%s" % (name, ver),
-                "PKG=$SRC_ROOT/pkg", "rm -rf \"$SRC_ROOT\"", "mkdir -p \"$SRC\" \"$PKG\""]
-        for i, s in enumerate(d["source"].split()):
-            f = source_file(name, ver, s, i == 0)
-            if is_tarball(f):
-                cmds.append("tar --no-same-permissions --warning=no-unknown-keyword -xf %s -C %s%s"
-                            % (f, "\"$SRC\"" if i == 0 else "\"$SRC_ROOT\"",
-                               " --strip-components=1" if i == 0 else ""))
-            else:
-                cmds.append("cp %s \"$SRC\"" % f)
-        out.append(fence("\n".join(cmds), "bash"))
-        out.append("Every %s and %s older than automake's is then replaced with "
-                   "automake's, so a configure script recognises the musl target.\n"
-                   % (code("config.guess"), code("config.sub")))
-        helpers = ", ".join(code(k) for k, _ in d["helpers"])
-        out.append("**3. Build.** %s is sourced in a subshell under %s, from %s, with "
-                   "%s, %s, %s%s and the five paths %s, %s, %s, %s and %s set as shell "
-                   "variables. Its body, verbatim:\n"
-                   % (code("build.sh"), code("set -e"), code("$SRC"), code("name"),
-                      code("version"), code("release"),
-                      (" and the recipe's helpers " + helpers) if helpers else "",
-                      code("PKGNAME"), code("PORT_SRC"), code("SRC_ROOT"), code("SRC"), code("PKG")))
-        out.append(self.body_block(p))
+    def build_script(self, p):
+        """What is this port's own in an install: its build.sh, the note's
+        switches and its postinstall.sh. The steps kpkg takes around them are
+        the same for every port and stay on the chapter linked here."""
+        out = [KPKG_STEPS + "\n", self.body_block(p)]
         flags = p.sidecar.get("flags")
         if flags:
             out.append("The switches, and why each is set:\n\n" + flags + "\n")
@@ -1771,22 +1729,9 @@ class Gen:
         if g:
             out.append(g)
         if p.postinstall is not None:
-            out.append("%s runs on the installed system after the package is adopted:\n"
+            out.append("%s runs on the installed system after the package is installed:\n"
                        % code("postinstall.sh"))
             out.append(fence(strip_banner(p.postinstall), "bash"))
-        out.append("**4. Package.** kpkg removes libtool archives, the info directory "
-                   "index, %s and every %s from %s, copies the source's licence files into "
-                   "%s, prunes what the image does not ship, lints the tree and rolls it "
-                   "reproducibly:\n" % (code("mimeinfo.cache"), code("fonts.dir"), code("$PKG"),
-                                        code("/usr/share/licenses/%s" % name)))
-        out.append(fence("tar --sort=name --format=gnu --numeric-owner --owner=0 --group=0 \\\n"
-                         "    --mtime=@$SOURCE_DATE_EPOCH \\\n"
-                         "    --use-compress-program='xz -9 -T0 --block-size=32MiB --no-adjust' \\\n"
-                         "    -cf %s-%s-%s.tar.xz -C \"$PKG\" ." % (name, ver, d["release"]), "bash"))
-        out.append("**5. Adopt.** kpkgadd installs the package's files over the root, "
-                   "refusing a path another package owns, records the file list in "
-                   "%s, and runs the triggers its paths call for.\n"
-                   % code("/var/lib/kpkg/db/%s" % name))
         return "\n".join(out)
 
     def contents(self, p, compact=False):
@@ -1871,7 +1816,7 @@ class Gen:
         parts.append(h("Installation", "install") +
                      "From the repository root, inside the build container, this is the "
                      "line kdosbuild runs for the port:\n\n" + fence(kpkg_line(p), "bash"))
-        parts.append(h("What kpkg does", "steps") + self.what_kpkg_does(p))
+        parts.append(h("Build script", "build") + self.build_script(p))
         if p.extra:
             parts.append("Other files in the port directory, read by %s: %s.\n"
                          % (code("build.sh"), ", ".join(code(x) for x in p.extra)))
@@ -1914,7 +1859,7 @@ class Gen:
                 "%s%s" % (code(f), (" (%s)" % esc(human_bytes(self.data.sources[h])))
                           if h in self.data.sources else "")
                 for h, f in zip(toks[0::2], toks[1::2])) +
-                ". [Every step kpkg takes](#04-chroot-kpkg-install) applies to this port.\n")
+                ". " + KPKG_STEPS + "\n")
         sb = self.stage_box(p)
         if sb:
             parts.append(sb)

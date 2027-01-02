@@ -132,6 +132,17 @@ void AccentSync::markDecided()
     }
 }
 
+void AccentSync::markFresh()
+{
+    /* A marker that cannot be written costs the next login one more
+     * refresh, which changes nothing in a home already in step. */
+    QFile f(decidedMarker());
+
+    if (!f.open(QIODevice::WriteOnly) || f.write(m_version.toUtf8() + '\n') < 0 || !f.flush()) {
+        qCWarning(KDOS_KDED) << "cannot write" << f.fileName() << f.errorString();
+    }
+}
+
 QDateTime AccentSync::accentStamp()
 {
     /* `kdos theme` writes the file beside and renames it over, so every
@@ -186,12 +197,16 @@ void AccentSync::evaluate()
     /* One run at a time. A different accent picked while one runs is run
      * after it, whatever the accent file says by then: the run in progress
      * writes that file first, so it can already name the new pick's accent
-     * while the rest of the system is still going to the old one. */
+     * while the rest of the system is still going to the old one. A forced
+     * run asked for during a refresh waits for it too: a refresh does not
+     * bring the machine into step. */
     if (m_proc) {
-        if (accent != m_running) {
+        const bool covered = accent == m_running && !(m_force && m_refreshing);
+
+        if (!covered) {
             m_pending = true;
         }
-        m_force = m_force && accent != m_running;
+        m_force = m_force && !covered;
         return;
     }
 
@@ -209,18 +224,30 @@ void AccentSync::evaluate()
         }
         m_failedAccent.clear();
         m_accent = current;
+        if (homeFilesStale(decidedMarker(), m_version)) {
+            run(accent, {QStringLiteral("theme"), QStringLiteral("--refresh")});
+            return;
+        }
         m_state = QStringLiteral("idle");
         m_error.clear();
         return;
     }
-    run(accent, account);
+
+    QStringList args{QStringLiteral("theme"), QStringLiteral("--from-plasma")};
+
+    if (account) {
+        args << QStringLiteral("--account");
+    }
+    args << accent;
+    run(accent, args);
 }
 
-void AccentSync::run(const QString &accent, bool account)
+void AccentSync::run(const QString &accent, const QStringList &args)
 {
     const QString program = kdosProgram();
 
     m_running = accent;
+    m_refreshing = args.contains(QLatin1String("--refresh"));
     if (program.isEmpty()) {
         conclude(false, i18nc("@info", "The kdos command is not installed."));
         return;
@@ -231,12 +258,6 @@ void AccentSync::run(const QString &accent, bool account)
     auto *proc = new QProcess(this);
 
     proc->setProgram(program);
-    QStringList args{QStringLiteral("theme"), QStringLiteral("--from-plasma")};
-
-    if (account) {
-        args << QStringLiteral("--account");
-    }
-    args << accent;
     proc->setArguments(args);
     proc->setProcessChannelMode(QProcess::MergedChannels);
     proc->setStandardInputFile(QProcess::nullDevice());
@@ -258,9 +279,7 @@ void AccentSync::run(const QString &accent, bool account)
     });
     m_proc = proc;
     m_timedOut = false;
-    qCInfo(KDOS_KDED) << "the colour scheme names" << accent
-                      << (account ? "; first login, this account only; running" : "; running")
-                      << program << proc->arguments();
+    qCInfo(KDOS_KDED) << "the colour scheme names" << accent << "; running" << program << args;
     m_timeout.start();
     proc->start();
 }
@@ -306,6 +325,7 @@ void AccentSync::conclude(bool ok, const QString &message)
     m_running.clear();
 
     if (ok) {
+        markFresh();
         m_accent = accent;
         m_state = QStringLiteral("idle");
         m_error.clear();
@@ -342,10 +362,13 @@ void AccentSync::notifyFailure(const QString &accent, const QString &message)
     auto *n = new KNotification(QStringLiteral("syncFailed"));
 
     n->setComponentName(QStringLiteral("kded_kdos"));
-    n->setTitle(i18nc("@title", "Accent not applied everywhere"));
-    n->setText(i18nc("@info %1 is an accent name, %2 the reason",
-                     "The desktop is now in %1, but the rest of the system could not follow: %2",
-                     accent.toHtmlEscaped(), message.toHtmlEscaped()));
+    n->setTitle(m_refreshing ? i18nc("@title", "Accent files not renewed") : i18nc("@title", "Accent not applied everywhere"));
+    n->setText(m_refreshing ? i18nc("@info %1 is the reason",
+                                    "This version's accent files could not all be written: %1",
+                                    message.toHtmlEscaped())
+                            : i18nc("@info %1 is an accent name, %2 the reason",
+                                    "The desktop is now in %1, but the rest of the system could not follow: %2",
+                                    accent.toHtmlEscaped(), message.toHtmlEscaped()));
     n->setIconName(QStringLiteral("preferences-desktop-color"));
     n->sendEvent();
 }

@@ -1,0 +1,85 @@
+Subject: translate through a local server by default, never an online one
+
+The default engine becomes LocalAI with the OpenAI-compatible provider at
+http://localhost:8080, where llama-server listens. The search for the fastest
+Mozhi instance, which contacts thirteen servers, and the notice about Mozhi run
+only once Mozhi is the chosen engine. The settings page offers the first Mozhi
+instance of the list where none is stored, so choosing Mozhi there works at once.
+
+KDOS-only: the default engine is a choice of the distribution.
+
+--- a/src/cli.cpp	2027-01-01 14:59:46.743801738 +0530
++++ b/src/cli.cpp	2027-01-01 14:59:56.651269160 +0530
+@@ -264,7 +264,7 @@
+     }
+ 
+     // Set up Mozhi instance for auto-detection (only if no URL specified)
+-    if (!parser.isSet(url) && settings.instance().isEmpty()) {
++    if (m_translator->getProviderType() == "MozhiTranslationProvider" && !parser.isSet(url) && settings.instance().isEmpty()) {
+         printError(tr("Detecting fastest instance"));
+ 
+         InstancePinger pinger;
+--- a/src/main.cpp	2027-01-01 14:59:46.743956222 +0530
++++ b/src/main.cpp	2027-01-01 14:59:47.109078486 +0530
+@@ -101,7 +101,7 @@
+     settings.loadCustomLanguageRegistry(); // Load persisted custom languages
+     Language::setCustomLanguageRegistryChangedCallback(&AppSettings::onCustomLanguageRegistryChanged);
+     settings.setupLocalization();
+-    if (settings.instance().isEmpty()) {
++    if (settings.translationProviderBackend() == ATranslationProvider::ProviderBackend::Mozhi && settings.instance().isEmpty()) {
+         InstancePingerDialog instancePingerDialog;
+         instancePingerDialog.exec();
+         settings.setInstance(instancePingerDialog.fastestUrl());
+--- a/src/mainwindow.cpp	2027-01-01 14:59:46.980853266 +0530
++++ b/src/mainwindow.cpp	2027-01-01 14:59:47.109501660 +0530
+@@ -856,7 +856,7 @@
+         ui->sourceEdit->setFocus();
+     }
+ 
+-    if (settings.isShowPrivacyPopup()) {
++    if (settings.translationProviderBackend() == ATranslationProvider::ProviderBackend::Mozhi && settings.isShowPrivacyPopup()) {
+         const QString href = QStringLiteral("<a href=\"%1\">%2</a>");
+         const QString mozhiLink = href.arg(QStringLiteral("https://codeberg.org/aryak/mozhi"), QStringLiteral("Mozhi"));
+         const QString instanceLink = href.arg(settings.instance(), settings.instance());
+--- a/src/settings/appsettings.cpp	2027-01-01 14:59:46.981658477 +0530
++++ b/src/settings/appsettings.cpp	2027-01-01 14:59:47.108864329 +0530
+@@ -497,7 +497,7 @@
+ }
+ ATranslationProvider::ProviderBackend AppSettings::defaultTranslationProviderBackend() const
+ {
+-    return ATranslationProvider::ProviderBackend::Mozhi;
++    return ATranslationProvider::ProviderBackend::LocalAI;
+ }
+ ATTSProvider::ProviderBackend AppSettings::defaultTTSProviderBackend() const
+ {
+@@ -714,7 +714,7 @@
+         return QStringLiteral("http://localhost:1234");
+     }
+     if (id == QLatin1String("openai_custom")) {
+-        return QString(); // no sensible default - user's own/cloud endpoint
++        return QStringLiteral("http://localhost:8080"); // llama-server's own default
+     }
+     if (id == QLatin1String("anthropic")) {
+         return QStringLiteral("https://api.anthropic.com");
+@@ -737,7 +737,7 @@
+ 
+ QString AppSettings::activeLocalProvider() const
+ {
+-    return m_settings->value(QStringLiteral("LocalAI/ActiveProvider"), QStringLiteral("ollama")).toString();
++    return m_settings->value(QStringLiteral("LocalAI/ActiveProvider"), QStringLiteral("openai_custom")).toString();
+ }
+ 
+ void AppSettings::setActiveLocalProvider(const QString &id)
+--- a/src/settings/settingsdialog.cpp	2027-01-01 14:59:46.982229974 +0530
++++ b/src/settings/settingsdialog.cpp	2027-01-01 14:59:56.651991644 +0530
+@@ -1310,7 +1310,9 @@
+ 
+     // Temporarily disconnect signal to avoid triggering provider updates while loading settings
+     disconnect(ui->mozhiUrlComboBox, &QComboBox::currentTextChanged, this, &SettingsDialog::mozhiInstanceChanged);
+-    ui->mozhiUrlComboBox->setCurrentText(settings.instance());
++    if (!settings.instance().isEmpty()) {
++        ui->mozhiUrlComboBox->setCurrentText(settings.instance());
++    }
+     ui->mozhiApiKeyEdit->setText(settings.libreTranslateApiKey());
+     ui->mozhiDirectCheckBox->setChecked(settings.libreTranslateDirect());
+     connect(ui->mozhiUrlComboBox, &QComboBox::currentTextChanged, this, &SettingsDialog::mozhiInstanceChanged);

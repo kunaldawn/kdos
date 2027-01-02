@@ -203,6 +203,8 @@ static QString updateProblemText()
         said = i18nc("@info:status", "The last update installed nothing: building it from source failed.");
     else if (code == "no-space"_L1)
         said = i18nc("@info:status", "The last update installed nothing: the disk space set aside for the new version is too small for it.");
+    else if (code == "data-held"_L1)
+        said = i18nc("@info:status", "The last update installed nothing: it would have erased files that only the other system version on this computer holds.");
     else if (code == "needs-source"_L1)
         said = i18nc("@info:status", "The last update installed nothing: the release's package index does not cover it, and it needs building from source.");
     else if (code == "slot-check-failed"_L1)
@@ -330,6 +332,7 @@ struct KdosBackend::Snapshot {
     QHash<QString, ChainRow> chain; // base and runtime rows, from --chain
     QHash<QString, CatalogueUpdate> updates; // store boxes out of date, from --updates
     QList<BoxRow> boxes;
+    QHash<QString, AppImageRow> appImages; // by box, from `kdos-appbox appimage list`
     QList<PackRow> packs;
     QString packdError;
     QHash<QString, Meta> packMeta;
@@ -1383,7 +1386,7 @@ void KdosBackend::refresh(std::function<void()> then)
             cb();
     };
 
-    snap->outstanding = 8;
+    snap->outstanding = 9;
     runTool(this, u"kdos-appbox"_s, {u"catalogue"_s}, [snap, landed](const QByteArray &out, bool ok) {
         snap->listing = parseCatalogueListing(out);
         snap->listingOk = ok;
@@ -1403,6 +1406,10 @@ void KdosBackend::refresh(std::function<void()> then)
     runTool(this, u"kdos-appbox"_s, {u"catalogue"_s, u"--updates"_s}, [snap, landed](const QByteArray &out, bool ok) {
         if (ok)
             snap->updates = parseUpdateListing(out);
+        landed();
+    });
+    runTool(this, u"kdos-appbox"_s, {u"appimage"_s, u"list"_s}, [snap, landed](const QByteArray &out, bool) {
+        snap->appImages = parseAppImages(out);
         landed();
     });
     runTool(this, u"kdos-box"_s, {u"list"_s, u"--json"_s}, [snap, landed](const QByteArray &out, bool) {
@@ -1791,6 +1798,31 @@ void KdosBackend::apply(const Snapshot &snap)
         e.name = pkg;
         e.icon = categoryIcon(QString());
         e.state = EntryState::Installed;
+        applyBox(&e, b);
+        applyLauncher(&e, true);
+        upsert(e, &seen);
+    }
+
+    // ── AppImages: each is its box, named by the image's labels ──
+    for (const BoxRow &b : std::as_const(boxes)) {
+        // A throwaway one, `appimage.<id>.tw<pid>`, is on its way out.
+        static const QRegularExpression throwaway(u"\\.tw[0-9]+$"_s);
+        if (!b.name.startsWith("appimage."_L1))
+            continue;
+        claimedBoxes.insert(b.name);
+        if (throwaway.match(b.name).hasMatch())
+            continue;
+        const AppImageRow row = snap.appImages.value(b.name);
+        Entry e;
+        e.lane = Lane::AppImage;
+        e.id = b.name.mid(9);
+        e.name = row.name.isEmpty() ? e.id : row.name;
+        e.summary = i18n("An AppImage, installed from a file");
+        e.icon = categoryIcon(QString());
+        e.installedVersion = row.version;
+        e.availableVersion = row.version;
+        e.size = b.disk;
+        e.state = snap.updates.contains(u"appimage:"_s + e.id) ? EntryState::Upgradeable : EntryState::Installed;
         applyBox(&e, b);
         applyLauncher(&e, true);
         upsert(e, &seen);

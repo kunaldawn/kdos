@@ -9,7 +9,7 @@
 # ---------------------------------
 
 name        = kdos-base-files
-version     = 0.4.0
+version     = 0.5.0
 release     = 1
 description = The files KDOS ships from fs/ — the boot scripts, /etc's defaults and the desktop's
 homepage    = https://github.com/kunaldawn/kdos

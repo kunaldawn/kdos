@@ -17,6 +17,7 @@
 #include <QCoreApplication>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QStringDecoder>
 #include <QVariant>
 
 #include <memory>
@@ -69,7 +70,7 @@ bool BoxTool::isValidBoxName(const QString &name)
     if (name.isEmpty() || name.toUtf8().size() >= 64) {
         return false;
     }
-    if (name.startsWith(u'.') || name.startsWith(u'-')) {
+    if (name.startsWith(u'.') || name.startsWith(u'-') || name.startsWith(u'_')) {
         return false;
     }
     for (const QChar c : name) {
@@ -91,6 +92,9 @@ void BoxTool::run(const QString &program, const QStringList &args, Callback done
 {
     auto *proc = new QProcess(this);
     proc->setProcessChannelMode(QProcess::MergedChannels);
+    /* Nobody can answer a question asked here, and a program reading an open
+     * pipe would wait for the answer for ever. */
+    proc->setStandardInputFile(QProcess::nullDevice());
     proc->setProperty(KindProperty, kind == Kind::Act);
 
     /* Resolved per call against the $PATH of this process, so the lookup
@@ -108,13 +112,18 @@ void BoxTool::run(const QString &program, const QStringList &args, Callback done
     proc->setArguments(args);
 
     auto buffer = std::make_shared<QString>();
+    /* A read can end inside a character; the decoder keeps the part. */
+    auto decoder = std::make_shared<QStringDecoder>(QStringDecoder::Utf8);
     /* Only an act reports progress: a query that runs beside it (the
      * listing on its timer) would otherwise put its JSON in the act's
      * progress line. */
     const bool act = kind == Kind::Act;
-    connect(proc, &QProcess::readyRead, this, [this, proc, buffer, act] {
-        const QString chunk = QString::fromUtf8(proc->readAll());
+    connect(proc, &QProcess::readyRead, this, [this, proc, buffer, decoder, act] {
+        const QString chunk = decoder->decode(proc->readAll());
         buffer->append(chunk);
+        if (act && !chunk.isEmpty()) {
+            Q_EMIT output(chunk);
+        }
         const auto lines = chunk.split(u'\n', Qt::SkipEmptyParts);
         if (act && !lines.isEmpty()) {
             Q_EMIT progress(lines.last().trimmed());
@@ -125,8 +134,12 @@ void BoxTool::run(const QString &program, const QStringList &args, Callback done
     if (m_running == 1) {
         Q_EMIT busyChanged();
     }
-    connect(proc, &QProcess::finished, this, [this, proc, buffer, done](int code, QProcess::ExitStatus status) {
-        buffer->append(QString::fromUtf8(proc->readAll()));
+    connect(proc, &QProcess::finished, this, [this, proc, buffer, decoder, done](int code, QProcess::ExitStatus status) {
+        const QString rest = decoder->decode(proc->readAll());
+        buffer->append(rest);
+        if (proc->property(KindProperty).toBool() && !rest.isEmpty()) {
+            Q_EMIT output(rest);
+        }
         Result r;
         r.started = true;
         r.exitCode = status == QProcess::NormalExit ? code : -1;

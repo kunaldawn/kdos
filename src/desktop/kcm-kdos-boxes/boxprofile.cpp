@@ -412,6 +412,22 @@ void BoxProfile::loadFile(const QString &name)
     Q_EMIT loaded();
 }
 
+void BoxProfile::startNew(const QString &base)
+{
+    m_name.clear();
+    m_image.clear();
+    m_base = base;
+    m_described = false;
+    m_otherGrants.clear();
+    m_pending.clear();
+    m_pendingSince = QDateTime();
+    m_saved = defaultValues(m_base);
+    setValues(m_saved);
+    recomputeDirty();
+    Q_EMIT pendingChanged();
+    Q_EMIT loaded();
+}
+
 void BoxProfile::applyReport(const QString &report)
 {
     static const QRegularExpression keyLine(u"^([a-z][a-z0-9-]*)\\s*= ?(.*)$"_s);
@@ -610,6 +626,11 @@ bool BoxProfile::isRecreateNote(const QString &note)
 QStringList BoxProfile::otherGrants() const
 {
     return m_otherGrants;
+}
+
+QStringList BoxProfile::savedGrants() const
+{
+    return m_saved.value(u"grant"_s).toStringList();
 }
 
 bool BoxProfile::isDirty() const

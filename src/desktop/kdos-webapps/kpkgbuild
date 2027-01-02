@@ -10,7 +10,7 @@
 
 name        = kdos-webapps
 version     = 1.0.0
-release     = 1
+release     = 2
 description = Web Apps — a web site as an application, with its own window and menu entry
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

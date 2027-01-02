@@ -1,0 +1,9 @@
+{
+    "CacheThumbnail": true,
+    "KPlugin": {
+        "MimeTypes": [
+            "application/vnd.appimage"
+        ],
+        "Name": "AppImages"
+    }
+}

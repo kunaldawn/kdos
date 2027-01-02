@@ -114,6 +114,10 @@ static const char *const ALLOW_USR_ETC[] = {
 	"usr/bin/whereis",		/* one entry of its search list        */
 	"usr/sbin/useradd",		/* --usr-skel's default vendor skel    */
 	"usr/bin/orca-slicer",		/* a path on the printer, sent to it   */
+	"usr/lib/libostree-1.so.*",	/* a deployment's own copy of its /etc */
+	"usr/bin/flatpak",		/* a directory inside the sandbox      */
+	"usr/lib/flatpak-*",		/* a directory inside the sandbox      */
+	"usr/lib/libflatpak.so.*",	/* a directory inside the sandbox      */
 	NULL
 };
 

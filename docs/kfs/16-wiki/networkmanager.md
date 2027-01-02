@@ -1,528 +1,214 @@
 # NetworkManager
 
-[NetworkManager]{.idx} is the program that connects a KDOS machine to its networks and keeps it
-connected. It handles every kind of link: Ethernet, Wi-Fi, mobile broadband, PPPoE (the DSL login
-protocol), [Bluetooth]{.idx} tethering, VPNs and a shared [hotspot]{.idx}.
-
-Read this page when you want to join a network, give a machine a fixed address, or work out why it
-is offline. The page covers NetworkManager's daemon, the background program that does the work:
-
-- how it is started;
-- the files it reads;
-- the tools that drive it: the network applet, System Settings → **Wi-Fi & Networking**, `nmtui`
-  and `nmcli`;
-- how to hand the network back to [`dhcpcd`]{.idx} on a machine that should not run
-  NetworkManager.
-
-Name resolution, VPNs, modems, access points and the Wi-Fi country each have a page of their own,
-listed under [See also](#see-also).
+[NetworkManager]{.idx} connects the machine to Ethernet, Wi-Fi, mobile broadband, PPPoE (DSL),
+[Bluetooth]{.idx} tethering and VPNs, and can share a connection as a [hotspot]{.idx}. This page shows
+how to join a network, set a fixed address, and find out why a machine is offline.
 
 ## Installation
 
-Nothing has to be installed: NetworkManager and everything it needs are part of every image.
+NetworkManager is on every image and starts at boot.
 
-The [networkmanager](#port-networkmanager) [port](../17-appendices/glossary.md#port) builds four
-things: the daemon, the command-line tool `nmcli`, the text-menu tool `nmtui`, and the client
-library `libnm`. Its `depends` line brings in the programs NetworkManager runs or talks to:
+| Part | Port |
+|---|---|
+| The daemon, [`nmcli`]{.idx} and the text menu [`nmtui`]{.idx} | [networkmanager](#port-networkmanager) |
+| The network applet and the pages in System Settings | [plasma-nm](#port-plasma-nm) |
+| Wi-Fi sign-in | [wpa_supplicant](#port-wpa_supplicant) |
+| Modems and PPPoE | [modemmanager](#port-modemmanager), [ppp](#port-ppp) |
+| Name lookups, and a hotspot's addresses | [dnsmasq](#port-dnsmasq), [openresolv](#port-openresolv) |
+| DHCP on a machine without NetworkManager | [dhcpcd](#port-dhcpcd) |
 
-- [wpa_supplicant](#port-wpa_supplicant) for wireless authentication;
-- [modemmanager](#port-modemmanager) for modems;
-- [ppp](#port-ppp) for PPPoE and serial modems;
-- [dnsmasq](#port-dnsmasq) for the local resolver and the hotspot;
-- [openresolv](#port-openresolv) for [`/etc/resolv.conf`]{.idx};
-- [nftables](#port-nftables) for a hotspot's address translation.
-
-All of them are in the `network` [shelf](../17-appendices/glossary.md#shelf)'s list of
-`41_system`, which is why every image has them.
-
-The desktop's front end is [plasma-nm](#port-plasma-nm). It provides three parts:
-
-- the network applet in the system tray;
-- the connection editor in System Settings;
-- the [kded](../../kdos/06-reference/glossary.md#kded) module that is the session's secret agent,
-  the program that asks you for a passphrase NetworkManager needs.
-
-plasma-nm talks to the daemon over the [system bus]{.idx} through `libnm`. The system bus is the
-D-Bus message bus that programs use to call the system's services.
-
-To confirm the package and its files on a running machine, ask `kpkg`, the package manager:
-
-```bash
-kpkg info networkmanager
-sudo kpkg check networkmanager
-```
-
-### How it is started at boot
-
-NetworkManager is started at boot by [`/etc/init.d/42_networkmanager.sh`]{.idx}. That script comes
-from the tree's `fs/` and not from the package.
-
-The boot runs the numbered scripts in `/etc/init.d` in the order of their names. This one sorts
-after `40_dbus`, `41_polkitd` and `42_modemmanager`. Each of those three returns only once its
-daemon holds its bus name, the name under which other programs reach it on the bus. So the system
-bus, polkit and ModemManager are already answering when NetworkManager starts. The comment in
-`42_modemmanager.sh`, shown on [Mobile broadband](mobile-broadband.md#the-service-script), says
-why ModemManager must come first.
-
-The service is enabled on the live medium. The installer's *Services* page has it ticked by
-default. If you untick it, the installed system gets the marker
-[`/etc/service.disabled/networkmanager`]{.idx} (see
-[Services](../../kdos/02-user-guide/installation.md#services)).
-
-A second script, [`/etc/init.d/30_network.sh`]{.idx}, starts `dhcpcd`. That is the fallback
-[DHCP client]{.idx} from the [dhcpcd](#port-dhcpcd) port: a program that asks the network for an
-address using DHCP, the protocol by which a network gives a machine its address automatically.
-This script stands down whenever NetworkManager is installed and not disabled, so only one of the
-two runs.
-
-Nothing else starts NetworkManager. The image ships no [D-Bus activation]{.idx} file for its bus
-name, the kind of file that lets the bus start a service by itself (see
-[D-Bus activation](#d-bus-activation)).
+The service is [`networkmanager`]{.idx}, started by [`/etc/init.d/42_networkmanager.sh`]{.idx}. The
+installer's *Services* page lets you leave it off.
+[`/etc/init.d/30_network.sh`]{.idx} starts [`dhcpcd`]{.idx} in its place when it is off. Only one of the
+two [runs on a machine](../../kdos/03-architecture/boot-and-init.md#one-dhcp-client-on-the-link).
 
 ## Configuration
 
-### The service script
-
-This is the whole script that starts NetworkManager at boot:
-
-<!-- kfs:include fs/etc/init.d/42_networkmanager.sh -->
-
-The script hands NetworkManager to [`ksvc`](../../kdos/06-reference/glossary.md#ksvc), the
-supervisor that keeps a service running. The two options on its `supervise` line do this:
-
-- `--no-daemon` keeps NetworkManager in the foreground. That way `ksvc` supervises the daemon
-  itself, and restarts it five seconds after it exits.
-- `--restart-with dbus` ties it to the system bus. NetworkManager does not exit when its bus
-  connection closes. So whenever the bus's daemon is restarted, the supervisor stops
-  NetworkManager and starts it again a second after the bus is back, so that it takes its name on
-  the new bus.
-
-The `service` command knows this service as [`networkmanager`]{.idx}, which is the file name
-without its number and `.sh`. Its boot output goes to `/run/kdos-init.networkmanager.log`.
-
-### Which DHCP client runs
-
-Two programs on KDOS can ask the network for an address: NetworkManager and `dhcpcd`. This part of
-`30_network.sh` decides which one does:
-
-<!-- kfs:include fs/etc/init.d/30_network.sh lines=15-28 pin=1a8efb9edf93 -->
-
-The test reads the marker, not the binary alone. So when you disable NetworkManager, [DHCP]{.idx}
-passes to `dhcpcd`, and the machine is not left with no client. Why two clients on one link cannot
-work is in
-[One DHCP client on the link](../../kdos/03-architecture/boot-and-init.md#one-dhcp-client-on-the-link).
-
 ### The daemon's configuration
 
-Change the daemon's settings by adding a small file of your own to a directory it reads. Such a
-file is called a drop-in.
-
-KDOS ships no [`/etc/NetworkManager/NetworkManager.conf`]{.idx}. NetworkManager reads its drop-in
-directories instead:
-
-- [`/usr/lib/NetworkManager/conf.d`]{.idx} holds files a package owns;
-- [`/etc/NetworkManager/conf.d`]{.idx} holds yours.
-
-A file in `/etc/NetworkManager/conf.d` with the same name as one in
-`/usr/lib/NetworkManager/conf.d` replaces it. The port installs two such files, written by its
-`build.sh`:
+Put your settings in a file of your own in [`/etc/NetworkManager/conf.d`]{.idx}. KDOS ships no
+`/etc/NetworkManager/NetworkManager.conf`. A file there replaces one of the same name in
+[`/usr/lib/NetworkManager/conf.d`]{.idx}, where the package has two:
 
 <!-- kfs:include ports/core/network/networkmanager/build.sh lines=67-81 pin=74bbfcda84d7 -->
 
-The two files set these things:
+The first runs a local resolver; see [DNS](dns.md). The second names the check that finds a network's
+sign-in page, and leaves it off. The live medium turns the check on. On an installed system you turn it
+on in the Welcome tour.
 
-- `dns=dnsmasq` is the resolver. What it does is on the [DNS](dns.md) page.
-- `[connectivity]` names the captive-portal check, `http://networkcheck.kde.org/`, which answers
-  `OK`, and leaves the check off. On the live medium `04_live-root` turns it on, in
-  `/run/NetworkManager/conf.d/30-kdos-live.conf`, which no installation carries over. A captive
-  portal is a network that shows a sign-in page before it lets you through.
-
-On an installed system nothing is fetched until a person turns the check on, on the Welcome tour's
-Privacy page. That page sets NetworkManager's `ConnectivityCheckEnabled`. NetworkManager keeps
-this choice in `/var/lib/NetworkManager/NetworkManager-intern.conf`, and it wins over both files.
-With the check on, a network that answers with a sign-in page is reported as a captive portal and
-the network applet offers it.
-
-The keys a drop-in may set are in `NetworkManager.conf(5)`, a manual page the port installs.
-`NetworkManager --print-config` prints the configuration the files add up to. A changed drop-in
-takes effect when the daemon restarts; see [Restarting the daemon](#restarting-the-daemon).
+`NetworkManager.conf(5)` lists the keys, and `NetworkManager --print-config` prints the result.
 
 ### Restarting the daemon
 
-Restart NetworkManager after you change its configuration:
+A changed configuration file takes effect when the daemon restarts:
 
 ```bash
 sudo service restart networkmanager
 ```
 
-The restart works the same in a desktop session as outside one. The session's secret agent
-registers again when the name gains an owner. While the name has no owner, the bus refuses calls
-to it, because nothing lets the bus start NetworkManager itself (see
-[D-Bus activation](#d-bus-activation)).
-
-`pgrep -a NetworkManager` then shows one process, `/usr/sbin/NetworkManager --no-daemon`.
-
 ### Connection profiles
 
-Every network you join is saved as a **profile**. A profile is a file in
-`/etc/NetworkManager/system-connections/`, named after the profile with `.nmconnection` added.
-
-The files hold passphrases in plain text. They are owned by root with mode 600, which lets only
-the owner read and write them, and NetworkManager ignores a file there that any other user can
-read or write.
-
-The network applet, System Settings → **Wi-Fi & Networking** and `nmcli` write the files for you.
-`nm-settings-keyfile(5)` documents the format. NetworkManager does not notice a file edited by
-hand until it is told to read the directory again:
+Each network you join is saved as a **profile**, a file in `/etc/NetworkManager/system-connections/`. It
+can hold a passphrase in plain text, so it must belong to root with mode 600; NetworkManager ignores it
+otherwise. The format is in `nm-settings-keyfile(5)`. After you edit one by hand, load it:
 
 ```bash
 sudo nmcli connection reload
 ```
 
-A profile belongs either to the whole machine or to one user. Its `connection.permissions` list
-says which:
-
-- A profile with no owner in the list is a system profile, which every user of the machine joins.
-- A profile that names an owner is that user's, and connects only while that user has a session.
-
-NetworkManager is built with [elogind](../../kdos/06-reference/glossary.md#elogind) as its session
-tracker, so it knows who is logged in.
-
-The network applet creates a system profile when **All users may connect to this network** is
-ticked. Every profile the installer or `nmcli` writes is a system profile. Why the administrator
-may edit a system profile without a password is in
-[Why settings.modify.system is granted](../../kdos/03-architecture/security-model.md#why-settingsmodifysystem-is-granted).
+A profile belongs to the whole machine, or to the user named in its `connection.permissions`, and then it
+connects only while that user is logged in. `nmcli` and the installer make profiles for the machine. The
+applet makes them for you alone, unless you tick **All users may connect to this network**.
 
 ### Who may change the network
 
-polkit is the service that decides whether a user may carry out a privileged action, and whether a
-password is needed first.
-
-NetworkManager's everyday actions are scanning, joining a network, the Wi-Fi switch, a hotspot and
-a profile of one's own. Upstream marks these `allow_active`: the person in the active session at
-the machine does them with no password.
-
-The polkit rule `/etc/polkit-1/rules.d/50-kdos.rules`, from `fs/`, adds one answer. It is for the
-administrator at the machine, so that a profile every user shares can be created and edited
-without a password:
-
-<!-- kfs:include fs/etc/polkit-1/rules.d/50-kdos.rules lines=92-101 pin=5b503706a10d -->
-
-Everything else is polkit's default, and where it asks for a password, Plasma's agent asks. The
-full list is in
-[What 50-kdos.rules changes](../../kdos/03-architecture/security-model.md#what-50-kdosrules-changes).
-
-### D-Bus activation
-
-D-Bus activation is the bus starting a service by itself when a program calls the service's name.
-It needs a `.service` file that names the service, and NetworkManager has none on KDOS.
-
-There is no `/usr/share/dbus-1/system-services/org.freedesktop.NetworkManager.service`.
-NetworkManager's build installs none when systemd is off, and the image adds none. So the system
-bus never starts NetworkManager; only `42_networkmanager.sh` does.
-
-A call to `org.freedesktop.NetworkManager` while the name has no owner fails at once with
-*org.freedesktop.DBus.Error.ServiceUnknown*, and the network applet and `nmcli` report
-NetworkManager as not running.
-
-With such a file, any call made while the name has no owner would start a second NetworkManager
-outside the supervisor. That would happen:
-
-- at every login on a machine where the service is disabled;
-- in the gap of every restart, after which the supervised one would exit with *NetworkManager is
-  already running* every five seconds.
-
-The same holds for ModemManager and polkit, whose ports delete the activation file their builds
-install; see
-[How polkit and ModemManager are started](../../kdos/03-architecture/security-model.md#how-polkit-and-modemmanager-are-started).
-
-NetworkManager itself starts two services on the bus: its dispatcher
-(`org.freedesktop.nm_dispatcher`) and its privileged helper (`org.freedesktop.nm_priv_helper`).
-These keep their activation files, because nothing supervises them and the bus is what starts
-them.
-
-### The menu entry
-
-`nmtui` is a terminal program. This part of the port's `build.sh` writes a menu entry for it:
-
-<!-- kfs:include ports/core/network/networkmanager/build.sh lines=83-96 pin=1eb9017530c9 -->
-
-With this entry, `nmtui` appears in the menu as *nmtui*, described as *Network connections in a
-terminal*. It sits among the network applications rather than beside System Settings' own network
-pages, and it opens in a terminal.
+The person at the screen may scan, join a network, switch Wi-Fi and start a hotspot with no password. A
+member of `wheel` there may also edit the machine's profiles. Anything else asks for an administrator's
+password, and an SSH login is refused; use `sudo` there.
+[What 50-kdos.rules changes](../../kdos/03-architecture/security-model.md#what-50-kdosrules-changes) has
+the full list.
 
 ## Usage
 
-### Checking that it runs
+### Joining a wireless network
 
-1. Ask the supervisor whether the service is running:
+On the desktop, click the network applet, then the network, then **Connect**, and type the passphrase.
 
-   ```bash
-   service status networkmanager
-   ```
+In a terminal:
 
-2. Ask the daemon for its overall state and its devices:
+```bash
+nmcli device wifi list
+nmcli --ask device wifi connect "<SSID>"
+```
 
-   ```bash
-   nmcli general status
-   nmcli device status
-   ```
+`--ask` asks for the passphrase in the terminal. Add `hidden yes` for a network that hides its name. Do
+not add `private yes`: NetworkManager never connects such a profile by itself.
 
-   A device listed as `unmanaged` is one NetworkManager has been told to leave alone, such as the
-   card of an [access point](access-point.md) run by `hostapd`. The kernel's `dummy0` is listed
-   so on every machine.
+`nmcli` joins open, WEP and WPA-PSK networks this way. For a company network (802.1X), make the profile
+with `nmtui`, under *Edit a connection*, or with `nmcli connection add`. `nm-settings-nmcli(5)` lists the
+settings.
 
-   `virbr0`, the bridge of libvirt's default network while it is started, and `lo` are
-   `connected (externally)`. NetworkManager reports them and leaves their configuration to
-   whoever made them.
+### Setting a fixed address
 
-   The service's own output is in `/run/kdos-init.networkmanager.log`, and the daemon's in the
-   system log.
+A cable connects by itself with DHCP. To choose the address yourself, change its profile:
 
-### Joining a wireless network from the desktop
-
-1. Click the network applet in the system tray.
-2. Click the network, then **Connect**.
-3. Type the passphrase and press `Enter`. It is written into the new profile.
-
-The applet also turns the Wi-Fi radio and airplane mode on and off, and starts a
-[hotspot](access-point.md).
-
-A profile is created for you alone unless **All users may connect to this network** is ticked in
-its settings. Every later question for a secret, such as a changed passphrase, comes from the
-session's secret agent in a dialog of its own.
-
-### Joining a wireless network from a terminal
-
-1. List the networks in range:
-
-   ```bash
-   nmcli device wifi list
-   ```
-
-2. Join one, putting the network's name in place of `<SSID>`. `--ask` makes `nmcli` ask for the
-   passphrase on the terminal itself, so this works on a text console where no secret agent runs:
-
-   ```bash
-   nmcli --ask device wifi connect "<SSID>"
-   ```
-
-   Add `hidden yes` for a network that does not broadcast its name, and `name <profile>` to choose
-   the profile's name. Leave out `private yes`: it writes an owner into the profile, which on
-   KDOS makes it a profile NetworkManager never connects on its own.
-
-`nmcli device wifi connect` creates profiles for open, WEP and WPA-PSK networks only. An 802.1X
-(enterprise) network needs a profile made with `nmcli connection add` or with `nmtui`'s *Edit a
-connection*. The settings it takes are in `nm-settings-nmcli(5)`.
-
-### A wired connection
-
-A cable needs no setup. NetworkManager brings up an Ethernet cable on its own with DHCP: for a
-managed Ethernet device that has no profile, it creates one in memory, *Wired connection 1*.
-
-To give the machine a static address instead, one that you choose and that stays the same, save
-that profile with the address in it:
-
-1. Find the profile's name:
-
-   ```bash
-   nmcli connection show
-   ```
-
-2. Set the address, gateway and DNS server, and bring the profile up again:
-
-   ```bash
-   nmcli connection modify "Wired connection 1" ipv4.method manual \
-       ipv4.addresses 192.0.2.10/24 ipv4.gateway 192.0.2.1 ipv4.dns 192.0.2.1
-   nmcli connection up "Wired connection 1"
-   ```
+```bash
+nmcli connection show
+nmcli connection modify "Wired connection 1" ipv4.method manual \
+    ipv4.addresses 192.0.2.10/24 ipv4.gateway 192.0.2.1 ipv4.dns 192.0.2.1
+nmcli connection up "Wired connection 1"
+```
 
 ### Saved networks
-
-These commands list, show and forget the networks you have saved, and switch the Wi-Fi radio. The
-note after each `#` says what the command does:
 
 ```bash
 nmcli connection show                    # every profile, the active ones first
 nmcli device wifi show-password          # the active Wi-Fi network, with its passphrase
 nmcli connection delete "<profile>"      # forget one
-nmcli radio wifi off                     # the radio; `on` turns it back on
+nmcli radio wifi off                     # `on` turns the radio back on
 ```
 
 ### Other connection types
 
-The other kinds of connection are each made with one `nmcli` command, or have a page of their own:
-
-| Connection | Command |
+| Connection | How |
 |---|---|
-| PPPoE (DSL), carried by `pppd` | `nmcli connection add type pppoe ifname ppp0 pppoe.parent <ethernet> username <user> password <password>` |
-| A phone's Bluetooth tethering, after pairing it in the Bluetooth applet | `nmcli connection add type bluetooth bt-type panu bluetooth.bdaddr <phone>` |
-| A modem, or a phone that offers only dial-up over Bluetooth | See [Mobile broadband](mobile-broadband.md) |
-| A VPN | See [VPN](vpn.md) |
-
-`nmcli` accepts both commands and saves the profile.
-[Mobile broadband, PPPoE and Bluetooth tethering](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
-are built and have not been connected on hardware.
+| PPPoE (DSL) | `nmcli connection add type pppoe ifname ppp0 pppoe.parent <ethernet> username <user> password <password>` |
+| A phone's Bluetooth tethering, once [paired](bluetooth.md#pairing-a-device-from-the-desktop) | `nmcli connection add type bluetooth bt-type panu bluetooth.bdaddr <phone>` |
+| A modem, or a phone with dial-up only | [Mobile broadband](mobile-broadband.md) |
+| A VPN | [VPN](vpn.md) |
 
 ### Turning NetworkManager off
 
-On a machine that should use plain DHCP, such as a server, turn NetworkManager off and let
-`dhcpcd` take the network:
+On a server that needs only DHCP, hand the network to `dhcpcd`, then reboot:
 
-1. Disable the service, so it does not start at the next boot, and stop it.
+```bash
+sudo service disable networkmanager
+sudo reboot
+```
 
-   ```bash
-   sudo service disable networkmanager
-   sudo service stop networkmanager
-   ```
+Do not leave the reboot out. A stopped NetworkManager leaves its address and route behind, and the machine
+then has two default routes. `.local` names stop resolving without NetworkManager. To go back, run
+`sudo service enable networkmanager` and reboot.
 
-   `pgrep -a NetworkManager` then prints nothing.
+### On the live medium
 
-   Disabling the service creates the marker `/etc/service.disabled/networkmanager`. The marker is
-   the whole of it: nothing but `42_networkmanager.sh` starts NetworkManager (see
-   [D-Bus activation](#d-bus-activation)). The configuration reference's entry for
-   [the service.disabled markers](../../kdos/06-reference/configuration.md#etcservicedisabledname)
-   says what else the marker changes.
-
-2. Start `dhcpcd`, which `30_network` starts once the marker exists:
-
-   ```bash
-   sudo service start network
-   ```
-
-3. Reboot. A stopped NetworkManager leaves its address, its default route, its `dnsmasq` and its
-   `resolvconf` entry in place. So until the next boot `ip route` shows two `default` routes, one
-   NetworkManager's and one `dhcpcd`'s.
-
-To bring NetworkManager back, run `sudo service enable networkmanager` and reboot.
-
-### On the live medium and on an installed system
-
-The live medium starts NetworkManager like an installed system does, and saves profiles the same
-way. The difference is where they are kept. The live medium's `/etc` is in the
-[overlay](../../kdos/06-reference/glossary.md#overlay)'s upper layer, so without a
-[persistence]{.idx term="persistence store"} store a network you joined is forgotten at reboot
-(see
-[The live medium and persistence](../../kdos/03-architecture/boot-and-init.md#the-live-medium-and-persistence)).
-
-The installer copies the running live tree to the disk, and leaves out neither
-[`/etc/NetworkManager`]{.idx} nor `/etc/resolv.conf`. So a network joined in the live session
-before installing is joined on the installed system too.
+A network you join is forgotten at power-off unless the medium has a
+[persistence store](live-persistence.md). The installer copies the live session's networks to the disk.
 
 ## Tips
 
-- `nmcli general permissions` lists each action NetworkManager may be asked for and whether your
-  account may ask. `auth` is a password prompt, which Plasma's authentication agent shows in a
-  session; from an SSH login it is a refusal.
-- `nmcli connection down "<profile>"` leaves the device free to join its other saved networks.
-  `nmcli device disconnect <interface>` also stops the device from connecting again on its own
-  until you next bring a profile up on it.
-- `nmcli monitor` prints a line for every change of state as it happens, which shows where a
-  connection attempt stops.
-- Give a profile a short name with `nmcli connection modify "<profile>" connection.id <name>`;
-  every later `nmcli connection` command takes it.
-- `kdos why /usr/sbin/NetworkManager` names the package that owns a file and the recipe it was
-  built from. A file `fs/` provides, such as the service script, is reported as owned by none.
+- `nmcli device disconnect <interface>` also stops the device from reconnecting by itself. Use
+  `nmcli connection down "<profile>"` to leave one network only.
+- `nmcli monitor` prints each change as it happens.
+- `nmcli general permissions` shows what your account may do. `auth` means a password is asked for.
+- `nmcli device status` shows `unmanaged` for a card NetworkManager leaves alone, and
+  `connected (externally)` for one that another program set up, such as libvirt's `virbr0`.
 
 ## Troubleshooting
 
-**The network applet says NetworkManager is not running.**
-Check `service status networkmanager`. Then read three places:
+**The applet says NetworkManager is not running.** Start it, and read its log if it stops again:
 
-- `/run/kdos-init.networkmanager.log`;
-- the supervisor's `/run/kdos-svc.NetworkManager.log`;
-- the lines NetworkManager wrote to the system log, with
-  `sudo grep NetworkManager /var/log/messages`.
+```bash
+sudo service start networkmanager
+service status networkmanager
+sudo cat /run/kdos-svc.NetworkManager.log
+```
 
-Start it with `sudo service start networkmanager`, the command the message names.
+**A network does not come back after a reboot.** The profile may belong to one user. Look, and clear the
+owner:
 
-**A network you joined does not come back after a reboot.**
-On the live medium with no persistence store, that is expected; see
-[above](#on-the-live-medium-and-on-an-installed-system). Otherwise the profile may name an owner
-and connect only while that user has a session. Check with
-`nmcli -f connection.id,connection.permissions connection show "<profile>"`; anything after
-`connection.permissions:` is an owner. To make it every user's, clear it with
-`sudo nmcli connection modify "<profile>" connection.permissions ""`.
+```bash
+nmcli -f connection.id,connection.permissions connection show "<profile>"
+sudo nmcli connection modify "<profile>" connection.permissions ""
+```
 
-**The machine holds two leases, or `ip route` shows two `default` routes.**
-A lease is an address a DHCP server has lent to the machine for a set time. Two of them mean
-NetworkManager and `dhcpcd` both ran since the last boot. Either `dhcpcd` was started by hand
-while NetworkManager was enabled, or NetworkManager was stopped and `dhcpcd` started without the
-reboot that ends [Turning NetworkManager off](#turning-networkmanager-off).
+**`ip route` shows two `default` routes.** NetworkManager and `dhcpcd` have both run since the last boot.
+Reboot, and only the enabled one starts. Do not start `network` by hand while NetworkManager is enabled.
 
-`pgrep -a dhcpcd` and `service status network` show `dhcpcd`, and `service status networkmanager`
-shows NetworkManager. Finish turning NetworkManager off in its order, or run
-`sudo service stop network`, and reboot: neither program withdraws the route the other left.
-
-**A saved wired profile does not connect: *mismatching interface name*.**
-The profile is tied to an interface by name (`connection.interface-name`), and no interface has
-that name. NetworkManager then brings the cable up with an automatic *Wired connection 1* instead.
-`ip -br link` lists the names the interfaces have now. A name changes when the card moves to
-another slot or port, or when the kernel command line changes how udev names interfaces; see
-[Network interface names](../../kdos/02-user-guide/administration.md#network-interface-names). Tie
-the profile to the current name, or to no name, so that it takes any wired interface:
+**A wired profile fails with *mismatching interface name*.** The card's
+[name](../../kdos/02-user-guide/administration.md#network-interface-names) has changed. Let the profile
+use any card:
 
 ```bash
 sudo nmcli connection modify "<profile>" connection.interface-name ""
 ```
 
-**The Wi-Fi list is empty.**
-Work through these checks:
+**The Wi-Fi list is empty.** Check in this order:
 
-- On a machine with no wireless device, `nmcli device wifi list` prints nothing, `nmcli general
-  status` reports `WIFI-HW missing`, and the other `nmcli device wifi` commands answer *Error: No
-  Wi-Fi device found.*
-- Run `nmcli radio wifi`; if it says `disabled`, run `nmcli radio wifi on`.
-- `rfkill list` shows a radio blocked by a switch or a key (`Hard blocked: yes` is the switch).
-- `iw dev` lists the wireless interfaces the kernel has. With none, the driver or its firmware did
-  not load, and `sudo dmesg` says which.
-- If the networks are there but no 5 GHz ones are, see
-  [Wireless regulatory domain](wireless-regulatory-domain.md).
+1. `nmcli radio wifi`: if it says `disabled`, run `nmcli radio wifi on`.
+2. `rfkill list`: `Hard blocked: yes` means a switch on the machine is off.
+3. `iw dev`: if it lists nothing, the driver or its firmware did not load. `sudo dmesg` says which, and
+   `sudo kdos firmware sync` installs missing firmware.
+4. If only 5 GHz networks are missing, see [Wireless regulatory domain](wireless-regulatory-domain.md).
 
-**A connection fails at once with no question asked.**
-NetworkManager never prompts for a missing secret. It asks the registered agents and gives up when
-none answers. In a desktop session the agent is plasma-nm's kded module, and it answers requests
-made as the desktop user. A request made as root, from a root shell or through `sudo`, reaches no
-agent and fails with *Error: Connection activation failed: No valid secrets*. On a text console,
-or as root, use `nmcli --ask connection up "<profile>"`.
+**A connection fails at once with *No valid secrets*.** NetworkManager asks the desktop for a missing
+passphrase. On a text console, or as root, nothing answers, so let `nmcli` ask:
 
-**More detail is needed.**
-Raise NetworkManager's log level until the next restart, retry, and read the system log. The first
-command raises the level, and the second shows new log lines as they arrive:
+```bash
+nmcli --ask connection up "<profile>"
+```
+
+**You need more detail.** Raise the log level, which lasts until the next restart, and try again:
 
 ```bash
 sudo nmcli general logging level DEBUG domains ALL
 sudo tail -f /var/log/messages
 ```
 
-`kdos doctor` checks two things that matter here. One is the wireless regulatory database, the
-list of radio channels each country allows. The other is `dbus-daemon-launch-helper`, through
-which the system bus starts the root services NetworkManager asks for: `wpa_supplicant`, the
-dispatcher and the privileged helper. See
-[kdos doctor](../../kdos/04-programs/kdos-command.md#kdos-doctor).
-
 ## Known gaps
 
 - [Mobile broadband, PPPoE and tethering have not been connected on hardware](../../kdos/06-reference/known-gaps.md#mobile-broadband-pppoe-and-tethering-have-not-been-connected-on-hardware)
-- [kdos doctor cannot check hardware a machine does not have](../../kdos/06-reference/known-gaps.md#kdos-doctor-cannot-check-hardware-a-machine-does-not-have)
-- [Features whose library has no port](../../kdos/06-reference/known-gaps.md#features-whose-library-has-no-port):
-  the `dnsmasq` and `glib-networking`/`openconnect` rows
 
 ## See also
 
-- [Networking](../../kdos/02-user-guide/administration.md#networking): the user guide's account of
-  the same tools
-- [The system tray](../../kdos/04-programs/plasma-shell.md#the-system-tray): the networks applet,
-  the desktop's front end
-- [polkit and the authentication agent](../../kdos/03-architecture/security-model.md#polkit-and-the-authentication-agent)
-- [One DHCP client on the link](../../kdos/03-architecture/boot-and-init.md#one-dhcp-client-on-the-link)
-- [Services](../../kdos/02-user-guide/administration.md#services): `service` and the boot logs
-- [DNS](dns.md), [VPN](vpn.md), [Mobile broadband](mobile-broadband.md),
-  [Access point](access-point.md), [Wireless regulatory domain](wireless-regulatory-domain.md)
-- [Services](services.md), [Firewall](firewall.md), [Bluetooth](bluetooth.md),
-  [sudo, PAM and polkit](sudo-pam-polkit.md), [Logs](logs.md), [Live persistence](live-persistence.md)
+- [Networking](../../kdos/02-user-guide/administration.md#networking): the short version, with phones and
+  sign-in pages
+- [How polkit and ModemManager are started](../../kdos/03-architecture/security-model.md#how-polkit-and-modemmanager-are-started):
+  why the bus starts neither them nor NetworkManager
+- [DNS](dns.md), [VPN](vpn.md), [Access point](access-point.md), [Firewall](firewall.md),
+  [Services](services.md)
 
 <!-- book-nav -->
 ---
 
-*Part XVI. System administration, chapter 417.* Previous: [416. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [418. DNS](dns.md)
+*Part XVI. System administration, chapter 419.* Previous: [418. Signing keys and trust](signing-keys-and-trust.md) · [Contents](../README.md) · Next: [420. DNS](dns.md)

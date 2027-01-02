@@ -1,0 +1,15 @@
+Subject: Download filter updates only when asked, unless the settings say otherwise
+
+Upstream fetches gmic.eu's filter list once a month when the window opens.
+
+--- a/gmic-qt/src/Globals.h
++++ b/gmic-qt/src/Globals.h
+@@ -63,7 +63,7 @@
+ #define ONE_WEEK_HOURS (7 * 24)
+ #define TWO_WEEKS_HOURS (14 * 24)
+ #define ONE_MONTH_HOURS (30 * 24)
+-#define INTERNET_DEFAULT_PERIODICITY ONE_MONTH_HOURS
++#define INTERNET_DEFAULT_PERIODICITY INTERNET_NEVER_UPDATE_PERIODICITY
+ 
+ #define PREVIEW_MAX_ZOOM_FACTOR 40.0
+ 

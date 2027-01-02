@@ -140,6 +140,8 @@ typedef struct {
 	uint32_t disabled;	/* [ColorEffects:Disabled] Color */
 	uint32_t inactive;	/* [ColorEffects:Inactive] Color */
 	int contrast;		/* [KDE] contrast, 0-10            */
+	int fade;		/* [ColorEffects:Disabled] ContrastAmount,
+				 * x100; negative when a file has none   */
 } KthPalette;
 
 void kth_palette(const KcolScheme *sc, KthPalette *p);
@@ -177,6 +179,13 @@ uint32_t kth_shade(uint32_t c, int role, int contrast);
 /* CIELAB chroma of `c`, x100. */
 int kth_chroma(uint32_t c);
 
+/* CIEDE2000 between two colours, x100: what a person sees between them,
+ * which a contrast ratio does not say. */
+int kth_delta_e(uint32_t a, uint32_t b);
+
+/* How far apart two colours that mean different things stand, x100. */
+#define KTH_APART	1000
+
 /* How much more colourful than the Window background a shade may be, x100
  * as kth_chroma measures. */
 #define KTH_SHADE_SLACK	1000
@@ -192,9 +201,9 @@ int kth_chroma(uint32_t c);
  * that can be passed by omission is not a check.
  * ──────────────────────────────────────────────────────────────────────── */
 
-/* A row is a contrast held to at least `floor`, or, for a shade, a chroma
- * held to at most it. */
-enum { KTH_ROW_CONTRAST, KTH_ROW_CHROMA };
+/* A row is a contrast held to at least `floor`, or a colour difference held
+ * to at least it, or, for a shade, a chroma held to at most it. */
+enum { KTH_ROW_CONTRAST, KTH_ROW_CHROMA, KTH_ROW_APART };
 
 typedef void (*KthRow)(void *ctx, const char *group, const char *role,
 		       int kind, int vs_bg, int vs_alt, int floor, int ok);
@@ -265,6 +274,7 @@ int kth_qt5ct(const char *outdir, const char *accent);
 int kth_greeter_merge(const char *file, const char *accent);
 int kth_greeter_sddm(const char *outdir, const char *accent);
 int kth_greeter_picture(const char *src, const char *dst, const char *accent);
+int kth_lock_picture(const char *src, const char *dst, const char *accent);
 int kth_contrast(int nfile, char **files, int quiet);
 
 /* The colour block the greeter's kdeglobals carries, for `sc` as it is (the

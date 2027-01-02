@@ -16,22 +16,22 @@
  * A panel does not wrap or scroll. Short of room it takes the meters'
  * lines first, then narrows the pinned apps; what still does not fit is
  * cut off at the screen's edge, the clock and Show Desktop first.
- * Everything but the task manager is about 64 grid units wide at its
+ * Everything but the task manager is about 62 grid units wide at its
  * preferred width, the network meter 11 of them, and each task takes about
- * 3: the four pinned apps bring the full desk to about 76, and six tasks
- * to about 82. A screen narrower in logical pixels than 78 grid units
+ * 3: the four pinned apps bring the full desk to about 74, and six tasks
+ * to about 80. A screen narrower in logical pixels than 76 grid units
  * drops parts of the desk when it is laid out: the Start label and the
  * network meter, and under 64 the pager as well. Under 50 grid units even
  * that does not fit, and the Dock or Tiling desk is the one to use. These
  * widths are the screen's when the desk is laid out, and `kdos desk kdos`
  * lays it out again after a change of scale. The network meter of a full
  * desk also steps out at run time: its face, org.kdos.meters, is given
- * stepOutBelow 82 and draws it one pixel wide while the panel is narrower
+ * stepOutBelow 80 and draws it one pixel wide while the panel is narrower
  * than that, so a desk with up to six tasks keeps every task at full size
  * on a panel too narrow for the meter beside them. The face reads the
  * setting again from the applet's configuration at each resize, so a desk
  * laid out in the running session steps the meter out at the next change
- * of panel width. Between 78 and 82 grid units the meter is laid out and
+ * of panel width. Between 76 and 80 grid units the meter is laid out and
  * stays stepped out.
  *
  * THE PINNED APPS ARE THE FIRST WORDS OF ~/.config/kdos/favorites. That file
@@ -112,7 +112,7 @@ function addTray(panel) {
 
 for (var s = 0; s < screenCount; s++) {
     var width = screenGeometry(s).width / gridUnit;
-    var full = width >= 78;
+    var full = width >= 76;
     var roomy = width >= 64;
 
     var panel = new Panel;
@@ -149,7 +149,7 @@ for (var s = 0; s < screenCount; s++) {
     addMeter(panel, "org.kde.plasma.systemmonitor.memory", "org.kdos.meters", "memory/physical/used");
     if (full) {
         addMeter(panel, "org.kde.plasma.systemmonitor.net", "org.kdos.meters", "network/all/download",
-                 {stepOutBelow: 82});
+                 {stepOutBelow: 80});
     }
 
     // KDE's own rule for the input-method panel, by the locale's language.

@@ -1,0 +1,16 @@
+Subject: Include <cstdint> for the fixed-width types suppressions.h uses
+
+Offered upstream: https://invent.kde.org/sdk/heaptrack/-/commit/79a85b281890fd851c9e4b79e69541bccd7196f1
+
+diff --git a/src/analyze/suppressions.h b/src/analyze/suppressions.h
+index 2c67447..0a5a489 100644
+--- a/src/analyze/suppressions.h
++++ b/src/analyze/suppressions.h
+@@ -9,6 +9,7 @@
+ 
+ #include <string>
+ #include <vector>
++#include <cstdint>
+ 
+ #include <sys/types.h>
+ 

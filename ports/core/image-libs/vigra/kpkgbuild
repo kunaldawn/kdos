@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = vigra
+version     = 1.12.4
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/ukoethe/vigra/archive/refs/tags/Version-${version//./-}.tar.gz
+sha256      = fa516eeb19f72ae98a6d5a284c033bc0e0070cb73a8c72985696d2ad73a9292a  vigra-1.12.4.tar.gz
+description = Image processing and analysis library of C++ templates
+homepage    = https://ukoethe.github.io/vigra/
+license     = MIT
+depends     = cmake ninja pkgconf python3 zlib libjpeg-turbo libpng libtiff fftw openexr imath

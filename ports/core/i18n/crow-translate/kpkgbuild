@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = crow-translate
+version     = 4.1.0
+release     = 1
+source      = https://download.kde.org/stable/$name/$version/$name-$version.tar.gz
+sha256      = 70cab22a089aa976627fb0f04ea2bf2e918a138c36ff0337d4a7709ea5462fa3  crow-translate-4.1.0.tar.gz
+description = Translates typed text, a selection or a screen region, and speaks the result (Qt 6)
+homepage    = https://invent.kde.org/office/crow-translate
+license     = GPL-3.0-or-later
+depends     = cmake ninja pkgconf extra-cmake-modules gettext qt6-qtbase qt6-qtmultimedia qt6-qtscxml qt6-qtspeech qt6-qttools qt6-qtwayland kiconthemes kwayland tesseract leptonica onnxruntime libX11 libxcb hicolor-icon-theme
+runtime     = qt6-qttools

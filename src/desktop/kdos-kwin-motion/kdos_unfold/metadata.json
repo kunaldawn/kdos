@@ -10,7 +10,7 @@
         "Category": "Window Open/Close Animation",
         "Description": "Unfold windows from a line as they open and fold them to a dot as they close, the way the KDOS boot splash powers on and off",
         "EnabledByDefault": false,
-        "Icon": "preferences-system-windows-effect-scale",
+        "Icon": "preferences-system-windows-effect-scale-in",
         "Id": "kdos_unfold",
         "License": "MIT",
         "Name": "KDOS Unfold",

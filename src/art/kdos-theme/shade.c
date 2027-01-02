@@ -273,7 +273,7 @@ static double labf(double t)
 	return t > 216.0 / 24389.0 ? cbrt(t) : (24389.0 / 27.0 * t + 16.0) / 116.0;
 }
 
-int kth_chroma(uint32_t c)
+static void lab(uint32_t c, double *l, double *a, double *bb)
 {
 	KcolRgb v = kcol_rgb(c);
 	double r = lin(v.r), g = lin(v.g), b = lin(v.b);
@@ -281,7 +281,64 @@ int kth_chroma(uint32_t c)
 	double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	double z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
 	double fy = labf(y);
-	double a = 500.0 * (labf(x) - fy), bb = 200.0 * (fy - labf(z));
 
-	return (int)lround(sqrt(a * a + bb * bb) * 100.0);
+	*l = 116.0 * fy - 16.0;
+	*a = 500.0 * (labf(x) - fy);
+	*bb = 200.0 * (fy - labf(z));
+}
+
+int kth_chroma(uint32_t c)
+{
+	double l, a, b;
+
+	lab(c, &l, &a, &b);
+	return (int)lround(sqrt(a * a + b * b) * 100.0);
+}
+
+/* The rotation and weighting terms of CIEDE2000, over the same CIELAB. */
+int kth_delta_e(uint32_t x, uint32_t y)
+{
+	const double deg = acos(-1.0) / 180.0, p7 = 6103515625.0;
+	double l1, a1, b1, l2, a2, b2;
+
+	lab(x, &l1, &a1, &b1);
+	lab(y, &l2, &a2, &b2);
+
+	double cm7 = pow((hypot(a1, b1) + hypot(a2, b2)) / 2.0, 7.0);
+	double g = 1.5 - 0.5 * sqrt(cm7 / (cm7 + p7));
+	double c1 = hypot(a1 * g, b1), c2 = hypot(a2 * g, b2);
+	double h1 = c1 > 0.0 ? atan2(b1, a1 * g) / deg : 0.0;
+	double h2 = c2 > 0.0 ? atan2(b2, a2 * g) / deg : 0.0;
+
+	h1 += h1 < 0.0 ? 360.0 : 0.0;
+	h2 += h2 < 0.0 ? 360.0 : 0.0;
+
+	/* A grey has no hue: the difference is none, and the mean is the
+	 * other colour's. */
+	double dh = c1 * c2 > 0.0 ? h2 - h1 : 0.0;
+	double hm = c1 * c2 > 0.0 ? (h1 + h2) / 2.0 : h1 + h2;
+
+	if (fabs(dh) > 180.0) {
+		dh += dh > 0.0 ? -360.0 : 360.0;
+		hm += hm < 180.0 ? 180.0 : -180.0;
+	}
+
+	double cm = (c1 + c2) / 2.0, lm = (l1 + l2) / 2.0 - 50.0;
+	double t = 1.0 - 0.17 * cos((hm - 30.0) * deg) +
+		   0.24 * cos(2.0 * hm * deg) +
+		   0.32 * cos((3.0 * hm + 6.0) * deg) -
+		   0.20 * cos((4.0 * hm - 63.0) * deg);
+	double dl = (l2 - l1) / (1.0 + 0.015 * lm * lm / sqrt(20.0 + lm * lm));
+	double dc = (c2 - c1) / (1.0 + 0.045 * cm);
+	double dk = 2.0 * sqrt(c1 * c2) * sin(dh / 2.0 * deg) /
+		    (1.0 + 0.015 * cm * t);
+
+	cm7 = pow(cm, 7.0);
+
+	double turn = (hm - 275.0) / 25.0;
+	double rt = -2.0 * sqrt(cm7 / (cm7 + p7)) *
+		    sin(60.0 * exp(-turn * turn) * deg);
+
+	return (int)lround(sqrt(dl * dl + dc * dc + dk * dk + rt * dc * dk) *
+			   100.0);
 }

@@ -39,6 +39,10 @@ static const struct {
 
 int main(int argc, char **argv)
 {
+	/* One ksvc runs per supervised service, and each holds every tool's
+	 * static tables: a huge page in them is 2 MiB a service. */
+	kb_small_pages();
+
 	const char *self = strrchr(argv[0], '/');
 	self = self ? self + 1 : argv[0];
 

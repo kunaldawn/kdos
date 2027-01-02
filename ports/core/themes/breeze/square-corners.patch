@@ -5,10 +5,10 @@ is drawn as before. SquareCorners sets the corner radius to zero, which
 squares the title bar, the window frame, the outline and the shadow
 together; RoundedCorners alone only ever rounds or squares the bottom of
 a borderless window. OutlineHighlight draws the active window's outline
-in the window palette's link colour, so a colour scheme's accent marks
-the focused window; an inactive window keeps the frame and text mix. The
-link colour is the one QPalette role a scheme can hold at its accent
-while the selection is darkened for text drawn over it.
+in the window palette's accent, the colour scheme's focus colour in the
+palette KWin gives a decoration; an inactive window keeps the frame and
+text mix. Highlight would not do: a scheme may darken its selection for
+the text drawn over it.
 
 To offer upstream: plasma/breeze.
 
@@ -23,7 +23,7 @@ diff -ruN a/kdecoration/breezedecoration.cpp b/kdecoration/breezedecoration.cpp
 -                                            window()->palette().text().color(),
 -                                            KColorScheme::frameContrast());
 +        const auto color = window()->isActive() && m_internalSettings->outlineHighlight()
-+            ? window()->palette().link().color()
++            ? window()->palette().accent().color()
 +            : KColorUtils::mix(window()->color(window()->isActive() ? ColorGroup::Active : ColorGroup::Inactive, ColorRole::Frame),
 +                               window()->palette().text().color(),
 +                               KColorScheme::frameContrast());
@@ -54,7 +54,7 @@ diff -ruN a/kdecoration/breezesettingsdata.kcfg b/kdecoration/breezesettingsdata
 +      <default>false</default>
 +    </entry>
 +
-+    <!-- the active window's outline in the link colour -->
++    <!-- the active window's outline in the accent -->
 +    <entry name="OutlineHighlight" type = "Bool">
 +      <default>false</default>
 +    </entry>

@@ -38,9 +38,11 @@
 # to, each link in it to another page of the book printed as the `kdos-doc`
 # command that opens that page. A manual page written by hand beside
 # the book would be a second description going stale; this one is the book's
-# own words. kdos(1) is the row of `kdos` itself, whose link is the whole of
-# The kdos command, so `man kdos` is that chapter. --html writes the first
-# output alone, straight into DEST, which is how the published site is made.
+# own words. A row links the section that gives the synopsis, the options and
+# the exit status, never a whole chapter: a page over MAN_MAX words stops the
+# build, and each page ends with the `kdos-doc` command that opens the rest of
+# its chapter. --html writes the first output alone, straight into DEST, which
+# is how the published site is made.
 # Every page is <html lang="en">.
 #
 # DOCS IS TWO LINKS IN THE PORT, NOT ONE TO docs/: the recipe hash follows
@@ -77,6 +79,7 @@ NAME_RE = re.compile(r'^`([a-z][a-z0-9-]*)`$')
 # conflict kpkg refuses.
 OURS = {"kdos", "kpkg", "kpkgadd", "kpkgdel", "kpkgbuild", "kpkgdepends",
         "ksvc", "service", "kinstall", "xdg-terminal-exec"}
+ANCHOR_RE = re.compile(r'<a id="([^"]+)"')
 HTAG_RE = re.compile(r'<h([1-6])(?:\s+id="[^"]*")?>')
 DOC_RE = re.compile(r'^\[[^\]]*\]\(([^)#]+)(#[^)]*)?\)$')
 # What a NAME line must not leave to lowdown. The line is plain text taken
@@ -100,6 +103,10 @@ MAN_ARGS = ["-s", "-tman", "--out-no-smarty"]
 # longer line prints cut mid-word, so name_line ends one within the limit.
 WHATIS_MAX = 150
 ROFF_LEN = {'"': 4, "^": 4, "`": 4, "~": 4, "\\": 2}
+# The words of the longest section a manual page is made from. A row of the
+# command index that links a chapter, or a section that grew into one, gives a
+# page nobody can find an option in.
+MAN_MAX = 5000
 CLAUSE_RE = re.compile(r"[,;:](?=\s)|\s(?=\()|\s(?=--\s)")
 
 
@@ -323,16 +330,21 @@ def doc_ref(target, path, book):
     return rel[:-3].replace(os.sep, "/") + ("#" + frag if frag else "")
 
 
-def man_link(m, path, book):
+def man_link(m, path, book, here=()):
     """A link as a manual page prints it. A man reader has nothing to click
-    and no book page open, so a link to another page of the book becomes its
-    text and the `kdos-doc` command that opens that page; a URL with a
-    scheme stays a link, which lowdown prints with its address; any other
-    target, a same-page fragment or a file outside the book, leaves its text
-    alone."""
+    and no book page open, so a link to another page of the book, or to a
+    section of this page that the manual page does not hold, becomes its
+    text and the `kdos-doc` command that opens it; a URL with a scheme stays
+    a link, which lowdown prints with its address; any other target, a
+    fragment in HERE (the ids the manual page holds) or a file outside the
+    book, leaves its text alone."""
     text, target = m.group(1), m.group(2)
     if SCHEME_RE.match(target):
         return m.group(0)
+    if target.startswith("#"):
+        if target[1:] in here:
+            return text
+        target = os.path.basename(path) + target
     ref = doc_ref(target, path, book)
     return f"{text} (kdos-doc {ref})" if ref else text
 
@@ -372,7 +384,9 @@ def section_text(path, frag, book=None):
         body.append(line)
     text = "\n".join(body)
     text = re.sub(r'!\[[^\]]*\]\([^)]*\)', "", text)
-    text = LINK_RE.sub(lambda m: man_link(m, os.path.abspath(path), book),
+    here = {a for i, _, _, a in heads if start <= i < end}
+    here.update(ANCHOR_RE.findall(text))
+    text = LINK_RE.sub(lambda m: man_link(m, os.path.abspath(path), book, here),
                        text)
     return text.strip() + "\n"
 
@@ -469,10 +483,11 @@ def man_body(body):
 
 
 def man_page(name, sec, desc, body, chapter, date):
+    """CHAPTER is the installed page the section comes from, `.html` name."""
     md = (f"# NAME\n\n{name} \\- {name_line(desc)}\n\n"
           f"# DESCRIPTION\n\n{man_body(body)}\n"
           f"# SEE ALSO\n\n**kdos**(7), and the chapter this page is taken "
-          f"from, *{DOCROOT}/{chapter}*.\n")
+          f"from: **kdos-doc {chapter[:-5]}**, or *{DOCROOT}/{chapter}*.\n")
     return lowdown(MAN_ARGS + ["-M", "title=" + name.upper(),
                                "-M", "section=" + sec,
                                "-M", "date=" + date,
@@ -515,14 +530,19 @@ def main():
             missing.append(f"{name}: no section #{frag} in "
                            f"{os.path.relpath(page, docs)}")
             continue
+        if len(body.split()) > MAN_MAX:
+            missing.append(f"{name}: {len(body.split())} words, over "
+                           f"{MAN_MAX}: link the section of "
+                           f"{os.path.relpath(page, docs)} with its synopsis")
+            continue
         chapter = os.path.relpath(page, os.path.join(docs, "kdos"))
         chapter = chapter[:-3] + ".html"
         write(os.path.join(dest, f"usr/share/man/man{sec}/{name}.{sec}"),
               man_page(name, sec, desc, body, chapter, date))
         made.append((name, sec))
     if missing:
-        sys.exit("mkbook: the command index links sections that are not "
-                 "there:\n  " + "\n  ".join(missing))
+        sys.exit("mkbook: rows of the command index that make no manual "
+                 "page:\n  " + "\n  ".join(missing))
 
     toc = "\n".join(f"- {t}: *{DOCROOT}/{p}*" for p, t in sorted(chapters))
     cmds = ", ".join(f"**{n}**({s})" for n, s in sorted(made))

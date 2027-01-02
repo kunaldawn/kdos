@@ -8,7 +8,7 @@
 #   KD's Homebrew Linux Distro
 # ---------------------------------
 
-find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test Widgets)
+find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS QuickControls2 Test Widgets)
 
 include(ECMAddTests)
 
@@ -64,3 +64,20 @@ add_dependencies(boxes_kcmuitest kdos-appbox-real boxfake kcm_kdos_boxes)
 # The style System Settings runs with; it needs the QApplication that
 # linking Qt6::Widgets makes QTEST_MAIN create.
 set_tests_properties(boxes_kcmuitest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=org.kde.desktop")
+
+# The Boxes application: its state over a kdos-box that answers from files,
+# so that each failure can be asked for, and its window over the real one.
+ecm_add_test(boxesapptest.cpp
+    TEST_NAME boxesapptest
+    LINK_LIBRARIES kdosboxes Qt6::Test
+)
+target_compile_definitions(boxesapptest PRIVATE FAKE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fake")
+set_tests_properties(boxesapptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+ecm_add_test(boxeswindowtest.cpp
+    TEST_NAME boxeswindowtest
+    LINK_LIBRARIES kdosboxes kdosboxesplugin Qt6::QuickControls2 Qt6::Test Qt6::Widgets
+)
+target_compile_definitions(boxeswindowtest PRIVATE KDOS_APPBOX_PATH="${appbox_bin}" FAKE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fake")
+add_dependencies(boxeswindowtest kdos-appbox-real)
+set_tests_properties(boxeswindowtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=org.kde.desktop")

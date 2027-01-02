@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = tellico
+version     = 4.3.2
+release     = 1
+source      = https://tellico-project.org/files/$name-$version.tar.xz
+sha256      = a0d5c3eb928a51c206977d48b43a9cd55619a425001651f6314f98e130f42660  tellico-4.3.2.tar.xz
+description = Collection manager — books, films, music, games, coins, stamps and wine, with online lookups
+homepage    = https://tellico-project.org/
+license     = (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-2.0-or-later AND LGPL-2.1-or-later
+depends     = cmake ninja extra-cmake-modules pkgconf gettext python3 qt6-qtbase qt6-qtcharts qt6-qtwebengine karchive kcodecs kcolorscheme kcompletion kconfig kconfigwidgets kcoreaddons kcrash kdoctools kfilemetadata kguiaddons ki18n kiconthemes kio kitemmodels kjobwidgets knewstuff kservice ktextwidgets kwidgetsaddons kxmlgui solid sonnet libkcddb libksane libxml2 libxslt taglib poppler exempi libcdio

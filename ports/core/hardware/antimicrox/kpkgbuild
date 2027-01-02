@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = antimicrox
+version     = 3.6.2
+release     = 1
+source      = https://github.com/AntiMicroX/antimicrox/archive/refs/tags/$version.tar.gz
+sha256      = 02c4f918ee4ed8b48c24939ac44d6b733dac2b413ea547599146dd427dd51e4d  antimicrox-3.6.2.tar.gz
+description = AntiMicroX — use a gamepad as the keyboard and mouse, with a profile of button mappings per game or program
+homepage    = https://github.com/AntiMicroX/antimicrox
+license     = GPL-3.0-or-later
+depends     = cmake ninja extra-cmake-modules gettext itstool qt6-qtbase qt6-qttools qt6-qtwayland sdl2-compat
+runtime     = kdeconnect

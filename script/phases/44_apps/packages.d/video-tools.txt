@@ -33,3 +33,4 @@ kamoso
 
 plasma-camera
 subtitlecomposer
+media-downloader

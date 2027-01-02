@@ -1,0 +1,30 @@
+Subject: Build the PDF plugin against PoDoFo 1.1, whose GetString() returns a string_view
+
+To offer upstream: utilities/krename
+
+--- a/src/podofoplugin.cpp
++++ b/src/podofoplugin.cpp
+@@ -51,17 +51,17 @@
+         const PdfInfo *info = doc.GetInfo();
+ 
+         if (token == "pdfauthor") {
+-            return info->GetAuthor().has_value() ? QString::fromUtf8(info->GetAuthor()->GetString().c_str()) : QString();
++            return info->GetAuthor().has_value() ? QString::fromUtf8(info->GetAuthor()->GetString()) : QString();
+         } else if (token == "pdfcreator") {
+-            return info->GetCreator().has_value() ? QString::fromUtf8(info->GetCreator()->GetString().c_str()) : QString();
++            return info->GetCreator().has_value() ? QString::fromUtf8(info->GetCreator()->GetString()) : QString();
+         } else if (token == "pdfkeywords") {
+-            return info->GetKeywords().has_value() ? QString::fromUtf8(info->GetKeywords()->GetString().c_str()) : QString();
++            return info->GetKeywords().has_value() ? QString::fromUtf8(info->GetKeywords()->GetString()) : QString();
+         } else if (token == "pdfsubject") {
+-            return info->GetSubject().has_value() ? QString::fromUtf8(info->GetSubject()->GetString().c_str()) : QString();
++            return info->GetSubject().has_value() ? QString::fromUtf8(info->GetSubject()->GetString()) : QString();
+         } else if (token == "pdftitle") {
+-            return info->GetTitle().has_value() ? QString::fromUtf8(info->GetTitle()->GetString().c_str()) : QString();
++            return info->GetTitle().has_value() ? QString::fromUtf8(info->GetTitle()->GetString()) : QString();
+         } else if (token == "pdfproducer") {
+-            return info->GetProducer().has_value() ? QString::fromUtf8(info->GetProducer()->GetString().c_str()) : QString();
++            return info->GetProducer().has_value() ? QString::fromUtf8(info->GetProducer()->GetString()) : QString();
+         } else if (token == "pdfpages") {
+             return QString::number(doc.GetPages().GetCount());
+         }

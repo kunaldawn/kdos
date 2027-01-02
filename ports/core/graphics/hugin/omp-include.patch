@@ -1,0 +1,23 @@
+Subject: include omp.h outside the hugin_omp namespace
+
+libgomp's omp.h includes stdint.h. Read inside the namespace, the fixed-width
+types land in hugin_omp:: and every later header that needs them fails.
+
+--- a/src/hugin_base/hugin_utils/openmp_lock.h	2027-01-01 15:36:53.538082815 +0530
++++ b/src/hugin_base/hugin_utils/openmp_lock.h	2027-01-01 15:36:53.624473423 +0530
+@@ -26,11 +26,14 @@
+ 
+ #include <hugin_config.h>
+ 
++#ifdef HAVE_OPENMP
++#include <omp.h>
++#endif
++
+ namespace hugin_omp
+ {
+ 
+ #ifdef HAVE_OPENMP
+-#include <omp.h>
+ 
+ /** simple lock class */
+ class Lock

@@ -1,0 +1,56 @@
+Subject: Mount shares nosuid and nodev, and keep each user to their own mounts
+
+The helper runs as root and polkit lets the user at the desk call it without
+a password. mount.cifs adds nosuid and nodev only for a caller that is not
+root, so the helper passes both itself. cruid names the user whose Kerberos
+ticket opens the share, so it must be the caller. The mount point must be
+below the caller's directory as it is written: a path with ".." in it would
+unmount any file system, and a bare name prefix would let user "ann" unmount
+what is under /run/smb4k/anna.
+
+To offer upstream: network/smb4k
+
+--- a/helpers/smb4kmounthelper.cpp
++++ b/helpers/smb4kmounthelper.cpp
+@@ -91,6 +91,13 @@
+         return errorReply(i18n("Forbidden mount options were passed."));
+     }
+ 
++#if defined(Q_OS_LINUX)
++    // The server decides what the share holds, and the caller chose the server:
++    // no set-uid file or device node on it may take effect.
++    mountOptions << QStringLiteral("nosuid");
++    mountOptions << QStringLiteral("nodev");
++#endif
++
+     if (args.contains(QStringLiteral("mh_use_ids")) && args[QStringLiteral("mh_use_ids")].toBool()) {
+         QString uid = KUser(HelperSupport::callerUid()).userId().toString();
+         QString gid = KUser(HelperSupport::callerUid()).groupId().toString();
+@@ -297,6 +304,11 @@
+             return false;
+         }
+ 
++        // The kernel looks for the Kerberos ticket of this user: only the caller's own
++        if (entry == QStringLiteral("cruid") && arg != KUser(HelperSupport::callerUid()).userId().toString()) {
++            return false;
++        }
++
+         // Do not allow setuid root bits or the like
+         if (entry == QStringLiteral("file_mode") || entry == QStringLiteral("dir_mode")) {
+             // We only take an octal number with 3 or 4 digits
+@@ -460,9 +472,14 @@
+         return false;
+     }
+ 
++    // absolutePath() has resolved '..', but the commands get the path as it was passed
++    if (mountPoint != mountPointDir.absolutePath()) {
++        return false;
++    }
++
+     QString userDirectory = mountPrefix() + QDir::separator() + KUser(HelperSupport::callerUid()).loginName();
+ 
+-    if (!mountPoint.startsWith(userDirectory)) {
++    if (!mountPoint.startsWith(userDirectory + QDir::separator())) {
+         return false;
+     }
+ 

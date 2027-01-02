@@ -1,0 +1,124 @@
+Subject: OpenUrlJob: open an AppImage with the application that declares its type
+
+application/vnd.appimage inherits application/x-executable, so a click
+on an AppImage always went to handleBinaries(): it was run, or refused
+for its missing executable bit, and an application registered for the
+type was never asked.
+
+application/x-iso9660-appimage, the older format, does the same.
+
+When the preferred application for the type lists that very type
+itself, start it with the file. One that only
+handles a parent type does not count, and with no such application an
+AppImage is a binary as before. Tested in openurljobtest.
+
+To offer upstream: frameworks/kio.
+
+--- a/src/gui/openurljob.cpp
++++ b/src/gui/openurljob.cpp
+@@ -608,6 +608,19 @@
+         return;
+     }
+ 
++    // An AppImage is a package as much as a program: an application that declares
++    // the type itself (not one of its parents) opens it, whether or not the file
++    // is executable. With no such application it is a binary like any other.
++    const bool isAppImage = mimeType.inherits(QStringLiteral("application/vnd.appimage"))
++        || mimeType.inherits(QStringLiteral("application/x-iso9660-appimage"));
++    if (isAppImage && m_url.isLocalFile()) {
++        const KService::Ptr service = KApplicationTrader::preferredService(mimeType.name());
++        if (service && service->mimeTypes().contains(mimeType.name())) {
++            startService(service);
++            return;
++        }
++    }
++
+     // Binaries (e.g. /usr/bin/{konsole,ls}) and .exe files
+     if (isBinary(mimeType)) {
+         handleBinaries(mimeType);
+--- a/autotests/openurljobtest.h
++++ b/autotests/openurljobtest.h
+@@ -37,6 +37,8 @@
+     void runScript();
+     void runNativeExecutable_data();
+     void runNativeExecutable();
++    void openAppImage_data();
++    void openAppImage();
+     void openOrExecuteScript_data();
+     void openOrExecuteScript();
+     void openOrExecuteDesktop_data();
+--- a/autotests/openurljobtest.cpp
++++ b/autotests/openurljobtest.cpp
+@@ -399,6 +399,72 @@
+ #endif
+ }
+ 
++void OpenUrlJobTest::openAppImage_data()
++{
++    QTest::addColumn<QString>("fileType");
++    QTest::addColumn<QByteArray>("handledType");
++    QTest::addColumn<bool>("executable");
++    QTest::addColumn<bool>("opened");
++
++    const QString type1 = QStringLiteral("application/x-iso9660-appimage");
++    const QString type2 = QStringLiteral("application/vnd.appimage");
++    QTest::newRow("handler") << type2 << type2.toLatin1() << false << true;
++    QTest::newRow("handler_executable") << type2 << type2.toLatin1() << true << true;
++    QTest::newRow("handler_type1") << type1 << type1.toLatin1() << true << true;
++    QTest::newRow("parent_type_only") << type2 << QByteArray("application/octet-stream") << false << false;
++}
++
++void OpenUrlJobTest::openAppImage()
++{
++    QFETCH(QString, fileType);
++    QFETCH(QByteArray, handledType);
++    QFETCH(bool, executable);
++    QFETCH(bool, opened);
++
++    if (!QMimeDatabase().mimeTypeForName(fileType).isValid()) {
++        QSKIP("shared-mime-info does not have the type");
++    }
++
++    QTemporaryDir tempDir;
++    const QString dest = tempDir.filePath(QStringLiteral("dest"));
++    const QString appImage = tempDir.filePath(QStringLiteral("test.AppImage"));
++    createSrcFile(appImage);
++    if (executable) {
++        QVERIFY(QFile::setPermissions(appImage, QFile::permissions(appImage) | QFileDevice::ExeOwner));
++    }
++
++    const QString desktopFile =
++        QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation) + QLatin1String("/openurljobtest_appimage.desktop");
++    {
++        KDesktopFile file(desktopFile);
++        KConfigGroup group = file.desktopGroup();
++        group.writeEntry("Name", "AppImageHandler");
++        group.writeEntry("Type", "Application");
++        group.writeEntry("MimeType", QString::fromLatin1(handledType + ';'));
++        group.writeEntry("Exec", QString(QLatin1String("echo %f > ") + dest));
++        QVERIFY(file.sync());
++    }
++    const auto removeDesktopFile = qScopeGuard([&desktopFile] {
++        QFile::remove(desktopFile);
++    });
++    ksycoca_ms_between_checks = 0;
++    KSycoca::self()->ensureCacheValid();
++
++    // The job deletes itself once it has finished
++    auto *job = new KIO::OpenUrlJob(QUrl::fromLocalFile(appImage), fileType, this);
++    job->setRunExecutables(false);
++    job->setUiDelegate(nullptr);
++
++    if (opened) {
++        QVERIFY2(job->exec(), qPrintable(job->errorString()));
++        QTRY_VERIFY(QFileInfo(dest).size() > 0);
++        QCOMPARE(readFile(dest), appImage);
++    } else {
++        QVERIFY(!job->exec());
++        QVERIFY(!QFileInfo::exists(dest));
++    }
++}
++
+ void OpenUrlJobTest::openOrExecuteScript_data()
+ {
+     QTest::addColumn<QString>("dialogResult");

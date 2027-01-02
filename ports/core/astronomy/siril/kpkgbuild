@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = siril
+version     = 1.4.6
+release     = 1
+source      = https://free-astro.org/download/siril-$version.tar.bz2
+sha256      = 051040a0819f70397630130945e1e99aed511308331c6fb35cd4fbcb4b195105  siril-1.4.6.tar.bz2
+description = Siril — process pictures of the night sky: calibrate, align, stack and enhance
+homepage    = https://siril.org
+license     = GPL-3.0-or-later
+depends     = meson ninja cmake pkgconf gettext gtk3 gtksourceview4 glib gdk-pixbuf cairo pango opencv gsl openblas fftw cfitsio wcslib lcms2 exiv2 libraw libtiff libjpeg-turbo libjxl libpng libheif libgit2 libxisf ffms2 ffmpeg curl python3 python3-pip
+runtime     = python3-pip

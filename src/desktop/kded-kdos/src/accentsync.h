@@ -21,12 +21,19 @@
  * machine's accent: a new account's default scheme is nobody's choice for
  * the machine.
  *
+ * With the accent in step, the first login on each version of the system runs
+ * `kdos theme --refresh`, which writes the home's generated files again: a
+ * new version may generate more of them, or others. accent-synced holds the
+ * version whose files the home has.
+ *
  * A scheme that is not KDOS's changes nothing: the accent stays what it was,
  * and the boot menu keeps its colours while the desktop wears Breeze.
  * ---------------------------------
  */
 
 #pragma once
+
+#include "logic.h"
 
 #include <KConfigWatcher>
 #include <KSharedConfig>
@@ -68,7 +75,8 @@ Q_SIGNALS:
 private:
     void schedule();
     void evaluate();
-    void run(const QString &accent, bool account);
+    /* `kdos` with `args`, for `accent`. */
+    void run(const QString &accent, const QStringList &args);
     void finished(int exitCode, QProcess::ExitStatus status);
     /* The end of a run, whichever way it ended: the state, the signal, the
      * notification on a failure, and the change that queued behind it. */
@@ -77,11 +85,16 @@ private:
     /* Ends the account's first login, for this session and every later
      * one, by writing the marker decidedMarker() names. */
     void markDecided();
+    /* Records the running version in the marker, after a run that wrote
+     * every generated file. */
+    void markFresh();
     static QString accentFile();
     static QString decidedMarker();
     static QDateTime accentStamp();
     static QString kdosProgram();
 
+    /* The version running since before this session's login. */
+    const QString m_version = systemVersion(QStringLiteral("/etc/kdos-release"));
     KSharedConfigPtr m_globals;
     KConfigWatcher::Ptr m_watcher;
     QTimer m_debounce;
@@ -90,6 +103,8 @@ private:
     bool m_pending = false;
     bool m_force = false;
     bool m_timedOut = false;
+    /* The run in progress is a refresh, which does less than a switch. */
+    bool m_refreshing = false;
     /* An evaluation has run in this session; the first one decides the
      * account's first login and writes its marker. */
     bool m_evaluated = false;

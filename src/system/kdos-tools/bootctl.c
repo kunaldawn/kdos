@@ -51,6 +51,10 @@
  *                                      release's client armed, the services
  *                                      switched on in the other slot are
  *                                      switched on here (rcS)
+ *   kdos-bootctl carry-data [--rescue] the data trees both slots share, bound
+ *                                      from /home, after copying what only
+ *                                      the other slot holds (rcS; data.c);
+ *                                      --rescue copies all of that now
  *   kdos-bootctl hibernate ...         whether this machine may hibernate, and
  *                                      whether a start may wake the image
  *                                      (hibernate.c)
@@ -806,6 +810,20 @@ void bootctl_root_version(const char *root, char *out, size_t n)
 	SlotIdent id;
 	ident_from_root(root, &id);
 	kb_strlcpy(out, id.version, n);
+}
+
+/* The rest of that identity for `kdos version --json` (kdos.c): the build,
+ * its date and the tree's commit, each "" when the root records none. */
+void bootctl_root_build(const char *root, char build[64], char date[32],
+			char tree[64]);
+void bootctl_root_build(const char *root, char build[64], char date[32],
+			char tree[64])
+{
+	SlotIdent id;
+	ident_from_root(root, &id);
+	kb_strlcpy(build, id.build, 64);
+	kb_strlcpy(date, id.date, 32);
+	kb_strlcpy(tree, id.tree, 64);
 }
 
 /* The root this boot runs, for its own identity: KDOS_SYSROOT stands in for
@@ -3745,6 +3763,34 @@ static int cmd_carry_services(const BootState *st, int have)
 	return 0;
 }
 
+/*
+ * `carry-data`: the data trees of a two-slot machine over their paths, from
+ * the store on /home both slots share (data.c). A machine with one slot, the
+ * live medium and a boot no slot name fits have none. `--rescue` copies what
+ * only the other slot holds, as long as that takes.
+ */
+static int cmd_carry_data(const BootState *st, int have, int argc, char **argv)
+{
+	const char *root = sysroot();
+	int rescue = argc == 3 && !strcmp(argv[2], "--rescue");
+
+	if (argc > 2 && !rescue) {
+		fprintf(stderr, "usage: kdos-bootctl carry-data [--rescue]\n");
+		return 2;
+	}
+	int me = have && root && !kdt_root_is_live() ? this_slot(st) : -1;
+	if (me < 0 || !st->slot[me][0] || !st->slot[!me][0]) {
+		if (rescue)
+			fprintf(stderr, "bootctl: this machine has no other "
+					"slot\n");
+		return rescue;
+	}
+	if (rescue)
+		return kdt_data_rescue(root, me, st->slot[!me]);
+	return kdt_data_boot(root, me, st->slot[!me], st->trying == me,
+			     st->unfilled == !me);
+}
+
 static int bootctl_run(int argc, char **argv);
 
 /*
@@ -3806,6 +3852,8 @@ static int bootctl_run(int argc, char **argv)
 		return cmd_mark_good(&st, have);
 	if (!strcmp(cmd, "carry-services"))
 		return cmd_carry_services(&st, have);
+	if (!strcmp(cmd, "carry-data"))
+		return cmd_carry_data(&st, have, argc, argv);
 	/* No boot state needed and none consulted: the colours of the menu are
 	 * not the A/B machine's business, and a machine with no bootstate must
 	 * still be able to repaint its bootloader. */
@@ -4133,6 +4181,7 @@ static int bootctl_run(int argc, char **argv)
 		"                     deploy <root> [<a|b>]|\n"
 		"                     settle <root>|\n"
 		"                     carry-services|\n"
+		"                     carry-data [--rescue]|\n"
 		"                     hibernate [status]|\n"
 		"                     palette [<accent>]|\n"
 		"                     splash phosphor|snow|modern|\n"

@@ -45,7 +45,7 @@ Each row answers one question a review or a listing asks about the system.
 | Release | {{VERSION}}, a live ISO under {{ISO_LIMIT}} that installs to disk. A live ISO is a disc image that starts the system without installing it |
 | Needs | A 64-bit PC with UEFI or BIOS firmware and Secure Boot turned off, and 4 GB of memory or more. UEFI and BIOS are the two kinds of software built into a PC that start it, and Secure Boot is a UEFI setting that lets only signed boot software start. An install that can undo updates needs {{DISK}} of disk ({{DISK_NOSWAP}} with no swap; swap is disk space the system uses as extra memory). A smaller disk, down to about {{DISK_ONE}} with no swap, installs with no undo |
 | On the ISO | Plasma with Konsole, Dolphin, Kate, Okular, Gwenview, Ark, Spectacle, Elisa, Haruna, KDE Connect and Discover. Firefox ESR {{FIREFOX}} and VLC. Calligra (Words, Sheets, Stage), GIMP, Kdenlive (without motion tracking), Kwave, Kamoso and KTorrent. Eight KDE games and Luanti. The emulators RetroArch with five cores, Stella and DOSBox Staging, with no games. The Orca screen reader and BRLTTY for braille displays. The KDOS book. There are no build tools: the `build-tools` group adds the assembler, the linker, `make` and the rest a compiler needs |
-| More software | LibreOffice and Thunderbird install in one step as the `everyday` group, and the larger free games as the `games` group. Beside the ports, applications built from Debian's packages run in containers of their own, called *boxes*. A container keeps a program and the system files it needs apart from the rest of the system. The boxed applications are the {{APPS}} that KDOS's catalogue sets up, offered by the installer, Discover and `kdos app`, and, in Discover, most other Debian desktop applications. No Flatpak or Snap |
+| More software | LibreOffice and Thunderbird install in one step as the `everyday` group, and the larger free games as the `games` group. Beside the ports, applications built from Debian's packages run in containers of their own, called *boxes*. A container keeps a program and the system files it needs apart from the rest of the system. The boxed applications are the {{APPS}} that KDOS's catalogue sets up, offered by the installer, Discover and `kdos app`, and, in Discover, most other Debian desktop applications. Flatpak is on the ISO with no source set up: [add Flathub](book:02-user-guide/applications.md#flatpaks) to use it. No Snap |
 | Updates | Signed, and only when you ask. An install with two system slots puts a new release into a second copy of the system, and undoes it by itself if it does not start. You get two slots when the installer erases a disk of {{DISK}} or more ({{DISK_NOSWAP}} with no swap) with **Two system slots** ticked (the default, which puts the system on LVM, Linux's volume manager). There is one exception: on BIOS, a new kernel that fails before its initramfs is not undone, and you pick the previous version from the boot menu. The initramfs is the small archive the kernel unpacks into memory and runs first. With one slot, a new release installs over the running system |
 | Documentation | [Two books](page:books): the KDOS book, {{PARTS}} parts and {{CHAPTERS}} chapters, on every machine, and *KDOS from Scratch*, with an entry for every package |
 :::
@@ -84,10 +84,11 @@ Know these before you try it:
   has a connection, and `sudo kdos firmware sync` adds it later, over Ethernet, a USB-tethered
   phone or a Wi-Fi card that works. (`sudo` runs a command as the administrator.)
 - **NVIDIA:** the open nouveau and NVK drivers only; there is no proprietary NVIDIA driver.
-- **Outside software:** there is no Flatpak or Snap, two formats that deliver applications to any
-  Linux distribution. Programs shipped as glibc binaries, such as most commercial software and
-  AppImages, do not run natively: they run in a box or not at all. glibc is the C library most
-  Linux distributions use, and KDOS uses musl. Windows programs have Wine.
+- **Outside software:** Flatpak, a format that delivers applications to any Linux distribution,
+  works once you add a source such as Flathub. There is no Snap. Programs shipped as glibc
+  binaries, such as most commercial software and AppImages, do not run natively: they run in a box
+  or not at all, and opening an AppImage offers to make the box. glibc is the C library most Linux
+  distributions use, and KDOS uses musl. Windows programs have Wine.
 - **Language:** every program speaks English only. Chinese, Japanese and Korean text shows as
   boxes until its fonts are installed: `sudo kdos update install lang-zh` (or `lang-ja`,
   `lang-ko`) installs them.

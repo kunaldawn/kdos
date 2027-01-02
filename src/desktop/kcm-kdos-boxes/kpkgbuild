@@ -10,8 +10,8 @@
 
 name        = kcm-kdos-boxes
 version     = 1.0.0
-release     = 2
-description = System Settings page for boxes — per-box permissions, grants, colour and lifecycle over kdos-box
+release     = 3
+description = Boxes — the application that makes and looks after them, and the System Settings page of what each may reach, both over kdos-box
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT
-depends     = extra-cmake-modules qt6-qtbase qt6-qtdeclarative kcoreaddons ki18n kconfig kcolorscheme kservice kitemmodels kcmutils kirigami systemsettings kdos-appbox
+depends     = extra-cmake-modules qt6-qtbase qt6-qtdeclarative kcoreaddons ki18n kconfig kcolorscheme kservice kio kitemmodels kcmutils kdbusaddons knotifications kirigami qqc2-desktop-style systemsettings kdos-appbox

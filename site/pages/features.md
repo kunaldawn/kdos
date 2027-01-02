@@ -136,8 +136,9 @@ and util-linux, the standard collection of Linux system tools. Everyday commands
 the same options as on any other Linux system.
 
 The price falls on programs that are shipped only as a ready-made glibc binary, such as most
-commercial software and AppImages (applications packed into one file that you run directly). A
-program like that runs only in a box (a Debian container, described below) or not at all.
+commercial software and AppImages (applications packed into one file). A program like that runs
+only in a box (a Debian container, described below) or not at all. Opening an AppImage offers to
+make that box for you.
 
 [The C library](book:01-philosophy/how-kdos-differs.md#the-c-library) and
 [The core userland](book:01-philosophy/how-kdos-differs.md#the-core-userland) say why.
@@ -236,11 +237,16 @@ Debian in a box.
   Debian's packages when you install it, over the network. KDOS's catalogue sets up {{APPS}}, and
   Discover offers most other Debian desktop applications too.
 
-There is no Flatpak or Snap, two application formats that other distributions offer.
+The base system also carries Flatpak, a format for applications that run on any Linux distribution.
+No source is set up, so nothing comes from one until you
+[add Flathub](book:02-user-guide/applications.md#flatpaks) in Discover. Flatpaks are installed for
+your account alone, without a password. Double-click an
+[AppImage](book:02-user-guide/applications.md#appimages) and KDOS offers to install it in a box, or
+to run it once and keep nothing. There is no Snap.
 
 [Adding software](page:download#adding-software) shows the commands, and
 [Where applications come from](book:02-user-guide/applications.md#where-applications-come-from)
-compares the three.
+compares them all.
 
 ::: figure
 discover-app

@@ -25,7 +25,7 @@ make DESTDIR=$PKG install
 
 install -Dm644 minidlna.conf.5 "$PKG/usr/share/man/man5/minidlna.conf.5"
 install -Dm644 minidlnad.8 "$PKG/usr/share/man/man8/minidlnad.8"
-install -Dm644 minidlna.conf "$PKG/usr/share/doc/minidlna/minidlna.conf.example"
+install -Dm644 minidlna.conf "$PKG/etc/minidlna.conf.example"
 install -dm755 "$PKG/var/lib/minidlna" "$PKG/var/log/minidlna"
 
 install -d "$PKG/etc/init.d"
@@ -41,7 +41,7 @@ case "$1" in
     start)
         [ ! -x "$DAEMON" ] && { echo "[SKIP] $NAME: $DAEMON not found"; exit 0; }
         if [ ! -s "$CONF" ]; then
-            echo "[SKIP] $NAME: no $CONF (/usr/share/doc/minidlna has the template)"
+            echo "[SKIP] $NAME: no $CONF ($CONF.example is the template)"
             exit 0
         fi
         if ! getent passwd minidlna >/dev/null; then

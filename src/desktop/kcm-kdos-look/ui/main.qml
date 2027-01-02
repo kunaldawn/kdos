@@ -221,7 +221,7 @@ KCM.SimpleKCM {
                             color: swatch.windowColor
                             opacity: swatch.available ? 1 : 0.4
                             border.width: swatch.current ? 2 : 1
-                            border.color: swatch.current ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+                            border.color: swatch.current ? Kirigami.Theme.focusColor : Kirigami.Theme.disabledTextColor
 
                             Rectangle {
                                 anchors {
@@ -335,7 +335,6 @@ KCM.SimpleKCM {
             Layout.preferredWidth: swatches.Layout.preferredWidth
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
-            color: Kirigami.Theme.disabledTextColor
             text: root.controller.bootMenu
                 ? i18ndc("kdos-kcm-look", "@info", "A click repaints Plasma, open terminals and the lock screen at once. The login screen and the text console change the next time they show, and the splash and the boot menu at the next boot. Each accent is also a Global Theme and a color scheme on their own pages.")
                 : i18ndc("kdos-kcm-look", "@info", "A click repaints Plasma, open terminals and the lock screen at once. The login screen and the text console change the next time they show, and the splash at the next boot. Each accent is also a Global Theme and a color scheme on their own pages.")
@@ -435,7 +434,6 @@ KCM.SimpleKCM {
             Layout.preferredWidth: swatches.Layout.preferredWidth
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
-            color: Kirigami.Theme.disabledTextColor
             text: i18ndc("kdos-kcm-look", "@info", "Off leaves games and video on the direct path to the screen.")
         }
 
@@ -461,7 +459,6 @@ KCM.SimpleKCM {
             Layout.preferredWidth: swatches.Layout.preferredWidth
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
-            color: Kirigami.Theme.disabledTextColor
             text: i18ndc("kdos-kcm-look", "@info", "Turning Phosphor mode on with the Bone or Paper accent switches to Phosphor, and turning it off puts the accent back. Window titles and the rest of the desktop keep their font. Screenshots and screen recordings show the picture without the tube.")
         }
     }

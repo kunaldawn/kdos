@@ -35,6 +35,23 @@ KCM.ScrollViewKCM {
 
     property string pendingBox: ""
 
+    actions: [
+        Kirigami.Action {
+            id: newBoxAction
+            text: i18nc("@action:button", "New Box…")
+            icon.name: "list-add"
+            tooltip: i18nc("@info:tooltip", "Make a box in the Boxes application")
+            onTriggered: kcm.newBox()
+        }
+    ]
+
+    /* Nobody reads a list in a window that is not there. */
+    Binding {
+        target: kcm.boxes
+        property: "active"
+        value: root.Window.visibility !== Window.Hidden && root.Window.visibility !== Window.Minimized
+    }
+
     function showBox(name: string): void {
         if (!kcm.openBox(name)) {
             return;
@@ -68,6 +85,18 @@ KCM.ScrollViewKCM {
             type: Kirigami.MessageType.Error
             text: i18nc("@info", "The boxes could not be listed again, so their states may be out of date: %1", kcm.boxes.error)
             visible: kcm.boxes.error !== "" && boxView.count > 0
+        }
+
+        /* A box's page says what was done to it; with none open, what
+         * went wrong is said here. */
+        Kirigami.InlineMessage {
+            id: moduleMessage
+            objectName: "moduleMessage"
+            Layout.fillWidth: true
+            position: Kirigami.InlineMessage.Position.Header
+            type: kcm.messageType
+            text: kcm.message
+            visible: kcm.message !== "" && kcm.currentBox === ""
         }
 
         Kirigami.SearchField {
@@ -122,8 +151,9 @@ KCM.ScrollViewKCM {
                 : search.text !== "" ? i18nc("@info:placeholder", "No box matches")
                 : i18nc("@info:placeholder", "No boxes yet")
             explanation: kcm.boxes.error !== "" ? kcm.boxes.error
-                : (kcm.boxes.loaded && search.text === "") ? i18nc("@info", "An application installed from Discover runs in a box of its own, and it is listed here once it is installed.")
+                : (kcm.boxes.loaded && search.text === "") ? i18nc("@info", "A box holds other software beside this system. An application installed from Discover runs in a box of its own, and you can make one for anything else.")
                 : ""
+            helpfulAction: kcm.boxes.loaded && kcm.boxes.error === "" && search.text === "" ? newBoxAction : null
         }
     }
 

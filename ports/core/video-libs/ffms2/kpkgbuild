@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = ffms2
+version     = 5.0
+release     = 1
+source      = https://github.com/FFMS/ffms2/archive/refs/tags/$version.tar.gz
+sha256      = 7770af0bbc0063f9580a6a5c8e7c51f1788f171d7da0b352e48a1e60943a8c3c  ffms2-5.0.tar.gz
+description = FFmpegSource — open a video through FFmpeg and read any frame by its number, with the ffmsindex tool
+homepage    = https://github.com/FFMS/ffms2
+license     = MIT
+depends     = autoconf automake libtool pkgconf ffmpeg zlib

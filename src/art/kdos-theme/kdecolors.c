@@ -38,25 +38,27 @@
 
 #include "kdos-theme.h"
 
-/* The [ColorEffects:*] amounts are Breeze's. Disabled text fades 65% into its
- * background, which is what marks a control as unavailable — WCAG exempts an
- * inactive component from the contrast floor for exactly that reason, and
- * the roles the floor does cover are written unfaded above. The inactive
- * effect is off, so an unfocused window keeps the scheme's colours. */
+/* Disabled text fades into its background, which is what marks a control as
+ * unavailable, by the amount roles.c solved: 3:1 is what is left of it. The
+ * fade is the whole effect; a darkening on top of it would take a dark
+ * scheme's text below the amount that was measured. The inactive effect is
+ * off, so an unfocused window keeps the scheme's colours. */
 static void effects(KthIni *ini, const KthPalette *p)
 {
 	KbBuf c = {0};
 	KthGroup *g;
+	char fade[16];
 
+	snprintf(fade, sizeof(fade), "0.%02d", p->fade);
 	kth_rgb(&c, p->disabled);
 	g = kth_ini_group(ini, "ColorEffects:Disabled", 1);
 	kth_ini_set(g, "Color", c.p);
 	kth_ini_set(g, "ColorAmount", "0");
 	kth_ini_set(g, "ColorEffect", "0");
-	kth_ini_set(g, "ContrastAmount", "0.65");
+	kth_ini_set(g, "ContrastAmount", fade);
 	kth_ini_set(g, "ContrastEffect", "1");
-	kth_ini_set(g, "IntensityAmount", "0.1");
-	kth_ini_set(g, "IntensityEffect", "2");
+	kth_ini_set(g, "IntensityAmount", "0");
+	kth_ini_set(g, "IntensityEffect", "0");
 
 	c.n = 0;
 	kth_rgb(&c, p->inactive);
@@ -450,7 +452,7 @@ int kth_greeter_merge(const char *file, const char *accent)
 	return 0;
 }
 
-/* ── the greeter's picture ───────────────────────────────────────────── */
+/* ── the login and lock screens' pictures ────────────────────────────── */
 
 /* Where the dark pictures are read from: the wallpapers kdos-wallpapers
  * installs, or $KDOS_WALLPAPERS, the root a test generates them under. */
@@ -475,33 +477,37 @@ static uint8_t lin_to_srgb(double c)
 }
 
 /* One table per channel taking that channel's light `k` of the way from the
- * ground's to its own, in linear light, for every value above the ground's;
- * a value at or under the ground's is kept. The picture's ground therefore
- * comes out as the scheme's ground, tint and all, and the penguin's black
- * body stays black, where a plain scale of every channel would take the
- * ground down to black's neutral grey. */
-static void dim_table(double k, uint32_t ground, uint8_t map[3][256])
+ * ground's to its own, in linear light, for every value on the text's side of
+ * the ground's: above a dark ground, below a light one. A value on the other
+ * side is kept. The picture's ground therefore comes out as the scheme's
+ * ground, tint and all, and the penguin's black body stays black on a dark
+ * one, where a plain scale of every channel would take the ground down to
+ * black's neutral grey. */
+static void dim_table(double k, uint32_t ground, int light, uint8_t map[3][256])
 {
 	for (int c = 0; c < 3; c++) {
 		int g = (int)(ground >> (16 - 8 * c) & 0xff);
 		double lg = srgb_to_lin(g);
 
 		for (int v = 0; v < 256; v++)
-			map[c][v] = v <= g ? (uint8_t)v :
+			map[c][v] = (light ? v >= g : v <= g) ? (uint8_t)v :
 				    lin_to_srgb(lg + (srgb_to_lin(v) - lg) * k);
 	}
 }
 
-static uint32_t brightest(const uint8_t *px, size_t n, const uint8_t map[3][256])
+/* The pixel nearest the text: the brightest under light text, the darkest
+ * under dark. */
+static uint32_t nearest_ink(const uint8_t *px, size_t n, int light,
+			    const uint8_t map[3][256])
 {
-	uint32_t top = 0, top_lum = 0;
+	uint32_t top = light ? 0xffffffu : 0, top_lum = kcol_lum(top);
 
 	for (size_t i = 0; i < n; i++, px += 3) {
 		uint32_t c = (uint32_t)map[0][px[0]] << 16 |
 			     (uint32_t)map[1][px[1]] << 8 | map[2][px[2]];
 		uint32_t l = kcol_lum(c);
 
-		if (l >= top_lum) {
+		if (light ? l <= top_lum : l >= top_lum) {
 			top = c;
 			top_lum = l;
 		}
@@ -519,9 +525,14 @@ static uint32_t brightest(const uint8_t *px, size_t n, const uint8_t map[3][256]
  * blur Breeze lays under the login, since a blur never brightens past the
  * brightest pixel it averages. The dimming takes every pixel toward the
  * scheme's ground (dim_table), so the greeter's ground keeps the tint the
- * lock screen's wallpaper shows. Its factor is solved from the luminances,
+ * desktop's wallpaper shows. Its factor is solved from the luminances,
  * then measured on the written pixels and stepped down until they clear the
  * floor.
+ *
+ * THE LOCK SCREEN DRAWS THE SAME TEXT OVER THE SAME PICTURE, in the accent
+ * itself and not its dark partner. Under a light accent the text is dark and
+ * the penguin's black body is what hides it, so there the darkest pixel is
+ * held to the floor and the picture is lifted toward the light ground.
  */
 static double lin_lum(uint32_t c)
 {
@@ -552,16 +563,21 @@ static void greeter_picture(const char *src, const char *dst, uint32_t text,
 	double room = (lin_lum(text) + 0.05) / (GREETER_FLOOR / 100.0) - 0.05;
 	double lg = lin_lum(ground);
 	double k, ltop;
+	int light = lin_lum(text) < lg;
 
-	dim_table(1.0, ground, map);
-	ltop = lin_lum(brightest(px, n, map));
-	k = ltop > room && room > lg ? (room - lg) / (ltop - lg) : 1.0;
+	if (light)
+		room = (lin_lum(text) + 0.05) * (GREETER_FLOOR / 100.0) - 0.05;
+	dim_table(1.0, ground, light, map);
+	ltop = lin_lum(nearest_ink(px, n, light, map));
+	k = (light ? ltop < room && room < lg : ltop > room && room > lg) ?
+		(room - lg) / (ltop - lg) : 1.0;
 	for (;;) {
-		dim_table(k, ground, map);
-		if (kcol_contrast(text, brightest(px, n, map)) >= GREETER_FLOOR)
+		dim_table(k, ground, light, map);
+		if (kcol_contrast(text, nearest_ink(px, n, light, map)) >=
+		    GREETER_FLOOR)
 			break;
 		if (k <= 0.0)
-			kb_die("%s: no dimming holds the greeter's text", src);
+			kb_die("%s: no dimming holds the text drawn on it", src);
 		k = k > 0.01 ? k - 0.01 : 0.0;
 	}
 	for (size_t i = 0; i < n * 3; i++)
@@ -602,6 +618,23 @@ int kth_greeter_picture(const char *src, const char *dst, const char *accent)
 }
 
 /*
+ * A picture held to the same floor for the lock screen of `accent` itself. A
+ * dark accent's is its greeter's picture, pixel for pixel, so the caller
+ * names that one (kth_greeter_sddm) and only a light accent's is written.
+ */
+int kth_lock_picture(const char *src, const char *dst, const char *accent)
+{
+	const KcolScheme *sc = kcol_find(accent);
+	KthPalette pal;
+
+	if (!sc)
+		kb_die("unknown accent '%s'", accent);
+	kth_palette(sc, &pal);
+	greeter_picture(src, dst, pal.set[KTH_COMPLEMENTARY][KTH_FG], sc->deep);
+	return 0;
+}
+
+/*
  * The three files sddm-kcm's "Apply Plasma Settings" copies into the sddm
  * user's ~/.config, one set per accent, so the accent step of kdos-powerd and
  * sddm-kcm write the same files and neither has to generate anything as root.
@@ -609,7 +642,9 @@ int kth_greeter_picture(const char *src, const char *dst, const char *accent)
  * the greeter's accent at the largest size its wallpaper package carries,
  * dimmed by greeter_picture(). It is the file the accent step copies to the
  * greeter's background, made here so the one place that knows which accent
- * the greeter shows is this one.
+ * the greeter shows is this one. `lock.png` is the lock screen's picture in
+ * the accent itself: the same file under a dark accent, a link to it, and its
+ * own under a light one.
  *
  * Fonts are not here: the greeter's face comes from sddm.conf's `[Theme]
  * Font=`, and a second statement of it would be a second thing to keep in
@@ -658,6 +693,20 @@ int kth_greeter_sddm(const char *outdir, const char *accent)
 		kth_palette(g, &pal);
 		greeter_picture(b.p, pic, pal.set[KTH_COMPLEMENTARY][KTH_FG],
 				g->deep);
+		free(pic);
+
+		pic = kb_path_join(dir, "lock.png");
+		unlink(pic);
+		if (g == pick[i]) {
+			if (symlink("background.png", pic) < 0)
+				kb_die("cannot link %s", pic);
+		} else {
+			b.n = 0;
+			kb_buf_printf(&b, "%s/%s/contents/images/%dx%d.png",
+				      root && *root ? root : GREETER_WALLPAPERS,
+				      pick[i]->theme_name, big.w, big.h);
+			kth_lock_picture(b.p, pic, pick[i]->name);
+		}
 		free(pic);
 
 		kb_buf_free(&b);

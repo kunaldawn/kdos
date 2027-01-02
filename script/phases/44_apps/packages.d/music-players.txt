@@ -35,3 +35,4 @@ audiotube
 juk
 kasts
 kid3
+shortwave

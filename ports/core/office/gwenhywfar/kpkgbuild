@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = gwenhywfar
+version     = 5.14.6
+release     = 1
+_file       = 672
+source      = $name-$version.tar.gz::https://www.aquamaniac.de/rdm/attachments/download/$_file/$name-$version.tar.gz
+sha256      = eb33c2843eeeac4885458bb6c94f7d456fc6919e9cc225bff848f43998a1d6d5  gwenhywfar-5.14.6.tar.gz
+description = Helper library under AqBanking — TLS networking, crypto tokens, settings files and dialogs for Qt and GTK
+homepage    = https://www.aquamaniac.de/rdm/projects/gwenhywfar
+license     = LGPL-2.1-or-later
+depends     = pkgconf gettext libintl libgcrypt libgpg-error gnutls openssl glib gtk3 qt6-qtbase

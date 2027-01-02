@@ -33,3 +33,5 @@ dolphin-plugins
 kdf
 kfind
 krusader
+krename
+krokiet

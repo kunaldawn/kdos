@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = workrave
+version     = 1.11.6
+release     = 1
+_tag        = ${version//./_}
+source      = https://github.com/rcaelers/$name/releases/download/v$_tag/$name-$version.tar.xz
+sha256      = 7cfd47f46e10d69138ce0d411db079f418b410d447f3fd0e40eb948199ffc085  workrave-1.11.6.tar.xz
+description = Break reminder — timed micro-breaks, rest breaks and a daily limit against repetitive strain injury
+homepage    = https://workrave.org/
+license     = GPL-3.0-or-later AND LGPL-2.0-or-later AND MIT AND HPND-sell-variant
+depends     = cmake ninja pkgconf gettext intltool libintl python3 python3-jinja2 glib gtk3 gtkmm3 boost fmt spdlog gstreamer gst-plugins-base gst-plugins-good libpulse libdbusmenu libayatana-appindicator wayland libX11 libXext libXtst libXScrnSaver

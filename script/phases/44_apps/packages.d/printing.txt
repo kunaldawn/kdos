@@ -29,6 +29,7 @@ skanlite
 foomatic-db
 hplip
 splix
+foo2zjs
 glabels
 
 skanpage

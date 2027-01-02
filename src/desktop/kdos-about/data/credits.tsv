@@ -1,0 +1,95 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   credits.tsv — the projects About KDOS credits
+# ---------------------------------
+#
+#   <section> TAB <name> TAB <its part in KDOS> TAB <homepage> TAB <port>
+#
+# A section's rows stand together, in the order shown. The homepage is the
+# port's own `homepage =`, or for a port of KDOS's own one its KDOS-FORK
+# names, and testing/selftest.sh refuses a row whose port is gone or names
+# another. A project is credited by its name; a person is named
+# only when the tree already credits them (LICENSE, src/art/kdos-bb/AUTHORS).
+
+KDOS	KDOS	The system itself: its recipes, tools, daemons, settings pages and look, by Kunal Dawn	https://github.com/kunaldawn/kdos	kdos-tools
+The base system	Linux	The kernel	https://www.kernel.org/	linux
+The base system	linux-firmware	The firmware most hardware needs	https://gitlab.com/kernel-firmware/linux-firmware	linux-firmware
+The base system	musl	The C library	https://musl.libc.org/	musl
+The base system	GNU Coreutils	The everyday commands	https://www.gnu.org/software/coreutils/	coreutils
+The base system	Bash	The shell	https://www.gnu.org/software/bash/	bash
+The base system	util-linux	Disks, mounts, logins and terminals	https://github.com/util-linux/util-linux	util-linux
+The base system	sysvinit	The first process	https://codeberg.org/thejessesmith/sysvinit	sysvinit
+The base system	elogind	Logins, seats and power	https://github.com/elogind/elogind	elogind
+The base system	Turnstile	The services of a login	https://github.com/chimera-linux/turnstile	turnstile
+The base system	eudev	Devices as they come and go	https://github.com/eudev-project/eudev	eudev
+The base system	Limine	The boot loader	https://limine-bootloader.org/	limine
+The base system	cryptsetup	Disk encryption	https://gitlab.com/cryptsetup/cryptsetup	cryptsetup
+The base system	D-Bus	The message bus	https://www.freedesktop.org/wiki/Software/dbus/	dbus
+The base system	polkit	Who may do what	https://github.com/polkit-org/polkit	polkit
+The base system	NetworkManager	Networks	https://networkmanager.dev/	networkmanager
+The base system	BlueZ	Bluetooth	https://github.com/bluez/bluez	bluez
+The base system	nftables	The firewall	https://netfilter.org/projects/nftables/	nftables
+The base system	OpenSSL	Encrypted connections	https://www.openssl.org	openssl
+The base system	fwupd	Firmware updates	https://fwupd.org	fwupd
+The desktop	KDE Plasma	The desktop	https://invent.kde.org/plasma/plasma-desktop	plasma-desktop
+The desktop	KWin	The window manager and compositor	https://invent.kde.org/plasma/kwin	kwin
+The desktop	KDE Frameworks	The libraries under Plasma and its applications	https://api.kde.org/frameworks/kcoreaddons/html/	kcoreaddons
+The desktop	Dolphin, Konsole and KDE Gear	The applications that come with the desktop	https://apps.kde.org/dolphin/	dolphin
+The desktop	Qt	The toolkit they are written with	https://www.qt.io/	qt6-qtbase
+The desktop	SDDM	The login screen	https://github.com/sddm/sddm	sddm
+The desktop	Krohnkite	Automatic tiling	https://codeberg.org/anametologin/Krohnkite	krohnkite
+The desktop	Wayland	The display protocol	https://wayland.freedesktop.org/	wayland
+The desktop	Xwayland	Applications that need X11	https://gitlab.freedesktop.org/xorg/xserver	xwayland
+The desktop	Mesa	Graphics drivers	https://mesa3d.org/	mesa
+The desktop	PipeWire	Sound, and sharing a screen or a camera	https://pipewire.org/	pipewire
+The desktop	WirePlumber	Which device plays and records	https://pipewire.pages.freedesktop.org/wireplumber/	wireplumber
+The desktop	GTK	The toolkit of many other applications	https://www.gtk.org/	gtk4
+The desktop	Fcitx 5	Typing Chinese, Japanese and Korean	https://fcitx-im.org	fcitx5
+The desktop	Orca	The screen reader	https://orca.gnome.org/	orca
+The desktop	CUPS	Printing	https://openprinting.github.io/cups/	cups
+The desktop	SANE	Scanning	https://sane-project.gitlab.io/website/	sane-backends
+Applications	Calligra	Documents, spreadsheets and slides	https://calligra.org/	calligra
+Applications	GIMP	Pictures	https://www.gimp.org/	gimp
+Applications	Kdenlive	Video editing	https://kdenlive.org/	kdenlive
+Applications	LibreWolf	The web	https://librewolf.net/	librewolf
+Applications	Okular	Reading	https://okular.kde.org/	okular
+Applications	FFmpeg	Sound and video formats	https://ffmpeg.org/	ffmpeg
+Applications	GStreamer	Media in applications	https://gstreamer.freedesktop.org/	gstreamer
+Applications	RetroArch	Emulators in one window	https://www.retroarch.com	retroarch
+Applications	Stella	The Atari 2600	https://stella-emu.github.io/	stella
+Applications	DOSBox Staging	DOS programs	https://www.dosbox-staging.org	dosbox-staging
+Applications	Luanti	Worlds of blocks	https://www.luanti.org/	luanti
+Applications	Wine	Windows programs	https://www.winehq.org/	wine
+Boxes	Podman	The containers boxes run in	https://podman.io/	podman
+Boxes	crun	Starts each container	https://github.com/containers/crun	crun
+Boxes	Distrobox	Boxes made from other distributions	https://distrobox.it/	distrobox
+Boxes	bubblewrap	Sandboxes	https://github.com/containers/bubblewrap	bubblewrap
+Look and sound	Breeze	The widgets and window frames KDOS colours	https://invent.kde.org/plasma/breeze	breeze
+Look and sound	Breeze Icons	The icons	https://invent.kde.org/frameworks/breeze-icons	breeze-icons
+Look and sound	Ocean	The sounds KDOS has no voice of its own for	https://invent.kde.org/plasma/ocean-sound-theme	ocean-sound-theme
+Look and sound	Noto	The typefaces of most scripts	https://notofonts.github.io/	noto-fonts
+Look and sound	DejaVu	The fallback typeface	https://dejavu-fonts.github.io/	ttf-dejavu
+Look and sound	JetBrains Mono	A fixed-width typeface	https://www.jetbrains.com/lp/mono/	ttf-jetbrains-mono
+Look and sound	Terminus	The console typeface	https://terminus-font.sourceforge.net/	terminus-font
+Look and sound	Fontconfig	Finding a typeface	https://www.freedesktop.org/wiki/Software/fontconfig/	fontconfig
+Look and sound	HarfBuzz	Shaping text	https://harfbuzz.github.io/	harfbuzz
+The demo, kdos-bb	bb	The 1997 demo kdos-bb is a fork of, by Filip Kupsa, Jan Hubicka, Mojmir Svoboda and Kamil Toman	https://aa-project.sourceforge.net/bb/	kdos-bb
+The demo, kdos-bb	AAlib	Pictures in text	https://aa-project.sourceforge.net/aalib/	aalib
+The demo, kdos-bb	MikMod	Its music player	https://mikmod.sourceforge.net/	libmikmod
+How it is built	GCC	The compiler	https://gcc.gnu.org/	gcc
+How it is built	GNU Binutils	The assembler and linker	https://www.gnu.org/software/binutils/	binutils
+How it is built	LLVM	The second compiler	https://llvm.org/	llvm
+How it is built	Rust	The language of many newer parts	https://www.rust-lang.org/	rust
+How it is built	Go	And of others	https://go.dev/	go
+How it is built	Python	The language of the tests and many tools	https://www.python.org/	python3
+How it is built	CMake	Building KDE and much else	https://cmake.org/	cmake
+How it is built	Meson	Building the rest	https://mesonbuild.com/	meson
+How it is built	Zstandard	Compression	https://facebook.github.io/zstd/	zstd
+How it is built	Git	The history of the source	https://git-scm.com/	git
+How it is built	pandoc	The books	https://pandoc.org	pandoc
+How it is built	Typst	The printed book	https://typst.app/	typst

@@ -1,0 +1,25 @@
+Subject: Give a window decoration the colour scheme's focus colour
+
+A decoration sees the scheme only as a QPalette, and a QPalette built by
+KColorScheme carries the focus decoration colour in no role: Accent is
+the selection background, the same colour as Highlight. A scheme that
+darkens its selection so that text reads on it then has no role a
+decoration can outline the active window with. Accent is now the View
+set's focus colour in the palette decorations are given; no other
+palette changes.
+
+To offer upstream: plasma/kwin.
+
+diff -ruN a/src/decorations/decorationpalette.cpp b/src/decorations/decorationpalette.cpp
+--- a/src/decorations/decorationpalette.cpp
++++ b/src/decorations/decorationpalette.cpp
+@@ -127,6 +127,9 @@
+ {
+     m_colorSchemeConfig->sync();
+     m_palette = KColorScheme::createApplicationPalette(m_colorSchemeConfig);
++    // createApplicationPalette() gives Accent the selection background, which
++    // Highlight already is. A decoration has no other way to the focus colour.
++    m_palette.setBrush(QPalette::Active, QPalette::Accent, KColorScheme(QPalette::Active, KColorScheme::View, m_colorSchemeConfig).decoration(KColorScheme::FocusColor));
+ 
+     if (KColorScheme::isColorSetSupported(m_colorSchemeConfig, KColorScheme::Header)) {
+         m_colors.active = KColorScheme(QPalette::Normal, KColorScheme::Header, m_colorSchemeConfig);

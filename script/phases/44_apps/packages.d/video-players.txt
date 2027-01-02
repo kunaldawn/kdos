@@ -34,3 +34,4 @@ uosc
 dragon
 plasmatube
 telly-skout
+jellyfin-desktop

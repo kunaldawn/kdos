@@ -232,8 +232,12 @@ kdeplasma-addons
 # downloads.
 plasma-browser-integration
 
-# The software centre: system updates over the A/B slots and firmware through
-# fwupd.
+# The Application Permissions page of System Settings: a Flatpak's sandbox and
+# the answers the portals stored.
+flatpak-kcm
+
+# The software centre: system updates over the A/B slots, Flatpaks, and
+# firmware through fwupd.
 discover
 
 # The Login Screen page of System Settings.
@@ -328,8 +332,14 @@ kdos-transcribe
 # Move from Windows, and what a double-clicked Windows program answers.
 kdos-migrate
 
+# What a double-clicked AppImage answers, and its picture in Dolphin.
+kdos-appimage
+
 # Web Apps, the window over `kdos webapp`.
 kdos-webapps
+
+# About KDOS: the release, every package's licence, and the credits.
+kdos-about
 
 # The graphical installer, a Kirigami front end over kinstall.
 kdos-installer-gui

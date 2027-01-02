@@ -1,0 +1,20 @@
+Subject: Accept a libunwind installed without an unwind.h of its own
+
+libunwind-nongnu leaves the header to GCC, and only trace_unwind_tables.cpp,
+which the libunwind build does not compile, includes it.
+
+To offer upstream: sdk/heaptrack
+
+--- a/cmake/FindLibunwind.cmake
++++ b/cmake/FindLibunwind.cmake
+@@ -23,10 +23,6 @@
+ 
+ 
+ find_path(LIBUNWIND_INCLUDE_DIR libunwind.h )
+-if(NOT EXISTS "${LIBUNWIND_INCLUDE_DIR}/unwind.h")
+-  MESSAGE("Found libunwind.h but corresponding unwind.h is absent!")
+-  SET(LIBUNWIND_INCLUDE_DIR "")
+-endif()
+ 
+ find_library(LIBUNWIND_LIBRARY unwind)
+ 

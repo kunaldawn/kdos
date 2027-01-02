@@ -244,6 +244,12 @@ application/msixbundle=io.kdos.windows-program.desktop
 application/appx=io.kdos.windows-program.desktop
 application/appxbundle=io.kdos.windows-program.desktop
 
+# AppImages: the window that asks first, then installs one in a box. The second
+# type is the format before 2017, which the window refuses and says why;
+# without a handler KIO would run the file on the host.
+application/vnd.appimage=io.kdos.appimage.desktop
+application/x-iso9660-appimage=io.kdos.appimage.desktop
+
 # Archives: Ark, which writes zip, the tar family and 7z as well as reading
 # them, and reads rar through libarchive.
 application/zip=org.kde.ark.desktop

@@ -21,7 +21,7 @@ body:
     attributes:
       label: Release
       description: The release line `kdos version` prints, or the name of the ISO.
-      placeholder: KDOS 0.4
+      placeholder: KDOS 0.5
     validations:
       required: true
 

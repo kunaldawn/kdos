@@ -1,0 +1,22 @@
+Subject: speak through Qt by default, not Piper
+
+Piper needs a voice model the package does not carry. As the default it opens
+a "Piper Voice Models Not Found" dialog at every start until one is installed.
+
+KDOS-only: the default speech engine is a choice of the distribution.
+
+--- a/src/settings/appsettings.cpp	2027-01-01 17:07:31.229659283 +0530
++++ b/src/settings/appsettings.cpp	2027-01-01 17:07:31.255148935 +0530
+@@ -501,12 +501,7 @@
+ }
+ ATTSProvider::ProviderBackend AppSettings::defaultTTSProviderBackend() const
+ {
+-#ifdef WITH_PIPER_TTS
+-    // Piper always sounds better, even on Windows
+-    return ATTSProvider::ProviderBackend::Piper;
+-#else
+     return ATTSProvider::ProviderBackend::Qt;
+-#endif
+ }
+ 
+ #ifdef WITH_PIPER_TTS

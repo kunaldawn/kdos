@@ -735,6 +735,217 @@ static void scope_reaped(void)
 	kb_rmtree(dir);
 }
 
+/*
+ * The bus proxy's own scope: named so the portal reads the box out of it and
+ * the resource readers, which take `app-kdos-`, do not; made for the proxy,
+ * and not left behind when the proxy cannot be moved; reaped like a box's.
+ */
+static void bus_scope(void)
+{
+	const char *tmp = getenv("TMPDIR");
+	const char *scope = "/c4/delegated/app-kdosbus-app.x-7.scope";
+	char dir[512], path[700], buf[64], name[256];
+
+	box_scope_name("kdosbus", "my-box", 42, name, sizeof(name));
+	cat_chk(!strcmp(name, "app-kdosbus-my\\x2dbox-42.scope"),
+		"the bus scope's name escapes the box's dashes");
+	cat_chk(strncmp(name, "app-kdos-", 9) != 0,
+		"a bus scope is not read as the box's own resource use");
+
+	snprintf(dir, sizeof(dir), "%s/kdos-bstest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch cgroup tree");
+		return;
+	}
+	cat_chk(box_bus_scope_enter(dir, scope, 77) != 0,
+		"a proxy whose scope cannot be made stays where it is");
+	snprintf(path, sizeof(path), "%s/c4/delegated", dir);
+	kb_mkdir_p(path);
+	cat_chk(box_bus_scope_enter(dir, scope, 77) == 0,
+		"the proxy is put in a scope of its own");
+	snprintf(path, sizeof(path), "%s%s/cgroup.procs", dir, scope);
+	cat_chk(kb_read_file(path, buf, sizeof(buf)) > 0 && atoi(buf) == 77,
+		"the scope holds the proxy's pid");
+	unlink(path);
+
+	/* A killed keeper's, another box's, and one that is in use. */
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-5.scope", dir);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-y-5.scope", dir);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-6.scope", dir);
+	kb_mkdir_p(path);
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-6.scope/cgroup.events", dir);
+	kb_write_file(path, "populated 1\nfrozen 0\n");
+	box_bus_scope_sweep(dir, "app.x", scope);
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-5.scope", dir);
+	cat_chk(!kb_path_exists(path), "a killed keeper's empty scope is swept");
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-y-5.scope", dir);
+	cat_chk(kb_is_dir(path), "another box's scope is not");
+	snprintf(path, sizeof(path), "%s/c4/delegated/app-kdosbus-app.x-6.scope", dir);
+	cat_chk(kb_is_dir(path), "nor one that holds a process");
+	snprintf(path, sizeof(path), "%s%s", dir, scope);
+	cat_chk(kb_is_dir(path), "nor the keeper's own");
+
+	cat_chk(box_scope_reap(dir, scope, 0) == 0 && !kb_path_exists(path),
+		"the bus scope is removed at the keeper's end");
+	cat_chk(box_scope_reap(dir, "/c4/delegated/app-kdosx-app.x-1.scope", 0) != 0,
+		"no other application's scope is ever taken");
+	kb_rmtree(dir);
+}
+
+/*
+ * A box's file types, over a host that has its own. What a package may bring is
+ * a type the host does not define, by a file name the host gives to nothing.
+ */
+static int mime_has(const KbBuf *b, const char *s)
+{
+	return b->n && strstr(b->p, s) != NULL;
+}
+
+static int mime_run(const MimeHost *h, const char *body, KbBuf *out)
+{
+	KbBuf x = {0};
+	int n;
+
+	kb_buf_free(out);
+	memset(out, 0, sizeof(*out));
+	kb_buf_printf(&x, "<?xml version=\"1.0\"?>\n<mime-info xmlns=\"u\">%s"
+			  "</mime-info>\n", body);
+	n = mimepkg_filter(h, x.p, x.n, out);
+	kb_buf_free(&x);
+	return n;
+}
+
+#define T(type, in) "<mime-type type=\"" type "\">" in "</mime-type>"
+
+static void mime_packages(void)
+{
+	static const char *const bad[] = {
+		T("a/b", "<glob pattern='*.q'/>") "<mime-type>",
+		"<mime-type type=\"application/x-q\"><glob pattern=\"*.q\"/>",
+		"<mime-type type=application/x-q></mime-type>",
+		"<mime-type type=\"application/x-q\"><glob pattern=\"*.q\"></mime-type>",
+		"<mime-type type=\"application/x-q",
+		"<![CDATA[x]]>",
+		"</mime-info><mime-info>",
+		"<a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a><a>",
+		NULL
+	};
+	static const char *const wide[] = { "*", "*.*", "*q", "*.[qr]", "*.",
+					    "README", "*.q?", "*.a/b", NULL };
+	const char *tmp = getenv("TMPDIR");
+	char dir[512], path[700];
+	KbBuf o = {0};
+	MimeHost *h;
+
+	snprintf(dir, sizeof(dir), "%s/kdos-mimetest-XXXXXX",
+		 tmp && *tmp ? tmp : "/tmp");
+	if (!mkdtemp(dir)) {
+		cat_chk(0, "a scratch MIME directory");
+		return;
+	}
+	cat_chk(mimehost_load(dir) == NULL, "a host with no tables is no host");
+	snprintf(path, sizeof(path), "%s/types", dir);
+	kb_write_file(path, "application/pdf\ntext/plain\n");
+	snprintf(path, sizeof(path), "%s/globs2", dir);
+	kb_write_file(path, "# made by hand\n50:application/pdf:*.pdf\n"
+			    "50:text/plain:*.txt\n50:text/x-c++src:*.C:cs\n");
+	snprintf(path, sizeof(path), "%s/aliases", dir);
+	kb_write_file(path, "application/acrobat application/pdf\n");
+	h = mimehost_load(dir);
+	cat_chk(h != NULL, "the host's tables are read");
+
+	cat_chk(mime_run(h, T("application/vnd.scribus",
+			      "<comment>Scribus &amp; co</comment>"
+			      "<comment xml:lang=\"de\">Scribus-Datei</comment>"
+			      "<sub-class-of type=\"application/xml\"/>"
+			      "<generic-icon name=\"x-office-document\"/>"
+			      "<magic priority=\"90\"><match type=\"string\" value=\"%PDF\" offset=\"0\"/></magic>"
+			      "<glob weight=\"100\" pattern=\"*.sla\"/>"
+			      "<glob pattern=\"*.SLA\"/>"
+			      "<glob pattern=\"*.sla.gz\"/>"), &o) == 1 &&
+		mime_has(&o, "<mime-type type=\"application/vnd.scribus\">") &&
+		mime_has(&o, "<comment>Scribus &amp; co</comment>") &&
+		mime_has(&o, "<comment xml:lang=\"de\">Scribus-Datei</comment>") &&
+		mime_has(&o, "<sub-class-of type=\"application/xml\"/>") &&
+		mime_has(&o, "<generic-icon name=\"x-office-document\"/>") &&
+		mime_has(&o, "<glob pattern=\"*.sla\"/>") &&
+		mime_has(&o, "<glob pattern=\"*.sla.gz\"/>"),
+		"a type of the application's own passes, with its names and parents");
+	cat_chk(!mime_has(&o, "magic") && !mime_has(&o, "weight") &&
+		!mime_has(&o, "*.SLA"),
+		"its byte rules, its weight and a second spelling do not");
+	{
+		KbBuf again = {0};
+
+		cat_chk(mimepkg_filter(h, o.p, o.n, &again) == 1 &&
+			again.n == o.n && !memcmp(again.p, o.p, o.n),
+			"what is written reads back as itself");
+		kb_buf_free(&again);
+	}
+	cat_chk(mime_run(h, T("text/plain", "<glob pattern=\"*.q\"/>"), &o) == 0 &&
+		mime_run(h, T("Application/PDF", "<glob pattern=\"*.q\"/>"), &o) == 0 &&
+		mime_run(h, T("application/acrobat", "<glob pattern=\"*.q\"/>"), &o) == 0 &&
+		!o.n, "a type the host defines, or has an alias for, is refused");
+	cat_chk(mime_run(h, T("application/x-q", "<glob pattern=\"*.PDF\"/>"
+			      "<glob pattern=\"*.c\"/>"), &o) == 0,
+		"a pattern the host gives to a type of its own is refused");
+	cat_chk(mime_run(h, T("application/x-q", "<glob pattern=\"*.txt\"/>"
+			      "<glob pattern=\"*.q\"/>"), &o) == 1 &&
+		!mime_has(&o, "*.txt") && mime_has(&o, "*.q"),
+		"and the type keeps the patterns that are its own");
+	for (int i = 0; wide[i]; i++) {
+		char b[128];
+
+		snprintf(b, sizeof(b), "<mime-type type=\"application/x-q\">"
+			 "<glob pattern=\"%s\"/></mime-type>", wide[i]);
+		cat_chk(mime_run(h, b, &o) == 0, wide[i]);
+	}
+	cat_chk(mime_run(h, T("x-scheme-handler/https", "<glob pattern=\"*.q\"/>")
+			    T("inode/directory", "<glob pattern=\"*.r\"/>")
+			    T("application/x q", "<glob pattern=\"*.s\"/>"), &o) == 0,
+		"what is not a file's type is refused");
+	cat_chk(mime_run(h, T("application/x-q", "<comment>a&nbsp;b</comment>"
+			      "<comment>\xff</comment><comment>a<i/>b</comment>"
+			      "<comment>a]]>b</comment>"
+			      "<comment xml:lang=\"&quot;\">x</comment>"
+			      "<glob pattern=\"*.q\"/>"), &o) == 1 &&
+		!mime_has(&o, "<comment"),
+		"a comment a parser would not take back is left out");
+	for (int i = 0; bad[i]; i++)
+		cat_chk(mime_run(h, bad[i], &o) == -1 && !o.n, bad[i]);
+	cat_chk(mimepkg_filter(h, "<html></html>", 13, &o) == -1 &&
+		mimepkg_filter(h, "", 0, &o) == -1 &&
+		mimepkg_filter(h, "<!DOCTYPE m [<!ENTITY a \"b\">]><mime-info/>",
+			       44, &o) == -1,
+		"another document, an empty one, and one that defines entities");
+	/* Every prefix of a good package is refused, and none reads past its
+	 * end: each is handed over in a buffer of exactly its length. */
+	{
+		const char *good = "<mime-info xmlns='u'>" T("application/x-q",
+			"<comment xml:lang=\"de\">Q &amp; A</comment>"
+			"<glob pattern=\"*.q\"/>") "</mime-info>";
+		int refused = 1;
+
+		for (size_t n = 1; n < strlen(good); n++) {
+			char *cut = kb_calloc(1, n);
+
+			memcpy(cut, good, n);
+			refused &= mimepkg_filter(h, cut, n, &o) == -1;
+			free(cut);
+		}
+		cat_chk(refused && !o.n &&
+			mimepkg_filter(h, good, strlen(good), &o) == 1,
+			"a package cut short anywhere gives nothing");
+	}
+	kb_buf_free(&o);
+	mimehost_free(h);
+	kb_rmtree(dir);
+}
+#undef T
+
 int boxes_selftest(void)
 {
 	cat_fail = 0;
@@ -753,6 +964,8 @@ int boxes_selftest(void)
 	cgroup_moves();
 	scope_verdicts();
 	scope_reaped();
+	bus_scope();
+	mime_packages();
 	if (cat_fail) {
 		fprintf(stderr, "boxes --selftest: %d failure(s)\n", cat_fail);
 		return 1;

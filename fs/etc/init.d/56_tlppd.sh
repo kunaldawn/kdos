@@ -22,9 +22,10 @@ case "$1" in
         # SUPERVISED, NEVER ACTIVATED. TLP's D-Bus service files name only a
         # systemd unit and Exec=/bin/false, so the port installs none, and a
         # caller that comes before the name is owned is refused rather than
-        # handed a copy nobody supervises. wait_bus_name holds the boot until
-        # the name is taken, so the session's PowerDevil finds it the first
-        # time it looks.
+        # handed a copy nobody supervises. rcS waits for the name before it
+        # ends, so the session's PowerDevil finds it the first time it looks;
+        # not here, because nothing in the boot asks for it and this daemon is
+        # a Python program, slower to start than any other.
         #
         # --restart-with dbus: tlp-pd's connection, and the process with it,
         # ends with the bus, and its supervisor starts it again five seconds
@@ -39,7 +40,7 @@ case "$1" in
         # unsupervised.
         supervise --restart-with dbus "$NAME" "$DAEMON" --foreground
         [ -S /run/dbus/system_bus_socket ] && \
-            wait_bus_name org.freedesktop.UPower.PowerProfiles
+            wait_bus_name_later org.freedesktop.UPower.PowerProfiles
         exit 0
         ;;
     stop)

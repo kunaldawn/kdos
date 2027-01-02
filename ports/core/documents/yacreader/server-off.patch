@@ -1,0 +1,36 @@
+Subject: keep the library web server off until it is switched on
+
+YACReaderLibrary listens on every network interface from its first start, and
+serves the whole library without a password. The stored setting still wins.
+
+--- a/YACReaderLibrary/main.cpp	2027-01-01 15:01:18.054404630 +0530
++++ b/YACReaderLibrary/main.cpp	2027-01-01 15:01:18.089089243 +0530
+@@ -76,7 +76,7 @@
+ 
+     QSettings settings(YACReader::getSettingsPath() + "/YACReaderLibrary.ini", QSettings::IniFormat);
+     settings.beginGroup("libraryConfig");
+-    if (settings.value(SERVER_ON, true).toBool())
++    if (settings.value(SERVER_ON, false).toBool())
+         QLOG_INFO() << "server : enabled";
+     else
+         QLOG_INFO() << "server : disabled";
+@@ -242,7 +242,7 @@
+ 
+     httpServer = new YACReaderHttpServer();
+ 
+-    if (settings->value(SERVER_ON, true).toBool()) {
++    if (settings->value(SERVER_ON, false).toBool()) {
+         httpServer->start();
+     }
+ #endif
+--- a/YACReaderLibrary/server_config_dialog.cpp	2027-01-01 15:01:18.054736701 +0530
++++ b/YACReaderLibrary/server_config_dialog.cpp	2027-01-01 15:01:18.092301763 +0530
+@@ -142,7 +142,7 @@
+ 
+     QSettings settings(YACReader::getSettingsPath() + "/YACReaderLibrary.ini", QSettings::IniFormat);
+     settings.beginGroup(QStringLiteral("libraryConfig"));
+-    const bool serverEnabled = settings.value(SERVER_ON, true).toBool();
++    const bool serverEnabled = settings.value(SERVER_ON, false).toBool();
+     settings.endGroup();
+ 
+     initTheme(this);

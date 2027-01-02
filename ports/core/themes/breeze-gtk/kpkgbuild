@@ -10,7 +10,7 @@
 
 name        = breeze-gtk
 version     = 6.8.4
-release     = 2
+release     = 3
 source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
 sha256      = 1b5fbce74f5f651fd837a6cca390a406f7f794e3200d7980ab575b61cb79ea60  breeze-gtk-6.8.4.tar.xz
 description = Breeze GTK 2, 3 and 4 themes, light and dark, rendered from the Breeze colour schemes

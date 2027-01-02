@@ -10,7 +10,7 @@
 
 name        = kdos-welcome
 version     = 1.0.0
-release     = 4
+release     = 5
 description = The KDOS tour in Welcome Center — accessibility, accent, Phosphor mode, desk, hardware, system, help and program-group pages
 homepage    = https://github.com/kunaldawn/kdos
 license     = MIT

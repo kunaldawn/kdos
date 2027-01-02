@@ -21,7 +21,7 @@
  *   kdos-appbox genlaunchers <desktop-dir> <fs-root>
  *       one applications directory, with no pack field in the table
  *
- * Six outputs, and dropping any one of them breaks something visible:
+ * Seven outputs, and dropping any one of them breaks something visible:
  *
  *   etc/skel/.local/share/applications/<launcher-id>.desktop
  *       the launcher, named with the LAUNCHER ID — `<box>` for a box with one
@@ -51,6 +51,9 @@
  *       one symlink per app, so every alien app is also a normal command in
  *       $PATH. kdos-appbox dispatches on its own basename, the way busybox
  *       does, which keeps the alien-app path free of any shell.
+ *   ~/.local/share/mime/packages/kdos-<box>-<package>.xml (the user's run)
+ *       the file types the box's own packages define, so the host can name a
+ *       `.sla` and offer the boxed application for it (mimepkg.c).
  *   etc/skel/.config/kwinrulesrc, groups kdos-box-<box>
  *       one window rule per box, the title bar in the box's colour (rules.c).
  *
@@ -65,6 +68,7 @@
 #include <stdlib.h>
 #include <errno.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -430,6 +434,17 @@ static const char *lookup(const char *table[][2], const char *key)
 
 /* ──────────────────────────────────────────────────────────────────────── */
 
+/* A jump-list action: one `[Desktop Action <id>]` group of upstream's entry.
+ * `names` is its translated Name lines, ready to write, or NULL. */
+#define ACTIONS_MAX 12
+typedef struct {
+	char id[64];
+	char name[160];
+	char icon[160];
+	char exec[1024];
+	char *names;
+} LauncherAction;
+
 typedef struct {
 	char id[96];
 	char base[128];
@@ -446,6 +461,11 @@ typedef struct {
 	char root[1024];	/* the pack's root, where its icons are         */
 	int cmdonly;		/* a command, not an application: no launcher */
 	int terminal;		/* upstream's Terminal=true: it draws in one */
+	char notify[8];		/* upstream's StartupNotify, "" when absent */
+	int single;		/* it says it has one main window */
+	char *names;		/* translated Name and GenericName lines    */
+	LauncherAction *act;
+	int nact;
 } Launcher;
 
 /*
@@ -474,6 +494,17 @@ static Launcher *app_new(void)
 	}
 	memset(&apps[napps], 0, sizeof(apps[napps]));
 	return &apps[napps++];
+}
+
+static void apps_clear(void)
+{
+	for (int i = 0; i < napps; i++) {
+		for (int k = 0; k < apps[i].nact; k++)
+			free(apps[i].act[k].names);
+		free(apps[i].act);
+		free(apps[i].names);
+	}
+	napps = 0;
 }
 
 /* Stamped onto every launcher parsed while it is set. The pack lane walks one
@@ -505,6 +536,7 @@ static int root_of(const char *srcdir, char *root, size_t n)
 /* A field code is a `%` and one letter and nothing else. The four that name
  * the file or URL the user picked are kept; the rest (%i, %c, %k …) are
  * dropped, because nothing fills them in here. */
+static int ends_with(const char *s, const char *suffix);
 static int drop_field_code(const char *w)
 {
 	if (w[0] != '%' || !isalpha((unsigned char)w[1]) || w[2])
@@ -525,15 +557,16 @@ static int drop_field_code(const char *w)
  * the file — and the join re-quotes every word through kxdg_exec_quote, which
  * quotes anything Plasma's KIO would otherwise hand to `/bin/sh -c`. The entry
  * comes from a box, so a word left bare here is a command the box runs on the
- * host.
+ * host. Returns 0, or -1 when the line holds no word or a word did not fit, so
+ * what is in `out` is not the whole command.
  */
-static void clean_exec(const char *in, char *out, size_t cap)
+static int clean_exec(const char *in, char *out, size_t cap)
 {
 	const char *words[128];
 	char store[2048];
 	int nw = kxdg_exec_split(in, NULL, -1, store, sizeof(store), words,
 				 128);
-	int keep_n = 0;
+	int keep_n = 0, lost = nw <= 0;
 
 	for (int i = 0; i < nw; i++)
 		if (!drop_field_code(words[i]))
@@ -562,17 +595,208 @@ static void clean_exec(const char *in, char *out, size_t cap)
 	size_t used = 0;
 	for (int i = 0; i < nw; i++) {
 		char q[1024];
-		if (kxdg_exec_quote(words[i], q, sizeof(q)) != 0)
+		if (kxdg_exec_quote(words[i], q, sizeof(q)) != 0) {
+			lost = 1;
 			continue;
+		}
 		size_t n = strlen(q);
-		if (used + n + 2 >= cap)
+		if (used + n + 2 >= cap) {
+			lost = 1;
 			break;
+		}
 		if (used)
 			out[used++] = ' ';
 		memcpy(out + used, q, n);
 		used += n;
 		out[used] = 0;
 	}
+	return lost || !used ? -1 : 0;
+}
+
+/*
+ * THE COMMAND A LAUNCHER RUNS IN THE BOX, from an upstream Exec line: cleaned,
+ * with the arguments the catalogue or the box's engine record gives its
+ * program. The same for the entry and for each of its actions, because a
+ * `New Window` started without the flags the window was started with fails
+ * where the launcher works. Returns clean_exec's verdict.
+ */
+static int box_exec(const char *ex, const char *engines, char *out, size_t cap)
+{
+	char key[128], cleaned[1024], extra[512] = "";
+	int rc = clean_exec(ex, cleaned, sizeof(cleaned)), w = -1;
+
+	app_exec_key(ex, key, sizeof(key));
+	if (key[0])
+		launch_extra(cur_pack, key, engines, extra, sizeof(extra));
+	/* A line the extra argv would push past the field is kept without it: a
+	 * cut one loses its field code, or ends inside a flag. */
+	if (extra[0]) {
+		char *pct = NULL;
+
+		/* The extra argv has to land BEFORE the field code, or it is
+		 * read as another filename, and before a `--` that ends the
+		 * options, or it is read as an operand: Discord's entry runs
+		 * `/usr/bin/discord --url -- %u`. */
+		for (char *p = strchr(cleaned, ' '); p && !pct;
+		     p = strchr(p + 1, ' '))
+			if (p[1] == '%' || (p[1] == '-' && p[2] == '-' &&
+					    (p[3] == ' ' || !p[3])))
+				pct = p + 1;
+		if (!pct)
+			w = snprintf(out, cap, "%s %s", cleaned, extra);
+		else
+			w = snprintf(out, cap, "%.*s%s %s",
+				     (int)(pct - cleaned), cleaned, extra, pct);
+	}
+	if (w < 0 || (size_t)w >= cap)
+		kb_strlcpy(out, cleaned, cap);
+	return rc;
+}
+
+/*
+ * A DESKTOP ID FROM A BOX IS A FILE NAME, AND A FILE NAME HOLDS ANY BYTE BUT
+ * `/` AND NUL. Written into an entry, a line break in one starts a key of the
+ * box's choosing, and an `Exec=` among them runs on the host, outside the box.
+ */
+int desktop_id_ok(const char *id)
+{
+	for (const unsigned char *p = (const unsigned char *)id; *p; p++)
+		if (*p < 0x20 || *p == 0x7f)
+			return 0;
+	return 1;
+}
+
+/* What the launcher of the entry that runs `program` runs in its box, out of
+ * the image copied to `root`: box_exec over its Exec line and that image's own
+ * engine record. -1 for no such entry or none with a whole command. */
+int launcher_command(const char *root, const char *program, char *out,
+		     size_t n, char *id, size_t in, int *terminal)
+{
+	char *dir = kb_path_join(root, "usr/share/applications");
+	char **files = kb_listdir(dir, NULL);
+	char *engines = engines_of(root);
+	int rc = -1;
+
+	for (char **f = files; f && *f && rc != 0; f++) {
+		char key[128], *path;
+		KxdgEntry e;
+
+		if (!ends_with(*f, ".desktop"))
+			continue;
+		path = kb_path_join(dir, *f);
+		if (kxdg_load(&e, path, "Desktop Entry") == 0) {
+			const char *ex = kxdg_get(&e, "Exec", "");
+
+			app_exec_key(ex, key, sizeof(key));
+			if (!strcmp(key, program)) {
+				rc = box_exec(ex, engines, out, n);
+				*terminal = kxdg_bool(&e, "Terminal", 0);
+				snprintf(id, in, "%.*s",
+					 (int)(strlen(*f) - 8), *f);
+			}
+			kxdg_free(&e);
+		}
+		free(path);
+	}
+	free(engines);
+	kb_strv_free(files);
+	free(dir);
+	return rc;
+}
+
+/*
+ * A KEY'S TRANSLATIONS, as the lines to write: `Name[pt_BR]=...`. kxdg_load
+ * folds keys to lower case and KConfig matches a locale by its exact case, so
+ * the territory goes back to capitals. ONLY A LOCALE'S CHARACTERS ARE WRITTEN
+ * BETWEEN THE BRACKETS: KConfig reads `Name[$e]` as a value to expand, and
+ * runs the `$(command)` in it, on the host.
+ */
+#define LOCALES_MAX 200
+
+static void locale_lines(const KxdgEntry *e, const char *stem, KbBuf *b)
+{
+	size_t sl = strlen(stem);
+	int n = 0;
+
+	for (int i = 0; i < e->n && n < LOCALES_MAX; i++) {
+		const char *k = e->v[i].key, *c;
+		char loc[24];
+		size_t l = 0;
+		int terr = 0;
+
+		if (strncasecmp(k, stem, sl) || k[sl] != '[')
+			continue;
+		for (c = k + sl + 1; *c && *c != ']' && l + 1 < sizeof(loc); c++) {
+			if (!isalnum((unsigned char)*c) && *c != '_' && *c != '@')
+				break;
+			if (*c == '_' || *c == '@')
+				terr = *c == '_';
+			loc[l++] = terr ? (char)toupper((unsigned char)*c) : *c;
+		}
+		loc[l] = '\0';
+		if (l < 2 || strcmp(c, "]") || !e->v[i].val[0] ||
+		    strlen(e->v[i].val) > 256)
+			continue;
+		kb_buf_printf(b, "%s[%s]=%s\n", stem, loc, e->v[i].val);
+		n++;
+	}
+}
+
+/* The buffer's text, the caller's to free, or NULL for an empty one. */
+static char *buf_take(KbBuf *b)
+{
+	char *s = b->n ? kb_strdup(b->p) : NULL;
+
+	kb_buf_free(b);
+	return s;
+}
+
+/*
+ * THE JUMP LIST. Each action `Actions=` names whose group has a Name and an
+ * Exec that parses whole is kept, in the entry's order, up to ACTIONS_MAX. One
+ * that has not is dropped alone: an action starts by D-Bus activation when it
+ * has no Exec, and a box's bus name is not the host's to activate. The id is
+ * held to the specification's characters because it is written into a group
+ * header.
+ */
+static void read_actions(Launcher *a, const KxdgEntry *e, const char *path,
+			 const char *engines)
+{
+	char *list = kb_strdup(kxdg_get(e, "Actions", "")), *save = NULL;
+
+	for (char *id = strtok_r(list, ";", &save); id && a->nact < ACTIONS_MAX;
+	     id = strtok_r(NULL, ";", &save)) {
+		char group[96];
+		LauncherAction act = {0};
+		KxdgEntry g;
+		KbBuf names = {0};
+		int dup = 0;
+
+		if (!*id || strlen(id) >= sizeof(act.id) ||
+		    strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstu"
+			       "vwxyz0123456789_-") != strlen(id))
+			continue;
+		for (int k = 0; k < a->nact && !dup; k++)
+			dup = !strcmp(a->act[k].id, id);
+		if (dup)
+			continue;
+		snprintf(group, sizeof(group), "Desktop Action %s", id);
+		if (kxdg_load(&g, path, group) != 0)
+			continue;
+		kb_strlcpy(act.id, id, sizeof(act.id));
+		kb_strlcpy(act.name, kxdg_get(&g, "Name", ""), sizeof(act.name));
+		kb_strlcpy(act.icon, kxdg_get(&g, "Icon", ""), sizeof(act.icon));
+		if (act.name[0] && box_exec(kxdg_get(&g, "Exec", ""), engines,
+					    act.exec, sizeof(act.exec)) == 0) {
+			locale_lines(&g, "Name", &names);
+			act.names = buf_take(&names);
+			if (!a->act)
+				a->act = kb_calloc(ACTIONS_MAX, sizeof(act));
+			a->act[a->nact++] = act;
+		}
+		kxdg_free(&g);
+	}
+	free(list);
 }
 
 static int ends_with(const char *s, const char *suffix)
@@ -671,19 +895,28 @@ static void parse_dir(const char *srcdir)
 			continue;
 		memcpy(base, *f, blen);
 		base[blen] = 0;
+		if (!desktop_id_ok(base))
+			continue;
 
-		if (in_list(SKIP_BASENAMES, base) ||
-		    in_list(SKIP_ROOTLESS_INERT, base) ||
-		    in_list(SKIP_HOST_ONLY, base) ||
-		    starts_with_any(SKIP_PREFIXES, base))
+		/* These lists are about Debian's entries. An AppImage's box
+		 * has one entry, under a name its author chose: it is always
+		 * taken, and its shim is the box's own name, which hides no
+		 * command of the host's. */
+		int ours = strncmp(cur_pack, STORE_APPIMAGE_PREFIX,
+				   sizeof(STORE_APPIMAGE_PREFIX) - 1) != 0;
+
+		if (ours && (in_list(SKIP_BASENAMES, base) ||
+			     in_list(SKIP_ROOTLESS_INERT, base) ||
+			     in_list(SKIP_HOST_ONLY, base) ||
+			     starts_with_any(SKIP_PREFIXES, base)))
 			continue;
 
 		char *path = kb_path_join(srcdir, *f);
 		KxdgEntry e;
-		int ok = kxdg_load(&e, path, "Desktop Entry") == 0;
-		free(path);
-		if (!ok)
+		if (kxdg_load(&e, path, "Desktop Entry") != 0) {
+			free(path);
 			continue;
+		}
 
 		const char *type = kxdg_get(&e, "Type", "Application");
 		const char *name = kxdg_get(&e, "Name", NULL);
@@ -705,6 +938,7 @@ static void parse_dir(const char *srcdir)
 		    /* A Settings-only entry belongs to the box's own desktop,
 		     * not to ours; one that is also System is a real tool. */
 		    (has_category(cats, "Settings") && !has_category(cats, "System"))) {
+			free(path);
 			kxdg_free(&e);
 			continue;
 		}
@@ -725,7 +959,7 @@ static void parse_dir(const char *srcdir)
 		 */
 		char key[128];
 		app_exec_key(ex, key, sizeof(key));
-		const char *ren = lookup(RENAME, base);
+		const char *ren = ours ? lookup(RENAME, base) : cur_pack;
 		if (!ren && key[0])
 			ren = lookup(RENAME, key);
 		if (ren) {
@@ -758,40 +992,24 @@ static void parse_dir(const char *srcdir)
 		 * with "you must specify --save" and exits. */
 		a->terminal = kxdg_bool(&e, "Terminal", 0);
 
-		char cleaned[1024], extra[512] = "";
-		clean_exec(ex, cleaned, sizeof(cleaned));
-		if (key[0])
-			launch_extra(cur_pack, key, engines, extra, sizeof(extra));
-		/* A line the extra argv would push past the field is kept
-		 * without it: a cut one loses its field code, or ends inside
-		 * a flag. */
-		int w = -1;
-		if (extra[0]) {
-			char *pct = NULL;
+		kb_strlcpy(a->notify, kxdg_get(&e, "StartupNotify", ""),
+			   sizeof(a->notify));
+		a->single = kxdg_bool(&e, "SingleMainWindow", 0) ||
+			    kxdg_bool(&e, "X-GNOME-SingleWindow", 0);
+		box_exec(ex, engines, a->exec, sizeof(a->exec));
+		{
+			KbBuf names = {0};
 
-			/* The extra argv has to land BEFORE the field code,
-			 * or it is read as another filename, and before a
-			 * `--` that ends the options, or it is read as an
-			 * operand: Discord's entry runs
-			 * `/usr/bin/discord --url -- %u`. */
-			for (char *p = strchr(cleaned, ' '); p && !pct;
-			     p = strchr(p + 1, ' '))
-				if (p[1] == '%' || (p[1] == '-' && p[2] == '-' &&
-						    (p[3] == ' ' || !p[3])))
-					pct = p + 1;
-			if (!pct) {
-				w = snprintf(a->exec, sizeof(a->exec), "%s %s",
-					     cleaned, extra);
-			} else {
-				size_t head = (size_t)(pct - cleaned);
-				w = snprintf(a->exec, sizeof(a->exec),
-					     "%.*s%s %s", (int)head, cleaned,
-					     extra, pct);
-			}
+			locale_lines(&e, "Name", &names);
+			/* The specification has no translation of a key the
+			 * entry does not have. */
+			if (*kxdg_get(&e, "GenericName", ""))
+				locale_lines(&e, "GenericName", &names);
+			a->names = buf_take(&names);
 		}
-		if (w < 0 || (size_t)w >= sizeof(a->exec))
-			kb_strlcpy(a->exec, cleaned, sizeof(a->exec));
+		read_actions(a, &e, path, engines);
 
+		free(path);
 		kxdg_free(&e);
 	}
 	kb_strv_free(files);
@@ -1055,6 +1273,33 @@ static void sweep_icons(const char *data)
 	unlink(list);
 }
 
+/* The launcher id is what a tagged Wayland window carries as its class; an X11
+ * window brings its own, and a known one is what the entry has to name for
+ * that window to find it: the measured table's for `cmd`, then upstream's. */
+const char *launcher_wmclass(const char *cmd, const char *upstream,
+			     const char *lid)
+{
+	const char *wm = lookup(WMCLASS, cmd);
+
+	return wm ? wm : upstream && *upstream ? upstream : lid;
+}
+
+/*
+ * THE NAME THE APPLICATION CALLS ITSELF BY. A boxed program's notifications
+ * carry its own desktop id in the `desktop-entry` hint, and no entry of that
+ * name is on the host: this one is named for the box. Plasma's notification
+ * service and its AppStream runner both fall back to an entry whose
+ * `X-Flatpak-RenamedFrom` lists the id, which is how a renamed Flatpak is
+ * found, so the key gives the notification the launcher's name, icon and
+ * settings with no patch. The list is `;`-separated, so an id holding one is
+ * left out.
+ */
+void launcher_renamed_from(KbBuf *b, const char *upstream)
+{
+	if (upstream && *upstream && !strpbrk(upstream, ";\\"))
+		kb_buf_printf(b, "X-Flatpak-RenamedFrom=%s.desktop;\n", upstream);
+}
+
 static void write_launchers(const char *dir, const char *data)
 {
 	KbBuf manifest = {0};
@@ -1120,6 +1365,8 @@ static void write_launchers(const char *dir, const char *data)
 			      a->terminal ? "true" : "false", a->cats);
 		if (a->generic[0])
 			kb_buf_printf(&b, "GenericName=%s\n", a->generic);
+		if (a->names)
+			kb_buf_str(&b, a->names);
 		if (a->mime[0])
 			kb_buf_printf(&b, "MimeType=%s\n", a->mime);
 		/* "box" is a word a person can search the Start menu by, and
@@ -1128,20 +1375,43 @@ static void write_launchers(const char *dir, const char *data)
 		kb_buf_printf(&b, "Keywords=%s%sbox;\n", a->keywords,
 			      a->keywords[0] && !ends_with(a->keywords, ";")
 			      ? ";" : "");
-		/* The launcher id is what a tagged Wayland window carries as its
-		 * class; an X11 window brings its own, and a known one is what
-		 * the entry has to name for that window to find it. */
-		{
-			const char *wm = lookup(WMCLASS, a->id);
-
-			if (!wm)
-				wm = a->wmclass[0] ? a->wmclass : leafid;
-			kb_buf_printf(&b, "StartupWMClass=%s\n", wm);
-		}
-		if (a->pack[0])
+		kb_buf_printf(&b, "StartupWMClass=%s\n",
+			      launcher_wmclass(a->id, a->wmclass, leafid));
+		if (!strcasecmp(a->notify, "true") ||
+		    !strcasecmp(a->notify, "false"))
+			kb_buf_printf(&b, "StartupNotify=%s\n",
+				      strcasecmp(a->notify, "true") ? "false"
+								    : "true");
+		if (a->single)
+			kb_buf_str(&b, "SingleMainWindow=true\n");
+		if (a->pack[0]) {
 			kb_buf_printf(&b, "X-KDOS-Box=%s\nX-KDOS-Upstream=%s\n",
 				      a->pack, a->base);
+			launcher_renamed_from(&b, a->base);
+		}
 		kb_buf_str(&b, "X-KDOS-Alien=true\n");
+		if (a->nact) {
+			kb_buf_str(&b, "Actions=");
+			for (int k = 0; k < a->nact; k++)
+				kb_buf_printf(&b, "%s;", a->act[k].id);
+			kb_buf_str(&b, "\n");
+		}
+		/* After every key of the entry's own: a key below a group's
+		 * header is that group's. */
+		for (int k = 0; k < a->nact; k++) {
+			const LauncherAction *t = &a->act[k];
+
+			kb_buf_printf(&b, "\n[Desktop Action %s]\nName=%s\n%s"
+					  "Exec=kdos-appbox %srun %s\n", t->id,
+				      t->name, t->names ? t->names : "", lead,
+				      t->exec);
+			/* The application's own icon is exported under the
+			 * launcher's name; any other is a theme name. */
+			if (t->icon[0] && !strcmp(t->icon, a->icon))
+				kb_buf_printf(&b, "Icon=%s\n", icon);
+			else if (t->icon[0] && !strchr(t->icon, '/'))
+				kb_buf_printf(&b, "Icon=%s\n", t->icon);
+		}
 
 		char leaf[160];
 		snprintf(leaf, sizeof(leaf), "%s.desktop", leafid);
@@ -1161,7 +1431,7 @@ static void write_launchers(const char *dir, const char *data)
 	kb_buf_free(&manifest);
 }
 
-/* mime -> the desktop ids that handle it, both sorted. */
+/* mime -> the desktop ids that handle it, sorted by type. */
 typedef struct {
 	char mime[192];
 	char ids[1024];
@@ -1172,57 +1442,92 @@ static int cmp_mime(const void *a, const void *b)
 	return strcmp(((const MimeRow *)a)->mime, ((const MimeRow *)b)->mime);
 }
 
+static int mime_rows_add(MimeRow *rows, int nrows, int max, const char *list,
+			 const char *leaf)
+{
+	char *copy = kb_strdup(list), *save = NULL;
+
+	for (char *m = strtok_r(copy, ";", &save); m;
+	     m = strtok_r(NULL, ";", &save)) {
+		size_t n, used;
+		int at = -1;
+
+		while (*m == ' ' || *m == '\t')
+			m++;
+		n = strlen(m);
+		while (n && (m[n - 1] == ' ' || m[n - 1] == '\t'))
+			m[--n] = 0;
+		/* The type is the cache's key: one holding `=` or opening a
+		 * group would be read as another line. */
+		if (!n || n >= sizeof(rows[0].mime) || *m == '[' || *m == '#' ||
+		    strchr(m, '='))
+			continue;
+		for (int r = 0; r < nrows && at < 0; r++)
+			if (!strcmp(rows[r].mime, m))
+				at = r;
+		if (at < 0) {
+			if (nrows >= max)
+				continue;
+			at = nrows++;
+			kb_strlcpy(rows[at].mime, m, sizeof(rows[0].mime));
+			rows[at].ids[0] = 0;
+		}
+		used = strlen(rows[at].ids);
+		/* A name that would be cut names no file. */
+		if (used + strlen(leaf) + 2 > sizeof(rows[0].ids))
+			continue;
+		snprintf(rows[at].ids + used, sizeof(rows[0].ids) - used,
+			 "%s%s", used ? ";" : "", leaf);
+	}
+	free(copy);
+	return nrows;
+}
+
+/*
+ * THE CACHE IS THE DIRECTORY'S INDEX, written whole from the entries that are
+ * in it, so the launchers `kdos-box export` wrote are in it beside the
+ * generated ones whichever of the two wrote it last. An exported entry comes
+ * after every other in its type's row: whatever takes this row's first handler
+ * takes an exported program only when no other entry of the directory claims
+ * the type.
+ */
 static int write_mimeinfo(const char *dir)
 {
-	static MimeRow rows[4096];
+	enum { ROWS = 4096 };
+	MimeRow *rows = kb_calloc(ROWS, sizeof(*rows));
+	char **names = kb_listdir(dir, NULL), *p;
+	KbBuf b = {0};
 	int nrows = 0;
 
-	for (int i = 0; i < napps; i++) {
-		if (apps[i].cmdonly)
-			continue;	/* no MimeType, nothing to cache */
-		char *copy = kb_strdup(apps[i].mime), *save = NULL;
-		for (char *m = strtok_r(copy, ";", &save); m;
-		     m = strtok_r(NULL, ";", &save)) {
-			while (*m == ' ' || *m == '\t')
-				m++;
-			size_t n = strlen(m);
-			while (n && (m[n - 1] == ' ' || m[n - 1] == '\t'))
-				m[--n] = 0;
-			if (!n)
-				continue;
+	for (int exported = 0; exported < 2; exported++)
+		for (char **f = names; f && *f; f++) {
+			KxdgEntry e;
 
-			int at = -1;
-			for (int r = 0; r < nrows; r++)
-				if (!strcmp(rows[r].mime, m)) {
-					at = r;
-					break;
-				}
-			if (at < 0) {
-				if (nrows >= (int)(sizeof(rows) / sizeof(rows[0])))
-					continue;
-				at = nrows++;
-				kb_strlcpy(rows[at].mime, m, sizeof(rows[0].mime));
-				rows[at].ids[0] = 0;
+			if (!ends_with(*f, ".desktop"))
+				continue;
+			p = kb_path_join(dir, *f);
+			if (kxdg_load(&e, p, "Desktop Entry") == 0) {
+				if (kxdg_bool(&e, "X-KDOS-Export", 0) == exported &&
+				    !kxdg_bool(&e, "Hidden", 0))
+					nrows = mime_rows_add(rows, nrows, ROWS,
+						kxdg_get(&e, "MimeType", ""), *f);
+				kxdg_free(&e);
 			}
-			size_t used = strlen(rows[at].ids);
-			snprintf(rows[at].ids + used, sizeof(rows[0].ids) - used,
-				 "%s%s.desktop", used ? ";" : "",
-				 apps[i].lid[0] ? apps[i].lid : apps[i].base);
+			free(p);
 		}
-		free(copy);
-	}
+	kb_strv_free(names);
 
 	qsort(rows, (size_t)nrows, sizeof(rows[0]), cmp_mime);
 
-	KbBuf b = {0};
 	kb_buf_str(&b, "[MIME Cache]\n");
 	for (int r = 0; r < nrows; r++)
 		kb_buf_printf(&b, "%s=%s;\n", rows[r].mime, rows[r].ids);
 
-	char *p = kb_path_join(dir, "mimeinfo.cache");
+	p = kb_path_join(dir, "mimeinfo.cache");
 	kb_write_all(p, b.p, b.n);
 	free(p);
 	kb_buf_free(&b);
+	free(rows);
 	return nrows;
 }
 
@@ -1404,6 +1709,7 @@ static int genlaunchers_packs(void)
 		parse_dir(dir);
 		add_commands(dir);
 		cur_pack[0] = 0;
+		mimepkg_collect(mnt, id);
 		packs++;
 	}
 	free(list);
@@ -1545,6 +1851,7 @@ static int genlaunchers_dirs(const char *root)
 			cur_pack[0] = 0;
 		}
 		cmds += add_catalogue_entries(*s, sub);
+		mimepkg_collect(sub, *s);
 		if (cmds || kb_is_dir(dir))
 			packs++;
 		free(dir);
@@ -1618,20 +1925,53 @@ static int read_box_entry(const char *path, const char *box, BoxLauncher *o)
 	return ok;
 }
 
+/* The user's applications directory, and after it the skeleton's. */
+#define SKEL_APPS "/etc/skel/.local/share/applications"
+
+static void user_apps_dir(char *out, size_t n)
+{
+	const char *xdg = getenv("XDG_DATA_HOME");
+
+	if (xdg && *xdg)
+		snprintf(out, n, "%s/applications", xdg);
+	else
+		snprintf(out, n, "%s/.local/share/applications", kb_home_dir());
+}
+
+int launcher_face(const char *lid, char *name, size_t nn, char *icon, size_t in)
+{
+	char dir[1024], path[1400];
+
+	if (strchr(lid, '/'))
+		return -1;
+	user_apps_dir(dir, sizeof(dir));
+	for (int d = 0; d < 2; d++) {
+		KxdgEntry e;
+		int ok;
+
+		snprintf(path, sizeof(path), "%s/%s.desktop",
+			 d ? SKEL_APPS : dir, lid);
+		if (kxdg_load(&e, path, "Desktop Entry") != 0)
+			continue;
+		kb_strlcpy(name, kxdg_get(&e, "Name", ""), nn);
+		kb_strlcpy(icon, kxdg_get(&e, "Icon", ""), in);
+		ok = name[0] != 0;
+		kxdg_free(&e);
+		if (ok)
+			return 0;
+	}
+	return -1;
+}
+
 int box_launchers(const char *box, BoxLauncher *out, int max)
 {
 	char user[1024];
-	const char *xdg = getenv("XDG_DATA_HOME");
 	const char *dirs[2];
 	int n = 0;
 
-	if (xdg && *xdg)
-		snprintf(user, sizeof(user), "%s/applications", xdg);
-	else
-		snprintf(user, sizeof(user), "%s/.local/share/applications",
-			 kb_home_dir());
+	user_apps_dir(user, sizeof(user));
 	dirs[0] = user;
-	dirs[1] = "/etc/skel/.local/share/applications";
+	dirs[1] = SKEL_APPS;
 	for (int d = 0; d < 2 && n < max; d++) {
 		char **names = kb_listdir(dirs[d], NULL);
 
@@ -1797,12 +2137,21 @@ static void write_throwaway_menu(const char *data)
 static void rebuild_sycoca(void)
 {
 	KbArgv a = {0};
+	int v = kb_proc_verbose;
 
 	if (!kb_have_prog("kbuildsycoca6"))
 		return;
 	kb_argv_add(&a, "kbuildsycoca6");
 	kb_argv_end(&a);
+	kb_proc_verbose = 0;
 	kb_run(&a);
+	kb_proc_verbose = v;
+}
+
+void launchers_reindex(const char *dir)
+{
+	write_mimeinfo(dir);
+	rebuild_sycoca();
 }
 
 /* The skeleton's window rules: one per pack box the image ships, in the
@@ -1833,7 +2182,8 @@ static void skel_rules(const char *fsroot)
 int cmd_genlaunchers(const char *srcdir, const char *fsroot, int user, int packsdir,
 		     int verbose)
 {
-	napps = 0;
+	apps_clear();
+	mimepkg_reset();
 	if (srcdir && packsdir) {
 		int n = genlaunchers_dirs(srcdir);
 		if (verbose)
@@ -1891,8 +2241,13 @@ int cmd_genlaunchers(const char *srcdir, const char *fsroot, int user, int packs
 	}
 	write_launchers(apps_dir, data);
 	write_throwaway_menu(data);
-	int mimes = write_mimeinfo(apps_dir);
+	/* Before the cache, which indexes what is left. */
 	int stale = user ? sweep_stale_exports(apps_dir, data) : 0;
+	int mimes = write_mimeinfo(apps_dir);
+	/* Before KService's cache is rebuilt, which drops a launcher's claim on
+	 * a type the host has not heard of. */
+	if (user)
+		mimepkg_commit(data);
 	free(apps_dir);
 	free(data);
 

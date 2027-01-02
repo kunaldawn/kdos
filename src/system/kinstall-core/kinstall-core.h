@@ -1492,9 +1492,9 @@ const char *ki_account_clash(const char *root, const char *oldu,
 			     const char *newu);
 /* The account's half of the accent: the ki_theme_argv command through <run>
  * into <root>/etc/skel, and, unless the install is an OEM one, into
- * <root>/home/<username>, whose .config, .cache and .local are then handed to
- * the account by number. Each failure is a ki_log_hook line; the result is
- * how many of the runs failed. */
+ * <root>/home/<username>, whose .config, .cache, .local and .Xdefaults are
+ * then handed to the account by number. Each failure is a ki_log_hook line;
+ * the result is how many of the runs failed. */
 int ki_seed_accent(const char *root, const char *kdos,
 		   int (*run)(const KbArgv *a));
 /* 1 when the live account's ~/.config/kaccessrc under <root> (the live root,

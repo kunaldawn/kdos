@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = novelwriter
+version     = 26.3.1
+release     = 1
+source      = https://github.com/saga-soft/novelWriter/archive/refs/tags/v$version.tar.gz
+sha256      = 8ce66ec7667fd617d01cb160b1849bff40f108637e4687a57764203374d8cb2d  novelwriter-26.3.1.tar.gz
+description = novelWriter: a plain-text editor for planning and writing novels, built from many small documents
+homepage    = https://novelwriter.io/
+license     = GPL-3.0-or-later AND Apache-2.0 AND ISC AND MIT
+depends     = python3 python3-setuptools python3-pip python3-wheel python3-pyqt6 python3-pyenchant qt6-qtsvg hunspell-en shared-mime-info hicolor-icon-theme

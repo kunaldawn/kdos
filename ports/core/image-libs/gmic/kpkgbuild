@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = gmic
+version     = 4.1.1
+release     = 1
+source      = https://github.com/GreycLab/gmic/releases/download/v.$version/gmic_$version.tar.gz
+sha256      = 75edac80b2ea682612fb59f746f27a699e63ea478a0ab4cc35548922508a53cc  gmic-4.1.1.tar.gz
+description = G'MIC image processing — the gmic command with over a thousand filters, and its library
+homepage    = https://gmic.eu/
+license     = CECILL-2.1 OR CECILL-C
+depends     = cmake ninja pkgconf libX11 zlib libpng libjpeg-turbo libtiff openexr imath fftw curl bash-completion

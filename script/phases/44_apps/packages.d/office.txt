@@ -36,6 +36,9 @@ gnumeric
 abiword
 homebank
 gnucash
+kmymoney
 tryton
 
 calligra
+calligraplan
+vym

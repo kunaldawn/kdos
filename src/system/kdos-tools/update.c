@@ -265,6 +265,19 @@ static void sys_path(const char *rel, char *out, size_t cap)
 	snprintf(out, cap, "%s%s", strcmp(r, "/") ? r : "", rel);
 }
 
+/* The lines of kdt_data_notes, each under `indent`: what the last start left
+ * to a person about the data both slots share. */
+static void data_notes_print(const char *indent)
+{
+	char *d = kdt_data_notes(sys_root());
+	for (char *l = d; l && *l;) {
+		size_t n = strcspn(l, "\n");
+		printf("%s%.*s\n", indent, (int)n, l);
+		l += n + (l[n] == '\n');
+	}
+	free(d);
+}
+
 static const char *check_log(void)
 {
 	static char p[1100];
@@ -499,7 +512,10 @@ static int same_commit(const char *a, const char *b)
  * one the signed indexes name), `no-network`, `fetch-failed` (a package
  * file or a source that did not arrive), `build-failed` (a package that did
  * not build or install), `slot-check-failed` (the filled slot failed `kpkg
- * check`; the detail names the slot and the packages it found damaged).
+ * check`; the detail names the slot and the packages it found damaged),
+ * `no-space` (the slot has no room for the image), `data-held` (an image
+ * would erase files of a data tree that only the slot holds; the detail
+ * names the trees and the two commands that go on).
  *
  * Each step replaces only its own line, so a fetch tonight does not erase
  * the build that failed yesterday. kdos-sysupdated reads the `fetch` line's
@@ -1998,6 +2014,8 @@ static int cmd_check_human(const KpConf *c)
 	char ver[64] = "", inst[64] = "";
 	long long t;
 
+	/* First, since each of the ways out below ends the page. */
+	data_notes_print("  ");
 	problem(c, pc, sizeof(pc), pd, sizeof(pd));
 	if (!strcmp(pc, "no-tree")) {
 		char iwhy[256];
@@ -4140,6 +4158,7 @@ static void name_list(char *out, size_t cap, const char *const *names, int n)
 /* Everything one apply holds, so every way out of it unwinds the same. */
 typedef struct {
 	int dry, in_place, source, acquire, arm, mount;
+	int drop_data;		/* --drop-data: erase what only the slot holds */
 	int want_image, want_binhost;	/* --image, --binhost */
 	KdtImage *img;		/* the image lane's verified manifest */
 	int from_image;		/* the slot holds an image, not packages */
@@ -4312,7 +4331,10 @@ static int nothing_behind(Apply *ap)
  * /home/.kdos/packs over /var/lib/kdos/packs at every boot: a slot image
  * leaves the store's contents out, so the unbooted slot holds an empty
  * directory where kdos-packd's mnt/ and staging/ are, and without the bind
- * every slot would fail on them. The bind is made private before the check
+ * every slot would fail on them. The shared data trees (data.c) are not bound:
+ * the slot holds every directory its packages list there, the files in the
+ * store are in no package, and the slot's first start adds to the store the
+ * directories it lacks. The pack store's bind is made private before the check
  * runs, so unmounting it cannot propagate to the running root's store; one
  * that cannot be made private is left mounted, and with it the slot.
  */
@@ -4491,6 +4513,18 @@ static int apply_target(Apply *ap, const KpConf *c)
 			return refuse(ap, NULL, "this boot runs slot %s on trial; "
 				      "an update is installed once it is "
 				      "confirmed or rolled back", ap->L.slot);
+		/* The start's copy has the slot mounted read-only and is not
+		 * done with it. */
+		int busy = kdt_data_busy(sys_root());
+		if (busy)
+			return refuse(ap, NULL, busy == 1
+				      ? "slot %s's data is still being copied "
+					"to /home; an update is installed once "
+					"that is done and the computer was "
+					"restarted"
+				      : "the data copied out of slot %s is put "
+					"in use by the next start; restart the "
+					"computer, then update", ap->L.slot);
 		ap->mnt = slot_mountpoint(ap->L.uuid);
 		int incomplete = ap->L.unfilled[0] &&
 				 !strcmp(ap->L.unfilled, ap->L.slot);
@@ -5182,6 +5216,20 @@ static int fill_image(Apply *ap)
 			      "place to download it from; `kdos update fetch` "
 			      "fetches it again", why);
 	char wlist[200];
+	/* The fill erases what the manifest does not name, so a file of a data
+	 * tree that is in this slot alone stops it (data.c). */
+	if (!ap->drop_data &&
+	    kdt_data_check(sys_root(), ap->root, ap->ab ? ap->L.uuid : NULL,
+			   ap->img, wlist, sizeof(wlist))) {
+		kdt_relidx_free(rel);
+		return refuse(ap, "data-held", "%s%s holds files that are "
+			      "nowhere else and the new version would erase: %s. "
+			      "`kdos-bootctl carry-data --rescue` copies them to "
+			      "/home, `kdos update apply --drop-data` erases "
+			      "them; nothing was written",
+			      ap->ab ? "slot " : "", ap->ab ? ap->L.slot : ap->root,
+			      wlist);
+	}
 	long long winst = 0, isize = 0, iavail = 0;
 	int wbad = world_uncovered(ap, wlist, sizeof(wlist), &winst);
 	if (wbad) {
@@ -6797,6 +6845,8 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 			ap.arm = 1;
 		else if (!strcmp(argv[i], "--mount"))
 			ap.mount = 1;
+		else if (!strcmp(argv[i], "--drop-data"))
+			ap.drop_data = 1;
 		else if (!strcmp(argv[i], "--root") && i + 1 < argc)
 			ap.root = argv[++i];
 		else if (!strcmp(argv[i], "--progress") && i + 1 < argc) {
@@ -6811,7 +6861,9 @@ static int cmd_apply(const KpConf *c, int argc, char **argv)
 					"--binhost|--source] [--acquire|--arm]\n"
 					"                         [--mount] "
 					"[--dry-run] [--root DIR] [--in-place] "
-					"[--progress FD]\n");
+					"[--progress FD]\n"
+					"                         "
+					"[--drop-data]\n");
 			return AP_USAGE;
 		}
 	}
@@ -7170,6 +7222,11 @@ static int cmd_notes(const KpConf *c, int argc, char **argv)
 				l += n + (l[n] == '\n');
 			}
 		}
+		char *d = kdt_data_notes(sys_root());
+		if (d)
+			printf("\n%sData both versions use%s:\n", A, O);
+		free(d);
+		data_notes_print("  ");
 		free(kept);
 		free(notes);
 		return 0;

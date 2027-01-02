@@ -26,3 +26,8 @@
 podman
 
 distrobox
+
+# Flatpak and the repository format it keeps applications in. They follow
+# appstream and gpgme, which are in this phase.
+ostree
+flatpak

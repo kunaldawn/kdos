@@ -71,7 +71,7 @@ meson setup build \
 	-Dx11=disabled \
 	-Dx11-xfixes=disabled \
 	-Dlibcanberra=disabled \
-	-Dflatpak=disabled \
+	-Dflatpak=enabled \
 	-Dgsettings=disabled \
 	-Dgsettings-pulse-schema=disabled \
 	-Davb=enabled \

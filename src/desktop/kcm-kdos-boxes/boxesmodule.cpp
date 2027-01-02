@@ -16,6 +16,7 @@
 #include "boxlistmodel.h"
 #include "boxprofile.h"
 #include "boxtool.h"
+#include "launch.h"
 
 #include <KLocalizedString>
 
@@ -145,10 +146,15 @@ QVariantList BoxesModule::grants() const
               i18nc("@option:check box grant", "Place windows like desktop components"),
               i18nc("@info", "Positions its windows itself, as the panel and the desktop do."),
               false),
-        grant(u"input-method"_s,
-              i18nc("@option:check box grant", "Act as an input method"),
-              i18nc("@info", "An input method sees every key typed in every application. No other grant includes it."),
-              true),
+        /* KWin offers the input-method globals to the one input method it
+         * starts itself, before it asks the sandbox policy, so this grant
+         * opens nothing. The page shows it only for a profile that names
+         * it, so that it can be taken out. */
+        QVariantMap{{u"id"_s, u"input-method"_s},
+                    {u"label"_s, i18nc("@option:check box grant", "Act as an input method")},
+                    {u"description"_s, i18nc("@info", "This has no effect: KWin gives that access only to the input method it starts itself. Turn it off to remove it from the settings.")},
+                    {u"desktopWide"_s, false},
+                    {u"noEffect"_s, true}},
         grant(u"secrets"_s,
               i18nc("@option:check box grant", "Use the password store"),
               i18nc("@info", "Reads and writes passwords kept in the wallet through the Secret Service."),
@@ -298,46 +304,10 @@ void BoxesModule::refreshCurrent()
     if (m_current.isEmpty()) {
         return;
     }
-    const BoxRow *row = m_boxes->row(m_current);
-    QVariantMap m;
-    m.insert(u"listed"_s, row != nullptr);
-    if (row) {
-        m.insert(u"displayName"_s, row->displayName);
-        m.insert(u"iconName"_s, row->iconName);
-        m.insert(u"base"_s, row->base);
-        m.insert(u"state"_s, row->state);
-        m.insert(u"stateText"_s, BoxListModel::stateText(row->state, row->kept));
-        m.insert(u"kept"_s, row->kept);
-        m.insert(u"appBox"_s, row->isAppBox());
-        /* A store box whose image is gone, the application's own box or a
-         * box made on its image: only installing the application again
-         * builds the image its create needs. */
-        m.insert(u"appMissing"_s, row->base.startsWith(u"image:kdos/"_s) && row->imageMissing);
-        m.insert(u"exports"_s, row->exports);
-        m.insert(u"running"_s, row->isRunning());
-        m.insert(u"created"_s, row->hasContainer());
-        /* Only a pack box writes outside its container (kdos-packd's
-         * upper); a store box or a distrobox one keeps every write inside,
-         * so removing its container deletes them. */
-        m.insert(u"writesInside"_s, !row->base.startsWith(u"pack:"_s));
-        m.insert(u"confinement"_s, row->confinement);
-        m.insert(u"confinementText"_s, BoxListModel::confinementText(row->confinement));
-        m.insert(u"confinementReason"_s, row->confinementReason);
-        m.insert(u"exportId"_s, row->exportId());
-        m.insert(u"disk"_s, row->diskText());
+    if (const BoxRow *row = m_boxes->row(m_current)) {
         m_profile->reconcilePending(row->hasContainer(), row->created);
-    } else {
-        m.insert(u"displayName"_s, m_current);
-        m.insert(u"iconName"_s, u"preferences-security"_s);
-        m.insert(u"stateText"_s, m_boxes->isLoaded() ? BoxListModel::stateText(QString()) : QString());
-        m.insert(u"running"_s, false);
-        m.insert(u"created"_s, false);
-        m.insert(u"kept"_s, false);
-        m.insert(u"appBox"_s, false);
-        m.insert(u"appMissing"_s, false);
-        m.insert(u"exports"_s, QStringList());
     }
-    m_currentRow = m;
+    m_currentRow = m_boxes->describe(m_current);
     Q_EMIT currentChanged();
 }
 
@@ -607,6 +577,10 @@ void BoxesModule::removeBox()
     const QString name = m_current;
     const bool created = m_currentRow.value(u"created"_s).toBool();
     const bool appBox = m_currentRow.value(u"appBox"_s).toBool();
+    if (m_currentRow.value(u"settingsNeeded"_s).toBool()) {
+        setMessage(i18nc("@info %1 box", "The application of %1 is installed and needs these settings. To remove both, uninstall it in Discover.", name), Information);
+        return;
+    }
     QList<std::pair<QString, QStringList>> steps;
     if (m_currentRow.value(u"running"_s).toBool()) {
         steps.append({u"kdos-box"_s, {u"stop"_s, name}});
@@ -658,6 +632,15 @@ void BoxesModule::openTerminal()
     if (!QProcess::startDetached(u"kdos-box"_s, {u"enter"_s, name, u"--window"_s})) {
         setMessage(i18nc("@info %1 box", "No terminal could be opened in %1: kdos-box did not start.", name), Error);
     }
+}
+
+void BoxesModule::newBox()
+{
+    launchProgram(this, u"kdos-boxes"_s, {u"--new"_s}, u"io.kdos.boxes"_s, [this](const QString &error) {
+        if (!error.isEmpty()) {
+            setMessage(i18nc("@info %1 error", "The Boxes application did not start: %1", error), Error);
+        }
+    });
 }
 
 void BoxesModule::exportBox(const QUrl &target)

@@ -1535,7 +1535,11 @@ if [ "\$FOUND" == "1" ]; then
     # Force read-only (-r) to avoid "Read-only file system" error
     if losetup -r "\$LOOPDEV" /mnt/iso/system.sfs; then
         echo "Mounting \$LOOPDEV to /mnt/system..."
-        if mount -t squashfs -o ro "\$LOOPDEV" /mnt/system; then
+        # threads=multi: without it a kernel that takes the choice from the
+        # mount (SQUASHFS_CHOICE_DECOMP_BY_MOUNT) has one decompressor for the
+        # whole medium, and every read of it waits for that one. \`multi\`
+        # makes another only when all it has are busy.
+        if mount -t squashfs -o ro,threads=multi "\$LOOPDEV" /mnt/system; then
              echo "System mounted successfully."
              sp_ok
 

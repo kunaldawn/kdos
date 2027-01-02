@@ -1,0 +1,31 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   src/system/kdos-appbox/bases — the distributions a new box is offered
+# ---------------------------------
+#
+#   <id>  <title>  <bytes>  <reference>
+#
+# Tab-separated, one a line, in the order they are shown. `bytes` is what the
+# image downloads for amd64, compressed: the sum of its manifest's layers. A
+# create refuses an image this names when three times that is not free.
+#
+# EACH IS AN IMAGE MADE FOR distrobox OR toolbox, which already holds sudo and
+# the rest of what distrobox-init installs on a first start. A distribution's
+# own minimal image installs them then, from its mirrors, for minutes.
+#
+# A reference names the registry in full: a short name is a question podman
+# asks a terminal, and a program has none. A tag is a release, never one that
+# moves between releases, wherever the distribution has releases.
+#
+# It installs to /usr/share/kdos/appstore/bases and `kdos-box bases` reads it.
+debian	Debian 13	267379373	quay.io/toolbx-images/debian-toolbox:13
+ubuntu	Ubuntu 26.04 LTS	226448107	quay.io/toolbx/ubuntu-toolbox:26.04
+fedora	Fedora 44	378579123	quay.io/fedora/fedora-toolbox:44
+arch	Arch Linux	740578334	quay.io/toolbx/arch-toolbox:latest
+opensuse	openSUSE Tumbleweed	334487884	registry.opensuse.org/opensuse/distrobox:latest
+alpine	Alpine 3.24	50073297	quay.io/toolbx-images/alpine-toolbox:3.24

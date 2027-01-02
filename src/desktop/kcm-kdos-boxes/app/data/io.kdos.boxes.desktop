@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Boxes
+GenericName=Box Manager
+Comment=Make a box for other software, and look after the ones there are
+Exec=kdos-boxes
+Icon=preferences-virtualization-container
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;System;
+Keywords=box;container;distrobox;podman;Debian;Ubuntu;Fedora;Arch;distribution;sandbox;snapshot;
+Actions=new;
+
+[Desktop Action new]
+Name=New Box…
+Icon=list-add
+Exec=kdos-boxes --new

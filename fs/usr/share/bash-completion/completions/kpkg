@@ -64,7 +64,7 @@ _kdos_kpkg() {
                 -*) COMPREPLY=($(compgen -W "--root" -- "$cur")) ;;
                 *) COMPREPLY=($(compgen -W "$(_kdos_kpkg_installed)" -- "$cur")) ;;
             esac ;;
-        list|l) COMPREPLY=($(compgen -W "--root --json" -- "$cur")) ;;
+        list|l) COMPREPLY=($(compgen -W "--root --json --long" -- "$cur")) ;;
         info)
             case "$cur" in
                 -*) COMPREPLY=($(compgen -W "--root --json" -- "$cur")) ;;

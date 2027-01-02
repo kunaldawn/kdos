@@ -180,6 +180,38 @@ private Q_SLOTS:
         QVERIFY(!row(u"app.later"_s, Kdos::BoxListModel::CreatedRole).toBool());
     }
 
+    /* A title stands in for the name in lists; a container no profile
+     * describes says whose it is not. */
+    void titlesAndUnmanagedBoxes()
+    {
+        put(u"fake/podman.state"_s, u"container dev exited\ncontainer alien exited distrobox\n"_s);
+        put(u"home/.config/kdos/boxes/dev.conf"_s, u"base=image:docker.io/library/debian:trixie\ntitle=My work\n"_s);
+        module();
+        QTRY_COMPARE(row(u"dev"_s, Qt::DisplayRole).toString(), u"My work"_s);
+        QCOMPARE(row(u"dev"_s, Kdos::BoxListModel::LaneRole).toString(), u"distrobox"_s);
+        QVERIFY(!row(u"dev"_s, Kdos::BoxListModel::AppBoxRole).toBool());
+        QVERIFY(row(u"app.gimp"_s, Kdos::BoxListModel::AppBoxRole).toBool());
+        QCOMPARE(row(u"alien"_s, Kdos::BoxListModel::LaneRole).toString(), u"unmanaged"_s);
+        QVERIFY(row(u"alien"_s, Kdos::BoxListModel::SubtitleRole).toString().contains(u"Not managed by KDOS"_s));
+        QVERIFY(!row(u"dev"_s, Kdos::BoxListModel::SubtitleRole).toString().contains(u"Not managed"_s));
+        const QVariantMap d = m_kcm->boxes()->describe(u"alien"_s);
+        QVERIFY(d.value(u"unmanaged"_s).toBool());
+        QVERIFY(d.value(u"created"_s).toBool());
+        QVERIFY(!m_kcm->boxes()->describe(u"nosuch"_s).value(u"listed"_s).toBool());
+    }
+
+    void listingStopsWhileNobodyLooks()
+    {
+        module();
+        QVERIFY(m_kcm->boxes()->isActive());
+        m_kcm->boxes()->setActive(false);
+        QVERIFY(!m_kcm->boxes()->isActive());
+        QTest::qWait(200);
+        const qsizetype before = calls().count(u"podman ps"_s);
+        m_kcm->boxes()->setActive(true);
+        QTRY_VERIFY(calls().count(u"podman ps"_s) > before);
+    }
+
     void confinementIsReadForRunningBoxesOnly()
     {
         put(u"run/kdos/boxes/app.gimp.state"_s,
@@ -894,6 +926,13 @@ private Q_SLOTS:
         QVERIFY(m_kcm->current().value(u"appMissing"_s).toBool());
         open(u"app.there"_s);
         QVERIFY(!m_kcm->current().value(u"appMissing"_s).toBool());
+        /* Installed, and its box not made: deleting its settings would
+         * release the image the application was installed as. */
+        QVERIFY(m_kcm->current().value(u"settingsNeeded"_s).toBool());
+        m_kcm->removeBox();
+        QTRY_VERIFY(!m_kcm->isBusy());
+        QVERIFY2(!calls().contains(u"podman rmi"_s), qPrintable(calls()));
+        QVERIFY(!profileFile(u"app.there"_s).isEmpty());
         /* A box made on the application's image needs it as much. */
         QTRY_VERIFY(m_kcm->boxes()->indexOf(u"myzat"_s) >= 0);
         open(u"myzat"_s);
@@ -1129,6 +1168,7 @@ private Q_SLOTS:
         QVERIFY(Kdos::BoxTool::isValidBoxName(u"app.maxima.wxmaxima"_s));
         QVERIFY(!Kdos::BoxTool::isValidBoxName(QString(64, u'a')));
         QVERIFY(!Kdos::BoxTool::isValidBoxName(u".hidden"_s));
+        QVERIFY(!Kdos::BoxTool::isValidBoxName(u"_x"_s));
     }
 
     /* `processes` defaults to the box's lane, as kdos-box's does: a pack

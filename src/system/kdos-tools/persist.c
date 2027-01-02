@@ -611,6 +611,28 @@ static int candidates(char list[][128], int max)
 /* ── loops ──────────────────────────────────────────────────────────────── */
 
 /*
+ * A loop device over `bytes` of `disk` from `off`, named in `out`. It opens
+ * the disk and no partition, so it needs no node for the partition it covers
+ * and works on a disk that is mounted.
+ */
+static int loop_over(const char *disk, unsigned long long off,
+		     unsigned long long bytes, char *out, size_t cap)
+{
+	KbArgv a = { 0 };
+
+	kb_argv_add(&a, "losetup");
+	kb_argv_add(&a, "--find");
+	kb_argv_add(&a, "--show");
+	kb_argv_add(&a, "-o");
+	kb_argv_addf(&a, "%llu", off);
+	kb_argv_add(&a, "--sizelimit");
+	kb_argv_addf(&a, "%llu", bytes);
+	kb_argv_add(&a, disk);
+	run_line(&a, out, cap);
+	return strncmp(out, "/dev/", 5) ? -1 : 0;
+}
+
+/*
  * The node to open for a partition: the partition itself, or, on the boot
  * disk, a loop over the partition's span (the header says why). `loop` is
  * set when one was made and must be detached afterwards.
@@ -632,17 +654,8 @@ static int open_node(const char *part, char *out, size_t cap, int *loop)
 				"for %s\n", part);
 		return -1;
 	}
-	KbArgv a = { 0 };
-	kb_argv_add(&a, "losetup");
-	kb_argv_add(&a, "--find");
-	kb_argv_add(&a, "--show");
-	kb_argv_add(&a, "-o");
-	kb_argv_addf(&a, "%llu", (unsigned long long)start * 512ULL);
-	kb_argv_add(&a, "--sizelimit");
-	kb_argv_addf(&a, "%llu", (unsigned long long)size * 512ULL);
-	kb_argv_add(&a, medium);
-	run_line(&a, out, cap);
-	if (strncmp(out, "/dev/", 5)) {
+	if (loop_over(medium, (unsigned long long)start * 512ULL,
+		      (unsigned long long)size * 512ULL, out, cap) != 0) {
 		fprintf(stderr, "kdos persist: losetup would not map %s on %s\n",
 			part, medium);
 		return -1;
@@ -828,6 +841,92 @@ static void partname(const char *disk, int n, char *out, size_t cap)
 	snprintf(out, cap, "%s%s%d", disk, digit ? "p" : "", n);
 }
 
+/* A partition as the disk's own table has it, in bytes. */
+struct tpart {
+	char name[128];
+	unsigned long long off, bytes;
+};
+
+/*
+ * The partitions in the table on `disk`, read from the disk and not from the
+ * kernel, or -1 when sfdisk cannot read one. A dump's start and size count
+ * the sectors its `sector-size:` line gives, where sysfs counts 512 bytes
+ * whatever the disk's are.
+ */
+static int table_parts(const char *disk, struct tpart *t, int max)
+{
+	KbArgv a = { 0 };
+	KbBuf b = { 0 };
+	unsigned long long ss = 512;
+	int n = 0;
+
+	kb_argv_add(&a, "sfdisk");
+	kb_argv_add(&a, "--dump");
+	kb_argv_add(&a, disk);
+	kb_argv_end(&a);
+	if (kb_run_capture_buf(&a, &b) != 0 || !b.p) {
+		kb_buf_free(&b);
+		return -1;
+	}
+	char *save = NULL;
+	for (char *line = strtok_r(b.p, "\n", &save); line;
+	     line = strtok_r(NULL, "\n", &save)) {
+		unsigned long long start, size;
+		char name[128];
+
+		if (sscanf(line, "sector-size: %llu", &ss) == 1)
+			continue;
+		if (sscanf(line, "%127s : start= %llu, size= %llu", name,
+			   &start, &size) != 3)
+			continue;
+		if (n == max) {
+			n = -1;
+			break;
+		}
+		kb_strlcpy(t[n].name, name, sizeof(t[n].name));
+		t[n].off = start * ss;
+		t[n++].bytes = size * ss;
+	}
+	kb_buf_free(&b);
+	return n;
+}
+
+/*
+ * The one partition of `disk` that `was` does not hold. Nothing is returned
+ * unless every entry of `was` is still there unchanged and exactly one is
+ * new and overlaps none of them: what this finds is formatted, so a table
+ * that says anything else names no partition.
+ */
+static int table_added(const char *disk, const struct tpart *was, int nwas,
+		       struct tpart *out)
+{
+	struct tpart now[128];
+	int n = nwas < 0 ? -1 : table_parts(disk, now, 128);
+	int added = -1, kept = 0;
+
+	if (n != nwas + 1)
+		return -1;
+	for (int i = 0; i < n; i++) {
+		int old = 0;
+		for (int j = 0; j < nwas && !old; j++)
+			old = !strcmp(now[i].name, was[j].name) &&
+			      now[i].off == was[j].off &&
+			      now[i].bytes == was[j].bytes;
+		if (old)
+			kept++;
+		else
+			added = i;
+	}
+	if (kept != nwas || added < 0 || !now[added].off || !now[added].bytes)
+		return -1;
+	for (int j = 0; j < nwas; j++)
+		if (now[added].off < was[j].off + was[j].bytes &&
+		    was[j].off < now[added].off + now[added].bytes)
+			return -1;
+	*out = now[added];
+	return 0;
+}
+
 static void blkid_probe(const char *dev, const char *tag, char *out, size_t cap)
 {
 	KbArgv a = { 0 };
@@ -975,6 +1074,8 @@ static int cmd_create(const char *want, int assume_yes)
 	 * medium. `--no-reread` because the boot disk is in use and sfdisk
 	 * refuses one without it; partx below tells the kernel instead.
 	 */
+	struct tpart was[128];
+	int nwas = fresh ? 0 : table_parts(disk, was, 128);
 	KbArgv a = { 0 };
 	char err[1024];
 	const char *script = fresh ? "label: gpt\n,,L\n" : ",,L\n";
@@ -1018,24 +1119,39 @@ static int cmd_create(const char *want, int assume_yes)
 	for (int i = 1; i <= 128 && !num; i++)
 		if (after[i] && !before[i])
 			num = i;
-	char part[160];
-	if (!num) {
-		/* The partition is in the table now but carries no label, so
-		 * `create` after a reboot would not find it as the store and
-		 * would try to append another. Formatting it is the one step
-		 * left. */
-		fprintf(stderr, "kdos persist: the new partition on %s did not "
-				"appear — reboot, then format it with "
-				"`mkfs.ext4 -m 0 -L %s <partition>`\n",
-			disk, PERSIST_LABEL);
-		return 1;
-	}
-	partname(disk, num, part, sizeof(part));
-
-	char node[128];
+	char part[160], node[128];
 	int loop = 0;
-	if (open_node(part, node, sizeof(node), &loop) != 0)
-		return 1;
+	unsigned long long bytes;
+	if (num) {
+		partname(disk, num, part, sizeof(part));
+		if (open_node(part, node, sizeof(node), &loop) != 0)
+			return 1;
+		bytes = dev_bytes(part);
+	} else {
+		/*
+		 * THE KERNEL SHOWS NO NEW PARTITION, AND THE TABLE HAS IT. It
+		 * is formatted now, through a loop over the span the table
+		 * gives. Left for after a reboot it would be a partition with
+		 * no label, which `create` does not know as the store and
+		 * adds another beside, and which mkfs.ext4 cannot open on the
+		 * boot disk (the header says why).
+		 */
+		struct tpart t;
+		if (table_added(disk, was, nwas, &t) != 0 ||
+		    loop_over(disk, t.off, t.bytes, node, sizeof(node)) != 0) {
+			fprintf(stderr, "kdos persist: the new partition on %s "
+					"did not appear and was not formatted "
+					"— start a system that does not run "
+					"from this disk, and there run "
+					"`mkfs.ext4 -m 0 -L %s <partition>` on "
+					"the disk's last partition\n",
+				disk, PERSIST_LABEL);
+			return 1;
+		}
+		loop = 1;
+		bytes = t.bytes;
+		kb_strlcpy(part, t.name, sizeof(part));
+	}
 
 	printf("making ext4 on %s%s%s...\n", part, loop ? " through " : "",
 	       loop ? node : "");
@@ -1062,8 +1178,7 @@ static int cmd_create(const char *want, int assume_yes)
 		return 1;
 	}
 
-	printf("\nstore ready on %s (%s).\n", part,
-	       kb_human_size(dev_bytes(part)));
+	printf("\nstore ready on %s (%s).\n", part, kb_human_size(bytes));
 	printf("It becomes the session's upper layer at the next boot.\n");
 	return 0;
 }

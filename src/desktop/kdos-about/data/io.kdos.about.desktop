@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=About KDOS
+GenericName=Release, Licences and Credits
+Comment=Which release this is, the licence of every package and who made the parts
+Exec=kdos-about
+Icon=distributor-logo-kdos
+Terminal=false
+StartupNotify=true
+Categories=Qt;KDE;System;
+Keywords=about;kdos;version;edition;build;licence;license;credits;winver;

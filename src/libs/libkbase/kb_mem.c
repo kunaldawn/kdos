@@ -12,7 +12,9 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include "kbase.h"
@@ -29,6 +31,19 @@ void kb_set_progname(const char *name)
 {
 	if (name)
 		prog = name;
+}
+
+/* The linker's own symbols for the program's .bss and its end. */
+extern char __bss_start[], _end[];
+
+void kb_small_pages(void)
+{
+	uintptr_t pg = (uintptr_t)sysconf(_SC_PAGESIZE);
+	uintptr_t lo = (uintptr_t)__bss_start & ~(pg - 1);
+	uintptr_t hi = ((uintptr_t)_end + pg - 1) & ~(pg - 1);
+
+	/* Advice: a kernel without huge pages refuses it, and nothing is lost. */
+	(void)madvise((void *)lo, hi - lo, MADV_NOHUGEPAGE);
 }
 
 /*

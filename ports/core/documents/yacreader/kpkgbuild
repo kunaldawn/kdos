@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = yacreader
+version     = 10.6.0
+release     = 1
+source      = $name-$version.tar.gz::https://github.com/YACReader/$name/archive/refs/tags/$version.tar.gz
+sha256      = 7ec55bb41869de15ed5ef83856d8c8cefcd317691a27f3601fe0d050b77499e0  yacreader-10.6.0.tar.gz
+description = Comic reader and comic library manager (Qt 6)
+homepage    = https://www.yacreader.com/
+license     = GPL-3.0-only
+depends     = cmake ninja pkgconf qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtmultimedia qt6-qtshadertools qt6-qtspeech qt6-qtsvg qt6-qttools qt6-qtwayland libarchive pdfium 7zip hicolor-icon-theme
+runtime     = 7zip

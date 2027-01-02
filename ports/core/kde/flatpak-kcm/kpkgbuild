@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = flatpak-kcm
+version     = 6.8.4
+release     = 1
+source      = https://download.kde.org/stable/plasma/$version/$name-$version.tar.xz
+sha256      = 062d85f0ba7a6b0d63ea3dd08d6ce98f00ebbb4b210c52f30a7662dc66bc56c5  flatpak-kcm-6.8.4.tar.xz
+description = Application Permissions page of System Settings — Flatpak permissions and stored portal answers
+homepage    = https://invent.kde.org/plasma/flatpak-kcm
+license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND LGPL-2.1-or-later AND BSD-2-Clause
+group       = plasma
+depends     = cmake ninja extra-cmake-modules pkgconf qt6-qtbase qt6-qtdeclarative qt6-qtsvg kconfig kcoreaddons ki18n kcmutils kitemmodels kservice kirigami flatpak xdg-desktop-portal systemsettings

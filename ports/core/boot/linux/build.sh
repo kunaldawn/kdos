@@ -46,6 +46,7 @@ make HOSTCFLAGS="-D__attribute_const__= -D__always_inline=inline" bzImage module
 make INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
 
 v4l2lb=$SRC_ROOT/v4l2loopback-$_v4l2loopback
+patch -d "$v4l2lb" -p1 -i "$PORT_SRC/v4l2loopback-zero-buffers.patch"
 make M="$v4l2lb" modules
 make M="$v4l2lb" INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_install
 install -Dm644 "$v4l2lb/COPYING" "$PKG/usr/share/licenses/$name/v4l2loopback/COPYING"
@@ -64,11 +65,16 @@ make M="$wl" INSTALL_MOD_PATH=$PKG INSTALL_MOD_STRIP=1 DEPMOD=/bin/true modules_
 install -Dm644 "$wl/lib/LICENSE.txt" "$PKG/usr/share/licenses/$name/broadcom-wl/LICENSE.txt"
 install -Dm644 "$PORT_SRC/70-kdos-broadcom-wl.rules" "$PKG/usr/lib/udev/rules.d/70-kdos-broadcom-wl.rules"
 
-rm -f "$PKG/lib/modules/$version/build"
-rm -f "$PKG/lib/modules/$version/source"
+krel=$(make -s kernelrelease)
+if [ ! -d "$PKG/lib/modules/$krel/kernel" ]; then
+	echo "ERROR: no modules were installed for $krel, the release this kernel reports" >&2
+	exit 1
+fi
+rm -f "$PKG/lib/modules/$krel/build"
+rm -f "$PKG/lib/modules/$krel/source"
 
 mkdir -p $PKG/boot
 cp arch/x86/boot/bzImage $PKG/boot/vmlinuz-kdos
-cp System.map $PKG/boot/System.map-$version
+cp System.map $PKG/boot/System.map-$krel
 
 make INSTALL_HDR_PATH=$PKG/usr headers_install

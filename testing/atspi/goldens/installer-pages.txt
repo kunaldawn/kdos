@@ -26,7 +26,7 @@ application "kdos-installer-gui" desc="/usr/bin/kdos-installer-gui" [enabled, se
             heading "Account" [enabled, sensitive]
             text "" [editable, enabled, focusable, read only, sensitive, invisible]
             panel "" [enabled, sensitive, invisible]
-              label "KDOS 0.4" [enabled, focusable, read only, sensitive, invisible]
+              label "KDOS 0.5" [enabled, focusable, read only, sensitive, invisible]
               heading "This computer" [enabled, sensitive, invisible]
               label "<masked>" [enabled, focusable, read only, sensitive, invisible]
               label "<masked>" [enabled, focusable, read only, sensitive, invisible]

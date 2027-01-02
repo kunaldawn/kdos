@@ -35,3 +35,4 @@ aa3d
 
 optipng
 gimp-help
+enblend-enfuse

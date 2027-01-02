@@ -198,13 +198,17 @@ int kcol_limine_conf(const KcolScheme *sc, char *buf, size_t cap);
  * 4.5:1 or more on slot 0. Programs write de-emphasised figures and labels
  * in it, so the fill colour `dim` there is text a shade off the ground.
  *
- * BLUE, MAGENTA AND CYAN ARE NOT THE SCHEME'S AND ARE NOT DERIVED FROM IT.
- * No scheme names them, and a console whose eight colours collapse onto one
- * accent cannot show `ls --color`, a diff or a syntax highlight — every
- * class becomes the same lozenge. They are fixed hues chosen to read on a
- * dark ground and on a light one, and they are the reason this is not
+ * BLUE, MAGENTA AND CYAN ARE NOT THE SCHEME'S. No scheme names them, and a
+ * console whose eight colours collapse onto one accent cannot show
+ * `ls --color`, a diff or a syntax highlight — every class becomes the same
+ * lozenge. They are kcol_ansi's three: fixed hues whose lightness is walked
+ * until they hold 4.5:1 on the scheme's ground, because one value cannot read
+ * on a dark ground and on a light one. They are the reason this is not
  * `kcol_limine_conf`'s palette: a boot menu draws in five colours and a
  * console draws in sixteen.
+ *
+ * SLOTS 2 AND 3 ARE ALWAYS THE SCHEME'S OWN HERE, where kcol_ansi may replace
+ * them: the login prompt, the banner and `/etc/issue` are the accent's.
  *
  * Emits setvtrgb's format exactly — three lines, red then green then blue,
  * sixteen decimal bytes each — and returns snprintf's count.
@@ -242,20 +246,42 @@ uint32_t kcol_from_hls(double h, double l, double s);
  * whose blue is the same; a second copy of the derivation is a second
  * palette the first time either is tuned.
  *
- * Two derivations, because the anchors relate to the scheme two ways. A
- * BRIGHT variant of a scheme slot (bright green is bright PRIMARY)
- * transplants the anchor's hue, lightness and saturation offset from the
- * phosphor slot onto this scheme's slot. A hue the scheme cannot supply
- * (blue, magenta, cyan) keeps the anchor's hue and follows only the
- * scheme's text lightness, so an amber terminal gets a warm-dark blue
- * rather than a green. For phosphor itself the bright slots are the
- * anchors, byte for byte.
+ * RED, WHITE AND BLACK ARE THE SCHEME'S. Green and yellow are its primary
+ * and secondary only where those can be told apart in text: a grey one (bone,
+ * perfect) or one that is the palette's own blue or cyan (borland, ice,
+ * paper) gives way to a real green or yellow, or a diff's added line would
+ * look like a context line. Blue, magenta and cyan, which no scheme names,
+ * are fixed hues. Every colour from a fixed hue keeps its hue and saturation
+ * and has its lightness walked until it holds 4.5:1 on both `deep` and
+ * `variant`.
+ *
+ * The bright half is LIGHTER ON A DARK GROUND AND DARKER ON A LIGHT ONE. On a
+ * dark ground a bright variant of a scheme slot (bright green is bright
+ * PRIMARY) transplants the anchor's hue, lightness and saturation offset from
+ * the phosphor slot onto this scheme's slot; for phosphor itself the bright
+ * slots are the anchors, byte for byte.
  */
 typedef struct {
 	uint32_t normal[8], bright[8];
 } KcolAnsi;
 
 void kcol_ansi(const KcolScheme *sc, KcolAnsi *out);
+
+/* The green of something that worked and the amber of something to look at,
+ * as they stand on a dark ground: a status colour keeps its meaning under
+ * every accent, so it is never the accent. A terminal's green and yellow are
+ * these where the scheme has none of its own, and the KDE roles Positive and
+ * Neutral are these everywhere. */
+#define KCOL_GREEN	0x5fc46au
+#define KCOL_AMBER	0xe0b341u
+
+/* `anchor` at its own hue and saturation, its lightness walked towards `ink`'s
+ * end until it holds `floor` on both `bg` and `alt`; `ink` when no lightness
+ * does. An anchor that already holds comes back unchanged. Only lightness
+ * moves: a mix towards the ink loses the hue, and every hue on a light ground
+ * would end as ink. */
+uint32_t kcol_legible_hue(uint32_t anchor, uint32_t ink, uint32_t bg,
+			  uint32_t alt, int floor);
 
 /* Linear blend, pct 0..100 of `b` over `a`. Integer maths, which the
  * committed generated files were written with, so they do not shift by one. */

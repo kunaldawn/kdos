@@ -9,7 +9,7 @@
         ],
         "Description": "A program's window opens where its last window closed, at the same size",
         "EnabledByDefault": true,
-        "Icon": "preferences-system-windows-placement",
+        "Icon": "preferences-system-windows-move",
         "Id": "kdos_window_memory",
         "License": "MIT",
         "Name": "KDOS Window Memory",

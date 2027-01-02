@@ -16,6 +16,12 @@
 # skipped as missing. Appended, so a name in both resolves to the base system.
 export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin
 
+# Every service may raise its own open-file limit to 524288, the hard limit
+# limits.d/30-kdos.conf gives a login: services do not pass through PAM, and
+# the kernel starts init with 4096. The soft limit stays at 1024, which is as
+# high as a program that uses select() can go.
+ulimit -Hn 524288 2>/dev/null || echo "[WARN] the open-file limit stays at $(ulimit -Hn)"
+
 # On a boot with `quiet` the boot splash is already running: the initramfs
 # started it and it survived switch_root, because its FIFO lives on devtmpfs.
 # Keep talking to the same process so the screen never blinks between the two
@@ -194,10 +200,21 @@ mount --make-rshared /
 # leaves the marker that keeps the SSH server off. Nothing anywhere else.
 if command -v kdos-bootctl >/dev/null 2>&1; then
     kdos-bootctl carry-services || true
+    # The data trees both slots share, /srv, /opt and the servers' stores
+    # (/usr/share/kdos/shared-data), bound over their paths from /home before
+    # a service opens one. In a slot on trial, what only the other slot holds
+    # is copied first, for two minutes at most; the rest is copied while the
+    # machine is used. Nothing on a machine with one slot.
+    kdos-bootctl carry-data || true
 fi
 
 INIT_DIR="/etc/init.d"
 DISABLED_DIR="/etc/service.disabled"
+
+# While this file is there, wait_bus_name_later (service_helper) writes a bus
+# name into it instead of waiting for the name.
+mkdir -p /run/kdos
+: > /run/kdos/boot-waits
 
 for _script in "${INIT_DIR}"/[0-9][0-9]_*.sh; do
     [ -x "$_script" ] || continue
@@ -239,6 +256,15 @@ for _script in "${INIT_DIR}"/[0-9][0-9]_*.sh; do
 done
 
 unset _script
+
+# The bus names the scripts left for later, each up to ten seconds. Before
+# this script returns, so before init starts the display manager: PowerDevil
+# looks for the power profiles once, as the session starts.
+. /etc/init.d/service_helper
+while read -r _name; do
+    wait_bus_name "$_name"
+done < /run/kdos/boot-waits
+rm -f /run/kdos/boot-waits
 
 # THE FIRST OF THE TWO MARKERS THAT CONFIRM AN A/B SLOT: this boot started
 # every service that was going to fail. It confirms nothing on its own.

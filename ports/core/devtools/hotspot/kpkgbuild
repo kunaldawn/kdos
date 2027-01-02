@@ -1,0 +1,20 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = hotspot
+version     = 1.6.0
+release     = 1
+source      = https://github.com/KDAB/hotspot/releases/download/v$version/hotspot-v$version.tar.gz
+sha256      = 8d80e78d1c59b4a06df3bb55427fb9fcdec14109f3793cf39ab7ea6aa10c286b  hotspot-1.6.0.tar.gz
+description = Window for the perf profiler — records a program and shows flame graphs, timelines and hot source lines
+homepage    = https://github.com/KDAB/hotspot
+license     = GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later
+depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtsvg elfutils zstd kddockwidgets kgraphviewer threadweaver kconfig kconfigwidgets kcolorscheme kcompletion kwidgetsaddons kxmlgui kcoreaddons kitemviews kitemmodels kio solid kwindowsystem knotifications kiconthemes kparts ki18n karchive syntax-highlighting shared-mime-info perf binutils
+runtime     = perf binutils

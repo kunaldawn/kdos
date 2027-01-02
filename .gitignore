@@ -62,7 +62,7 @@ ports/.srccache/
 /ports/core/*/*/*.nnue
 /ports/core/*/*/*.bin
 /ports/core/graphics/digikam/*.jpeg
-/ports/core/music-libs/fluidr3-gm-sf3/*.md
+/ports/core/music-libs/fluidr3-gm-sf3/FluidR3Mono_License-*.md
 /ports/core/hamradio/meshtastic-firmware/*.json
 /ports/core/hamradio/rnode-firmware/*.json
 __pycache__/

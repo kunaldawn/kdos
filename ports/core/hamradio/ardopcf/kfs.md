@@ -1,12 +1,9 @@
 ## About
-[ardopcf]{.idx} is a modem for amateur radio that runs on a sound card. It speaks ARDOP, a
-protocol for sending data over radio as audio tones. [Pat](#port-pat) drives it to send and
-receive Winlink email over HF radio, the shortwave bands. ardopcf also serves a web page that
-shows its status.
+[ardopcf]{.idx} is a sound-card modem for ARDOP, which sends data over short-wave radio.
+[Pat](#port-pat) uses it for Winlink email.
 
 ## Notes
-`series = 1` in the recipe holds the port on the 1.x releases. The repository also carries the
-tag `2.0.3.2.1`, which is older than the 1.0.4 releases: it marks the point in 2024 where
-ardopcf forked from `ardopc`, and its version number is `ardopc`'s. Without the hold, the tool
-that checks ports for new upstream versions offers that tag as the newest release. See
-[Filtering](../../../../docs/kdos/05-developer/writing-ports.md#filtering).
+- **`series = 1` stays.** The tag `2.0.3.2.1` is older than 1.0.4, but the version checker would offer it
+  as the newest; see [Filtering](../../../../docs/kdos/05-developer/writing-ports.md#filtering).
+- **Flags go on the `make` line**, because the makefile assigns its own. Keep `-MMD`: it writes the
+  dependency files that the makefile includes.

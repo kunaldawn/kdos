@@ -127,6 +127,8 @@ static const Verb verbs[] = {
 	  "view-refresh", RN_RUN_TERM, { "kdos", "restarts" } },
 	{ "cve", SL_NONE, "Known vulnerabilities in installed packages",
 	  "security-medium", RN_RUN_TERM, { "kdos", "cve" } },
+	{ "box new", SL_NONE, "Make a new box", "list-add",
+	  RN_RUN_DETACH, { "kdos-boxes", "--new" } },
 	{ "box start", SL_BOX, "Start the box %s", "media-playback-start",
 	  RN_RUN_DETACH, { "kdos-box", "start", "%s" } },
 	{ "box stop", SL_BOX, "Stop the box %s", "media-playback-stop",

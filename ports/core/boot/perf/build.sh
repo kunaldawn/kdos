@@ -29,8 +29,9 @@ perf_make=(
 	NO_PERF_READ_VDSOX32=1
 	NO_BACKTRACE=1
 	NO_RUST=1
-	LIBPERL=1
-	PYTHON_SETUPTOOLS_INSTALLED=no
+	NO_MYPY=1
+	NO_PYLINT=1
+	NO_SHELLCHECK=1
 )
 
 "${perf_make[@]}"
@@ -41,6 +42,13 @@ make -C tools/perf/Documentation prefix=/usr DESTDIR="$PKG" \
 	KBUILD_BUILD_TIMESTAMP="@$SOURCE_DATE_EPOCH" \
 	ASCIIDOC_EXTRA="-a compat-mode -I. -rasciidoctor-extensions -a mansource=perf -a manmanual=perf\\ Manual" \
 	install-man
+
+for mod in "$PKG"/usr/libexec/perf-core/python/perf.*.so; do
+	[ -e "$mod" ] || { echo "ERROR: perf's Python module was not built" >&2; exit 1; }
+	site="$PKG$(python3 -c 'import sysconfig; print(sysconfig.get_path("platlib"))')"
+	install -d "$site"
+	ln -sr "$mod" "$site/"
+done
 
 rm -f "$PKG"/usr/libexec/perf-core/tests/pe-file.exe*
 

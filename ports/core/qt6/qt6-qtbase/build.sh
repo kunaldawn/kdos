@@ -11,6 +11,7 @@
 
 patch -p1 -i "$PORT_SRC/musl-lfs64.patch"
 patch -p1 -i "$PORT_SRC/musl-dns-resolver.patch"
+patch -p1 -i "$PORT_SRC/musl-shared-memory-semaphore.patch"
 patch -p1 -i "$PORT_SRC/no-source-tree.patch"
 patch -p1 -i "$PORT_SRC/openurl-local-file.patch"
 patch -p1 -i "$PORT_SRC/print-default-filename.patch"

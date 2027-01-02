@@ -25,3 +25,4 @@
 libass
 frei0r-plugins
 movit
+ffms2

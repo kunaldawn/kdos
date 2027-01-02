@@ -1,0 +1,76 @@
+Subject: pass mpv commands as lists of strings
+
+MpvQt 1.2 takes a command as a QStringList and no longer converts a list of
+variants, so loadfile and seek are built from strings. The per-file options
+become mpv's key=value list, each value preceded by its length in bytes.
+
+--- a/src/player/PlayerComponent.cpp
++++ b/src/player/PlayerComponent.cpp
+@@ -313,41 +313,46 @@
+   QUrl qurl = url;
+   QString host = qurl.host();
+ 
+-  QVariantList command;
++  QStringList command;
+   command << "loadfile" << qurl.toString(QUrl::FullyEncoded);
+   command << "append-play"; // if nothing is playing, play it now, otherwise just enqueue it
+ 
+ #if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 3)
+-  command << -1; // insert_at_idx
++  command << "-1"; // insert_at_idx
+ #endif
+ 
+-  QVariantMap extraArgs;
++  // mpv reads a list of options as "key=value,key=value"; %n% in front of a
++  // value is its length in bytes, so the value may itself hold a comma.
++  QStringList extraArgs;
++  auto addOption = [&extraArgs](const QString& key, const QString& value) {
++    extraArgs << QString("%1=%%2%%3").arg(key, QString::number(value.toUtf8().size()), value);
++  };
+ 
+   quint64 startMilliseconds = options["startMilliseconds"].toLongLong();
+   if (startMilliseconds != 0)
+-    extraArgs.insert("start", "+" + QString::number(startMilliseconds / 1000.0));
++    addOption("start", "+" + QString::number(startMilliseconds / 1000.0, 'f', 3));
+ 
+   // we're going to select these streams later, in the preloaded hook
+-  extraArgs.insert("aid", "no");
+-  extraArgs.insert("sid", "no");
++  addOption("aid", "no");
++  addOption("sid", "no");
+ 
+   m_currentSubtitleStream = subtitleStream;
+   m_currentAudioStream = audioStream;
+ 
+   if (metadata["type"] == "music")
+-    extraArgs.insert("vid", "no");
++    addOption("vid", "no");
+ 
+-  extraArgs.insert("pause", options["autoplay"].toBool() ? "no" : "yes");
++  addOption("pause", options["autoplay"].toBool() ? "no" : "yes");
+ 
+   QString userAgent = metadata["headers"].toMap()["User-Agent"].toString();
+   if (userAgent.size())
+-    extraArgs.insert("user-agent", userAgent);
++    addOption("user-agent", userAgent);
+ 
+   // Make sure the list of requested codecs is reset.
+-  extraArgs.insert("ad", "");
+-  extraArgs.insert("vd", "");
++  addOption("ad", "");
++  addOption("vd", "");
+ 
+-  command << extraArgs;
++  command << extraArgs.join(",");
+ 
+   m_mpv->command( command);
+ 
+@@ -851,7 +856,7 @@
+     return;
+   }
+   double timeSecs = ms / 1000.0;
+-  QVariantList args = (QVariantList() << "seek" << timeSecs << "absolute+exact");
++  QStringList args = (QStringList() << "seek" << QString::number(timeSecs, 'f', 3) << "absolute+exact");
+   m_mpv->command( args);
+ }
+ 

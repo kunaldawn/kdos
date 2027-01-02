@@ -216,6 +216,7 @@ void ModelTest::methods()
         {Lane::Set, Method::Box},
         {Lane::Debian, Method::Box},
         {Lane::Box, Method::Box},
+        {Lane::AppImage, Method::Box},
         {Lane::Pack, Method::Pack},
         {Lane::Archive, Method::Pack},
         {Lane::PackFile, Method::Pack},
@@ -285,9 +286,12 @@ void ModelTest::updateListing()
         "app.kcalc\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
         "app.scribus\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\tfedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
         "deb:gimp\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "appimage:org.example.tidy\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        "appimage:../x\t-\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
         "app.short\t0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
         "app.bad\t-\tnot-a-digest\n");
-    QCOMPARE(u.size(), 2);
+    QCOMPARE(u.size(), 3);
+    QVERIFY(u.contains(u"appimage:org.example.tidy"_s));
     // An image with no digest has none to show.
     QVERIFY(u.value(u"app.kcalc"_s).built.isEmpty());
     QCOMPARE(u.value(u"app.kcalc"_s).wanted, d);
@@ -999,6 +1003,21 @@ void ModelTest::plansRemove()
     deb.packages = {u"gimp"_s};
     QCOMPARE(argvOf(removePlan(deb, ctx).steps[0]), (QStringList{u"kdos-appbox"_s, u"uninstall"_s, u"deb:gimp"_s}));
     PlanContext withBox = ctx;
+    Entry image;
+    image.lane = Lane::AppImage;
+    image.id = u"org.example.tidy"_s;
+    image.name = u"Tidy"_s;
+    image.state = EntryState::Installed;
+    const Plan gone = removePlan(image, ctx);
+    QCOMPARE(argvOf(gone.steps[0]), (QStringList{u"kdos-box"_s, u"stop"_s, u"appimage.org.example.tidy"_s}));
+    QCOMPARE(argvOf(gone.steps[1]), (QStringList{u"kdos-appbox"_s, u"uninstall"_s, u"appimage:org.example.tidy"_s}));
+    // Only a rebuild over newer shared parts: the file is what installs one.
+    QVERIFY(!installPlan(image, ctx).isValid());
+    image.state = EntryState::Upgradeable;
+    QCOMPARE(argvOf(installPlan(image, ctx).steps[0]), (QStringList{u"kdos-appbox"_s, u"update"_s, u"appimage:org.example.tidy"_s}));
+    image.id = u"--force"_s;
+    QVERIFY(!installPlan(image, ctx).isValid());
+    QVERIFY(!removePlan(image, ctx).isValid());
     withBox.boxes.insert(u"deb.gimp"_s, BoxRow{u"deb.gimp"_s, u"image:kdos/deb.gimp"_s, u"running"_s, u"persistent"_s, u"session"_s, 0});
     p = removePlan(deb, withBox);
     QCOMPARE(argvOf(p.steps[0]), (QStringList{u"kdos-box"_s, u"stop"_s, u"deb.gimp"_s}));
@@ -1017,6 +1036,11 @@ void ModelTest::plansRefuseUnsafeNames()
         QVERIFY2(!installPlan(e, ctx).isValid() || lane == Lane::Box, qPrintable(originOf(lane)));
         QVERIFY(!removePlan(e, ctx).isValid());
     }
+    /* A box has no install here; the refusal says where one is made. */
+    Entry box;
+    box.lane = Lane::Box;
+    box.id = u"dev"_s;
+    QVERIFY(installPlan(box, ctx).refusal.contains(u"Boxes application"_s));
     Entry deb;
     deb.lane = Lane::Debian;
     deb.packages = {u"--force"_s};

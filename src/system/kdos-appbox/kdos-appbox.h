@@ -36,6 +36,11 @@
 
 void tracef(const char *fmt, ...);
 void notify(const char *summary, const char *body);
+/* A launch's own notice. notice_start puts it up without waiting for the
+ * notification server; notice_end takes it down. Until then notify() writes
+ * over it, so what went wrong stands where "Starting" stood. */
+void notice_start(const char *summary, const char *body, const char *icon);
+void notice_end(void);
 /* A usage error: the message on stderr and exit 2, the status every KDOS
  * program gives a command line it cannot take (kb_die's 1 is the status of a
  * command that ran and failed). */
@@ -84,6 +89,9 @@ typedef struct {
 	 * composes the box and records what it is made of */
 	char base[256];
 	char accent[16];	/* a libkcolor scheme name; "" = the neutral box scheme */
+	/* What a person calls the box, one line, "" for its name. Shown and
+	 * never acted on: nothing is named after it. */
+	char title[96];
 	/* What the box may reach past the sandbox: KWin globals and bus names,
 	 * by the names in box.c's grant table. */
 	char grant[128];
@@ -154,6 +162,8 @@ int   profile_set(Profile *p, const char *kv);
  * key whose value is free text. */
 const char *profile_value_rule(const char *key);
 void  profile_print(const Profile *p);
+/* The same report as one JSON object on stdout (`kdos-box profile --json`). */
+void  profile_print_json(const Profile *p);
 /* An accent as a person reads it: `none` for no accent, whose stored token is
  * `session`. */
 const char *accent_shown(const char *accent);
@@ -257,7 +267,7 @@ int  profile_digest_diff(const char *a, const char *b, char *out, size_t n);
  * "" when it has none or podman could not say. */
 void box_profile_label(const char *box, char *out, size_t n);
 /* 1 when `b` differs from `a` in a key a launch reads: every create-time key
- * of the digest and the accent are left out of the comparison. */
+ * of the digest, the accent and the title are left out of the comparison. */
 int  profile_launch_differs(const Profile *a, const Profile *b);
 /* 1 when the process is in the foreground of the terminal `fd` is: what an
  * exec needs before it hands podman the terminal (`--tty`), since a
@@ -349,6 +359,21 @@ int  box_scope_verdict(int stale, int scope, int can_scope, int limits);
  * never there; -1 when it is not a scope of this program's or still holds a
  * process, which is waited for up to `wait_ms` and never signalled. */
 int  box_scope_reap(const char *root, const char *scope, int wait_ms);
+/* A scope's name, `app-<launcher>-<box>-<n>.scope` with the box's dashes
+ * escaped: what System Monitor and the portal parse the box out of. */
+void box_scope_name(const char *launcher, const char *box, long n, char *out,
+		    size_t on);
+/* A scope for a box's bus proxy alone, `app-kdosbus-<box>-<n>.scope` in the
+ * login session's delegated subtree: what names the box to the desktop portal
+ * when its container has no scope of its own. 1 and its path when this login
+ * can hold one, else 0. */
+int  box_bus_scope(const char *box, char *out, size_t n);
+/* `pid` put in `scope` under the cgroup mount at `root`, which is made for it.
+ * 0, or -1 with the process where it was and no scope left behind. */
+int  box_bus_scope_enter(const char *root, const char *scope, long pid);
+/* The box's other bus scopes beside `scope` that nothing is in, removed: a
+ * keeper that was killed left them. */
+void box_bus_scope_sweep(const char *root, const char *box, const char *scope);
 /* How long removing a scope waits for its last process to leave. */
 #define BOX_SCOPE_WAIT_MS 2000
 
@@ -378,11 +403,37 @@ const char *confinement_name(Confinement c);
 int  x11_cookie_exposed(const Profile *p);
 int  box_state_write(const char *box, const BoxBoundary *b);
 void box_state_clear(const char *box);
+/* The desktop id of an application with no launcher, a throwaway AppImage's,
+ * for its keeper: beside the box's state, and gone with it. */
+int  box_ownid_write(const char *box, const char *id);
+int  box_ownid_read(const char *box, char *id, size_t n);
 
 /* The launch ledger, $XDG_RUNTIME_DIR/kdos/boxes/<box>.apps: one line per
  * running launch, which `session save` reads and the keeper keeps current. */
 void box_ledger_add(const char *box, const char *launcher, int argc,
 		    char **argv);
+
+/* ─────────────────────────────────────────────────────────────── mimepkg.c */
+
+/*
+ * THE FILE TYPES A BOXED APPLICATION BRINGS, on the host. A box's packages
+ * under <root>/usr/share/mime/packages are read, reduced to what may reach the
+ * host, and written as <data>/mime/packages/kdos-<box>-<package>.xml.
+ * mimepkg_collect adds one box's to the set, mimepkg_commit makes the user's
+ * directory hold that set and nothing else of this program's.
+ */
+/* The host's own types, aliases and file-name patterns, from the compiled
+ * tables in `dir`; NULL when they cannot be read. */
+typedef struct MimeHost MimeHost;
+MimeHost *mimehost_load(const char *dir);
+void mimehost_free(MimeHost *h);
+/* One package reduced to the types and patterns the host has no answer for.
+ * How many types are in `out`; 0 and nothing written for none; -1 when the
+ * file is not a well-formed package, which then gives nothing. */
+int  mimepkg_filter(const MimeHost *h, const char *xml, size_t len, KbBuf *out);
+void mimepkg_reset(void);
+void mimepkg_collect(const char *root, const char *box);
+int  mimepkg_commit(const char *data);
 
 /* ──────────────────────────────────────────────────────────────── keeper.c */
 
@@ -469,9 +520,23 @@ int  box_signal_all(const char *box, int sig);
  * launches. */
 int  box_stop_many(const char *const *boxes, int n, int grace);
 int  box_create(const Profile *p);
+/*
+ * THE CREATE THAT MADE A CONTAINER, as the value of its BOX_MAKE_LABEL label:
+ * set for the length of one `kdos-box create` and added to the container by
+ * box_create and pack_box_create. A cancelled create removes a container only
+ * when it carries this run's own value, so it never takes one another create
+ * made under the same name. Hexadecimal digits only, "" for none.
+ */
+#define BOX_MAKE_LABEL "io.kdos.make"
+extern char box_make_token[40];
 int  box_list(void);
 int  box_setup_done(const char *box);
 int  box_setup_ever(const char *box);
+/* Up to `seconds` for this start's container_setup_done, with `line` called
+ * for each line the box's init prints meanwhile. 0 when the box is ready, -1
+ * when the time ran out, -3 when the box stopped running first. */
+int  box_setup_watch(const char *box, int seconds,
+		     void (*line)(const char *text));
 int  box_wait_ready(const char *box, int seconds);
 int  box_wait_ready_note(const char *box, int seconds, int quiet,
 			 void (*note)(const char *box));
@@ -553,6 +618,10 @@ void launch_extra(const char *pack, const char *program, const char *engines,
  * launcher to write even when its image holds no applications directory. */
 int launcher_entry_rows(const char *id);
 
+/* Whether a desktop id out of a box, which is a file name there, may be
+ * written into an entry on the host (launchers.c). */
+int desktop_id_ok(const char *id);
+
 /* A generated launcher of a box, read back: its launcher id, the in-box
  * command after `run`, and its MimeType. */
 typedef struct {
@@ -565,6 +634,10 @@ typedef struct {
 /* The launchers genlaunchers wrote for `box`, the user's tree first, then the
  * skeleton's. Returns how many. */
 int box_launchers(const char *box, BoxLauncher *out, int max);
+/* The command line of the desktop entry, in an image copied out to `root`,
+ * that runs `program`, that entry's own id, and its Terminal key. */
+int launcher_command(const char *root, const char *program, char *out,
+		     size_t n, char *id, size_t in, int *terminal);
 /* 1, and the launcher it runs, when `box` is a throwaway box's name,
  * `<launcher-id>.tw<n>`, and that launcher exists (throwaway.c). */
 int throwaway_launcher(const char *box, BoxLauncher *out);
@@ -585,6 +658,20 @@ int  launcher_icons_copy(const char *root, const char *icon, const char *lid,
 /* Every icon launcher_icons_copy can have written for `lid` under `data`,
  * deleted. Returns how many went. */
 int  launcher_icons_remove(const char *lid, const char *data);
+/* The StartupWMClass a launcher names: the measured class of an X11 program
+ * that does not say its own, else upstream's, else the launcher id. */
+const char *launcher_wmclass(const char *cmd, const char *upstream,
+			     const char *lid);
+/* The key that lets Plasma find a launcher by the desktop id its application
+ * calls itself. Nothing for an empty id. */
+void launcher_renamed_from(KbBuf *b, const char *upstream);
+/* After an entry was written to or deleted from `dir`, the user's applications
+ * directory: its mimeinfo.cache and KService's. */
+void launchers_reindex(const char *dir);
+/* What a person knows the launcher `lid` by: its entry's Name and Icon. 0, or
+ * -1 when it has no entry. */
+int  launcher_face(const char *lid, char *name, size_t nn, char *icon,
+		   size_t in);
 void launcher_id(const char *box, const char *stem, int several, char *out,
 		 size_t n);
 
@@ -598,6 +685,94 @@ int cmd_open(int argc, char **argv);
 
 /* `kdos-box` — a second name on this binary, basename-dispatched. */
 int box_main(int argc, char **argv);
+/* ~/.local/share/kdos/boxes/<box>, malloc'd: where kdos-packd keeps a pack
+ * box's upper, and this program its snapshots. */
+char *box_dir(const char *box);
+/* The bytes of every file under `path` the user can read. */
+unsigned long long dir_bytes(const char *path);
+/* 1 when `box` is a container, a profile or an installed pack's id. */
+int  box_known(const char *box);
+/* `podman unshare cp -a <from>/. <to>` or `podman unshare rm -rf <from>`, by
+ * `op` ("cp" or "rm"): a tree the box's root wrote in. */
+int  userns_tree(const char *op, const char *from, const char *to);
+/* 0 when no stack is mounted over the box's upper any more; -1, the reason in
+ * `msg`, when one is or may be. */
+int  box_stack_release(const char *box, char *msg, size_t n);
+/* One key=value word of a command line read into `p`: 0, or -1 with the whole
+ * refusal in `why`. */
+int  profile_word(Profile *p, const char *arg, char *why, size_t n);
+
+/* ------------------------------------------------------------- boxjson.c */
+
+/* kb_json_str, with every byte that is no part of a UTF-8 character replaced
+ * by U+FFFD: an application's name is the box's text, and one stray byte in
+ * it makes the whole document one no reader takes. */
+void json_text(KbBuf *b, const char *s);
+
+/* A desktop entry of a box's own, its strings unescaped. */
+typedef struct {
+	char id[192];		/* the file name less `.desktop`             */
+	char name[128];
+	char comment[256];
+	char icon[256];
+	char exec[512];		/* as written, its field codes included      */
+	int  terminal;
+	int  nodisplay;
+	int  skip;		/* Hidden, or a Type that is not Application */
+} BoxApp;
+
+/* The [Desktop Entry] group of `text`, which is modified. 1 when it has one
+ * with an Exec. */
+int  box_app_parse(char *text, BoxApp *o);
+
+/* An entry `kdos-box export` wrote, read back. */
+typedef struct {
+	char box[64];
+	char launcher[192];	/* its own id: the file name less `.desktop` */
+	char app[192];		/* the desktop id or command exported        */
+} BoxExport;
+
+/* Every one of them, malloc'd; `*n` is how many. */
+BoxExport *box_exports(int *n);
+
+/* The desktop id of the menu entry that is the command `cmd`: 1, or 0. */
+int  box_app_of_command(const char *box, const char *cmd, char *id, size_t n);
+
+/* `kdos-box apps|snapshots|bases`. */
+int  cmd_box_apps(const char *box, int json);
+int  cmd_box_snapshots(const char *box, int json);
+int  cmd_box_bases(int json);
+
+/* ------------------------------------------------------------- boxmake.c */
+
+/* `kdos-box create`, `clone`, `import … as` and `start --wait`. */
+int  cmd_box_create(int argc, char **argv);
+int  cmd_box_clone(int argc, char **argv);
+/* A new box over `base`, with the options and key=value words of `argv`. */
+int  box_make_over(const char *name, const char *base, int argc, char **argv);
+/* `kdos-box start <name> [--wait] [--progress=json]`. */
+int  cmd_box_start(int argc, char **argv);
+/* No such box: dies with the line that says what makes one. */
+void die_not_created(const char *box) __attribute__((noreturn));
+/* `kdos-box install <box> <package>...`. */
+int  cmd_box_install(int argc, char **argv);
+/* What an install exits with when the box has no package manager this knows,
+ * and what it, a create and a start with --wait exit with when the box's
+ * first setup has not finished. */
+#define BOX_EXIT_NO_MANAGER 69
+#define BOX_EXIT_UNSET      70
+
+/* The distributions `kdos-box bases` offers, one a line, tab-separated: id,
+ * title, compressed bytes, reference. $KDOS_BASES names another file. */
+#define BASES_PATH "/usr/share/kdos/appstore/bases"
+typedef struct {
+	char id[32];
+	char title[64];
+	unsigned long long bytes;
+	char ref[256];
+} BoxBase;
+/* How many were read into `out`; -1 when the file cannot be read. */
+int  box_bases_load(BoxBase *out, int max);
 
 /* ----------------------------------------------------------- catalogue.c */
 
@@ -772,6 +947,14 @@ int  cat_selftest(void);
  * fonts directory fontconfig's default configuration reads, which a box's
  * own packages never install into. */
 #define BOX_HOST_FONTS "/usr/local/share/fonts"
+
+/* Where every box sees the host's /usr/share/themes, read-only: GTK reads
+ * $XDG_DATA_DIRS, which holds /usr/local/share by default, and no package
+ * manager writes there. */
+#define BOX_HOST_THEMES "/usr/local/share/themes"
+/* The accents' qt5ct palettes, at the path the user's qt5ct.conf names them:
+ * read-only in every pack and store box that is made where they exist. */
+#define BOX_QT5CT_COLORS "/usr/share/qt5ct/colors"
 #define STORE_IMG_PREFIX "kdos/"
 /* An EMPTY build context. Nothing is COPY'd in, and handing podman a real
  * directory makes it read and hash whatever is there for nothing. */
@@ -797,6 +980,65 @@ int store_containerfile(const CatPack *p, const CatPack *parent,
 /* `snapshot = auto` resolved against the base image, once per process. */
 const char *store_snapshot(void);
 
+/* ------------------------------------------------------------ appimage.c */
+
+#define APPIMAGE_SQUASHFS 1
+#define APPIMAGE_DWARFS   2
+#define APPIMAGE_ID_MAX   31
+#define APPIMAGE_VERSION_MAX 48
+#define APPIMAGE_VERSION_CHARS "ABCDEFGHIJKLMNOPQRSTUVWXYZ" \
+			       "abcdefghijklmnopqrstuvwxyz0123456789._+~-"
+#define APPIMAGE_ICON_MAX (4u << 20)
+/* The file's name in its build context, whatever it is called outside. */
+#define APPIMAGE_CTX_NAME "appimage"
+/* The labels its image carries: sha256, name, version, source. */
+#define APPIMAGE_LABEL    "io.kdos.appimage."
+
+typedef struct {
+	char path[4096];
+	unsigned long long size;
+	unsigned long long offset;	/* where the payload starts           */
+	int  payload;			/* APPIMAGE_SQUASHFS or _DWARFS       */
+	int  inside;			/* its desktop entry was read         */
+	char id[APPIMAGE_ID_MAX];
+	char name[81];
+	char version[APPIMAGE_VERSION_MAX];
+	char comment[200];
+	char icon[64];
+	char sha256[65];
+} AppImage;
+
+/* Pure, over bytes: 0 and the payload's offset, or -1 and why not. */
+int  appimage_head(const unsigned char *head, size_t n, unsigned long long size,
+		   unsigned long long *offset, char *why, size_t wn);
+/* Pure: what starts at the payload, `room` bytes before the file's end. */
+int  appimage_payload(const unsigned char *sb, size_t n,
+		      unsigned long long room, char *why, size_t wn);
+void appimage_from_filename(const char *path, AppImage *ai);
+void appimage_text(const char *in, char *out, size_t n);
+int  appimage_id_ok(const char *id);
+void appimage_label_encode(const char *in, char *out, size_t n);
+void appimage_label_decode(char *s);
+/* 1 when an AppImage may own `id` on the session bus; `share` is the system's
+ * /usr/share. */
+int  appimage_bus_ok(const char *id, const char *share);
+int  appimage_probe(const char *path, const char *name_from, AppImage *ai,
+		    char *why, size_t wn);
+char *appimage_icon(const AppImage *ai, size_t *len);
+int  appimage_containerfile(const char *box, const char *parent,
+			    const char *sha256, const AppImage *ai, char *out,
+			    size_t n);
+/* The private copy an install works on, and its removal. */
+int  appimage_stage(const char *path, const char *want, AppImage *ai,
+		    char *ctx, size_t cn, char *why, size_t wn);
+void appimage_unstage(const char *ctx);
+int  appimage_route(const char *v4, const char *v6);
+int  appimage_online(void);
+int  cmd_appimage(int argc, char **argv);
+int  appimage_selftest(void);
+
+/* --------------------------------------------------------------- store.c */
+
 int store_install(const char *id, int dry);
 int store_uninstall(const char *id);
 /* Over a list that may name groups. Returns how many failed; every outcome is
@@ -807,19 +1049,51 @@ int store_install_many(const char *const *ids, int n, int dry);
  * 1 refused or failed. */
 #define STORE_DEB_PREFIX "deb."
 int store_deb_install(const char *spec, int dry);
-/* The catalogue row a `deb.<P>` box's image is built on: the image's
+/* The catalogue row a lane box's image is built on: the image's
  * STORE_PARENT_LABEL, or "base" for an image without one. Its chain is the
  * box's, for the launch environment and for what an uninstall keeps. */
 #define STORE_PARENT_LABEL "io.kdos.parent"
 void store_deb_parent(const char *box, char *out, size_t n);
 int store_deb_uninstall(const char *spec);
+/* `appimage:<path>` to install and `appimage:<id>` for what is installed: the
+ * box `appimage.<id>` over the row STORE_APPIMAGE_ROW (appimage.c). */
+#define STORE_APPIMAGE_PREFIX "appimage."
+#define STORE_APPIMAGE_ROW    "rt-appimage"
+/* A box of either lane: in no catalogue row, its image naming its parent. */
+int store_lane_box(const char *box);
+/* A throwaway box's name, `….tw<digits>`. */
+int store_try_box(const char *box);
+/* `sha256` is the digest the caller was shown, "" for none; `shared` gives a
+ * new box the user's own home in place of one of its own. */
+int store_appimage_install(const char *spec, const char *sha256, int shared,
+			   int dry);
+/* The image kdos/<box> alone, with no box over it and no launcher; its AppImage
+ * is staged by the caller. `replaced` gets the ID the name stood for, "" for
+ * none: an image a box still stands on, which the caller drops after it. */
+int store_appimage_build(const char *box, const AppImage *ai, const char *ctx,
+			 int dry, char replaced[96]);
+/* The command line its launcher would run, field codes included, the
+ * application's own desktop id, and whether it draws in a terminal. */
+int store_appimage_command(const char *box, char *out, size_t n, char *id,
+			   size_t in, int *terminal);
+/* One tried AppImage's box and image, and those whose process is gone. */
+void store_appimage_try_rm(const char *tw);
+void store_appimage_sweep(void);
+void throwaway_drop(const char *tw);
+/* 1 while the launcher's application runs in the box (throwaway.c). */
+int running_in_box(const char *box, const char *launcher);
+int store_appimage_uninstall(const char *spec);
+/* `appimage list`: every installed one, as a JSON array. */
+int store_appimage_list(void);
+/* A label of the image kdos/<box>, "" for none. */
+void store_image_label(const char *box, const char *label, char *out, size_t n);
 int store_uninstall_many(const char *const *ids, int n);
 /* Each row's digest, base-first: the SHA-256 of the row below's and the row's
  * own Containerfile, which a built image carries as its io.kdos.row label.
  * -1 when a row has no Containerfile. */
 int store_chain_digests(const CatPack *const *chain, int n, char dig[][65]);
-/* Build again what is out of date under each id (a catalogue id, a group or
- * deb:<package>), or under every store box with `all`, and make each box again
+/* Build again what is out of date under each id (a catalogue id, a group,
+ * deb:<package> or appimage:<id>), or under every store box with `all`, and make each box again
  * over its new image with its profile kept. Returns how many failed. */
 int store_update_many(const char *const *ids, int n, int all, int dry);
 /* `catalogue --updates`: one line per store box whose image is not its

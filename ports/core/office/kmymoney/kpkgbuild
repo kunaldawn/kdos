@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = kmymoney
+version     = 5.2.2
+release     = 1
+source      = https://download.kde.org/stable/$name/$version/$name-$version.tar.xz
+sha256      = 40b6639e6a216100d20248ed74fa154202f9ccdfbc335227cedc1bef8ea5d377  kmymoney-5.2.2.tar.xz
+description = Personal finance manager — accounts, budgets, investments and reports, with online banking over FinTS and OFX
+homepage    = https://kmymoney.org/
+license     = GPL-2.0-or-later AND (GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL) AND GPL-3.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+depends     = cmake ninja extra-cmake-modules pkgconf gettext qt6-qtbase qt6-qtdeclarative qt6-qtsvg qt6-qtwebengine karchive kcmutils kcodecs kcolorscheme kcompletion kconfig kconfigwidgets kcontacts kcoreaddons kcrash kdoctools kholidays ki18n kio kitemmodels kitemviews kjobwidgets knotifications kservice ktextwidgets kwidgetsaddons kxmlgui sonnet akonadi kidentitymanagement qtkeychain qgpgme gpgmepp gpgme kdiagram libofx libical gmp alkimia gwenhywfar aqbanking

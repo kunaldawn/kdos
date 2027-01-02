@@ -69,6 +69,8 @@ class BoxProfile : public QObject
     Q_PROPERTY(bool notesLoaded READ notesLoaded NOTIFY notesChanged)
     Q_PROPERTY(QStringList staleKeys READ staleKeys NOTIFY notesChanged)
     Q_PROPERTY(QStringList otherGrants READ otherGrants NOTIFY loaded)
+    /* The grants the profile file names, whatever the page has ticked. */
+    Q_PROPERTY(QStringList savedGrants READ savedGrants NOTIFY loaded)
     Q_PROPERTY(bool dirty READ isDirty NOTIFY dirtyChanged)
     Q_PROPERTY(bool atDefaults READ isAtDefaults NOTIFY dirtyChanged)
     Q_PROPERTY(QStringList pendingRecreate READ pendingRecreate NOTIFY pendingChanged)
@@ -115,6 +117,10 @@ public:
     Q_INVOKABLE QString mechanismMarkup(const QString &text) const;
     /* Reads the profile file; the report is applied separately. */
     void loadFile(const QString &name);
+    /* The settings of a box that does not exist yet: every value at the
+     * default a box made from `base` gets, so changedArguments() is what a
+     * create has to be told. */
+    void startNew(const QString &base);
 
     QString name() const;
     bool isDescribed() const;
@@ -131,6 +137,7 @@ public:
      * created. */
     static bool isRecreateNote(const QString &note);
     QStringList otherGrants() const;
+    QStringList savedGrants() const;
     bool isDirty() const;
     bool isAtDefaults() const;
 

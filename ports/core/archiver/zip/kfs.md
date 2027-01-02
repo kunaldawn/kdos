@@ -1,8 +1,7 @@
 ## Notes
-repology, a website that tracks package versions across distributions and lists the security
-advisories known for each version, matches one advisory against 3.0: CVE-2018-13410. It is
-disputed, and neither Alpine nor Debian patches it.
+`unix/configure` compiles its probes with `$CC` alone, so `-Wno-implicit-function-declaration` is part
+of `CC`. Without it every probe answers missing, and the build stops on conflicting prototypes.
+`LDFLAGS` reach the link through `BIND`. The build stops when `flags` lacks `-DBZIP2_SUPPORT`.
 
-The advisory is an off-by-one error in building the command that `zip -T -TT <cmd>` runs to test
-an archive. `-TT` exists to run whatever command its caller names, so whoever controls its value
-already runs code. No KDOS program calls `zip` with `-TT`.
+CVE-2018-13410 needs no patch: it is disputed, and applies only to `zip -T -TT <cmd>`, which runs a
+command of the caller's choice anyway.

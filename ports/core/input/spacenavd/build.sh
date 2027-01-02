@@ -13,7 +13,7 @@
 make
 make DESTDIR=$PKG install
 rm -f "$PKG/usr/bin/spnavd_ctl"
-install -Dm644 doc/example-spnavrc "$PKG/usr/share/doc/spacenavd/example-spnavrc"
+install -Dm644 doc/example-spnavrc "$PKG/etc/spnavrc.example"
 install -d "$PKG/etc/init.d"
 cat > "$PKG/etc/init.d/61_spacenavd.sh" <<'KDOS_SH'
 #!/bin/bash

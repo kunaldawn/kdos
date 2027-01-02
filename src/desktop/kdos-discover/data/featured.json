@@ -4,7 +4,7 @@
     "kdos-backend://port/inkscape",
     "kdos-backend://port/obs-studio",
     "kdos-backend://port/endless-sky",
+    "kdos-backend://port/siril",
     "kdos-backend://catalogue/app.vscodium",
-    "kdos-backend://catalogue/app.meld",
-    "kdos-backend://catalogue/app.siril"
+    "kdos-backend://catalogue/app.meld"
 ]

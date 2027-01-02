@@ -1,0 +1,7 @@
+{
+  "packages": [
+    {"name": "bash", "version": "5.3", "release": "1", "license": "GPL-3.0-or-later", "homepage": "https://gnu.org/", "description": "Shell"},
+    {"name": "musl", "version": "1.2.6", "release": "2", "license": "MIT", "homepage": "https://musl.libc.org/", "description": "C library"},
+    {"name": "gone", "version": "1", "release": "1", "license": null, "homepage": null, "description": null}
+  ]
+}

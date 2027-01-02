@@ -202,6 +202,13 @@ int kcol_limine_conf(const KcolScheme *sc, char *buf, size_t cap)
 		dim, urgent, primary, secondary, pdark, primary);
 }
 
+/* The hues a scheme does not name and only a terminal draws, as they stand on
+ * a dark ground; green and yellow are KCOL_GREEN and KCOL_AMBER. Every use
+ * goes through hue_legible(), which is what makes them read on a light one. */
+#define HUE_BLUE	0x2f8fffu
+#define HUE_MAGENTA	0xc77dffu
+#define HUE_CYAN	0x25d0c0u
+
 /*
  * THE BRIGHT HALF MOVES TOWARDS THE GROUND'S OPPOSITE, not always towards
  * white. On `paper` the console's ground IS white, so a bright ramp mixed
@@ -214,10 +221,7 @@ static uint32_t vt_bright(const KcolScheme *sc, uint32_t c, int pct)
 			pct);
 }
 
-/* See the header: the three the schemes do not own. */
-#define VT_BLUE		0x2f8fffu
-#define VT_MAGENTA	0xc77dffu
-#define VT_CYAN		0x25d0c0u
+static uint32_t hue_legible(const KcolScheme *sc, uint32_t anchor);
 
 /* A third of the way. Enough that bold is visibly bold against its own slot,
  * little enough that the accent is still the accent — a ramp far enough to
@@ -238,16 +242,19 @@ int kcol_vtrgb(const KcolScheme *sc, char *buf, size_t cap)
 	if (!sc)
 		sc = kcol_default();
 
+	const uint32_t blue = hue_legible(sc, HUE_BLUE);
+	const uint32_t magenta = hue_legible(sc, HUE_MAGENTA);
+	const uint32_t cyan = hue_legible(sc, HUE_CYAN);
 	const uint32_t slot[16] = {
 		sc->deep, sc->urgent, sc->primary, sc->secondary,
-		VT_BLUE, VT_MAGENTA, VT_CYAN, sc->text,
+		blue, magenta, cyan, sc->text,
 		kcol_muted(sc),
 		vt_bright(sc, sc->urgent, VT_LIGHT),
 		vt_bright(sc, sc->primary, VT_LIGHT),
 		vt_bright(sc, sc->secondary, VT_LIGHT),
-		vt_bright(sc, VT_BLUE, VT_LIGHT),
-		vt_bright(sc, VT_MAGENTA, VT_LIGHT),
-		vt_bright(sc, VT_CYAN, VT_LIGHT),
+		vt_bright(sc, blue, VT_LIGHT),
+		vt_bright(sc, magenta, VT_LIGHT),
+		vt_bright(sc, cyan, VT_LIGHT),
 		vt_bright(sc, sc->text, VT_LIGHT15),
 	};
 	int n = 0;
@@ -454,54 +461,114 @@ static uint32_t ansi_derive(uint32_t anchor, uint32_t from, uint32_t to)
 	return kcol_from_hls(h, l, s);
 }
 
-/* Hue and saturation are the anchor's own; lightness follows the scheme's
- * text, so the hues the palette does not name sit in its brightness
- * envelope. */
-static uint32_t ansi_fixed(uint32_t anchor, uint32_t ref_text, uint32_t text)
+/* WCAG AA for normal-size text, which is what a terminal draws. */
+#define HUE_FLOOR	450
+
+uint32_t kcol_legible_hue(uint32_t anchor, uint32_t ink, uint32_t bg,
+			  uint32_t alt, int floor)
 {
-	double ah, al, as, dh, dl, ds, th, tl, ts;
+	double h, l, s;
+	double step = kcol_lum(ink) > kcol_lum(bg) ? 0.005 : -0.005;
+	uint32_t c = anchor;
 
-	kcol_to_hls(anchor, &ah, &al, &as);
-	kcol_to_hls(ref_text, &dh, &dl, &ds);
-	kcol_to_hls(text, &th, &tl, &ts);
-	double l = dl > 0.0 ? al * (tl / dl) : al;
+	kcol_to_hls(anchor, &h, &l, &s);
+	while (kcol_contrast(c, bg) < floor || kcol_contrast(c, alt) < floor) {
+		l += step;
+		if (l <= 0.0 || l >= 1.0)
+			return ink;
+		c = kcol_from_hls(h, l, s);
+	}
+	return c;
+}
 
-	if (l > 1.0)
-		l = 1.0;
-	return kcol_from_hls(ah, l, as);
+/* On both grounds a terminal paints. */
+static uint32_t hue_legible(const KcolScheme *sc, uint32_t anchor)
+{
+	return kcol_legible_hue(anchor, sc->text, sc->deep, sc->variant,
+				HUE_FLOOR);
+}
+
+/* How much of its lightness a bright colour keeps on a light ground, where
+ * emphasis is darker and not lighter. */
+#define BRIGHT_ON_LIGHT	0.7
+
+static uint32_t hue_bright(const KcolScheme *sc, uint32_t normal,
+			   uint32_t on_dark)
+{
+	double h, l, s;
+
+	if (kcol_luma(sc->deep) < 0.5)
+		return hue_legible(sc, on_dark);
+	kcol_to_hls(normal, &h, &l, &s);
+	return kcol_from_hls(h, l * BRIGHT_ON_LIGHT, s);
+}
+
+/* Below this spread between its channels a colour is read as grey. */
+#define CHROMA_MIN	64
+/* A twenty-fourth of a turn: closer than this, two hues of a palette are
+ * the same colour in a line of text. */
+#define HUE_APART	(1.0 / 24.0)
+
+static int hue_near(uint32_t a, uint32_t b)
+{
+	double ah, bh, l, s, d;
+
+	kcol_to_hls(a, &ah, &l, &s);
+	kcol_to_hls(b, &bh, &l, &s);
+	d = ansi_wrap1(ah - bh);
+	return d < HUE_APART || d > 1.0 - HUE_APART;
+}
+
+/* Can a scheme's own slot stand for a terminal colour? A grey cannot, and
+ * neither can one that is the palette's blue, magenta or cyan. */
+static int slot_is_hue(uint32_t c)
+{
+	KcolRgb v = kcol_rgb(c);
+	int hi = v.r > v.g ? v.r : v.g, lo = v.r < v.g ? v.r : v.g;
+
+	hi = hi > v.b ? hi : v.b;
+	lo = lo < v.b ? lo : v.b;
+	return hi - lo >= CHROMA_MIN && !hue_near(c, HUE_BLUE) &&
+	       !hue_near(c, HUE_MAGENTA) && !hue_near(c, HUE_CYAN);
 }
 
 void kcol_ansi(const KcolScheme *sc, KcolAnsi *o)
 {
-	/* PHOSPHOR IS THE REFERENCE these anchors were tuned against, not the
-	 * default scheme: the palette names no blue, magenta or cyan, so the
-	 * fixed anchors were chosen on phosphor's ground and are carried to
-	 * every other scheme by ratio. Moving the default accent must not move
-	 * them. */
+	/* PHOSPHOR IS THE REFERENCE the bright anchors were tuned against, not
+	 * the default scheme: moving the default accent must not move them. */
 	const KcolScheme *ph = kcol_find("phosphor");
+	int light = kcol_luma(sc->deep) >= 0.5;
+	int green = slot_is_hue(sc->primary);
+	int yellow = slot_is_hue(sc->secondary);
 
 	if (!ph)
 		ph = sc;
 	o->normal[0] = sc->variant;
 	o->normal[1] = sc->urgent;
-	o->normal[2] = sc->primary;
-	o->normal[3] = sc->secondary;
-	o->normal[4] = ansi_fixed(0x2f8fff, ph->text, sc->text);
-	o->normal[5] = ansi_fixed(0xc77dff, ph->text, sc->text);
-	o->normal[6] = ansi_fixed(0x25d0c0, ph->text, sc->text);
+	o->normal[2] = hue_legible(sc, green ? sc->primary : KCOL_GREEN);
+	o->normal[3] = hue_legible(sc, yellow ? sc->secondary : KCOL_AMBER);
+	o->normal[4] = hue_legible(sc, HUE_BLUE);
+	o->normal[5] = hue_legible(sc, HUE_MAGENTA);
+	o->normal[6] = hue_legible(sc, HUE_CYAN);
 	o->normal[7] = sc->text;
 
 	/* Bright black is kcol_muted, never `dim`: it is what ls and vim write
 	 * de-emphasised TEXT in, and `dim` is a fill that reads at about
 	 * 1.7:1. */
 	o->bright[0] = kcol_muted(sc);
-	o->bright[1] = ansi_derive(0xff6b6b, ph->urgent, sc->urgent);
-	o->bright[2] = ansi_derive(0x7dff5c, ph->primary, sc->primary);
-	o->bright[3] = ansi_derive(0xffd166, ph->secondary, sc->secondary);
-	o->bright[4] = ansi_fixed(0x6bb6ff, ph->text, sc->text);
-	o->bright[5] = ansi_fixed(0xe0aaff, ph->text, sc->text);
-	o->bright[6] = ansi_fixed(0x68f5e6, ph->text, sc->text);
-	o->bright[7] = ansi_derive(0xe8ffee, ph->text, sc->text);
+	o->bright[1] = light ? hue_bright(sc, sc->urgent, 0) :
+		ansi_derive(0xff6b6b, ph->urgent, sc->urgent);
+	o->bright[2] = light || !green ?
+		hue_bright(sc, o->normal[2], 0x8fe39a) :
+		ansi_derive(0x7dff5c, ph->primary, sc->primary);
+	o->bright[3] = light || !yellow ?
+		hue_bright(sc, o->normal[3], 0xffd166) :
+		ansi_derive(0xffd166, ph->secondary, sc->secondary);
+	o->bright[4] = hue_bright(sc, o->normal[4], 0x6bb6ff);
+	o->bright[5] = hue_bright(sc, o->normal[5], 0xe0aaff);
+	o->bright[6] = hue_bright(sc, o->normal[6], 0x68f5e6);
+	o->bright[7] = light ? hue_bright(sc, sc->text, 0) :
+		ansi_derive(0xe8ffee, ph->text, sc->text);
 }
 
 uint32_t kcol_mix(uint32_t a, uint32_t b, int pct)

@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = python3-pyenchant
+version     = 3.3.0
+release     = 1
+source      = https://files.pythonhosted.org/packages/source/p/pyenchant/pyenchant-$version.tar.gz
+sha256      = 825288246b5debc9436f91967650974ef0d5636458502619e322c476f1283891  python3-pyenchant-3.3.0.tar.gz
+description = Python bindings for the Enchant spell-checking library
+homepage    = https://pyenchant.github.io/pyenchant/
+license     = LGPL-2.1-or-later
+depends     = python3 python3-setuptools python3-pip python3-wheel enchant

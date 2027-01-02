@@ -26,6 +26,11 @@
  * one a panel's popup shows, asks for a line four grid units high and
  * keeps its name and figure at the top of its row.
  *
+ * The figure and the line show `shown`, the sensor's value as of the last
+ * tick() of the MeterList, never the live value: a meter that followed its
+ * sensor would redraw the screen at the daemon's rate. Only the first value
+ * is shown as it arrives, so a new meter is not empty until a tick.
+ *
  * The figure and the arrow are drawn by Qt, not natively: native text in the
  * panel strip can take colour fringes in one applet and not its neighbours,
  * and the strip's figures would then not match.
@@ -53,6 +58,22 @@ RowLayout {
      * figures, and the lines before them, line up from row to row. */
     property real columnFigureWidth: 0
     property bool tall: false
+    /* Milliseconds between two ticks, and so between two points of the line. */
+    property int period: 2000
+    property var shown: undefined
+
+    function tick() {
+        meter.shown = sensor.value;
+        const point = typeof meter.shown === "number" ? meter.shown : 0;
+        /* The source says it changed only when the value does, and a steady
+         * sensor's line must move on too. */
+        if (latest.value === point) {
+            latest.dataChanged();
+        } else {
+            latest.value = point;
+        }
+    }
+    onSensorIdChanged: meter.shown = undefined
 
     readonly property string label: {
         const own = meter.controller.sensorLabels[meter.sensorId];
@@ -68,7 +89,7 @@ RowLayout {
     /* Formatted from the value and the unit together: Sensor.formattedValue
      * is renotified only when the value changes, so a value that arrived
      * before its unit would stay formatted as unitless text, a raw float. */
-    readonly property string figure: sensor.status === Sensors.Sensor.Ready ? Formatter.Formatter.formatValueShowNull(sensor.value, sensor.unit) : ""
+    readonly property string figure: sensor.status === Sensors.Sensor.Ready ? Formatter.Formatter.formatValueShowNull(meter.shown, sensor.unit) : ""
 
     readonly property string marker: {
         if (/\/(download|downloadBits|read|ioRead)$/.test(meter.sensorId)) {
@@ -117,7 +138,11 @@ RowLayout {
     Sensors.Sensor {
         id: sensor
         sensorId: meter.sensorId
-        updateRateLimit: meter.controller.updateRateLimit
+        onValueChanged: {
+            if (meter.shown === undefined) {
+                meter.shown = sensor.value;
+            }
+        }
     }
 
     Sensors.Sensor {
@@ -193,11 +218,13 @@ RowLayout {
         }
 
         valueSources: Charts.HistoryProxySource {
+            /* With no interval of its own it takes a point whenever the
+             * source says it changed, which is at every tick. */
             source: Charts.SingleValueSource {
-                value: typeof sensor.value === "number" ? sensor.value : 0
+                id: latest
+                value: 0
             }
-            interval: sensor.updateInterval > 0 ? sensor.updateInterval : 2000
-            maximumHistory: Math.max(2, Math.round(meter.controller.faceConfiguration.historyAmount * 1000 / interval))
+            maximumHistory: Math.max(2, Math.round(meter.controller.faceConfiguration.historyAmount * 1000 / meter.period))
             fillMode: Charts.HistoryProxySource.FillFromEnd
         }
     }

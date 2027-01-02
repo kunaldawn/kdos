@@ -1,0 +1,33 @@
+Subject: Make --template and --start work from the command line
+
+Declared without a value name, --template is a switch, and QCommandLineParser
+reads the template as a file to rename. --start begins 200 ms after the files
+are listed, but the template fields hand their text on after 500 ms, so the
+first files are renamed with the old template.
+
+To offer upstream: utilities/krename
+
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -110,7 +110,7 @@
+     QCommandLineParser parser;
+     parser.addPositionalArgument(QLatin1String("files"), i18n("Files to be added to the list to be renamed"), i18n("[files...]"));
+     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("r"), i18n("add folder recursively"), i18n("folder")));
+-    parser.addOption(QCommandLineOption(QStringList() << QLatin1String("template"), i18n("set a template")));
++    parser.addOption(QCommandLineOption(QStringList() << QLatin1String("template"), i18n("set a template"), i18n("template")));
+     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("extension"), i18n("set a template for the file extension")));
+     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("use-plugin"), i18n("enable a plugin for use")));
+     parser.addOption(QCommandLineOption(QStringList() << QLatin1String("copy"), i18n("copy files to folder or url"), i18n("path or url")));
+--- a/src/krenameimpl.cpp
++++ b/src/krenameimpl.cpp
+@@ -321,7 +321,9 @@
+         if (m_vector.count() > 0)
+             // start renaming
+         {
+-            QTimer::singleShot(200, this, SLOT(slotStart()));
++            // ExtHistoryCombo hands a template on 500 ms after it is set; start later than that,
++            // or files are renamed with the previous template
++            QTimer::singleShot(1000, this, SLOT(slotStart()));
+         }
+     }
+ }

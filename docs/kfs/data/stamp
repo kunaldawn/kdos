@@ -1,11 +1,11 @@
 # The built tree docs/kfs/data was taken from: written by make_data.py
-commit c021ccf42
-date 2026-12-30
-packages 2519
+commit 4898e4325
+date 2027-01-02
+packages 2562
 sbu-seconds 50.54
 sbu-machine 1
 machine-1 AMD Ryzen 7 5700G with Radeon Graphics, 16 CPUs, 61.2 GiB, KDOS_JOBS unset
-machine-1-ports 64
+machine-1-ports 171
 unrecorded-ports 0
-measured-phases 30_foundation 40_lang 41_system 42_graphics 43_toolkits 44_apps 50_desktop 60_kernel
-unmeasured-phases 20_selfhost 31_compilers
+measured-phases 30_foundation 31_compilers 40_lang 41_system 42_graphics 43_toolkits 44_apps 50_desktop 60_kernel
+unmeasured-phases 20_selfhost

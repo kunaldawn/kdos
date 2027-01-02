@@ -9,10 +9,10 @@
 # ---------------------------------
 
 name        = wireless-regdb
-version     = 2026.09.03
+version     = 2026.12.31
 release     = 1
 source      = https://www.kernel.org/pub/software/network/wireless-regdb/$name-$version.tar.xz
-sha256      = b22e0901227b820cd1c280abe681a15b773a5103a5e10dc442e94ebb34cbf58d  wireless-regdb-2026.09.03.tar.xz
+sha256      = f50758d19d5659f60a85a614e6681b2b8d09ef3db2f65e14979d3713db5afb6e  wireless-regdb-2026.12.31.tar.xz
 description = Signed wireless regulatory database — without it the kernel applies the restrictive world domain
 homepage    = https://git.kernel.org/pub/scm/linux/kernel/git/sforshee/wireless-regdb.git
 license     = ISC

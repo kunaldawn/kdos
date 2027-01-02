@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+Name=Licences and Credits
+Comment=The licence of every installed package, and the projects KDOS is made from
+Exec=kdos-about --page licences
+TryExec=kdos-about
+Icon=license
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-KInfoCenter-Category=basic_information
+X-KDE-Weight=40
+X-KDE-Keywords=licence,licences,license,licenses,credits,copyright,SPDX,GPL,MIT,source

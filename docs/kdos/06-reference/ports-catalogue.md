@@ -1,157 +1,42 @@
 # The ports catalogue
 
-This chapter lists every port KDOS can build. A port is the set of instructions for building one
-piece of software. The list covers each of the 2,471 recipes under `ports/core` and the 48 recipes
-KDOS writes itself under `src/`, 2,519 in all, and each one appears here exactly once.
+A port is the recipe for building one piece of software. This chapter lists them all: each of the
+2,511 recipes under `ports/core` and the 51 recipes KDOS writes itself under `src/`, 2,562 in all.
+Each appears once, with its version, a one-line description and the phase of the build that installs it.
 
-Use this chapter when you need to know whether a piece of software is in the tree, which version it
-is at, where its recipe lives, and which phase of the build installs it.
-
-Three other chapters give the background:
-
-- [Packaging](../03-architecture/packaging.md) explains what a port and a package are. Read it
-  first.
-- [How KDOS is built](../05-developer/how-kdos-is-built.md) explains what the phases do.
-- [The build system](../05-developer/build-system.md#phases) covers how a phase runs.
+Read [Packaging](../03-architecture/packaging.md) first if ports and packages are new to you.
 
 ## How the catalogue is organised
 
-This section explains the words the tables use, and then how to read a table. If you only want to
-look a port up, skip to **Finding a port** below.
+To find a port, search this page for its name. The heading above its table is its **shelf**, the
+directory that holds it: `kwin`, under `kde`, is in `ports/core/kde/kwin/`.
 
-A **port** is a directory holding a recipe. The recipe is two files:
+On a running system, `kpkg info <name>` prints the version you have installed. For a port that is not
+installed it prints the recipe's description, licence and dependencies.
 
-- a `kpkgbuild` file of declarative metadata (name, version, sources, their hashes, a one-line
-  description, dependencies);
-- a `build.sh` script that compiles the unpacked source.
+The 102 shelves form a closed list, `ports/shelves`, and this chapter takes them in that file's
+order. A shelf is only a place to file a port. Recipes, lists and commands use the bare name, `kwin`,
+and no name occurs twice in the tree. KDOS's own programs are filed by area under `src/` instead.
 
-`kpkg`, the KDOS package manager, turns a port into a **package**, the archive it installs.
+Each row of a shelf's table has four cells:
 
-**Shelves.** Upstream software is software that another project publishes and KDOS builds. It lives
-one level down in `ports/core`, on a **shelf**: a directory named for a subject, holding the ports
-that belong to it. `kwin` is at `ports/core/kde/kwin/`, `ffmpeg` at
-`ports/core/media-frameworks/ffmpeg/`.
+- **Port**: the name `depends =` and `kpkg` use.
+- **Version**: the recipe's `version =`.
+- **Description**: the recipe's `description =`, word for word. To change it, change the recipe.
+- **Phase**: the phase that first installs the port, and any later one that names it again. "As a
+  dependency" means that no list of that phase names it. "Not built" marks a recipe no phase builds.
 
-The 102 shelves form a closed list, `ports/shelves`. Each line of that file gives one shelf's name,
-its source-archive volume and what belongs on it. This chapter takes the shelves in the order that
-file lists them.
+After you change a recipe's version, `testing/bookcounts.py --write` updates the version cells. A new
+port needs a new row, and `testing/bookcounts.py` and `testing/recipemeta.py` fail until it has one.
 
-A shelf is only a place to file a port. A port's identity is its bare name:
-
-- `depends =`, the package lists, `kpkg install` and the package database all say `kwin`, never
-  `kde/kwin`.
-- No name appears twice anywhere in the tree.
-- `kpkg` finds a port by looking for `<name>/` and then `<shelf>/<name>/` in each directory on
-  `PORT_REPO` (the list of port directories a build searches), and refuses a name filed twice in one
-  of them.
-
-KDOS's own programs are not on a shelf. Their code sits in the port directory itself, under one of
-the areas of `src/`: `src/system`, `src/art`, `src/desktop` and `src/daemons`
-([Repositories and shelves](../03-architecture/packaging.md#repositories-and-shelves) explains the
-repositories and the order they are searched in). A phase reaches an area only when that area is on
-its `PORT_REPO`, which is why the desktop's programs can only be built by the desktop phase.
-
-**Finding a port.** Look it up here: the heading above its table names its shelf or `src/` area.
-
-On a running system, `kpkg info <name>` prints an installed package's version, release and file
-count. It prints more where the ports tree is present, which means inside the build
-[chroot](glossary.md#chroot), or with `PORT_REPO` pointed at a checkout's `ports/core`. There it
-adds the recipe's `license =` value. For a port that is not installed it prints the recipe's
-description, licence and dependencies instead.
-
-**Phases and their lists.** The build installs ports in **phases**, the directories under
-`script/phases/`, run in sorted order. A phase that installs packages carries a **package list**
-naming the ports it installs, one per line. The list takes one of two forms: either one
-`packages.txt`, or a `packages.d/` directory of `.txt` files read in byte order as one list
-([Phases, package lists and shelves](../03-architecture/packaging.md#phases-package-lists-and-shelves)).
-
-Both kinds are divided by shelf:
-
-- A `packages.txt` has one comment block per shelf, titled `<shelf> — <description>`. The two
-  shortest lists, `20_selfhost`'s and `60_kernel`'s, are the exception and have no shelf blocks.
-- A `packages.d/` has one file per shelf, `<shelf>.txt`.
-- KDOS's own programs are divided the same way by area, as `src-system`, `src-art`, `src-desktop`
-  and `src-daemons`.
-
-A run of ports whose install order matters stays together ahead of the shelves, with the comment
-that explains it. Such runs are in two places: at the head of `30_foundation`'s list, and in the
-`00-order.txt` file that sorts first in `41_system`.
-
-From `30_foundation` on, a list names every port its phase installs and nothing else. When a port's
-`depends =` would pull in a port its phase's list does not name, `testing/phaseclosure.py` fails.
-
-The one phase that installs more than it names is `20_selfhost`, the first to run `kpkg`. A phase's
-closure is the ports its list names together with everything they depend on. For `20_selfhost`,
-its closure brings in 6 ports its list does not name. Of those, 4 are named by no list at all:
-`gmp`, `mpc`, `mpfr`, `xxhash`.
-
-**The `group =` key.** The recipe key `group =` is not a shelf and not a list. It names ports that
-must move to a new upstream version together. Two programs read it:
-
-- `ports/update`, the upstream version checker, offers the version bumps of a group's ports as one
-  bump, all or none. It groups the KDE release sets (Plasma, the Frameworks, Gear) by their source
-  directory, as preflight does, whether or not a recipe carries the key.
-- `testing/preflight.sh` refuses a group whose members sit on different shelves, since one bump
-  moves them all. `group = plasma` (and `gear`, which no recipe carries yet) is the exception:
-  it joins Plasma modules filed by what they do (`spectacle` on `graphics`, `kinfocenter` on
-  `sysmon`) into Plasma's release set, and preflight holds them to one version instead.
-
-Three kinds of recipe set it:
-
-- **Pairs built from one upstream release**: a source built twice (`glib` and
-  `glib-introspection`, `mesa` and `mesa-opencl`, `util-linux` and `util-linux-login`), a program
-  and the data released beside it (`texlive` and `texlive-doc`, `supertuxkart` and `stk-assets`),
-  or a program whose graphical front end is a port of its own (`nmap` and `zenmap`, `stlink` and
-  `stlink-gui`). Each pair's key is the first port's name.
-- **`group = linux-firmware`**: the thirteen firmware ports cut from one `linux-firmware` release.
-- **Families released together**, mostly from a host the checker cannot derive a group from: the
-  32 Qt 6 ports carry `group = qt6`, the 11 Qt 5 modules `group = qt5`, and 60 Plasma modules
-  `group = plasma`.
-
-A port in no KDE release set and with no key gets a derived group only when its first source is on
-GitHub, Codeberg, sr.ht or a GitLab host. That group is keyed on the forge organisation and the
-version, so sibling projects that release together are offered together. A port from any other host
-has no group and is reviewed on its own.
-
-[The group key](../03-architecture/packaging.md#the-group-key) lists every group, and
-[Checking for new versions](../05-developer/writing-ports.md#checking-for-new-versions) shows the
-checker at work.
-
-**The tables.** The rest of the chapter has five parts, in this order:
-
-1. [The phases](#the-phases): each phase, what its list names and what it installs.
-2. [Ports per shelf](#ports-per-shelf): how many ports each shelf holds.
-3. [The shelves](#the-shelves): one table per shelf, in `ports/shelves` order, then one per `src/`
-   area. This is the catalogue proper.
-4. [The application-developer platform](#the-application-developer-platform): the libraries no
-   port depends on.
-5. [Ports named in more than one list](#ports-named-in-more-than-one-list): the exception to one
-   list per port.
-
-Within each table, ports are in alphabetical order, and each row has four columns:
-
-- **Port**: the port's bare name, the name `depends =` and `kpkg` use.
-- **Version**: the recipe's `version =` value.
-- **Description**: the recipe's `description =` value, word for word. `testing/recipemeta.py`
-  fails when the two differ, so a better description is written in the recipe, and the row copies
-  it.
-- **Phase**: the phase that first installs the port, and any later phase whose list names it
-  again. "As a dependency" marks a port that phase installs without its list naming it. "By
-  script" would mark a port a `10_bootstrap` step builds and no list names, and "not built" a
-  recipe no phase builds; no row carries either.
-
-Two commands keep the tables in step with the tree. `testing/bookcounts.py` checks every row's
-shelf, version and phase against the tree, and `testing/bookcounts.py --write` rewrites the version
-column from the recipes.
+[Packaging](../03-architecture/packaging.md#phases-package-lists-and-shelves) explains how the lists of a
+phase are written, and [the group key](../03-architecture/packaging.md#the-group-key) which ports change
+version together.
 
 ## The phases
 
-This table shows how many ports each phase of the build is responsible for. The numbers are counted
-from the lists under `script/phases/` and the `depends =` lines of the recipes. Two columns need
-explaining:
-
-- "Names" counts the non-comment lines of a phase's list.
-- "Installs" counts the ports the phase installs, leaving out any an earlier phase installed.
+A phase is a directory under `script/phases/`, and the build runs them in this order. "Names" is the
+number of ports in the phase's list. "Installs" is the number it installs that no earlier phase did.
 
 | Phase | Title | List | Names | Installs |
 |---|---|---|---|---|
@@ -161,37 +46,31 @@ explaining:
 | `30_foundation` | Build Foundation | `packages.txt` | 138 | 127 |
 | `31_compilers` | Compilers | `packages.txt` | 22 | 22 |
 | `40_lang` | Languages | `packages.d/`, 13 files | 191 | 191 |
-| `41_system` | System | `packages.d/`, 98 files | 1,080 | 1,080 |
-| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 197 | 197 |
-| `43_toolkits` | Toolkits | `packages.d/`, 55 files | 350 | 350 |
-| `44_apps` | Applications | `packages.d/`, 62 files | 434 | 434 |
-| `50_desktop` | Desktop | `packages.txt` | 101 | 101 |
+| `41_system` | System | `packages.d/`, 98 files | 1,087 | 1,087 |
+| `42_graphics` | Graphics Stack | `packages.d/`, 53 files | 199 | 199 |
+| `43_toolkits` | Toolkits | `packages.d/`, 55 files | 356 | 356 |
+| `44_apps` | Applications | `packages.d/`, 64 files | 459 | 459 |
+| `50_desktop` | Desktop | `packages.txt` | 104 | 104 |
 | `60_kernel` | Kernel | `packages.txt` | 2 | 2 |
 | `70_image` | Image | none: steps | — | — |
-| Total | | | 2,524 | 2,519 |
+| Total | | | 2,567 | 2,562 |
 
-The two totals count different things. The lists hold 2,524 lines naming 2,515 distinct ports; 9 of
-those ports are named by more than one phase. Following `depends =` from the lists reaches 2,519
-ports, every recipe in the tree.
+The lists hold 2,567 lines naming 2,558 distinct ports; 9 of those ports are named by more
+than one phase. Following `depends =` from the lists reaches 2,562 ports.
 
-`ports/unbuilt` names the recipes kept for `kpkg install` that no phase builds, each to be
-marked `not built` in their tables; it lists 0. `testing/bookcounts.py` fails on any other recipe
-no phase builds.
+From `30_foundation` on, a list names every port its phase installs. `20_selfhost` installs more than it
+names: its closure brings in 6 ports its list does not name. Of those, 4 are named by no list
+at all: `gmp`, `mpc`, `mpfr`, `xxhash`.
+
+`ports/unbuilt` is for recipes that no phase builds. They are marked `not built` in their tables; it
+lists 0.
 
 ### Built by script
 
-The first two phases build software before `kpkg`, the package manager, exists. `00_cross` builds
-the cross binutils and gcc in the build container. These are a
-[cross toolchain](glossary.md#cross-toolchain): a compiler and linker that run on one system and
-produce programs for another. `10_bootstrap` then cross-compiles the base userland into the new
-root filesystem.
-
-Neither phase reads a package list or runs `kpkg`. Each step is a script that unpacks a port's
-source with `extract_port_source` and builds it by hand. What those steps build is therefore not
-recorded as a package. A later phase installs the same ports again as packages, and that later
-phase is the one the tables below give.
-
-The table shows which ports' sources each step uses.
+The first two phases run before `kpkg` exists, so their steps unpack a port's source and build it by
+hand. `00_cross` builds a [cross toolchain](glossary.md#cross-toolchain), and `10_bootstrap` uses it to
+compile the first userland. Nothing here is recorded as a package. A later phase installs the same ports
+again as packages, and that is the phase the catalogue gives.
 
 | Step | Sources used |
 |---|---|
@@ -217,20 +96,10 @@ The table shows which ports' sources each step uses.
 | `10_bootstrap/100_gcc.sh` | `gcc`, `gmp`, `mpfr`, `mpc` |
 | `10_bootstrap/110_make.sh` | `make` |
 
-Two of KDOS's own programs are built here from `src/system`, because nothing can read a recipe
-before `kpkg` exists:
-
-- `120_kpkg.sh` compiles the package manager from the sources of the `kdos-kpkg` port, which
-  `41_system`'s list names. The package adopts `/usr/bin/kpkg` and its links, and is catalogued
-  under [src/system](#srcsystem).
-- `130_kinstall.sh` compiles the installer from the sources of the `kdos-installer` port, which
-  `41_system`'s list names. The package that phase builds adopts the `/usr/bin/kinstall` the step
-  left unowned, and it is catalogued under [src/system](#srcsystem).
+Two steps build programs of KDOS's own: `120_kpkg.sh` compiles `kpkg`, and `130_kinstall.sh` the
+installer. The ports `kdos-kpkg` and `kdos-installer` take those files over in `41_system`.
 
 ## Ports per shelf
-
-This table counts every recipe by where it lives: its shelf under `ports/core`, or its area of
-`src/`. Each name links to the section that holds that shelf's or area's table.
 
 | Shelf or area | Ports |
 |---|---|
@@ -241,9 +110,9 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`toolchain`](#toolchain) | 39 |
 | [`buildtools`](#buildtools) | 24 |
 | [`lang`](#lang) | 29 |
-| [`devtools`](#devtools) | 49 |
+| [`devtools`](#devtools) | 51 |
 | [`vcs`](#vcs) | 11 |
-| [`editors`](#editors) | 16 |
+| [`editors`](#editors) | 18 |
 | [`doctools`](#doctools) | 28 |
 | [`devlibs`](#devlibs) | 37 |
 | [`formats`](#formats) | 35 |
@@ -251,9 +120,9 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`archiver`](#archiver) | 31 |
 | [`shells`](#shells) | 12 |
 | [`cli`](#cli) | 20 |
-| [`files`](#files) | 15 |
+| [`files`](#files) | 17 |
 | [`sysmon`](#sysmon) | 12 |
-| [`hardware`](#hardware) | 33 |
+| [`hardware`](#hardware) | 34 |
 | [`input`](#input) | 31 |
 | [`mobile`](#mobile) | 15 |
 | [`disk`](#disk) | 34 |
@@ -261,10 +130,10 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`optical`](#optical) | 16 |
 | [`crypto`](#crypto) | 32 |
 | [`security`](#security) | 32 |
-| [`containers`](#containers) | 19 |
+| [`containers`](#containers) | 21 |
 | [`virt`](#virt) | 30 |
 | [`net-libs`](#net-libs) | 40 |
-| [`network`](#network) | 35 |
+| [`network`](#network) | 37 |
 | [`net-diag`](#net-diag) | 16 |
 | [`servers`](#servers) | 10 |
 | [`transfer`](#transfer) | 21 |
@@ -276,34 +145,34 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`wl`](#wl) | 10 |
 | [`gpu`](#gpu) | 31 |
 | [`graphics-libs`](#graphics-libs) | 27 |
-| [`image-libs`](#image-libs) | 49 |
-| [`graphics`](#graphics) | 30 |
-| [`3d`](#3d) | 17 |
+| [`image-libs`](#image-libs) | 52 |
+| [`graphics`](#graphics) | 33 |
+| [`3d`](#3d) | 18 |
 | [`cad`](#cad) | 17 |
 | [`fabrication`](#fabrication) | 13 |
-| [`fonts`](#fonts) | 29 |
+| [`fonts`](#fonts) | 30 |
 | [`themes`](#themes) | 12 |
 | [`xdg`](#xdg) | 20 |
 | [`accessibility`](#accessibility) | 10 |
-| [`i18n`](#i18n) | 20 |
+| [`i18n`](#i18n) | 21 |
 | [`spelling`](#spelling) | 10 |
 | [`gtk`](#gtk) | 29 |
 | [`qt6`](#qt6) | 32 |
 | [`qt5`](#qt5) | 11 |
 | [`qt-extra`](#qt-extra) | 31 |
 | [`kf6`](#kf6) | 71 |
-| [`kde`](#kde) | 71 |
+| [`kde`](#kde) | 72 |
 | [`toolkits`](#toolkits) | 4 |
 | [`audio-io`](#audio-io) | 18 |
 | [`audio-codecs`](#audio-codecs) | 28 |
 | [`audio-dsp`](#audio-dsp) | 31 |
 | [`music-libs`](#music-libs) | 18 |
 | [`studio`](#studio) | 14 |
-| [`music-players`](#music-players) | 14 |
-| [`video-libs`](#video-libs) | 23 |
+| [`music-players`](#music-players) | 15 |
+| [`video-libs`](#video-libs) | 24 |
 | [`media-frameworks`](#media-frameworks) | 19 |
-| [`video-players`](#video-players) | 11 |
-| [`video-tools`](#video-tools) | 11 |
+| [`video-players`](#video-players) | 12 |
+| [`video-tools`](#video-tools) | 12 |
 | [`game-libs`](#game-libs) | 21 |
 | [`games-action`](#games-action) | 13 |
 | [`games-shooter`](#games-shooter) | 11 |
@@ -312,15 +181,15 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`games-board`](#games-board) | 48 |
 | [`emulators`](#emulators) | 19 |
 | [`libretro`](#libretro) | 12 |
-| [`education`](#education) | 28 |
-| [`office`](#office) | 27 |
-| [`documents`](#documents) | 24 |
-| [`pim`](#pim) | 47 |
-| [`printing`](#printing) | 29 |
+| [`education`](#education) | 29 |
+| [`office`](#office) | 33 |
+| [`documents`](#documents) | 25 |
+| [`pim`](#pim) | 49 |
+| [`printing`](#printing) | 30 |
 | [`math`](#math) | 33 |
 | [`sci-libs`](#sci-libs) | 22 |
-| [`astronomy`](#astronomy) | 17 |
-| [`bioscience`](#bioscience) | 12 |
+| [`astronomy`](#astronomy) | 19 |
+| [`bioscience`](#bioscience) | 13 |
 | [`gis`](#gis) | 27 |
 | [`eda`](#eda) | 29 |
 | [`embedded`](#embedded) | 30 |
@@ -329,36 +198,27 @@ This table counts every recipe by where it lives: its shelf under `ports/core`, 
 | [`hamradio`](#hamradio) | 26 |
 | [`ai`](#ai) | 7 |
 | [`python`](#python) | 37 |
-| [`python-libs`](#python-libs) | 74 |
+| [`python-libs`](#python-libs) | 75 |
 | [`python-net`](#python-net) | 25 |
 | [`python-sci`](#python-sci) | 13 |
 | [`python-gui`](#python-gui) | 17 |
 | [`python-dev`](#python-dev) | 14 |
 | [`python-hw`](#python-hw) | 14 |
 | [`perl-cpan`](#perl-cpan) | 20 |
-| [`src/system`](#srcsystem) | 10 |
+| [`src/system`](#srcsystem) | 11 |
 | [`src/art`](#srcart) | 8 |
-| [`src/desktop`](#srcdesktop) | 23 |
+| [`src/desktop`](#srcdesktop) | 25 |
 | [`src/daemons`](#srcdaemons) | 7 |
-| Total | 2,519 |
+| Total | 2,562 |
 
 ## The shelves
 
-This is the catalogue itself: one section per shelf. Use it to look up a port's version, its
-one-line description and the phase that installs it.
-
-Every section has the same parts:
-
-- The line under the heading is the shelf's own description from `ports/shelves`. It is followed by
-  the number of ports on the shelf and the directory that holds them.
-- The table lists the shelf's ports in alphabetical order.
-- Where a **Notes** list follows the table, each entry begins with the name of the port it is
-  about.
+The line under each heading says what belongs on the shelf and how many ports are there. Why a port
+passes a flag or carries a patch is on its page in [*KDOS from Scratch*](../../kfs/README.md).
 
 ### base
 
-The minimal userland and system daemons that every KDOS image boots with. 33 ports, under
-`ports/core/base/`.
+The minimal userland and system daemons that every KDOS image boots with. 33 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -396,28 +256,9 @@ The minimal userland and system daemons that every KDOS image boots with. 33 por
 | `util-linux-login` | 2.42.4 | util-linux's login, built against PAM: the console login that registers an elogind session | `41_system` |
 | `which` | 2.26 | Shows the full path of a command | `30_foundation` |
 
-Notes:
-
-- `ca-certificates`: the converter drops every certificate already expired when it runs, so a
-  rebuild after a root's expiry ships one certificate fewer. `/etc/ssl/cert.pem` is written by
-  `postinstall.sh` from the bundle and `/etc/ca-certificates/trust-source/anchors/`, never
-  packaged, or an upgrade would drop the local roots.
-- `findutils`: its `locate` and `updatedb` are not installed. plocate's are, and neither pair reads
-  the other's database or takes the other's options.
-- `gawk`: the same recipe builds in `20_selfhost`, so every optional library is declared and pinned
-  on, or pinned off; one left to detection makes the binary depend on build order.
-- `kmod`: `--without-openssl` keeps `libcrypto` out of `libkmod`. The initramfs does not carry
-  `libcrypto` for it, so a linked `libkmod` stops modprobe and udev loading there.
-- `tar`: ACLs stay off, because tar builds in `20_selfhost`, where `acl` and `attr` do not exist.
-- `tzdata`: the source is upstream's git tag archive, because kpkg strips the first path component
-  and IANA's tarballs are flat. Zones are compiled `-b fat`, which the boxes' glibc reads as well as
-  musl. `/etc/localtime` is never packaged, or every upgrade would reset the zone.
-- `util-linux`: the shipped build is the `30_foundation` one, so every probe is pinned against what
-  that phase holds. `--without-udev`, because eudev depends on util-linux.
-
 ### base-libs
 
-Low-level C libraries that the base system links. 17 ports, under `ports/core/base-libs/`.
+Low-level C libraries that the base system links. 17 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -439,15 +280,9 @@ Low-level C libraries that the base system links. 17 ports, under `ports/core/ba
 | `skalibs` | 2.16.0.0 | skarnet's general-purpose C library, under utmps, execline and s6 | `30_foundation` |
 | `slang` | 2.3.3 | S-Lang library — multi-platform programmer's library for text-mode UIs (newt dep) | `41_system` |
 
-Notes:
-
-- `readline`: the termcap cache variable names `ncursesw`. Without it `readline.pc` names the
-  `libcurses` link, and every consumer that does not name ncurses itself fails on an undefined
-  `tgetent`.
-
 ### auth
 
-Authentication, authorisation, accounts and directory services. 29 ports, under `ports/core/auth/`.
+Authentication, authorisation, accounts and directory services. 29 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -460,7 +295,7 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `kaccounts-integration` | 26.12.0 | Online accounts for KDE: the KAccounts library, its QML module, the Online Accounts settings page and the kded module | `43_toolkits` |
 | `kaccounts-providers` | 26.12.0 | Online account providers for KAccounts — Google, ownCloud and Nextcloud | `43_toolkits` |
 | `kldap` | 26.12.0 | KDE PIM LDAP client libraries for address lookup, and the ldap:// KIO worker | `43_toolkits` |
-| `krb5` | 1.22.4 | Kerberos 5 authentication libraries and tools | `41_system` |
+| `krb5` | 1.22.5 | Kerberos 5 authentication libraries and tools | `41_system` |
 | `kwallet-pam` | 6.8.4 | PAM module that unlocks the KDE wallet with the login password | `50_desktop` |
 | `libaccounts-glib` | 1.27.git20250603 | Accounts database library for GLib — accounts, providers and services that applications share | `41_system` |
 | `libaccounts-qt` | 1.17 | Accounts database library for Qt 6 — the Qt interface to libaccounts-glib | `43_toolkits` |
@@ -472,7 +307,7 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `pam_u2f` | 1.4.0 | PAM module for FIDO2 and U2F security keys, in no PAM stack until you add it | `41_system` |
 | `polkit` | 128 | Authorization framework for unprivileged processes (NetworkManager, fwupd, bolt, fprintd) | `41_system` |
 | `sddm` | 0.21.0 | Display manager — the QML login greeter, run on kwin_wayland | `50_desktop` |
-| `shadow` | 4.20.4 | Password and user-account management programs | `30_foundation` |
+| `shadow` | 4.20.5 | Password and user-account management programs | `30_foundation` |
 | `signon-kwallet-extension` | 26.12.0 | signond extension that keeps the credentials of online accounts in KWallet | `43_toolkits` |
 | `signon-plugin-oauth2` | 0.25 | OAuth 1.0 and 2.0 authentication plugin for signond | `43_toolkits` |
 | `signon-ui` | 0.17.git20231016 | signond's browser dialog: shows a provider's sign-in page for an OAuth login | `43_toolkits` |
@@ -481,88 +316,43 @@ Authentication, authorisation, accounts and directory services. 29 ports, under 
 | `turnstile` | 0.1.11 | Per-user service manager launcher: login tracking, the runtime directory and a backend per user | `41_system` |
 | `utmps` | 0.1.3.4 | utmp and wtmp for musl — the utmpx library and the utmpd and wtmpd daemons behind it | `30_foundation` |
 
-Notes:
-
-- `cyrus-sasl`: every unshipped mechanism and database backend is off by flag, not by a missing
-  library, so a build root carrying Kerberos, OpenLDAP or Berkeley DB adds no plugin. The build is
-  serial: `include/` generates headers that a parallel make reaches before they exist.
-  `-std=gnu17` keeps the K&R definitions in `lib/md5.c` compiling.
-- `fprintd`: the sd-bus provider is `basu`; the default asks for libsystemd and fails at setup.
-- `krb5`: a client only. No configure switch builds one, so the KDC, kadmind, the database tools,
-  the demonstration clients, `ksu` and their manual pages are removed after the install.
-  `--disable-nls`, because the probe finds gettext's `libintl.h` and then links without `-lintl`.
-- `pam`: `unix_chkpwd` is installed setuid root, or pam_unix cannot read `/etc/shadow` for a caller
-  that is not root. New hashes are sha512, because musl's `crypt()` has no yescrypt.
-- `polkit`: `os_type=lfs` and `pam_prefix=/etc/pam.d` give `polkit-1` a service file that includes
-  the pam port's stacks; the default prefix is a directory Linux-PAM never reads.
-- `shadow`: no yescrypt, because musl's `crypt()` reads a `$y$` salt as DES. `newuidmap` and
-  `newgidmap` stay setuid root, without which rootless podman, and so every box, cannot start.
-
 ### boot
 
 Everything before userspace: the kernel, microcode, firmware for the host, bootloader and EFI
-tooling; and perf, built from the kernel's source. 26 ports, under `ports/core/boot/`.
+tooling; and perf, built from the kernel's source. 26 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `acpica` | 20260930 | ACPI Component Architecture tools — the iasl ASL compiler, acpidump and acpixtract | `41_system` |
+| `acpica` | 20261217 | ACPI Component Architecture tools — the iasl ASL compiler, acpidump and acpixtract | `41_system` |
 | `dtc` | 1.8.1 | The device tree compiler, and libfdt — what qemu needs for arm and riscv | `41_system` |
 | `efibootmgr` | 18 | Lists, adds and reorders EFI boot entries | `41_system` |
 | `efivar` | 39 | Read and write EFI variables — the library efibootmgr needs | `41_system` |
-| `firmware-amd` | 20261124 | AMD device firmware from linux-firmware — amdgpu and radeon graphics, the NPU, the security processor, and AMD CPU microcode | `41_system` |
-| `firmware-broadcom` | 20261124 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
-| `firmware-intel` | 20261124 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
-| `firmware-map` | 20261124 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
-| `firmware-mediatek` | 20261124 | MediaTek, Ralink, Marvell and TI device firmware from linux-firmware — mt76 and mwifiex Wi-Fi and Bluetooth, and the smaller network cards | `41_system` |
-| `firmware-misc` | 20261124 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, USB serial adapters | `41_system` |
-| `firmware-nvidia` | 20261124 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
-| `firmware-nvidia-live` | 20261124 | The part of NVIDIA's firmware the installation medium has room for — GeForce GTX 950 to RTX 40, for nouveau | `41_system` |
-| `firmware-qualcomm` | 20261124 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
-| `firmware-realtek` | 20261124 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
+| `firmware-amd` | 20261224 | AMD device firmware from linux-firmware — amdgpu and radeon graphics, the NPU, the security processor, and AMD CPU microcode | `41_system` |
+| `firmware-broadcom` | 20261224 | Broadcom and Cypress device firmware from linux-firmware — brcmfmac Wi-Fi, Bluetooth, and NetXtreme Ethernet | `41_system` |
+| `firmware-intel` | 20261224 | Intel device firmware from linux-firmware — i915 and Xe graphics, iwlwifi Wi-Fi, Bluetooth, IPU cameras, the NPU, the ISH sensor hub | `41_system` |
+| `firmware-map` | 20261224 | Which firmware port ships each file of linux-firmware — what kdos firmware sync reads | `41_system` |
+| `firmware-mediatek` | 20261224 | MediaTek, Ralink, Marvell and TI device firmware from linux-firmware — mt76 and mwifiex Wi-Fi and Bluetooth, and the smaller network cards | `41_system` |
+| `firmware-misc` | 20261224 | Device firmware from linux-firmware no vendor port takes — sound amplifiers, server networking, TV tuners, USB serial adapters | `41_system` |
+| `firmware-nvidia` | 20261224 | NVIDIA GPU firmware from linux-firmware — the signed and GSP blobs nouveau needs from second-generation Maxwell on | `41_system` |
+| `firmware-nvidia-live` | 20261224 | The part of NVIDIA's firmware the installation medium has room for — GeForce GTX 950 to RTX 40, for nouveau | `41_system` |
+| `firmware-qualcomm` | 20261224 | Qualcomm and Atheros device firmware from linux-firmware — ath9k to ath12k Wi-Fi, Bluetooth, and the Qualcomm accelerators | `41_system` |
+| `firmware-realtek` | 20261224 | Realtek device firmware from linux-firmware — rtw88 and rtw89 Wi-Fi, Bluetooth, and r8169 Ethernet | `41_system` |
 | `fwupd` | 2.1.10 | Daemon and client for updating device firmware | `42_graphics` |
 | `fwupd-efi` | 1.9 | The EFI program fwupd boots into to hand a firmware capsule to the machine's firmware | `41_system` |
 | `fwupd-snapshot` | 20261210 | The LVFS firmware metadata as of a KDOS release, for fwupd's offline kdos-snapshot remote | `42_graphics` |
 | `gnu-efi` | 4.0.4 | GNU EFI library | `41_system` |
 | `intel-ucode` | 20261110 | Intel processor microcode, bundled for early loading | `41_system` |
 | `limine` | 12.11.3 | BIOS and UEFI bootloader and boot manager | `41_system` |
-| `linux` | 7.3.9 | Linux kernel | `60_kernel` |
-| `linux-firmware` | 20261124 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
+| `linux` | 7.4 | Linux kernel | `60_kernel` |
+| `linux-firmware` | 20261224 | All of linux-firmware, as the vendor ports that split it: Intel, AMD, NVIDIA, Realtek, MediaTek, Broadcom, Qualcomm and the rest | `41_system` |
 | `memtest86plus` | 9.10 | Standalone memory tester that runs outside the operating system | `41_system` |
-| `perf` | 7.3.9 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
+| `perf` | 7.4 | The kernel's own profiler: sampling, counters, tracepoints and BPF | `41_system` |
 | `sof-firmware` | 2026.09.2 | Intel Sound Open Firmware DSP firmware and topologies | `41_system` |
-| `wireless-regdb` | 2026.09.03 | Signed wireless regulatory database — without it the kernel applies the restrictive world domain | `41_system` |
-
-Notes:
-
-- `fwupd-efi`: its libexecdir stays meson's default, `/usr/libexec`, the directory fwupd looks for
-  `fwupdx64.efi` under; moving one without the other leaves the capsule plugin reporting the
-  loader missing.
-- `fwupd`: `esp-mount-path.patch` describes the ESP from the FAT filesystem mounted at
-  `EspLocation`; without it fwupd finds the ESP only through udisks, and the capsule plugin
-  stages nothing where udisks does not answer. `-Dvendor_ids_dir` must name hwdata's directory:
-  left empty, meson probes fixed paths for `usb.ids` and fails the configure when none holds one.
-- `gnu-efi`: `-Wl,` is stripped from `LDFLAGS` because its makefiles link with `ld` itself, which
-  rejects the compiler-driver spelling.
-- `intel-ucode`: the build walks the bundle record by record and fails unless the last record ends
-  on its last byte. The kernel loads nothing from a bundle with one stray file in it, and says
-  nothing.
-- `linux`: two modules come from outside the kernel tree, v4l2loopback and Broadcom's `wl`, whose
-  core is a binary object. `wl` carries no alias, and a udev rule loads it for the BCM4360,
-  BCM4352 and BCM43142 alone; with the alias it would bind every wireless PCI card.
-- `memtest86plus`: `make` takes no variables. The Makefile assigns its own `CFLAGS`, and one given
-  on the command line drops `-DARCH_BITS=64` with it and fails the build.
-- `perf`: the source is the linux port's tarball, so the two versions move together. `prefix`
-  goes on both make lines and the install reuses the build's argument list, or the install
-  re-probes, relinks and stages outside `/usr`. `LIBPERL=1` needs perl's `libperl.so`
-  (`-Duseshrplib`). The manuals go through Asciidoctor, because the xmlto route passes libxslt's
-  template limit on `perf-c2c`.
-- `sof-firmware`: `sof-ipc4-tplg` is copied before `sof-ace-tplg`, which is a symlink to it
-  upstream; in the other order the link dangles.
+| `wireless-regdb` | 2026.12.31 | Signed wireless regulatory database — without it the kernel applies the restrictive world domain | `41_system` |
 
 ### toolchain
 
-The native compilers, the linker, the C library, and the LLVM family. 39 ports, under
-`ports/core/toolchain/`.
+The native compilers, the linker, the C library, and the LLVM family. 39 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -606,58 +396,9 @@ The native compilers, the linker, the C library, and the LLVM family. 39 ports, 
 | `swig` | 4.5.1 | Generate scripting interfaces to C/C++ code | `30_foundation` |
 | `yasm` | 1.3.0 | Assembler for the x86 and AMD64 instruction sets, a rewrite of NASM | `30_foundation` |
 
-Notes:
-
-- `binutils`: zstd stays off (`--without-zstd`): binutils builds in `20_selfhost`, where zstd does
-  not exist, so it is off in every phase and `ld` is the same everywhere.
-- `bison`: gettext is in `depends` because coloured diagnostics come from its libtextstyle, which
-  configure probes with no switch; undeclared, the probe would follow build order.
-- `bmake`: `BROKEN_TESTS` names `cmd-interrupt`, which races a signal against a sleep and fails at
-  random under load; the install runs the unit tests first and stops on a failure.
-- `clang`: `LLVM_EXTERNAL_CLANG_TOOLS_EXTRA_SOURCE_DIR` is what builds clangd and clang-tidy in a
-  standalone build; without it the build succeeds with neither. `CLANG_DEFAULT_OPENMP_RUNTIME` stays
-  libomp: the driver passes `-fopenmp` to the frontend only for libomp and libiomp5, so with libgomp
-  every OpenMP pragma would be dropped. Both `*_INCLUDE_DOCS` switches are named, or the man-page
-  targets do not exist.
-- `compiler-rt`: of the sanitizers, UBSan and the standalone LeakSanitizer library are installed.
-  AddressSanitizer, ThreadSanitizer and MemorySanitizer intercept glibc internals and do not
-  support musl.
-- `crubit`: the commit is the `CRUBIT_REVISION` Chromium's `update_rust.py` names, because the
-  chromium port compiles against the support library installed here. `cc_bindings_from_rs` links
-  `librustc_driver`, so it runs only with the rust port it was built against.
-- `gcc`: libstdc++'s `-gdb.py` hook is moved under `/usr/share/gdb/auto-load`: gdb loads it only
-  from its safe path, and beside the library it is declined and every STL container prints as its
-  internals.
-- `libclc`: upstream's install writes one directory per triple and no `libclc.pc`, so the build adds
-  the pkg-config file and the `spirv-mesa3d-.spv` and `spirv64-mesa3d-.spv` links Mesa's rusticl
-  reads from its libexecdir; Mesa stops at setup without both.
-- `libintl`: `--with-included-libintl` is required: musl's `gettext()` is an identity passthrough,
-  so configure otherwise builds no library and the first consumer fails on `-lintl`. Only `intl/` is
-  built and installed, after the whole runtime is configured, because its Makefile needs
-  gettext-runtime's `config.h`; the header belongs to the gettext port.
-- `libunwind`: it installs under `/usr/lib/llvm-libunwind` because `/usr/include/libunwind.h` and
-  `libunwind.so` are libunwind-nongnu's. `LIBUNWIND_ENABLE_ASSERTIONS=OFF` is required: on, it adds
-  `-UNDEBUG` after the Release flags.
-- `lldb`: it is built standalone against the installed llvm and clang packages.
-  `LLVM_TARGETS_TO_BUILD` stays unset, because it arrives from `LLVMConfig` and decides the ABI and
-  disassembler plugins. `LLDB_INCLUDE_TESTS` must be set, or the test suite builds.
-  `LLVM_MAIN_SRC_DIR` must name this tree for the man-page build to find `llvm_sphinx`.
-- `llvm`: `LLVM_HOST_TRIPLE` and `LLVM_DEFAULT_TARGET_TRIPLE` are gcc's triple; LLVM's own guess is
-  `x86_64-unknown-linux-gnu`, under which clang finds no gcc installation and no C++ headers.
-  `LLVM_ENABLE_LIBEDIT=OFF`, because libedit builds in a later phase.
-  `LLVM_TOOL_LLVM_IR2VEC_BUILD=OFF`: its helper libraries are never installed, so the binary cannot
-  start. The man pages are the single `docs-llvm-man` target; `LLVM_BUILD_DOCS` would build several
-  targets into one directory at once.
-- `llvm21`: the triples are gcc's, for the same reason as llvm's.
-- `openmp`: `LIBOMP_INSTALL_ALIASES=OFF`: the aliases include `libgomp.so`, which is gcc's.
-- `spirv-llvm-translator`: the headers directory is a source-tree root to which the library adds
-  `/include`, so `/usr` is the value that reaches `/usr/include/spirv/unified1`.
-- `yasm`: `--enable-python` is required: the tag archive has no pregenerated `x86insns.c`. `XMLTO=:`
-  keeps the prebuilt man pages, which xmlto would regenerate against a DocBook catalog.
-
 ### buildtools
 
-Build systems and build helpers. 24 ports, under `ports/core/buildtools/`.
+Build systems and build helpers. 24 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -686,35 +427,18 @@ Build systems and build helpers. 24 ports, under `ports/core/buildtools/`.
 | `unifdef` | 2.12 | Selectively remove C preprocessor conditionals | `40_lang` |
 | `util-macros` | 1.20.2 | X.Org Autotools macros | `40_lang` |
 
-Notes:
-
-- `autoconf-archive`: a missing `AX_*` macro does not fail at `aclocal` time; it survives into
-  `configure` as a literal word and fails there as `command not found`.
-- `ccache`: `DEP_*=BUNDLED` pins the fmt, BLAKE3, cpp-httplib and tl-expected copies ccache
-  carries: each finder otherwise takes a system copy whenever one is installed, so a
-  `30_foundation` build and a later rebuild would differ.
-- `ccache-manual`: a port of its own because asciidoctor is `31_compilers`' and ccache
-  `30_foundation`'s, and `ENABLE_DOCUMENTATION` has no man-only form. It runs upstream's own
-  generator with the arguments the doc target gives it.
-- `gn`: the source is a snapshot of the commit Chromium's `DEPS` pins as `gn_version`:
-  `git archive --prefix=gn/` of that commit plus `out/last_commit_position.h`, holding the
-  position that is the version's minor number. A gn older than the pin rejects variables
-  Chromium's BUILD files use.
-- `kbuild`: `kmk` is GNU make 4.2.1 and stops on the FIFO jobserver `common.env` puts in
-  `GNUMAKEFLAGS`, so its build and every `kmk` run in a recipe unset that variable first.
-
 ### lang
 
 Language implementations, plus the modules of any language that has no module shelf of its own. 29
-ports, under `ports/core/lang/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `ecl` | 26.5.5 | Embeddable Common Lisp — a Common Lisp that compiles through C, as a program and a library | `41_system` |
 | `R` | 4.6.2 | Language and environment for statistics, with the recommended packages | `42_graphics` |
 | `bwidget` | 1.10.1 | High-level Tk widgets written in pure Tcl: trees, notebooks, combo boxes, dialogs | `42_graphics` |
 | `cabal-install` | 3.18.2.0 | The cabal command — builds and installs Haskell packages | `31_compilers` |
 | `duktape` | 2.7.0 | Embeddable JavaScript engine (polkit's rule engine) and its duk command-line interpreter | `40_lang` |
+| `ecl` | 26.5.5 | Embeddable Common Lisp — a Common Lisp that compiles through C, as a program and a library | `41_system` |
 | `esbuild` | 0.28.2 | JavaScript and TypeScript bundler and minifier | `40_lang` |
 | `ghc` | 9.12.4 | The Glasgow Haskell Compiler, its libraries and GHCi | `31_compilers` |
 | `go` | 1.27.5 | The Go programming language toolchain (with bootstrap) | `31_compilers` |
@@ -726,7 +450,7 @@ ports, under `ports/core/lang/`.
 | `lua54-luasec` | 1.3.2 | TLS for LuaSocket on Lua 5.4 — Prosody encrypts its connections with it | `30_foundation` |
 | `lua54-luasocket` | 3.1.0 | TCP, UDP and DNS for Lua 5.4 — Prosody's transport | `30_foundation` |
 | `luajit` | 20261117 | Just-in-time compiler and drop-in replacement for Lua | `40_lang` |
-| `nodejs` | 26.15.0 | JavaScript runtime built on Chrome's V8 JavaScript engine | `31_compilers` |
+| `nodejs` | 26.15.1 | JavaScript runtime built on Chrome's V8 JavaScript engine | `31_compilers` |
 | `ocaml` | 5.5.2 | The OCaml native and bytecode compilers, runtime and standard library | `40_lang` |
 | `ocaml-facile` | 1.1.4 | Constraint programming library for OCaml, the solver behind Kalzium's equation balancer | `40_lang` |
 | `openjdk` | 25.0.5.1 | OpenJDK, the Java Development Kit: the JVM, the compiler and the class library (LTS) | `42_graphics` |
@@ -740,49 +464,10 @@ ports, under `ports/core/lang/`.
 | `yarn` | 4.19.0 | JavaScript package manager, the Berry line | `40_lang` |
 | `zig` | 0.16.0 | General-purpose programming language and toolchain | `31_compilers` |
 
-Notes:
-
-- `R`: `-D__MUSL__` in `CXXFLAGS` is recorded in `Makeconf`, which every later package build reads;
-  Rcpp and the packages built on it choose their C library code paths by it.
-- `cabal-install`: `_ghc` names the GHC the bootstrap plan was solved against, and the plan checks
-  every GHC-shipped package by version, so `_ghc` moves with the ghc port.
-- `guile`: libguile needs the base flags' `-std=gnu11`: under C23 its empty-parameter
-  `scm_t_subr` means `(void)` and every subr call fails to compile.
-- `lua`: `lua.pc` is written by two heredocs. The first expands `V` and `R`; the second is quoted,
-  so every `${…}` reaches the file as a pkg-config variable. A single quoted heredoc leaves
-  `Version:` unexpanded, and every consumer that asks for a minimum version finds no Lua. The
-  `lua5.5.pc` link is what a consumer naming its Lua by version finds.
-- `lua54`: every installed path is versioned (`lua5.4`, `include/lua5.4`, `liblua5.4`,
-  `lua5.4.pc`), so nothing collides with the lua port. Its `lua5.4.pc` takes the same two-heredoc
-  split.
-- `lua54-luaexpat`, `lua54-luafilesystem`, `lua54-luasec`, `lua54-luasocket`: every path and
-  version variable goes on the `make` command line. Upstream defaults to Lua 5.1, and a `make`
-  argument beats the makefile's own assignment where an exported variable does not. luasocket's
-  `CFLAGS_linux` is given whole, because upstream's carries `-ggdb3` after `MYCFLAGS`.
-- `nodejs`: `--shared-sqlite` links `node:sqlite` against the system library, which must keep its
-  session extension and column metadata. Temporal reads its time-zone rules from the system ICU
-  at run time, as `Intl` does.
-- `openjdk`: the boot JDK must be the same feature release or the one before, so a bump past a
-  feature release bumps `_seed` with it.
-- `rust`: `src` and `rust-analyzer-proc-macro-srv` stay in `tools`: the rust-analyzer port resolves
-  nothing in `std` without the first and expands no macro without the second. `rustc-dev` comes
-  from its dist tarball, since `x.py install` has no step for it; rustc_private tools such as
-  chromium's crubit link it.
-- `tcl`: `--with-system-libtommath` puts `TCL_WITH_EXTERNAL_TOMMATH` in `tcl.pc`, which yosys needs
-  to compile against tcl's public headers. `make` runs with `LD_LIBRARY_PATH` at the build
-  directory, because the bundled packages' configure runs the uninstalled `tclsh`.
-- `tk`: `--disable-zipfs` installs the script library as files. Appended to the shared library as a
-  zip, it is lost to any tool that rewrites the ELF file.
-- `typescript-go`: the `noembed` build reads `lib.*.d.ts` from the directory of the binary's
-  resolved path, so they are installed beside it; a caller with its own edited set (chromium)
-  places a copy of the binary beside those.
-- `yarn`: `/usr/bin/yarn` exports `YARN_ENABLE_TELEMETRY=0` unless the caller set it, or every run
-  reports to Yarn's servers.
-
 ### devtools
 
-Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 49
-ports, under `ports/core/devtools/`.
+Debuggers, tracers, profilers, analysers, linters, language servers and developer utilities. 51
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -801,6 +486,8 @@ ports, under `ports/core/devtools/`.
 | `gdb` | 18.1 | GNU Debugger | `41_system` |
 | `gef` | 2026.01 | GDB extension with context, heap and ROP views | `41_system` |
 | `gopls` | 0.24.0 | The Go language server | `40_lang` |
+| `heaptrack` | 1.5.0 | Heap memory profiler — records every allocation of a program and shows leaks, peaks and who allocated | `44_apps` |
+| `hotspot` | 1.6.0 | Window for the perf profiler — records a program and shows flame graphs, timelines and hot source lines | `44_apps` |
 | `hurl` | 8.1.0 | Runs HTTP requests and their assertions from a plain-text file | `40_lang` |
 | `hyperfine` | 2.0.0 | Statistical command-line benchmarking with warmup and outliers | `40_lang` |
 | `imhex` | 1.38.1 | Hex editor for reverse engineering — pattern language, disassembler, diffing and data inspectors | `42_graphics` |
@@ -825,7 +512,7 @@ ports, under `ports/core/devtools/`.
 | `selenium-webdriver-at-spi` | 0.git20261013 | KDE's WebDriver over AT-SPI2: drives and reads Qt applications through their accessibility tree | `44_apps` |
 | `shellcheck` | 0.11.0 | Static analysis for sh and bash scripts — quoting, word splitting and portability | `41_system` |
 | `shfmt` | 3.14.1 | Shell parser, formatter and linter | `40_lang` |
-| `strace` | 7.3 | System call tracer | `40_lang` |
+| `strace` | 7.4 | System call tracer | `40_lang` |
 | `tinyxxd` | 1.3.17 | xxd — hex dump and its reverse, as a small standalone program | `40_lang` |
 | `tokei` | 15.0.0 | Counts lines of code by language | `40_lang` |
 | `tree-sitter` | 0.27.2 | The parser library and CLI — grammars compiled here, never fetched | `40_lang` |
@@ -836,45 +523,9 @@ ports, under `ports/core/devtools/`.
 | `zeal` | 0.9.2 | Offline documentation browser — searchable API docsets for languages and libraries | `44_apps` |
 | `zls` | 0.16.0 | The Zig language server | `40_lang` |
 
-Notes:
-
-- `bcc`: the source is upstream's `bcc-src-with-submodule` release asset; a tag archive lacks the
-  libbpf and blazesym submodules and fails deep in a header. `ENABLE_LLVM_SHARED=OFF`, because
-  the llvm port ships one library per component and no `libLLVM.so`. `REVISION` is passed because
-  a tarball has no `.git`, and a missing revision ends up in the library's soname.
-  `USE_BLAZESYM=0` keeps the libbpf-tools Makefile from running a networked cargo.
-- `bpftool`: `VMLINUX_BTF` is named, so a build kernel without BTF fails the build instead of
-  silently dropping the profiler and PID-iterator skeletons.
-- `bpftrace`: `USE_SYSTEM_LIBBPF=ON` is required, because the tag archive's `libbpf/` submodule is
-  empty. `llvm-config --libs` ends every C++ link: with LLVM split into one library per
-  component, `--as-needed` otherwise leaves `bpftrace-aotrt` with unresolved LLVM symbols.
-- `capstone`: the port follows the stable 5.x line that rizin builds against, never a 6.0
-  prerelease.
-- `delta`: the syntax and theme sets are the bat port's, copied over the vendored bat crate's, so
-  delta and bat move together: the sets are bincode dumps of that bat version's types, and a set
-  from another one aborts delta at the first highlighted line.
-- `gopls`: the module is the `gopls/` subdirectory of the x/tools tag, named by `vendordir`;
-  vendored at the root, the bundle is the parent module's and builds something else.
-- `imhex`: the pattern library is moved beside the source as `ImHex-Patterns`, or the package
-  carries no patterns, magic or encodings and the build does not say so. The plugins carry an
-  `$ORIGIN` rpath: musl does not resolve a bare-name dependency against a library loaded by path,
-  so without it the builtin plugin does not load and every command-line run aborts.
-- `libbpf`: `LIBDIR` must be absolute. The install rules join `$(DESTDIR)$(LIBDIR)` with no
-  separator, so a relative value packages headers and nothing else; the default is `lib64`.
-- `rizin`: the source is the `rizin-src` release, which carries the vendored subprojects. The
-  bundled tree-sitter runtime stays: against the system one the shell parser is regenerated into
-  the source tree and the build fails on a missing `parser.c`.
-- `rust-analyzer`: it needs the rust port's standard-library source and its
-  `rust-analyzer-proc-macro-srv`; without them it reports nothing for `std` and leaves every
-  derive unresolved.
-- `zeal`: the desktop entry is replaced to carry `StartupWMClass=org.zealdocs.zeal`, the Wayland
-  app_id Zeal sets.
-- `zls`: its version follows the zig port's. The dependency hashes in `build.sh` follow
-  `build.zig.zon` on every bump, and `zig build --system` is what keeps the build offline.
-
 ### vcs
 
-Version control and diff/merge tools. 11 ports, under `ports/core/vcs/`.
+Version control and diff/merge tools. 11 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -886,28 +537,17 @@ Version control and diff/merge tools. 11 ports, under `ports/core/vcs/`.
 | `kdiff3` | 1.12.6 | Two- and three-way file and folder comparison and merge | `44_apps` |
 | `kompare` | 26.12.0 | Diff and patch viewer — side-by-side differences, applying hunks, and a part other programs embed | `44_apps` |
 | `lazygit` | 0.66.3 | Terminal UI for git commands | `40_lang` |
-| `libgit2` | 1.9.7 | Portable, linkable C implementation of the Git core methods | `30_foundation` |
+| `libgit2` | 1.9.8 | Portable, linkable C implementation of the Git core methods | `30_foundation` |
 | `libkomparediff2` | 26.12.0 | Diff parsing and models, for KDevelop's patch review | `43_toolkits` |
 | `tig` | 2.6.1 | ncurses interface for reading a git repository | `40_lang` |
 
-Notes:
-
-- `git`: `git-completion.zsh` is not installed. As `site-functions/_git` it comes first in `fpath`
-  and shadows zsh's own, fuller `_git`.
-- `git-lfs`: the package owns the `[filter "lfs"]` block in `/etc/gitconfig` that `git lfs install
-  --system` writes. With no filter configured, a clone of an LFS repository succeeds and checks out
-  pointer files.
-- `libgit2`: every provider is named, so a missing library stops the configure rather than dropping
-  HTTPS or SSH transport.
-- `tig`: `--with-ncursesw` makes a missing wide ncurses a configure error; a narrow one draws UTF-8
-  wrong. pcre2 and readline have no such switch, so the recipe checks `config.h` for all three.
-
 ### editors
 
-Text editors, IDEs, notebooks and REPLs. 16 ports, under `ports/core/editors/`.
+Text editors, IDEs, notebooks and REPLs. 18 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
+| `emacs` | 31.1 | GNU Emacs: the extensible, customisable text editor and Lisp environment, drawing natively on Wayland through GTK 3 | `44_apps` |
 | `geany` | 2.1 | GTK programmer's editor — syntax highlighting, symbols, build commands | `44_apps` |
 | `ghostwriter` | 26.12.0 | Markdown editor — distraction-free writing with a live preview, outline, statistics and export | `44_apps` |
 | `helix` | 25.07.1 | Modal terminal text editor with tree-sitter syntax and language-server support (Rust) | `41_system` |
@@ -922,30 +562,13 @@ Text editors, IDEs, notebooks and REPLs. 16 ports, under `ports/core/editors/`.
 | `micro` | 2.0.15 | Terminal text editor with familiar keybindings and mouse support (Go) | `41_system` |
 | `nano` | 9.3 | Small terminal text editor in the manner of Pico, with syntax colouring | `41_system` |
 | `neovim` | 0.12.6 | Extensible Vim-based text editor with Lua plugins and tree-sitter | `41_system` |
+| `novelwriter` | 26.3.1 | novelWriter: a plain-text editor for planning and writing novels, built from many small documents | `44_apps` |
 | `qt-creator` | 21.0.0 | The Qt IDE for C++, QML and Python, with a clangd code model | `44_apps` |
 | `spyder` | 6.1.9 | The scientific Python IDE: editor, IPython console, variable explorer and plots | `44_apps` |
 
-Notes:
-
-- `geany`: the terminal tab opens libvte-2.91 with `dlopen` and configure never looks for it;
-  `vte3` in `depends` is the only thing that puts the tab there.
-- `kdevelop`: `CMAKE_C_STANDARD=23` stays. The CMake plugin's lexer is C that includes `QtGlobal`,
-  which needs C23's `static_assert`, and KDE's compiler settings otherwise make C strict C99.
-- `nano`: `make install` writes no `/etc/nanorc`, and nano loads only the syntax files a nanorc
-  includes; without the recipe's file every buffer is uncoloured and the libmagic matching is idle.
-- `neovim`: the bundled dependencies are laid into CMake's download directory, where their
-  `URL_HASH` matches and nothing is fetched; a bump that changes one of neovim's pins changes its
-  `source` and `sha256` too.
-- `qt-creator`: the Code Paster plugin stays built: the VCS plugin names it as a recommended
-  plugin, and configure stops without its target.
-- `spyder`: Spyder removes `PYTHONPATH` from itself and from every kernel and language server it
-  starts, so `/usr/lib/spyder` is a virtual environment over the system Python, and spyder-kernels,
-  wurlitzer and pyls-spyder sit in the system `site-packages`.
-
 ### doctools
 
-Documentation toolchains, man pages, markup converters and TeX typesetting. 28 ports, under
-`ports/core/doctools/`.
+Documentation toolchains, man pages, markup converters and TeX typesetting. 28 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -978,49 +601,9 @@ Documentation toolchains, man pages, markup converters and TeX typesetting. 28 p
 | `xmlto` | 0.0.29 | Front-end to an XSL toolchain | `30_foundation` |
 | `xmltoman` | 0.6 | Convert manual pages written in XML to groff or HTML | `40_lang` |
 
-Notes:
-
-- `asciidoctor`: the gem is built with `GIT_DIR` naming a directory that does not exist: the gemspec
-  lists its files with `git ls-files` and falls back to the tree only when that prints nothing.
-- `docbook-xml`: each DTD's public identifier maps straight to its file: libxml2 does not pass a
-  public lookup through the `rewriteSystem` entries, so a public entry naming the http URL sends a
-  document with a relative system identifier to the network, and `xmllint --nonet` and `xmlto` fail.
-- `docbook-xsl`: the nons and namespaced releases unpack into separate directories (the namespaced
-  tarball's top directory is the source directory itself), and each gets `rewriteSystem` and
-  `rewriteURI` entries for every base it is named by — sourceforge and cdn, http and https,
-  versioned and `current`. A URI no rewrite matches is fetched, and `xsltproc --nonet` fails.
-- `gtk-doc`: the port exists for its m4 macro and `gtk-doc.make`, which `autotools_support=true`
-  installs. A missing `GTK_DOC_CHECK` survives into a generated configure as a literal and fails
-  there with a shell syntax error.
-- `groff`: `--without-urw-fonts` keeps the URW font search off: it takes ghostscript's font
-  directory for the URW set, finds no AFM metrics there, and the install stops on font descriptions
-  that were never generated. `soelim` and `roff(7)` are removed because mandoc owns those paths.
-- `man-pages`: a page another port installs is removed with `rm` without `-f`, so a page upstream
-  drops or renames fails the build. The subsection directories (`man3type`, …) fold into their base
-  section, because mandoc's `man FILE` never looks in them.
-- `mandoc`: configure is driven by `configure.local` alone and empties `CFLAGS` and `LDFLAGS` before
-  reading it, so the exported flags reach the build only through that file. The `mandoc.db` index is
-  written by `70_image`'s `080_whatis.sh`; without it `apropos` and `whatis` print nothing.
-- `pandoc`: the port directory's `cabal.project.freeze` pins `pandoc-cli +lua +server` and
-  `pandoc +embed_data_files`; a version bump regenerates it with
-  `cabal freeze --constraint="pandoc-cli +lua +server" --constraint="pandoc +embed_data_files"`.
-  Without `embed_data_files` every DOCX, ODT and EPUB conversion fails on the installed system.
-- `smu`: `config.mk` assigns `CFLAGS` and `LDFLAGS`, so the flags go on make's command line; an
-  exported value is ignored.
-- `texlive`: `fmtutil.cnf`, `updmap.cfg` and the language
-  files are written from the cut packages alone, because an entry for a package that is not shipped
-  makes fmtutil and updmap fail.
-- `texlive-doc`: `42_graphics` builds it after `texlive` and the binhost carries it; `ports/base`
-  does not name it, so the image does not carry it. It cuts the same texmf tarball and
-  `texlive.tlpdb` as `texlive`, and its `TL_ROOTS` must equal `texlive`'s, or `texdoc` lists
-  packages whose manuals are missing and the package ships manuals for packages that are not
-  installed. The two share `group = texlive`, so they are bumped together. The package-time prune
-  removes PDF manuals under `usr/share/texmf-dist/doc`, so built as the tree stands the package
-  holds the examples and sources without the PDFs.
-
 ### devlibs
 
-General-purpose C and C++ utility libraries with no domain. 37 ports, under `ports/core/devlibs/`.
+General-purpose C and C++ utility libraries with no domain. 37 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1056,38 +639,16 @@ General-purpose C and C++ utility libraries with no domain. 37 ports, under `por
 | `simde` | 0.8.2 | Portable implementations of SIMD intrinsics, header-only | `41_system` |
 | `sparsehash` | 2.0.4 | Memory-efficient C++ hash map and set templates | `41_system` |
 | `spdlog` | 1.17.0 | C++ logging library, over the system fmt | `41_system` |
-| `talloc` | 2.5.0 | Hierarchical reference-counted memory pool library from Samba | `41_system` |
+| `talloc` | 2.6.0 | Hierarchical reference-counted memory pool library from Samba | `41_system` |
 | `tevent` | 0.17.4 | Samba's event loop library on talloc — samba-util and the ndr libraries build on it | `41_system` |
 | `uthash` | 2.4.0 | A hash table for C structures (header-only) | `41_system` |
 | `xxhash` | 0.8.4 | Non-cryptographic hash algorithm library | `20_selfhost` (as a dependency) |
 | `zug` | 0.1.2 | Transducers for C++ (headers) | `41_system` |
 
-Notes:
-
-- `abseil-cpp`: built as C++17. `absl/base/options.h` is written from the standard the build used,
-  and a C++17 build matches the ABI of consumers on every standard from 17 up, the ones that force
-  C++17 included.
-- `boost`: the compiled components are those the catalogue's consumers require through
-  `find_package(... REQUIRED)`. The list goes to both `bootstrap.sh` and `b2`; on bootstrap alone
-  one component is built. Changing it forces a libime rebuild. b2 reads no flags from the
-  environment, so they ride on the `using gcc` line of `user-config.jam`. `icu` and `numpy` are in
-  `depends` because bootstrap turns on Boost.Regex's ICU side and `boost_numpy` whenever it finds
-  them.
-- `gflags`: the library directory stays at its default: gflags declares it a `PATH` variable, so a
-  value on the command line is taken relative to the build directory.
-- `libdaemon`: `--disable-examples` is required on musl, because `examples/testd.c` includes
-  `<sys/unistd.h>`.
-- `libtommath`: tcl is built `--with-system-libtommath`; with tcl's own renamed copy, yosys fails to
-  compile against tcl's headers.
-- `onetbb`: `tbbmalloc_proxy` is not built: it hooks glibc-internal allocator entry points musl
-  does not have.
-- `sparsehash`: only `install-data` runs, after the one generated header is made, because `make`
-  builds tests that do not compile as C++20.
-
 ### formats
 
 Data-format and serialisation libraries (XML, JSON, YAML, TOML, INI, RDF, protobuf, thrift), plus
-data query and convert tools. 35 ports, under `ports/core/formats/`.
+data query and convert tools. 35 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1127,28 +688,10 @@ data query and convert tools. 35 ports, under `ports/core/formats/`.
 | `yaml-cpp` | 0.9.0 | YAML 1.2 parser and emitter for C++ | `41_system` |
 | `yq` | 4.54.3 | Portable YAML / JSON / TOML / XML processor (Go, Mike Farah) | `41_system` |
 
-Notes:
-
-- `inih`: `with_INIReader=true` builds the C++ `libINIReader` beside `libinih`; exiv2 requires it
-  by name.
-- `json-c`: `DISABLE_EXTRA_LIBS=ON` keeps the seed probe from linking libbsd whenever it is
-  installed; the hash seed comes from `getrandom()`.
-- `jsoncpp`: built with meson, the build that writes the `jsoncpp.pc` recoll looks up; the cmake
-  build writes only a CMake package.
-- `libfyaml`: `ac_cv_search_trunc=` is required on musl. Without it configure writes `none
-  required` into `libfyaml.pc`'s `Libs`, and every consumer links two libraries named `none` and
-  `required`.
-- `tinyxml`: upstream's makefile builds no library, so `build.sh` compiles `libtinyxml.so.0`
-  itself. `define-stl.patch` makes the installed header always select the `std::string` API, so a
-  consumer and the library agree on the class layout.
-- `visidata`: `standard-mailcap` comes from the vendor bundle, since Python's standard library has
-  no `mailcap` module. Each loader imports its library only when that format is opened, so a
-  missing optional dependency still builds.
-
 ### database
 
 Database engines, embedded key-value stores, database servers, clients and full-text indexes. 15
-ports, under `ports/core/database/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1168,36 +711,9 @@ ports, under `ports/core/database/`.
 | `valkey` | 9.2.2 | In-memory key-value store — the BSD continuation of Redis | `41_system` |
 | `xapian-core` | 2.1.0 | The search engine library recoll indexes into | `41_system` |
 
-Notes:
-
-- `db`: `-fpermissive` keeps configure's probes, written with implicit declarations and implicit
-  `int`, compiling; without it a failed probe reads as a missing feature.
-- `duckdb`: extension autoloading and autoinstall are off, so the extensions in `BUILD_EXTENSIONS`
-  are all there are; with them on, a query that needs another one downloads it from duckdb.org and
-  fails offline. `DUCKDB_OPTIMIZATION_PROFILE=NONE` builds the shell and `libduckdb.so` for the
-  x86-64 baseline; upstream's default compiles both with `-march=x86-64-v3`, which `usql` would
-  inherit.
-- `postgresql`: `--with-icu` is what makes collation agree with other machines; musl's collation is
-  byte order. `--without-llvm` stays until the JIT provider's version guards accept the llvm port's
-  major version.
-- `recoll`: poppler is in `depends` because PDFs are indexed through `pdftotext`; without it
-  `recollindex` reports success and indexes no PDF. The GUI is built by qmake through `$QMAKE`,
-  which names Qt 6's `qmake6`, or the first `qmake` on `PATH` builds it.
-- `sqlite`: R*Tree and Geopoly stay on: a GeoPackage keeps its spatial index in an R*Tree table,
-  and gdal refuses to build its driver without them.
-- `sqlitebrowser`: it is Qt 5 only, so QScintilla, QCustomPlot and QHexEdit are the copies under
-  `libs/`; the qscintilla port is the Qt 6 build, which it cannot link.
-- `usql`: the `libsqlite3` and `duckdb_use_lib` tags link the sqlite and duckdb ports; without the
-  second the bindings link a prebuilt glibc archive that does not link against musl.
-- `valkey`: `MALLOC=libc` stays, because the bundled jemalloc builds against musl and aborts under
-  load.
-- `xapian-core`: `sed` in `depends` is GNU sed. configure filters `include/xapian/version.h`
-  with a `0,/re/` address, a GNU extension; a sed without it writes the header empty and fails
-  the compile on `XAPIAN_DOCID_BASE_TYPE`.
-
 ### archiver
 
-Compression libraries and archive tools. 31 ports, under `ports/core/archiver/`.
+Compression libraries and archive tools. 31 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1233,42 +749,9 @@ Compression libraries and archive tools. 31 ports, under `ports/core/archiver/`.
 | `zstd` | 1.6.0 | Zstandard compression library and tools | `30_foundation` |
 | `zziplib` | 0.13.80 | Read files inside ZIP archives through a stdio-like API — MilkyTracker's zipped modules and TeX Live's LuaTeX | `41_system` |
 
-Notes:
-
-- `7zip`: the makefile assigns `CFLAGS`, `CXXFLAGS` and `LDFLAGS` itself, so the tree's flags go in
-  through `CFLAGS_BASE2`, `CXXFLAGS_BASE2` and `LDFLAGS_STATIC_3`.
-- `bzip2`: both makefiles build the same object names, so the `make clean` between them is what
-  makes `libbz2.a` recompile instead of archiving the `-fPIC` objects. The tarball ships no
-  `bzip2.pc`; the recipe writes the one meson's `dependency('bzip2')` reads.
-- `libdeflate`: OpenEXR finds it through pkg-config as its DEFLATE backend; without it OpenEXR's
-  CMake downloads a copy, which the offline build cannot do.
-- `lz4`: LTO carries `-frandom-seed`: the static archive keeps fat LTO objects, whose section names
-  are random without a seed, so the archive would differ on every build.
-- `lzip`: `configure` is hand-written and rejects `--disable-static` and the other autoconf flags.
-- `minizip`: `install-ints-header.patch` edits `Makefile.am`, so `autoreconf` must follow the
-  patches; without the patch a consumer's `#include <minizip/ioapi.h>` fails on the missing `ints.h`.
-- `minizip-ng`: CMake clones PPMd's sources whatever `MZ_FETCH_LIBS` says;
-  `FETCHCONTENT_SOURCE_DIR_PPMD` points it at the 7-Zip source the recipe carries.
-- `ouch`: bzip3's bindings are generated by bindgen, which dlopens libclang, so `crt-static` is off
-  for the build; the shipped binary links musl dynamically either way.
-- `unzip`: the patch series beside the recipe is Alpine's, applied in its numbered order. The
-  `unzips` target runs no configure, so ZIP64, large files, UTF-8 names and bzip2 exist only because
-  `LOCAL_UNZIP` and the `*_BZ2` variables name them.
-- `zip`: `unix/configure` compiles its probes with `$CC` alone, so
-  `-Wno-implicit-function-declaration` rides on `CC`; without it every probe answers missing and the
-  build stops on conflicting prototypes. `LDFLAGS` reach the link through `BIND`, and the build
-  stops when the generated `flags` lack `-DBZIP2_SUPPORT`.
-- `zlib-ng`: `ZLIB_COMPAT` stays off; on, the package installs `libz.so` and `zlib.h` over the zlib
-  port's.
-- `zstd`: LTO carries `-frandom-seed` for the same reason as lz4's. `ZSTD_LEGACY_FILES` names the
-  legacy decoders, which the makefile otherwise collects from `ls` output, and must match
-  `ZSTD_LEGACY_SUPPORT`. `HAVE_*=1` skips the programs' probes, so a missing zlib, xz or lz4 is a
-  link error rather than a narrower `zstd`.
-
 ### shells
 
-Interactive shells and their add-ons, terminal multiplexers, and terminal emulators. 12 ports, under
-`ports/core/shells/`.
+Interactive shells and their add-ons, terminal multiplexers, and terminal emulators. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1285,21 +768,10 @@ Interactive shells and their add-ons, terminal multiplexers, and terminal emulat
 | `zoxide` | 0.10.0 | A cd command that ranks directories by use | `41_system` |
 | `zsh` | 5.9.2 | Z shell, with an extensive completion system | `41_system` |
 
-Notes:
-
-- `atuin`: the crates are unpacked beside the tree, not into its `vendor/`, which holds axoasset as
-  a path crate without `.cargo-checksum.json`; a directory source over it refuses the whole
-  registry.
-- `konsole`: `INSTALL_ICONS` puts Konsole's own `utilities-terminal` PNGs in hicolor; the icon atlas
-  lacks that name, and without them the Start menu row has no picture.
-- `zsh`: `/etc/zsh/zprofile` sources `/etc/profile` under `emulate sh`: zsh never reads it, and the
-  session's `PATH`, XDG directories and `/etc/profile.d` live there. `--enable-pcre` only asks, so
-  `config.modules` is checked after configure.
-
 ### cli
 
 Command-line productivity utilities: search, view, navigation and text wrangling in the terminal. 20
-ports, under `ports/core/cli/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1324,37 +796,9 @@ ports, under `ports/core/cli/`.
 | `tree` | 2.3.2 | Display directory contents as a tree in a terminal | `41_system` |
 | `ttyper` | 1.6.0 | Terminal touch-typing practice with per-key statistics | `41_system` |
 
-Notes:
-
-- `bat`: the syntax and theme sets are compiled in the build from `bat-assets-<version>.tar.xz`,
-  the 92 submodules under `assets/` at the tag's pinned commits, which the release archive leaves
-  empty; the bundle is remade for each version. `--source=assets` stays relative: an absolute
-  source writes the build directory into the set. `delta` and `presenterm` take the sets from
-  `/usr/share/bat/assets`.
-- `bat`: `/usr/libexec/bat/man-pager` is the `MANPAGER` `/etc/bash.bashrc` names. mandoc's `man`
-  splits `MANPAGER` on spaces and execs it with no shell, so the value is a script, never a
-  `sh -c` line.
-- `entr`: `RELEASE=$version` is passed to `make`: the Makefile carries the previous release, and
-  `entr -h` would report it.
-- `fd`: the `use-jemalloc` feature is on: the parallel walker allocates from every thread, which
-  musl's allocator serialises behind one lock.
-- `lnav`: the vendor bundle is unpacked into `src/`, not beside the Rust extension's manifest:
-  the Makefile runs cargo from `src/`, and cargo finds `.cargo/config` only by walking up from the
-  working directory, so a bundle elsewhere leaves a git dependency to be cloned.
-- `parallel`: `/etc/parallel/will-cite` ships empty; without it the first interactive run blocks
-  on the citation prompt, which in a script is a hang with no output.
-- `ripgrep`: `PCRE2_SYS_STATIC=0` and a binary that is not crt-static link `rg -P` to the pcre2
-  port; otherwise pcre2-sys compiles its bundled copy on musl.
-- `ripgrep-all`: its adapters are programs it runs (pdftotext, pandoc, ffprobe, the decompressors);
-  a missing one is a file type searched as nothing, so each is in `depends`.
-- `tealdeer`: the pages ship in the layout of a downloaded cache,
-  `/usr/share/tldr/tldr-pages/pages.en/`, which is the only path a lookup reads. kpkg unpacks the
-  `tldr-pages` source into `$SRC_ROOT`; the build copies from there.
-
 ### files
 
-File managers, disk-usage analysers, duplicate finders and file locators. 15 ports, under
-`ports/core/files/`.
+File managers, disk-usage analysers, duplicate finders and file locators. 17 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1365,6 +809,8 @@ File managers, disk-usage analysers, duplicate finders and file locators. 15 por
 | `filelight` | 26.12.0 | Disk usage — folders drawn as concentric rings, sized by what they hold | `44_apps` |
 | `kdf` | 26.12.0 | Disk free — mounted filesystems, their usage and mount points, with a tray mounter | `44_apps` |
 | `kfind` | 26.12.0 | File finder — search by name, type, date, size and contents, with a results view | `44_apps` |
+| `krename` | 5.0.2.git20261231 | Batch file renamer — counters, find and replace, photo dates, audio tags and PDF details in the new names | `44_apps` |
+| `krokiet` | 12.0.2 | Krokiet — find duplicate files, similar pictures, videos and music, empty folders and broken files | `44_apps` |
 | `krusader` | 2.9.0 | Twin-panel file manager — archives, remote folders, folder compare and synchronise, batch rename | `44_apps` |
 | `lf` | 42 | Terminal file manager (Go, single binary) | `41_system` |
 | `mc` | 4.8.33 | Norton-style two-panel terminal file manager (GNU Midnight Commander) | `41_system` |
@@ -1374,18 +820,9 @@ File managers, disk-usage analysers, duplicate finders and file locators. 15 por
 | `rdfind` | 1.8.0 | Find duplicate files and replace them with hardlinks or symlinks | `41_system` |
 | `yazi` | 26.9.1 | Asynchronous terminal file manager with image previews | `44_apps` |
 
-Notes:
-
-- `plocate`: the first source has no wrapping directory, and kpkg strips one level from a first
-  source, so the recipe unpacks it itself; preflight checks the line.
-- `qdirstat`: built in the source tree: the manual page rule gzips its pages from the directory
-  it runs in and finds nothing from a separate build directory.
-- `yazi`: `VERGEN_GIT_SHA` is set to the release tag. A tarball has no `.git`, and the build then
-  fails on the crate's `env!("VERGEN_GIT_SHA")`.
-
 ### sysmon
 
-Process, resource and system-information monitors. 12 ports, under `ports/core/sysmon/`.
+Process, resource and system-information monitors. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1402,25 +839,13 @@ Process, resource and system-information monitors. 12 ports, under `ports/core/s
 | `procs` | 0.14.12 | A ps replacement | `41_system` |
 | `resources` | 1.10.2 | System monitor for CPU, memory, GPU, NPU, disks, network, battery and processes (GTK 4) | `44_apps` |
 
-Notes:
-
-- `btop`: the `statvfs64` define is exported in `CXXFLAGS`; passed to make it would replace the
-  phase's flags and the prefix map with them.
-- `fastfetch`: `ENABLE_XRANDR`, `ENABLE_XCB_RANDR`, `ENABLE_VAX11` and `ENABLE_GLX` stay off, or
-  libX11 and libxcb join the host. Every library switch is named, because an `ON` whose library is
-  missing builds without it. Lua is lua54: fastfetch opens `liblua5.<minor>.so`, a name only lua54
-  installs.
-- `resources`: meson runs cargo twice with `CARGO_HOME` under the build tree, so the vendor bundle's
-  `.cargo/config.toml` is found by cargo's upward search from `build/`; one bundle serves both lock
-  files (`vendorsync`).
-
 ### hardware
 
-Device access, bus and sensor tools, power management, and Bluetooth. 33 ports, under
-`ports/core/hardware/`.
+Device access, bus and sensor tools, power management, and Bluetooth. 34 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
+| `antimicrox` | 3.6.2 | AntiMicroX — use a gamepad as the keyboard and mouse, with a profile of button mappings per game or program | `44_apps` |
 | `bluez` | 5.88 | Bluetooth protocol stack for Linux | `41_system` |
 | `bolt` | 0.9.11 | Thunderbolt device manager, so a dock behind firmware security is authorised | `41_system` |
 | `ddcutil` | 3.0.2 | Brightness, contrast and input source of an external monitor over DDC/CI | `42_graphics` |
@@ -1455,37 +880,9 @@ Device access, bus and sensor tools, power management, and Bluetooth. 33 ports, 
 | `upower` | 1.91.5 | D-Bus daemon for power-related stats and policy (battery, AC, suspend hints) | `41_system` |
 | `usbutils` | 020 | Utilities used to display information about USB devices | `41_system` |
 
-Notes:
-
-- `bluez`: `--enable-cups` installs the Bluetooth printer backend only when configure can read cups'
-  `serverbin` from pkg-config, so cups is in `depends`.
-- `bolt`: `--localstatedir=/var` is compiled into boltd as the device database path; under any other
-  prefix the enrolled device keys leave `/var/lib/boltd`.
-- `ddcutil`: `--disable-x11` is required, because configure stops on a tree with no `xrandr.pc`.
-  Upstream's udev rule is deleted: it opens every I2C bus, the SMBus and the DIMMs' SPD EEPROMs
-  included, to an `i2c` group. `fs/etc/udev/rules.d/70-kdos-i2c.rules` is the scoped replacement.
-- `dmidecode`: `install-completion` copies only into a completion directory the build root already
-  has, so the recipe installs each built program's completion itself.
-- `freeipmi`: the tools' worker threads overflow musl's 128 KiB default thread stack; the `-z
-  stack-size=0x200000` linker note raises it to 2 MiB.
-- `hidapi`: only the hidraw backend is built. The libusb backend detaches the kernel driver and
-  bypasses the `dialout` access that `70-kdos-debug.rules` grants.
-- `libftdi`: `libftdipp1.pc` is installed even with the C++ wrapper off, and is removed; a configure
-  that finds it links `-lftdipp1` and fails.
-- `lirc`: configure installs systemd units whenever the build host's `/proc/version` names Ubuntu,
-  whatever the flag says; the recipe removes them.
-- `lm-sensors`: every make variable goes to both the build and the install, or the library looks for
-  `sensors.conf` where it was not installed. `sensors-detect` is removed from the package: it probes
-  the SMBus by writing to it.
-- `powertop`: pciutils and libnl are optional upstream with no switch, so `depends` is what keeps
-  device names and the wireless tunables in the build.
-- `thermald`: the tarball has no `m4/` directory, and autoreconf's gtkdocize fails without one, so
-  the recipe creates it.
-
 ### input
 
-Input-device libraries, keyboard data, input methods and on-screen keyboards. 31 ports, under
-`ports/core/input/`.
+Input-device libraries, keyboard data, input methods and on-screen keyboards. 31 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1521,30 +918,9 @@ Input-device libraries, keyboard data, input methods and on-screen keyboards. 31
 | `spacenavd` | 1.4 | The 6-DoF 3D mouse daemon — serves 3Dconnexion devices to libspnav clients over /run/spnav.sock | `41_system` |
 | `xkeyboard-config` | 2.48 | Keyboard configuration database (keymap data, used by libxkbcommon) | `41_system` |
 
-Notes:
-
-- `anthy-unicode`: configure runs with `EMACS=no`, or an emacs on the build path compiles and
-  installs the elisp front end.
-- `fcitx5`: `ENABLE_TESTING_ADDONS` stays on: fcitx5-anthy, fcitx5-hangul and fcitx5-chinese-addons
-  each require its TestFrontend module and fail to configure without it. `en_dict` is a recipe
-  source copied into `src/modules/spell/`, where the spell module finds it instead of downloading
-  it during a build that has no network.
-- `fcitx5-chinese-addons`: the pinyin and stroke tables are recipe sources copied, not extracted,
-  into `modules/pinyinhelper/`, where the download step finds them and checks their hashes. Cloud
-  pinyin stays off: it sends what the user types to a remote service.
-- `libime`: the language model, dictionary and table set are recipe sources copied into `data/`;
-  without them the build reaches for 49 MB of downloads.
-- `libinput`: `autoload-plugins` stays on: KWin never asks libinput to load plugins, so without
-  it a Lua plugin in `/etc/libinput/plugins` is never read.
-- `libwacom`: the udev directory is `/usr/lib/udev`, where kpkg rebuilds the hwdb from; a hwdb file
-  elsewhere never tags a tablet `ID_INPUT_TABLET`. `libwacom-show-stylus` is removed, since the
-  Python modules it imports have no port.
-- `libxkbcommon`: `enable-x11` builds libxkbcommon-x11, which Qt's xcb platform plugin needs for
-  every Qt program under Xwayland.
-
 ### mobile
 
-Phones, media players and cameras over USB or the network. 15 ports, under `ports/core/mobile/`.
+Phones, media players and cameras over USB or the network. 15 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1564,20 +940,10 @@ Phones, media players and cameras over USB or the network. 15 ports, under `port
 | `libusbmuxd` | 2.1.1 | Client library for usbmuxd, with iproxy and inetcat to tunnel TCP to an iOS device | `41_system` |
 | `usbmuxd` | 1.1.1.20251206 | USB multiplexing daemon that carries every connection to an iPhone or iPad over its cable | `41_system` |
 
-Notes:
-
-- `libgphoto2`: a `--with-<lib>` value other than `no` or `auto` is read as an install prefix and
-  links a library name that does not exist, so the library checks stay on `auto` and the build
-  fails when `config.h` lacks one of them.
-- `libusbmuxd`: `--with-inotify` is never passed, in either spelling. configure turns inotify off
-  whenever the option is given, and inotify is how the library sees usbmuxd's socket appear.
-- `usbmuxd`: `--without-systemd` makes the udev rule start the daemon itself. That rule is the only
-  thing that starts usbmuxd, and `postinstall.sh` creates the `usbmux` account it drops to.
-
 ### disk
 
 Block devices: partitioning, RAID, LVM, block encryption, SMART, NVMe, recovery, image writing and
-async I/O. 34 ports, under `ports/core/disk/`.
+async I/O. 34 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1616,35 +982,9 @@ async I/O. 34 ports, under `ports/core/disk/`.
 | `veracrypt` | 1.26.31 | Create and mount encrypted volumes and containers, TrueCrypt-compatible | `44_apps` |
 | `volume_key` | 0.3.12 | Library for manipulating storage volume encryption keys and storing them separately from volumes to handle forgotten passphrases | `43_toolkits` |
 
-Notes:
-
-- `f3`: `-largp` goes in `LDFLAGS`, the only variable f3's link lines read; musl has no argp, and
-  the Makefile adds `-largp` only off Linux.
-- `gparted`: `gpartedbin` runs as root through pkexec, which drops `WAYLAND_DISPLAY`, so the window
-  is on X11 under Xwayland and the entry's `StartupWMClass` is `Gpartedbin`. Xwayland admits no
-  other account, so the launcher (`--enable-xhost-root`) runs [xhost](#x11) to admit root before
-  pkexec and withdraws the grant when GParted exits; without `xhost` root cannot open the display
-  and no window appears.
-- `impression`: the vendor bundle is unpacked at the source root: meson runs cargo under `build/`,
-  and cargo finds `.cargo/config.toml` only by searching upward from there.
-- `liburing`: configure is given no `--prefix` (its default is `/usr`): it resolves one with
-  `realpath -s`, and make re-runs a failed configure with no options.
-- `lvm2`: the thin and cache tool paths are named and `THIN_CONFIGURE_WARN`/`CACHE_CONFIGURE_WARN`
-  set, because thin-provisioning-tools builds after lvm2 and a probe that finds no tool turns
-  `--needs-check` off. `69-dm-lvm.rules` is removed: it activates volume groups through
-  `systemd-run`; `/etc/init.d/03_lvm.sh` and the initramfs activate them.
-- `mdadm`: the Makefile assigns `CFLAGS` with `=`, so extra flags go in `CXFLAGS`; `CWFLAGS` stays
-  as it is, carrying the `-fwrapv` and `-fno-delete-null-pointer-checks` the code relies on.
-- `partclone`: a filesystem whose `--enable-*` flag or library is missing is not built, and
-  configure only warns. The man pages name their stylesheet by URL, so `MAN_STYLESHEET` points at
-  the installed docbook-xsl.
-- `thin-provisioning-tools`: the tools install to `/usr/sbin`, the absolute path the shipped
-  `lvm.conf` names; LVM refuses a thin pool when `thin_check` cannot run.
-
 ### filesystem
 
-Filesystem utilities, FUSE, and network or encrypted filesystems. 21 ports, under
-`ports/core/filesystem/`.
+Filesystem utilities, FUSE, and network or encrypted filesystems. 21 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1670,26 +1010,9 @@ Filesystem utilities, FUSE, and network or encrypted filesystems. 21 ports, unde
 | `udftools` | 2.3 | UDF filesystem tools — mkudffs, udffsck, udflabel, wrudf and the packet-writing helpers | `41_system` |
 | `xfsprogs` | 7.3.0 | XFS filesystem utilities | `41_system` |
 
-Notes:
-
-- `f2fs-tools`: the libuuid probe's cache answer is preset. Without libuuid `uuid_generate()`
-  compiles to nothing and every `mkfs.f2fs` writes the same all-zero UUID; the preset makes a
-  missing library a link failure.
-- `fuse`: the `/dev/fuse` node the install creates is removed from the package, since the build
-  chroot's `/dev` is the container's. `fusermount` links to `fusermount3`, the name restic's FUSE
-  client runs.
-- `gocryptfs`: built with cgo against OpenSSL for AES-GCM, unlike most Go ports, so it links
-  `libcrypto`; `-tags without_openssl` gives a slower pure-Go binary. The binaries are built into
-  `out/`: `gocryptfs-xray` is also a package directory, and `-o gocryptfs-xray` writes inside it.
-- `hfsprogs`: built with clang: `fsck_hfs` is written with C blocks (`-fblocks`), which gcc does
-  not compile.
-- `nfs-utils`: `nfsv4.exportd` links only with optimisation on: `exportd.c` defines a C99 `inline`
-  function with no external definition, which is an undefined reference at `-O0`.
-
 ### optical
 
-CD, DVD and Blu-ray burning, mastering and CD reading or ripping. 16 ports, under
-`ports/core/optical/`.
+CD, DVD and Blu-ray burning, mastering and CD reading or ripping. 16 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1710,23 +1033,9 @@ CD, DVD and Blu-ray burning, mastering and CD reading or ripping. 16 ports, unde
 | `libkcddb` | 26.12.0 | KDE CDDB client library — audio CD track names for K3b | `43_toolkits` |
 | `xfburn` | 0.8.0 | GTK 3 disc burner over libburn — data and audio CDs, DVDs and ISO images | `44_apps` |
 
-Notes:
-
-- `brasero`: its desktop entry starts it with `GDK_BACKEND=x11`, because its dialogs and video
-  preview take X11 window ids.
-- `k3b`: writing runs `cdrskin`, `growisofs`, `cdrdao` and `mkisofs` from `$PATH`, so libburn,
-  dvd+rw-tools, cdrdao and libisoburn stay in `depends` although the build links none of them.
-- `libcdio-paranoia`: `-std=gnu17` stays while the bundled `getopt.h` declares `int getopt ()`,
-  which C23 reads as a function taking no arguments.
-- `libisoburn`: `mkisofs` and `genisoimage` are links to `xorriso`, which K3b and growisofs run to
-  build a data image. readline, acl and zlib are probes that fall back silently, so `depends` is
-  what keeps line editing, ACLs and zisofs.
-- `libisofs`: each `--enable` only permits its probe, and a missing library turns the feature off
-  without an error, so acl and zlib in `depends` are what keep ACLs and zisofs in the image.
-
 ### crypto
 
-Cryptographic libraries, PKCS#11, smartcards and TPM. 32 ports, under `ports/core/crypto/`.
+Cryptographic libraries, PKCS#11, smartcards and TPM. 32 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1763,46 +1072,10 @@ Cryptographic libraries, PKCS#11, smartcards and TPM. 32 ports, under `ports/cor
 | `tpm2-tools` | 5.8 | The tpm2_* commands — seal a LUKS key to the chip and unseal it at boot | `41_system` |
 | `tpm2-tss` | 4.2.3 | The TPM2 software stack — what talks to the chip that can hold a disk key | `41_system` |
 
-Notes:
-
-- `ccid`: its udev rule is installed by hand into `/usr/lib/udev/rules.d`; meson would take
-  `/lib/udev` from eudev's `udev.pc`.
-- `gpgme`: `--disable-linux-getdents` is required on musl: that path declares its `dirent64` with
-  `ino64_t` and `off64_t`, which musl exposes only under `_LARGEFILE64_SOURCE`.
-- `libfido2`: upstream's `udev/70-u2f.rules` is not installed. It grants a `plugdev` group KDOS
-  does not have and sorts after `fs/etc/udev/rules.d/70-kdos-fido.rules`, so it would take back
-  that file's grant. `MANDOC_PATH` is pinned `OFF`, not to a `-NOTFOUND` value, which
-  `find_program` searches again; with mandoc found, the package gains HTML pages and follows build
-  order.
-- `libsodium`: `--enable-opt` stays off. It compiles for the build machine's CPU, and the library
-  picks its AVX2 and AES-NI paths at run time.
-- `mbedtls`: the port follows the 3.6 long-term line, because OBS Studio and RetroArch are written
-  to the 3.x API. Threading is turned on by `threading-pthread.patch` in the installed
-  `mbedtls_config.h`, never by a define: `MBEDTLS_THREADING_C` changes the size of the RNG and SSL
-  contexts, so a consumer built without it would disagree with the library.
-- `nspr`: `_linux.h` gives a C library that does not define `__GLIBC__` `poll()`, IPv6 name
-  lookup and the plain 64-bit file calls on its 64-bit `off_t`, so musl needs no `-D_PR_*` flag
-  and no patch. A flag that repeats one of those defines only redefines it.
-- `nss`: the `.chk` files are installed with the libraries, because FIPS mode refuses to load a
-  library whose self-test signature is missing.
-- `opensc`: `openssl4.patch` is upstream's commit `8ad96adc5f`, which reads `ASN1_STRING` through
-  OpenSSL 4's accessors; a release that contains it builds without the patch. The docbook-xsl
-  directory is named by path, or configure finds no stylesheets and builds no manual pages.
-- `p11-kit`: `trust_paths` is gnutls's only source of anchors, because gnutls is built
-  `--with-default-trust-store-pkcs11`. A path the image does not ship leaves every gnutls consumer
-  rejecting every peer.
-- `pcsc-lite`: with polkit on, pcscd refuses a client polkit does not grant
-  `org.debian.pcsc-lite.access_pcsc` and `access_card`.
-  `fs/etc/polkit-1/rules.d/50-kdos.rules` grants both to `wheel`, so a user outside it reaches no
-  reader.
-- `tpm2-tss`: its udev rules give `/dev/tpmrm0` to the `tss` group, whose account is
-  `fs/etc/passwd`'s; without the rules every call fails as a permission error. There is no
-  `tpm2-abrmd`: the kernel's resource manager at `/dev/tpmrm0` serialises access.
-
 ### security
 
 Security applications: GnuPG and front-ends, password and secret managers, certificates, scanners,
-forensics and audit. 32 ports, under `ports/core/security/`.
+forensics and audit. 32 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1839,43 +1112,9 @@ forensics and audit. 32 ports, under `ports/core/security/`.
 | `yara` | 4.6.0 | Rule-based pattern matching for classifying files | `41_system` |
 | `zenmap` | 7.993 | The GTK front end to nmap: scan profiles, saved results, topology map and scan comparison | `44_apps` |
 
-Notes:
-
-- `aircrack-ng`: `iw`, `pciutils` and `usbutils` are in `depends` because `airmon-ng` runs `iw`,
-  `lspci` and `lsusb`; without them every capture fails as if the card had no monitor mode.
-  `--enable-hwloc` only permits the probe, so hwloc is in `depends` too.
-- `clamav`: bytecode signatures run in the interpreter: ClamAV's LLVM runtime accepts only LLVM 8 to
-  13.
-- `john`: one build per SIMD level, chained at run time by `-DCPU_FALLBACK`: `john` (AVX-512BW),
-  `john-non-avx512bw`, `john-non-avx2`, `john-non-xop`, `john-non-avx` (SSE2). The level never goes
-  into `CFLAGS`, or `john.c`, which tests the processor, is compiled for it and dies of SIGILL; a
-  new level keeps the names `x86-64.h` expects; the baseline build runs last, because its helper
-  programs are the ones shipped. `--disable-native-tests` keeps the build machine's instruction set
-  out of the binary.
-- `libewf`: libyal's `--with-<lib>` falls back to detection, so `config.h` is checked afterwards for
-  fuse 3, zlib and `uuid_generate_random`. `--with-libuuid` names no directory, because this
-  release's `libuuid.m4` fails configure on any directory it is given.
-- `libsecret`: `-include fcntl.h` is required on musl: `secret-file-collection.c` takes `O_CREAT`
-  and `O_RDWR` from `<sys/file.h>`, which pulls in `<fcntl.h>` only on glibc.
-- `nmap`: `--with-libpcap`, `--with-libssh2`, `--with-libz` and `--with-libpcre` fall back to the
-  bundled copies when the system library is missing, so `depends` holds them to the system ones; the
-  directory spelling puts `-I/usr/include` ahead of libstdc++'s headers and breaks their
-  `#include_next`. `script.db` is regenerated after `jdwp-exec` and `jdwp-info` are removed, or
-  `--script default` names a script that is not there.
-- `pass`: `tree` is a run-time dependency: `pass` with no argument lists the store with it.
-- `pass-otp`: oath-toolkit is in `depends` because `otp.bash` finds `oathtool` on `PATH` at run
-  time.
-- `sleuthkit`: sleuthkit calls `libewf_handle_read_random`, which the libewf port does not export; a
-  `CPPFLAGS` define maps it to `libewf_handle_read_buffer_at_offset`, which takes the same
-  arguments.
-- `step-ca`: cgo stays on: the PKCS#11 and YubiKey PIV key stores compile out silently without it,
-  and a `kms` block naming either then fails only when the CA starts.
-- `step-cli`: `BuildTime` stays unset, or every build is a different binary.
-
 ### containers
 
-Container runtimes, image tools, container networking and sandbox primitives. 19 ports, under
-`ports/core/containers/`.
+Container runtimes, image tools, container networking and sandbox primitives. 21 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1887,10 +1126,12 @@ Container runtimes, image tools, container networking and sandbox primitives. 19
 | `containers-common` | 1 | /etc/containers — the engine, storage, registry and image-trust configuration podman, buildah and skopeo share | `41_system` |
 | `crun` | 1.31 | OCI container runtime written in C, with a small memory footprint | `41_system` |
 | `distrobox` | 1.8.2.6 | Wrapper around podman or docker that creates mutable development containers | `43_toolkits` |
+| `flatpak` | 1.18.6 | Sandboxed applications from Flathub and other remotes, installed for one person | `43_toolkits` |
 | `fuse-overlayfs` | 1.18 | Implementation of overlay+shiftfs in FUSE for rootless containers | `41_system` |
 | `lazydocker` | 0.25.2 | Terminal UI for containers, images and logs | `44_apps` |
 | `libseccomp` | 2.6.2 | High-level userspace seccomp interface | `30_foundation` |
 | `netavark` | 2.1.0 | Container network stack (network backend for Podman, Rust) | `41_system` |
+| `ostree` | 2026.8 | Content-addressed store and transport for file trees, the repository format Flatpak keeps applications in | `43_toolkits` |
 | `passt` | 2026_07_28.f8df3f1 | User-mode networking for VMs and containers, unprivileged and without a tap device | `41_system` |
 | `podman` | 6.2.1 | Daemonless container engine for OCI containers | `43_toolkits` |
 | `podman-compose` | 1.6.0 | Run compose files with podman — the provider behind podman compose | `44_apps` |
@@ -1899,26 +1140,9 @@ Container runtimes, image tools, container networking and sandbox primitives. 19
 | `slirp4netns` | 1.3.8 | User-mode networking for unprivileged network namespaces | `41_system` |
 | `xdg-dbus-proxy` | 0.1.9 | Filtering D-Bus proxy — the bus a sandboxed WebKitGTK web process is given | `41_system` |
 
-Notes:
-
-- `catatonit`: upstream links it fully static, and it must stay so: podman bind-mounts it into
-  containers whose root has no musl. It installs into `/usr/lib/podman`, one of podman's helper
-  directories, never `/usr/bin`.
-- `passt`: `VERSION` is exported because the Makefile reads it from `git describe`; without it
-  every binary reports `unknown version` to a caller checking for a new enough pasta. The default
-  target also builds `passt.avx2` and `pasta.avx2`, which an AVX2 machine re-execs into at every
-  start, so they always ship.
-- `podman`, `buildah`, `skopeo`: `BUILDTAGS` replaces each Makefile's probed tag list, so it is
-  the whole set, whatever the build root holds.
-- `podman`: `kdos-podman-api` starts `podman system service` with the lock descriptor closed; a
-  service that inherited it would block every later launch until it exited.
-- `podman-tui`: the `containers_image_openpgp` and `exclude_graphdriver_btrfs` tags are what let
-  it build with `CGO_ENABLED=0`.
-
 ### virt
 
-Virtual machines, their tooling, and remote-desktop and VNC protocols. 30 ports, under
-`ports/core/virt/`.
+Virtual machines, their tooling, and remote-desktop and VNC protocols. 30 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -1953,50 +1177,9 @@ Virtual machines, their tooling, and remote-desktop and VNC protocols. 30 ports,
 | `virtualbox-guest-additions` | 7.2.22 | VirtualBox Guest Additions' programs — clock sync, guest information, shared folders, the shared clipboard and the screen following the window in a VirtualBox guest | `42_graphics` |
 | `wlvncc` | 0.1.0.20260429 | Wayland-native VNC client drawing through EGL/GLES2, with H.264 decoding by FFmpeg | `42_graphics` |
 
-Notes:
-
-- `aml`: the header is `<aml1/aml.h>`, the pkg-config file `aml1.pc`, and the soname follows the
-  library version. wlvncc asks for `aml1` by those names, so a build that flattens them leaves it
-  unbuildable.
-- `freerdp`: the client is `sdl-freerdp`, on SDL3. `CMAKE_DISABLE_FIND_PACKAGE_X11` keeps its
-  optional X11 helpers from linking libX11 because it is installed. The smartcard channel loads
-  libpcsclite at run time, so pcsc-lite in `depends` is what makes reader redirection work.
-- `gtk-vnc`, `spice-gtk`: the coroutine backend is `gthread`, because musl has no ucontext
-  functions.
-- `libosinfo`: hwdata's `pci.ids` and `usb.ids` are named; given no path, setup downloads them.
-- `libvirt`: clients connect to `libvirtd`'s socket (`-Dremote_default_mode=legacy`). The default
-  connects to the modular daemons, which nothing starts, and every `qemu:///system` connection would
-  fail. `-Ddocs=enabled` also generates `libvirt-api.xml`, without which python3-libvirt cannot
-  build. `virtlogd` starts before `libvirtd`, which refuses a system-mode guest without its socket.
-  `/etc/nftables.d/40-libvirt.nft` opens forwarding, DHCP and DNS on the `virbr*` bridges only;
-  without it a guest gets no lease and reaches nothing.
-- `nbdkit`: the libvirt plugin stays off, because libvirt's nbdkit backend runs this server and
-  linking both ways is a dependency cycle. The torrent plugin stays off, so libtorrent-rasterbar is
-  not put under libvirt.
-- `qemu`: three targets, x86_64, aarch64 and riscv64. The guest firmware is built from `roms/`
-  (`--disable-install-blobs`), except the riscv64 EDK2 image, which is upstream's (see
-  [firmware and code for another
-  processor](../01-philosophy/why-kdos.md#firmware-and-code-for-another-processor)). The edk2 step
-  runs without `MAKEFLAGS`: an inherited `-j` races a module's `.efi` against the firmware volume
-  that packs it. `qemu-bridge-helper` is installed without its setuid bit and serves only root.
-- `remmina`: `WITH_AVAHI=OFF` is the switch that turns discovery off, because Remmina searches for
-  every suggested package as `REQUIRED`. FreeRDP's three packages are made required, or the RDP
-  plugin is dropped silently. `-lintl` is linked because musl leaves gettext to libintl.
-- `spice-gtk`: `-Dpolkit=disabled` builds no setuid USB ACL helper, so USB redirection reaches only
-  the device nodes the user can already open.
-- `virtiofsd`: libvirt finds it only through the vhost-user descriptor in
-  `/usr/share/qemu/vhost-user`, which names the installed binary; without one libvirt refuses a
-  guest with a virtiofs share.
-- `virtualbox-guest-additions`: the guest programs alone, built with [kbuild](#buildtools)'s
-  `kmk` from the VirtualBox source; the kernel's `vboxguest`, `vboxsf` and `vmwgfx` drivers are
-  the other half. `VBoxClient` loads libwayland-client, and guest control loads libpam, with
-  `dlopen()`, so `wayland` and `pam` are in `runtime`.
-- `wlvncc`: every optional library is probed with `required: false` and dropped silently when
-  absent, so each is in `depends`.
-
 ### net-libs
 
-Networking and protocol libraries. 40 ports, under `ports/core/net-libs/`.
+Networking and protocol libraries. 40 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2041,30 +1224,10 @@ Networking and protocol libraries. 40 ports, under `ports/core/net-libs/`.
 | `xmlrpc-c` | 1.64.04 | XML-RPC for C and C++ — client over libcurl, the Abyss server, and the xmlrpc command-line client | `41_system` |
 | `zeromq` | 4.3.5 | Messaging sockets library — the transport Jupyter kernels talk over | `41_system` |
 
-Notes:
-
-- `asio`: the headers and `asio.pc` are installed through their own targets, because the
-  top-level `make install` first builds every example program under `src/`.
-- `avahi`: the source is a tag archive with no `configure` and no prebuilt manual pages, so
-  `autoreconf` and `xmltoman` run in the build. `avahi-ui-gtk3` cannot be built: GTK 3 depends on
-  CUPS, which depends on avahi. `avahi` and `avahi-autoipd` are the accounts `postinstall.sh`
-  makes; a daemon configured with any other name refuses to start.
-- `glib-networking`: `gnome_proxy` stays disabled: it reads the `org.gnome.system.proxy` schema,
-  which nothing installs, and GSettings aborts any process that asks for a missing schema.
-- `libmicrohttpd`: `--enable-https` stays, because mosquitto's `http_api` listener asks for TLS
-  whenever it has a certificate, and a library without TLS refuses that daemon.
-- `libnice`: `-Dgstreamer=enabled` builds the `nicesrc` and `nicesink` elements that
-  gst-plugins-bad's `webrtcbin` needs, so the port is built after gstreamer and before
-  gst-plugins-bad.
-- `libsoup3`: `glib-networking` stays in `depends` although nothing links it: TLS is its GIO module,
-  loaded at run time, and without it every https request fails at the handshake.
-- `libsrtp`: the ciphers come from OpenSSL because the built-in set has no AES-GCM, which WebRTC
-  offers first.
-
 ### network
 
 Host network configuration and connection management: links, Wi-Fi, DHCP, DNS forwarding, time,
-modems, firewall and VPN. 35 ports, under `ports/core/network/`.
+modems, firewall and VPN. 37 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2072,12 +1235,13 @@ modems, firewall and VPN. 35 ports, under `ports/core/network/`.
 | `batctl` | 2026.4 | Control tool for B.A.T.M.A.N. advanced — the kernel's layer-2 mesh | `41_system` |
 | `can-utils` | 2025.01 | candump, cansend, cangen and the rest of the SocketCAN command set | `41_system` |
 | `chrony` | 4.9 | NTP client and server (the clock TLS depends on) | `41_system` |
+| `deskflow` | 1.27.0 | Deskflow: share one keyboard, mouse and clipboard between several computers on a network | `44_apps` |
 | `dhcpcd` | 10.5.3 | An implementation of the DHCP client specified in RFC2131 | `41_system` |
 | `dnscrypt-proxy` | 2.1.22 | Local DNS proxy that asks its servers over HTTPS or DNSCrypt | `41_system` |
 | `dnsmasq` | 2.93 | DNS forwarder, DHCP server and TFTP server (NetworkManager hotspot mode) | `41_system` |
 | `ethtool` | 7.2 | Network interface settings — link state, ring sizes, offloads | `41_system` |
 | `hostapd` | 2.12.2 | Wireless access point daemon | `41_system` |
-| `iproute2` | 7.3.0 | Programs for basic and advanced IPV4-based networking | `41_system` |
+| `iproute2` | 7.4.0 | Programs for basic and advanced IPV4-based networking | `41_system` |
 | `iptables` | 1.8.13 | iptables, ip6tables, ebtables and arptables over the nftables kernel API | `41_system` |
 | `iw` | 6.17 | Wireless device configuration over nl80211, including monitor mode | `41_system` |
 | `ldns` | 1.9.2 | DNS library, the drill query tool and the ldns DNSSEC tools | `41_system` |
@@ -2096,6 +1260,7 @@ modems, firewall and VPN. 35 ports, under `ports/core/network/`.
 | `openresolv` | 3.17.4 | resolvconf: one writer of /etc/resolv.conf for NetworkManager, dhcpcd and wg-quick | `41_system` |
 | `openvpn` | 2.7.10 | SSL/TLS VPN daemon | `41_system` |
 | `ppp` | 2.5.4 | Point-to-Point Protocol daemon (PPPoE and serial modems for NetworkManager) | `41_system` |
+| `smb4k` | 4.0.9 | Finds and mounts Windows and Samba shares, with bookmarks, profiles and a panel widget | `44_apps` |
 | `tor` | 0.4.9.18 | The Tor onion router: an anonymising SOCKS proxy, off until it is given a torrc | `41_system` |
 | `usb-modeswitch-data` | 20261111 | The switching messages of each known USB modem, and the udev rule that starts usb_modeswitch | `41_system` |
 | `usb_modeswitch` | 2.6.3 | Switches a USB modem that first appears as a storage device into a modem | `41_system` |
@@ -2104,36 +1269,9 @@ modems, firewall and VPN. 35 ports, under `ports/core/network/`.
 | `wireguard-tools` | 1.0.20260223 | WireGuard VPN userspace tools — wg and wg-quick | `41_system` |
 | `wpa_supplicant` | 2.12.2 | IEEE 802.1X / WPA/WPA2/WPA3 supplicant (Wi-Fi authentication backend for NetworkManager) | `41_system` |
 
-Notes:
-
-- `babeld`: the makefile assigns `CFLAGS` itself, so the phase's flags go in through
-  `CDEBUGFLAGS`.
-- `can-utils`: `-include time.h` goes in `CFLAGS`, not `CPPFLAGS`, which cmake ignores;
-  `libj1939.h` uses `struct timespec` without including `<time.h>`.
-- `chrony`: `configure` is hand-written and ignores an option it does not know, so a new flag is
-  checked against `./configure --help`. Its probes fall back silently, so `depends` is what keeps
-  NTS (gnutls, nettle) and chronyc's line editing (libedit).
-- `dhcpcd`: `--without-openssl` keeps the bundled SHA-2 and HMAC; with any prefix other than `/`,
-  configure would otherwise link the root daemon to libcrypto.
-- `iptables`: `iptables`, `ip6tables` and their save and restore tools are linked to
-  `xtables-nft-multi`, so they write nftables rules and share the kernel's ruleset with `nft` and
-  libvirt. Upstream's install points them at the legacy binary.
-- `ldns`: GOST stays off: it needs an OpenSSL engine, which OpenSSL 4 cannot load. No port
-  installs the compiled-in trust anchor `/etc/unbound/root.key`, so `drill -S` needs `-k`.
-- `networkmanager`: every tool path is named, because an empty one is a build-time
-  `find_program()` guess. Session tracking and suspend go through elogind
-  (`session_tracking=elogind`, `suspend_resume=elogind`), so NetworkManager follows the active
-  session and hears `PrepareForSleep`. The Bluetooth PAN and DUN plugin is compiled only inside the WWAN
-  switch, so turning WWAN off also drops phone tethering.
-- `openconnect`: `--with-vpnc-script` and `--with-external-browser` name absolute paths; left to
-  configure, they become `/etc/vpnc/vpnc-script`, which nothing installs, and whichever `xdg-open`
-  the build found. p11-kit, pcsc-lite and nettle have no switch that fails, so `depends` is what
-  keeps them.
-
 ### net-diag
 
-Network diagnostics, capture, measurement and low-level socket tools. 16 ports, under
-`ports/core/net-diag/`.
+Network diagnostics, capture, measurement and low-level socket tools. 16 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2154,32 +1292,10 @@ Network diagnostics, capture, measurement and low-level socket tools. 16 ports, 
 | `whois` | 5.6.6 | WHOIS client for domains, IP blocks and AS numbers, and the mkpasswd password hasher | `41_system` |
 | `wireshark` | 4.7.3 | Network protocol analyser — the Qt window, tshark and dumpcap | `43_toolkits` |
 
-Notes:
-
-- `iperf3`: the install passes `LDCONFIG=:`; with `--without-ldconfig` the variable is empty and
-  the install hook is a shell syntax error.
-- `mtr`: jansson, ncursesw and libcap are probes that fall back to off without an error, so
-  `depends` is what keeps JSON output, the TUI and the privilege drop.
-- `net-snmp`: configure prompts for its defaults unless every prompted value is on its command
-  line. The install runs `-j1`, because its rules race under a parallel make.
-- `netcat`: `b64.patch` and `base64.c` supply `b64_ntop`, which musl's libresolv lacks, and
-  `SRCS` on the make line compiles `base64.c`. `-DIPTOS_DSCP_VA=0xb0` supplies the constant musl's
-  `<netinet/ip.h>` omits.
-- `tcpdump`: `--with-user=tcpdump` names the account `postinstall.sh` creates; tcpdump refuses to
-  run without it.
-- `termshark`: `wireshark` is a run-time dependency: termshark drives `tshark` and dissects nothing
-  itself.
-- `whois`: the feature macros in `config.h` key off glibc or a BSD, so musl's capabilities are
-  asserted in `CPPFLAGS`, which the Makefile appends to; a `DEFS=` on the command line would drop
-  `-DHAVE_LIBIDN2`. `HAVE_ICONV` is a make variable, not a define, because it also links
-  `simple_recode.o`.
-- `wireshark`: `ninja docs` runs before the install: with asciidoctor present, the install rule
-  names every manual page in roff and HTML and stops on the first one missing.
-
 ### servers
 
 Daemons that serve other machines: remote shell, web, mail, XMPP, IRC, CalDAV/CardDAV, SMB and DLNA.
-10 ports, under `ports/core/servers/`.
+10 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2194,31 +1310,9 @@ Daemons that serve other machines: remote shell, web, mail, XMPP, IRC, CalDAV/Ca
 | `radicale` | 3.9.2 | A CalDAV and CardDAV server — shared calendars and contacts on a LAN with no internet | `41_system` |
 | `samba` | 4.25.3 | SMB/CIFS file and print server and client tools | `41_system` |
 
-Notes:
-
-- `maddy`: cgo is on for the `libsqlite3` tag, which builds go-sqlite3 against the sqlite port
-  instead of its vendored copy.
-- `minidlna`: configure links libavahi-client whenever avahi is in the build root, so its probe is
-  answered `no`; Avahi serves only TiVo support, which is off.
-- `mosquitto`: `HTTP_API_DIR` is emptied: its cache default is a literal string an http_api listener
-  would `realpath()` and refuse to start on. libmicrohttpd and libedit are found silently and
-  dropped when missing, so both are in `depends`.
-- `openssh`: configure links libmd whenever it is installed, with no switch, so libmd is in
-  `depends`.
-- `ngircd`: the `/etc/ngircd.conf` the install writes is removed: the service starts whenever that
-  file exists, so shipping it would run a server on every machine.
-- `prosody`: the interpreter, include directory and library of `lua54` are all named: `--lua-version
-  5.4` alone would compile against the lua port's 5.5 headers.
-- `radicale`: its Python closure lives under `/usr/lib/radicale`, because khard vendors vobject into
-  site-packages too. vobject is held at 0.9.8: 0.9.9 imports dateutil to read its version, and the
-  source-only fetch fails.
-- `samba`: `XSLTPROC` carries `--maxdepth 10000`: `smb.conf.5` nests the DocBook templates deeper
-  than libxslt's default allows. `vfs_io_uring` is named in `--with-shared-modules`, because samba
-  builds it only when it finds liburing.
-
 ### transfer
 
-File transfer, synchronisation, backup and BitTorrent. 21 ports, under `ports/core/transfer/`.
+File transfer, synchronisation, backup and BitTorrent. 21 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2244,31 +1338,9 @@ File transfer, synchronisation, backup and BitTorrent. 21 ports, under `ports/co
 | `syncthingtray` | 2.1.10 | Status, folders, devices and control of a local Syncthing from the panel tray (Qt 6) | `44_apps` |
 | `transmission` | 4.1.5 | BitTorrent daemon with a web UI, command-line tools and a Qt 6 client | `44_apps` |
 
-Notes:
-
-- `croc`: `/usr/bin/croc` is a wrapper that adds `--local`, because croc otherwise falls back
-  silently to its public relay; `croc-relay` is the plain binary. The `croc_no_tailcat` tag leaves
-  out the Tailscale transport and `croc ssh`. A patch removes the release check upstream makes
-  with each send and receive.
-- `deluge`: `chardet` and `ifaddr` stay out of its bundle; `ifaddr`'s site-packages paths belong to
-  cura's bundle. The bundled plugins are unpacked to `.egg` directories and load through
-  `importlib.metadata`; a zipped `.egg` plugin installed into `~/.config/deluge/plugins` is not
-  found.
-- `fzssh`: `with_server` stays off. The server half is under a proprietary licence.
-- `libtorrent-rasterbar`: `-Dgnutls=OFF` keeps OpenSSL, because the GnuTLS build compiles DHT out.
-  The Python binding needs boost built with its Python component. It stays on the 2.0 series,
-  whose binding keeps the settings and names Deluge 2.2.0 uses.
-- `restic`: `CGO_ENABLED=0` keeps it one static binary, so a repository restores from any machine.
-- `rsync`: `rrsync` is a python3 script, which is why python3 is in `depends`.
-- `syncthing`: `kdos-syncthing` seeds `/usr/share/kdos/syncthing-offline.xml`, with local discovery
-  on and global announce, relays and NAT traversal off, only where no configuration exists.
-- `transmission`: `REBUILD_WEB` stays off. It runs npm against the network, and the release carries
-  the web client built.
-
 ### mail
 
-Email clients, fetch and send tools, mail libraries, and feed readers. 32 ports, under
-`ports/core/mail/`.
+Email clients, fetch and send tools, mail libraries, and feed readers. 32 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2305,35 +1377,10 @@ Email clients, fetch and send tools, mail libraries, and feed readers. 32 ports,
 | `sfeed` | 2.4 | RSS and Atom feeds as a tab-separated file, and the programs that read it | `44_apps` |
 | `thunderbird` | 153.9.0 | Mail, calendar, contacts and feeds, offline-first, on GTK 3 for Wayland and X11 | `44_apps` |
 
-Notes:
-
-- `aerc`: built with `CGO_ENABLED=1`, unlike most Go ports, because the `notmuch` build tag binds
-  libnotmuch through cgo. The `kdos-part` filter is the `KDOS_SH` heredoc in `build.sh`, which
-  `testing/preflight.sh` parses as a shell script. The desktop entry carries `%u` and no
-  `x-scheme-handler/mailto` type, because `xdg-open` would start aerc without a terminal.
-- `gmime`: the tag archive is prepared with `gtkdocize` and `autoreconf`, never `autogen.sh`, which
-  looks only for versioned automake names. `gtk-doc` stays in depends for its `GTK_DOC_CHECK` m4
-  macro, without which configure fails on a literal macro name.
-- `isync`: XOAUTH2 needs `cyrus-sasl` and the `cyrus-sasl-xoauth2` plugin, both in depends.
-  `ac_cv_berkdb4=no` keeps `mdconvert` out whatever was built before it.
-- `libetpan`: `--enable-iconv`, `--enable-debug` and `--disable-debug` are never passed. The first
-  turns iconv off, and the second and third add `-DDEBUG`, whenever they are given at all.
-- `newsboat`: `-lintl` goes in `LDFLAGS`. The Makefile adds it only when `uname -s` is not Linux,
-  and overwrites `NEWSBOAT_LIBS` and `PODBOAT_LIBS`.
-- `notmuch`: configure drops each `--with-*` quietly when its tool is absent and compiles its
-  debugger check against `valgrind.h` whenever pkg-config finds it, so `doxygen`,
-  `python3-sphinx`, `bash-completion` and `valgrind` in `depends` are what hold the package's
-  contents fixed.
-- `sfeed`: the desktop entry runs the `sfeed-read` wrapper, because `sfeed_curses` with no file
-  arguments waits on standard input.
-- `thunderbird`: links with `-rpath /usr/lib/thunderbird`, because musl does not satisfy a bare-name
-  `DT_NEEDED` from a library already loaded. `RUSTC_WRAPPER` adds `-C target-feature=-crt-static`
-  to every rustc call, build scripts included, where `RUSTFLAGS` reaches only the target crates.
-
 ### chat
 
 Instant messaging, IRC, XMPP, Matrix, fediverse and voice clients, with their protocol and E2E
-libraries. 15 ports, under `ports/core/chat/`.
+libraries. 15 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2353,30 +1400,9 @@ libraries. 15 ports, under `ports/core/chat/`.
 | `toot` | 0.52.1 | The Fediverse from a terminal, as a TUI and as a command | `41_system` |
 | `weechat` | 4.10.5 | Extensible IRC client for the terminal, with a relay and scripting | `41_system` |
 
-Notes:
-
-- `baresip`: `default-modules.patch` uncomments in the generated config the modules whose
-  libraries are in `depends` (`opus`, `vp8`, `vp9`, `avcodec`, `sdl`); a module uncommented
-  without its library is a start-up error. `MODULES` names every module built, and a named module
-  whose library is missing is skipped silently, so each library a module links is in `depends`.
-- `libre`: its version moves with `baresip`'s. baresip checks the libre ABI it was built against
-  at start-up and aborts on a mismatch, which no build or link step catches.
-- `mumble`: a Qt 5 program, so it links the `openssl3` slot with headers generated from the
-  slot's release, as `qt5-qtbase` does. Its `find_pkg` tries a CMake config package before
-  FindOpenSSL, so `CMAKE_IGNORE_PATH` hides OpenSSL 4's `/usr/lib/cmake/OpenSSL` (and the same
-  directory reached through `/usr/lib64`, `/lib` and `/lib64`); found, that package wins over the `OPENSSL_*` paths. The build
-  fails if `mumble` or `mumble-server` NEEDs anything but `libssl.so.3`.
-- `quassel`: LDAP sign-in is off, because `libldap` links OpenSSL 4 and Quassel's Qt 5 links
-  OpenSSL 3; the build fails if a binary or library NEEDs `libldap` or an OpenSSL 4 soname. Channel
-  encryption goes through `qca-qt5`'s `ossl` provider on the `openssl3` slot, spell checking
-  through `sonnet-qt5`, and the tray icon's menu through `libdbusmenu-qt5`, each required at
-  configure time.
-- `weechat`: `TCL_LIBRARY` names `libtcl9.1.so`: FindTCL searches no name past `tcl8.7`, and
-  weechat turns a library it cannot find into a failed configure.
-
 ### browsers
 
-Web, Gemini and text-mode browsers. 12 ports, under `ports/core/browsers/`.
+Web, Gemini and text-mode browsers. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2393,29 +1419,9 @@ Web, Gemini and text-mode browsers. 12 ports, under `ports/core/browsers/`.
 | `qutebrowser` | 3.7.0 | Keyboard-driven web browser with vim-like bindings, on Qt WebEngine | `44_apps` |
 | `w3m` | 0.5.6 | Text-mode web browser and pager that renders tables | `42_graphics` |
 
-Notes:
-
-- `chromium`: the `esbuild` port stays at the version `node_modules/esbuild` in the tarball names;
-  DevTools' bundling refuses an esbuild binary of any other version.
-- `chromium`: the phase's `-std=gnu11` is stripped from `CFLAGS`: the unbundle toolchain appends
-  the environment's flags last, where it would override the C standard Chromium picks. `gn gen`
-  rejects a tab anywhere in `--args`, so the argument list is indented with spaces.
-- `firefox-esr`, `librewolf`: the binary, `/usr/lib/<name>`, the desktop entry, the Wayland app_id
-  (`MOZ_APP_REMOTINGNAME`) and `StartupWMClass` carry the one name; when they differ the Task
-  Manager groups the window under no entry.
-- `firefox-esr`, `librewolf`: libxul is linked with a run path into `/usr/lib/<name>`: musl does
-  not resolve a bare-name `DT_NEEDED` against an already-loaded library, so without it libxul
-  fails to load. `-crt-static` reaches every rustc call through `RUSTC_WRAPPER`, because
-  `RUSTFLAGS` covers only the target's crates when mach passes `--target`, and a statically
-  linked build script cannot dlopen libclang.
-- `w3m`: no `/etc/w3m/config` ships. Any `inline_img_protocol` makes each start ask the terminal
-  for its cell size, and a terminal that does not answer, the Linux console among them, holds every
-  start for two seconds. `--with-browser=xdg-open` is a bare name, so `PATH` finds kdos-appbox's resolver
-  in `/usr/local/bin` first.
-
 ### web-engines
 
-Browser engines and the libraries that make them up. 14 ports, under `ports/core/web-engines/`.
+Browser engines and the libraries that make them up. 14 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2434,19 +1440,9 @@ Browser engines and the libraries that make them up. 14 ports, under `ports/core
 | `webkitgtk` | 2.54.3 | WebKitGTK web engine for GTK 3: the webkit2gtk-4.1 and javascriptcoregtk-4.1 APIs over libsoup 3 | `43_toolkits` |
 | `webkitgtk6` | 2.54.3 | WebKitGTK web engine for GTK 4: the webkitgtk-6.0 and javascriptcoregtk-6.0 APIs | `43_toolkits` |
 
-Notes:
-
-- `libcss`, `libdom`, `libhubbub`, `libnslog`, `libnspsl`, `libnsutils`, `libparserutils`,
-  `libsvgtiny`, `libwapcaplet`: each makefile adds `-Werror` before the environment's `CFLAGS`, so
-  `-Wno-error` there keeps a warning a newer compiler adds from failing the build.
-- `nsgenbind`: `VARIANT=release` is named, because any other variant adds `-Werror`.
-- `webkitgtk`, `webkitgtk6`: `WebKitWebDriver` has one path for both APIs, so only `webkitgtk`
-  builds it.
-
 ### x11
 
-X11 protocol, client libraries and data, plus Xwayland, the one X server. 45 ports, under
-`ports/core/x11/`.
+X11 protocol, client libraries and data, plus Xwayland, the one X server. 45 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2496,18 +1492,9 @@ X11 protocol, client libraries and data, plus Xwayland, the one X server. 45 por
 | `xtrans` | 1.6.0 | X transport library (headers only, build-time) | `41_system` |
 | `xwayland` | 24.1.15 | Rootless X server that runs X11 clients on a Wayland compositor | `42_graphics` |
 
-Notes:
-
-- `libICE`, `libXdmcp`: musl has no `arc4random_buf`, so configure links `libbsd-overlay` whenever
-  libbsd is installed; libbsd stays in `depends` so the link does not follow build order.
-- `libXpm`: `--with-localedir=no` keeps gettext off. configure finds musl's gettext in libc while
-  the gettext port's `libintl.h` renames every call, and `cxpm` then fails to link. `sxpm` and
-  `cxpm` are built only when libXt and libXext are found.
-
 ### wl
 
-Wayland libraries and protocols, and Wayland-only desktop utilities. 10 ports, under
-`ports/core/wl/`.
+Wayland libraries and protocols, and Wayland-only desktop utilities. 10 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2518,14 +1505,14 @@ Wayland libraries and protocols, and Wayland-only desktop utilities. 10 ports, u
 | `wayland-utils` | 1.3.0 | Lists the globals, outputs, seats and formats a compositor offers (wayland-info) | `42_graphics` |
 | `waylandpp` | 1.0.1 | Wayland C++ bindings and the wayland-scanner++ protocol generator | `42_graphics` |
 | `waypipe` | 0.11.3 | Network proxy for Wayland clients — run a program on another machine and show it here, over SSH | `42_graphics` |
-| `wev` | 1.1.0 | Wayland event viewer — print every input event a window receives | `42_graphics` |
 | `weston` | 16.0.2 | Reference Wayland compositor, built for headless and nested sessions | `42_graphics` |
+| `wev` | 1.1.0 | Wayland event viewer — print every input event a window receives | `42_graphics` |
 | `wl-clipboard` | 2.3.0 | Wayland clipboard utilities (wl-copy, wl-paste) | `42_graphics` |
 
 ### gpu
 
 The GPU stack: Mesa, DRM, GL and Vulkan loaders and headers, shader compilers, VA-API, OpenCL. 31
-ports, under `ports/core/gpu/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2547,8 +1534,8 @@ ports, under `ports/core/gpu/`.
 | `libva-utils` | 2.24.0 | VA-API utilities — vainfo and the conformance test programs | `42_graphics` |
 | `libvpl` | 2.17.0 | Intel Video Processing Library dispatcher — the libvpl API that loads a oneVPL GPU runtime | `41_system` |
 | `mesa` | 26.3.1 | OpenGL compatible 3D graphics library: EGL and Vulkan for Wayland, GLX for X11 clients under Xwayland | `42_graphics` |
-| `mesa-opencl` | 26.3.1 | Mesa's OpenCL implementation, rusticl: the OpenCL ICD for the GPUs Mesa drives and for llvmpipe on the processor | `42_graphics` |
 | `mesa-demos` | 9.0.0 | Mesa EGL, GLES2 and Vulkan demos for Wayland — es2gears_wayland, eglinfo, vkgears | `42_graphics` |
+| `mesa-opencl` | 26.3.1 | Mesa's OpenCL implementation, rusticl: the OpenCL ICD for the GPUs Mesa drives and for llvmpipe on the processor | `42_graphics` |
 | `ocl-icd` | 2.3.5 | OpenCL ICD loader — libOpenCL.so dispatching to the drivers listed in /etc/OpenCL/vendors | `41_system` |
 | `opencl-clhpp` | 2026.05.29 | Khronos OpenCL C++ bindings, the opencl.hpp header | `41_system` |
 | `opencl-headers` | 2026.05.29 | Khronos OpenCL C API headers | `41_system` |
@@ -2561,37 +1548,9 @@ ports, under `ports/core/gpu/`.
 | `vulkan-loader` | 1.4.369 | Khronos Vulkan ICD loader (libvulkan.so.1) — dispatches to Mesa venus/lavapipe ICDs | `42_graphics` |
 | `vulkan-tools` | 1.4.369 | Khronos Vulkan tools — vkcube, vkcubepp and vulkaninfo, Wayland and KMS display WSI | `42_graphics` |
 
-Notes:
-
-- `freeglut`: the Wayland backend binds `wl_shell` only, which KWin does not offer, and the
-  backend is chosen at compile time, so the X11 backend is built and GLUT programs run under
-  Xwayland.
-- `glew`: `GLEW_EGL` swaps GLX for EGL under the same soname, so one build serves one of them;
-  this is the GLX build consumers are written against. `glewInit()` returns
-  `GLEW_ERROR_NO_GLX_DISPLAY` under an EGL context with no GLX display.
-- `glfw`: every windowing library (libwayland-*, libxkbcommon, libdecor, the X11 libraries, EGL,
-  GL and Vulkan) is dlopened by soname, so each is in `depends` although no link line names it.
-- `intel-gmmlib`: `RUN_TEST_SUITE` defaults on and runs the test binary as part of `cmake --build`,
-  which fails the build wherever that binary cannot run.
-- `intel-media-driver`: the driver installs into its libdir's `dri`, which must be the directory
-  libva searches. `ENABLE_KERNELS` stays `ON`, with the prebuilt shaders (`BUILD_KERNELS=OFF`):
-  turning it off is not a size trim, it switches off every feature that needs a prebuilt shader.
-- `libplacebo`: `-Dvulkan-registry` hands the generator the `vk.xml` of the vulkan-headers port,
-  and the two must be the same release. Its shaders are generated through `python3-jinja2` and
-  its GL loader through `python3-glad2`, since the release archive carries their submodules empty.
-- `mesa`: libudev and xcb-keysyms have no switch and are linked whenever found, so eudev and
-  xcb-util-keysyms are in `depends`.
-- `shaderc`: each release names the glslang and SPIRV-Tools it was cut against, so its version
-  moves with those ports'. Only the shared library ships: built against the installed archives,
-  the static `libshaderc` and `libshaderc_combined` carry neither.
-- `vulkan-loader`: every platform an ICD advertises is compiled in; without the XCB and Xlib WSI
-  the loader drops those surface extensions and an X11 client under Xwayland cannot create a
-  surface.
-
 ### graphics-libs
 
-2D rendering, vector and SVG, text layout, colour management and graph drawing libraries. 27 ports,
-under `ports/core/graphics-libs/`.
+2D rendering, vector and SVG, text layout, colour management and graph drawing libraries. 27 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2623,26 +1582,9 @@ under `ports/core/graphics-libs/`.
 | `potrace` | 1.16 | Bitmap to vector tracer | `41_system` |
 | `resvg` | 0.50.0 | SVG rendering library and SVG-to-PNG converter | `41_system` |
 
-Notes:
-
-- `cairo`: `xlib`, `xcb` and `xlib-xcb` install `cairo-xlib.pc` and `cairo-xcb.pc`; GTK 3 and 4
-  stop at setup without them when their X11 backend is built.
-- `gdk-pixbuf`: `others` carries the BMP, ICO, ANI, PNM, TGA, XPM, XBM, ICNS and QTIF loaders and
-  defaults to disabled; without it no GTK program opens those formats.
-- `graphviz`: upstream's install writes the plugin index (`dot -c`) only when `DESTDIR` is empty,
-  so `build.sh` writes it into the package; without `config8` dot loads no plugin and knows no
-  output format. Each renderer probe drops its plugin silently, so the plugin check after the
-  install is what fails such a build.
-- `harfbuzz`: `chafa` stays disabled: chafa reaches librsvg, which depends on harfbuzz, so it
-  would be a cycle. Introspection is on because pango's GIR includes `HarfBuzz-0.0.gir`.
-- `librsvg`: the vapi (`librsvg-2.0`) is what Vala programs such as gnome-mines compile against.
-- `pango`: `xft` builds pangoxft, without which FLTK's hybrid Wayland and X11 build stops at
-  configure; `libthai` is what breaks a line of Thai, which has no spaces between words.
-
 ### image-libs
 
-Raster image formats, codecs, metadata, processing, barcodes, and terminal image output. 49 ports,
-under `ports/core/image-libs/`.
+Raster image formats, codecs, metadata, processing, barcodes, and terminal image output. 52 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2655,6 +1597,7 @@ under `ports/core/image-libs/`.
 | `gexiv2` | 0.14.7 | GObject wrapper around exiv2 image metadata, the 0.14 API GIMP links | `42_graphics` |
 | `giflib` | 6.1.3 | Libraries for reading and writing GIFs as well as programs for converting and working with GIF files | `41_system` |
 | `glycin` | 2.2.6 | Image loading library that decodes each picture in a sandboxed process | `43_toolkits` |
+| `gmic` | 4.1.1 | G'MIC image processing — the gmic command with over a thousand filters, and its library | `42_graphics` |
 | `graphicsmagick` | 1.3.49 | Image processing and Magick++, behind Octave's imread and imwrite | `41_system` |
 | `imagemagick` | 7.1.2.36 | Converts, edits and composes raster images (provides `convert`) | `43_toolkits` |
 | `imath` | 3.2.3 | C++ and python library of 2D and 3D vector, matrix, and math operations for computer graphics | `41_system` |
@@ -2674,6 +1617,7 @@ under `ports/core/image-libs/`.
 | `libkdcraw` | 26.12.0 | Qt 6 wrapper around LibRaw for decoding camera raw files | `43_toolkits` |
 | `libkexiv2` | 26.12.0 | Qt 6 wrapper around exiv2 for reading and writing picture metadata | `43_toolkits` |
 | `libmypaint` | 1.6.1 | MyPaint brush engine library, used by GIMP and Krita | `41_system` |
+| `libpano13` | 2.9.23 | Panorama Tools library: lens correction, remapping and control-point optimisation | `41_system` |
 | `libpng` | 1.6.59 | A collection of routines used to create PNG format graphics files | `41_system` |
 | `libraw` | 0.22.3 | Camera raw file decoding library | `41_system` |
 | `libsixel` | 1.10.5 | Sixel encoder and decoder library, for pictures in a terminal | `42_graphics` |
@@ -2690,44 +1634,17 @@ under `ports/core/image-libs/`.
 | `openjpeg` | 2.5.4 | JPEG 2000 codec — what scanners, archives and PDFs put images in | `41_system` |
 | `qrca` | 26.12.0 | QR and barcode scanner — read codes through the camera, join Wi-Fi networks or import contacts from them, and make codes | `44_apps` |
 | `qrencode` | 4.1.1 | Write a QR code, including as terminal characters | `41_system` |
+| `vigra` | 1.12.4 | Image processing and analysis library of C++ templates | `41_system` |
 | `webp-pixbuf-loader` | 0.2.7 | WebP loader for gdk-pixbuf, so GTK programs open and thumbnail WebP images | `41_system` |
 | `zbar` | 0.23.95 | Read a QR or barcode from an image or a camera | `43_toolkits` |
 | `zimg` | 3.0.6 | Image scaling, colour space and depth conversion library | `41_system` |
 | `zint` | 2.16.0 | Barcode encoder for over 50 symbologies, with a CLI and the Zint Barcode Studio GUI | `44_apps` |
 | `zxing-cpp` | 2.3.0 | Barcode and QR code reading and writing — what `mutool barcode` is built on | `41_system` |
 
-Notes:
-
-- `aalib`: gpm is turned off by answering its library probe (`ac_cv_lib_gpm_Gpm_Repeat=no`), because
-  `--with-gpm-mouse` takes a directory and `=no` would link `-lgpm` from `no/lib`.
-- `gexiv2`: stays on the 0.14 API, because GIMP's meson.build accepts gexiv2 below 0.15 only.
-- `graphicsmagick`: Octave's image functions need the ImageMagick 6 API, which GraphicsMagick keeps.
-  The ImageMagick-named compatibility commands are not installed, so nothing collides with the
-  imagemagick port.
-- `imagemagick`: `ac_cv_path_PSDelegate=gs` keeps the delegate a bare name run from `PATH`; detected,
-  it becomes an absolute path and adds a font table naming Ghostscript fonts the ghostscript port
-  does not install.
-- `lensfun`: `-DPYTHON=OFF` is what keeps the Python module out; `INSTALL_PYTHON_MODULE` is never
-  read.
-- `libimagequant`: cargo runs from the top of the source tree, where the vendor configuration is
-  unpacked; from the `imagequant-sys` member every crate resolves as missing.
-- `libvips`: links libimagequant, which is GPL-3.0-or-later, so the libvips this tree builds is
-  GPL-3.0 as distributed.
-- `libyuv`: the source is Debian's orig tarball, because googlesource generates a different archive
-  on every request and no checksum holds.
-- `qrencode`: the switch is spelled `--with-tools`; autoconf reads `--without-tools=NO` as a request
-  for a package named `tools=NO`.
-- `zbar`: `XML_CATALOG_FILES` names `/etc/xml/catalog`, or xsltproc tries to fetch the docbook
-  stylesheet and the manual pages fail to build. `--without-graphicsmagick` makes
-  `--with-imagemagick` binding; with the fallback left at its default, a missing MagickWand turns
-  image scanning off with only a notice.
-- `zxing-cpp`: stays on the 2.x line, because mupdf includes its headers by bare name, which 2.x's
-  `zxing.pc` puts on the include path and 3.x's does not.
-
 ### graphics
 
 Graphics applications: painting, vector, photo development and management, image viewers, screenshot
-and image optimisers. 30 ports, under `ports/core/graphics/`.
+and image optimisers. 33 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2736,13 +1653,16 @@ and image optimisers. 30 ports, under `ports/core/graphics/`.
 | `converseen` | 0.15.2.9 | Batch image converter and resizer over ImageMagick, for Qt 6 | `44_apps` |
 | `darktable` | 5.6.2 | RAW photo developer and virtual lighttable | `44_apps` |
 | `digikam` | 9.2.0 | digiKam and showFoto: photo library, tagging, face recognition, RAW import and editing, for Qt 6 | `44_apps` |
+| `enblend-enfuse` | 4.2 | Seamless panorama blending (enblend) and exposure or focus fusion (enfuse) | `41_system` |
 | `flameshot` | 15.0.0 | Screenshot tool with an annotation editor, capturing through the Screenshot portal | `44_apps` |
-| `gimp` | 3.2.8 | GNU Image Manipulation Program — raster image editor and photo retoucher | `44_apps` |
+| `gimp` | 3.2.8 | GNU Image Manipulation Program — raster image editor and photo retoucher | `43_toolkits` |
 | `gimp-help` | 3.2.0 | The GIMP user manual in English, as local HTML that F1 opens with no network | `41_system` |
 | `glaxnimate` | 0.6.0 | Glaxnimate: vector animation and motion design, Lottie, SVG and video export, for Qt 6 | `44_apps` |
+| `gmic-qt` | 4.1.1 | Hundreds of G'MIC filters with a live preview, as a program and as a GIMP plug-in | `44_apps` |
 | `grafx2` | 2.9 | Pixel-art paint program in the Deluxe Paint tradition, on SDL2 with no toolkit | `44_apps` |
 | `gthumb` | 4.0 | gThumb: browse, view, tag and edit photos and videos, for GTK 4 and libadwaita | `44_apps` |
 | `gwenview` | 26.12.0 | Image viewer and browser — RAW, annotation, slideshow and a camera importer | `44_apps` |
+| `hugin` | 2026.0.0 | Panorama stitcher: aligns, corrects and blends overlapping photographs | `44_apps` |
 | `imv` | 5.0.1 | Image viewer for Wayland (Wayland-only build, meson) | `44_apps` |
 | `inkscape` | 1.4.4 | Vector graphics editor — SVG drawing, PDF import, CorelDRAW and Visio files | `44_apps` |
 | `kcolorchooser` | 26.12.0 | Colour chooser — a colour dialog with a screen picker that can print the chosen colour | `44_apps` |
@@ -2762,40 +1682,9 @@ and image optimisers. 30 ports, under `ports/core/graphics/`.
 | `swayimg` | 5.7 | Image viewer for Wayland and the console — no toolkit, Lua-configured | `44_apps` |
 | `timg` | 1.6.3 | Terminal image and video viewer | `44_apps` |
 
-Notes:
-
-- `converseen`: Magick++'s headers size every Quantum from `MAGICKCORE_HDRI_ENABLE` and
-  `MAGICKCORE_QUANTUM_DEPTH`, so both come from the installed `Magick++.pc`; a mismatch compiles
-  and then reads every pixel as the wrong type.
-- `darktable`: `BINARY_PACKAGE_BUILD` compiles darktable and its bundled rawspeed for the generic
-  x86-64 target instead of the builder's processor.
-- `digikam`: KDE's compiler settings make C strict C99; the panorama tool's flex and bison parser
-  calls `fileno` and `strdup`, so C is GNU C99.
-- `glaxnimate`: the project forces its own libraries static, and `BUILD_SHARED_LIBS` is not
-  passed.
-- `grafx2`: `LUAPKG` names Lua 5.4; the makefile's own search ends at plain `lua`, the 5.5 port,
-  which the scripts were never run against.
-- `gthumb`: the sources are C23 and the project names no standard; `-std=gnu23` comes after the
-  tree's `-std=gnu11`.
-- `inkscape`: Magick++ comes from GraphicsMagick: the ImageMagick++ probe accepts ImageMagick 6
-  only, and without either the raster effects are absent.
-- `krita`: WebP and libjpeg-turbo cannot be required at configure, because the requirement also
-  applies to the config-package search their find modules make first, which both fail; they are
-  checked in the generated build files after the configure instead. The three
-  `KRITA_QT_HAS_*` switches name patches Krita's own Qt carries and this Qt does not; turned on,
-  the events they cover go unhandled.
-- `optipng`: the binary is installed with `install(FILES)`, which gives it mode 644.
-- `pencil2d`: Qt 6's qmake reads no compiler flags from the environment, so the tree's flags, with
-  the reproducibility maps, are passed on the qmake line.
-- `pngquant`: the port stays on the 2 line: libimagequant 4 keeps the C interface pngquant 2 links,
-  and pngquant 3 is a Rust program that vendors the library.
-- `rawtherapee`: `PROC_TARGET_NUMBER=0` adds no `-march` or `-mtune`, so the package runs on every
-  x86-64 machine.
-
 ### 3d
 
-3D modelling, animation, voxel and mesh tools and libraries, and scientific visualisation. 17 ports,
-under `ports/core/3d/`.
+3D modelling, animation, voxel and mesh tools and libraries, and scientific visualisation. 18 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2805,6 +1694,7 @@ under `ports/core/3d/`.
 | `blender` | 5.3.0 | Blender: 3D modelling, sculpting, animation, rendering (Cycles, EEVEE), compositing and video editing | `44_apps` |
 | `draco` | 1.5.9 | Google's compressed geometry and point-cloud format, library and codec tools | `41_system` |
 | `embree` | 4.5.0 | Intel's CPU ray-tracing kernels for renderers, from SSE2 to AVX-512, chosen at run time | `42_graphics` |
+| `f3d` | 4.0.1 | F3D — fast 3D viewer for STEP, glTF, FBX, STL, OBJ and more, with thumbnails for the file manager | `44_apps` |
 | `gl2ps` | 1.4.3 | OpenGL scenes to PostScript, PDF and SVG, for Octave's figure printing | `42_graphics` |
 | `goxel` | 0.15.1 | 3D voxel editor, drawn with OpenGL through GLFW and no toolkit | `44_apps` |
 | `lib3mf` | 2.5.0 | Reference implementation of the 3D Manufacturing Format (3MF) for reading and writing 3D print files | `41_system` |
@@ -2817,36 +1707,9 @@ under `ports/core/3d/`.
 | `openvdb` | 13.0.0 | OpenVDB and NanoVDB: sparse volumes — Blender's smoke, fire and volume objects | `42_graphics` |
 | `vtk` | 9.7.2 | The Visualization Toolkit: meshes, filters and OpenGL rendering, with Python bindings | `42_graphics` |
 
-Notes:
-
-- `assimp`: its zip reader includes `<unzip.h>`, which minizip installs under `/usr/include/minizip`
-  while `minizip.pc` names only `/usr/include`, so the build adds that directory to `CXXFLAGS`.
-- `blender`: `WITH_STRICT_BUILD_OPTIONS=ON` stops the configure on an enabled feature whose library
-  is missing, so every `ON` is a feature the package has. glog and gflags stay bundled: libmv
-  includes glog's headers without the definitions glog 0.7's CMake target supplies. The desktop
-  entry passes `--offline-mode`, which keeps the extensions platform from offering online access.
-  Upstream compiles it with `-march=x86-64-v2`, so it needs a processor with SSE4.2.
-- `draco`: the transcoder stays off, because the release archive carries its tinygltf, Eigen and
-  filesystem submodules empty.
-- `goxel`: scons defaults to a debug build linked against the address and undefined-behaviour
-  sanitisers; `mode=release` is what makes a shippable binary.
-- `lib3mf`: the library and include directories are passed typed (`:PATH`): the project declares
-  them as PATH cache entries, and an untyped relative value becomes a path under the source tree.
-  The bindings stay under `include/Bindings/<language>`, which `lib3mfConfig.cmake` and OpenSCAD's
-  `FindLib3MF` name literally.
-- `opensubdiv`: osdGPU opens `libGL.so.1` at run time and asks it for `glXGetProcAddressARB`, so the
-  GPU path needs the GLX-enabled libglvnd.
-- `openvdb`: the version follows the one Blender pins, because Cycles compiles against the NanoVDB
-  headers, whose API moves between minor releases. `CONCURRENT_MALLOC=Tbbmalloc` is named because
-  `Auto` takes jemalloc whenever the build root holds it.
-- `vtk`: hdf5 and fmt stay bundled and symbol-mangled: VTK 9.5 is written against the hdf5 1.x API
-  and calls `fmt::localtime`, which fmt 12 removed. Python wrapping stays on, because FreeCAD's FEM
-  post-processing filters are VTK Python objects.
-
 ### cad
 
-Mechanical, architectural and 2D CAD, geometry kernels, meshing and FEM. 17 ports, under
-`ports/core/cad/`.
+Mechanical, architectural and 2D CAD, geometry kernels, meshing and FEM. 17 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2868,43 +1731,9 @@ Mechanical, architectural and 2D CAD, geometry kernels, meshing and FEM. 17 port
 | `solvespace` | 3.3 | Parametric 2D and 3D CAD with a constraint solver (Qt 6 interface) | `44_apps` |
 | `soqt` | 1.6.4 | Qt 6 bindings for the Coin 3D scene graph (viewers and render areas) | `43_toolkits` |
 
-Notes:
-
-- `coin`: GLX and EGL are both built and Coin picks per context; built with one only, offscreen
-  rendering fails under the other. With EGL built, Coin opens GLU at run time for NURBS
-  tessellation and never links it, so `glu` is a run-time dependency.
-- `freecad`: the source is the release tarball, not the tag archive: only it carries the
-  OndselSolver, GSL and AddonManager submodules. It is flat, and kpkg strips one component from a
-  first source, so the build unpacks it again unstripped.
-- `freecad`: `COIN3D_VERSION` and its parts come from Coin's pkg-config file. The configure
-  otherwise reads each part of Coin's version one digit long, so 4.0.10 reads as 4.0.1 and fails
-  the check against the Coin `pivy` was built with.
-- `freecad`: the program tree is `/usr/lib/freecad`, with only the launchers linked into
-  `/usr/bin`: FreeCAD finds its modules beside its executable. The bin directory is given as an
-  absolute path because the thumbnailer entry is written with it.
-- `ifcopenshell`: `python-version.patch` gives the Python package its real version. FreeCAD reads
-  `ifcopenshell.version`, and below 0.7 offers to fetch IfcOpenShell over the network.
-- `netgen`: `NETGEN_VERSION_GIT` is `v$version-0-g$_commit`, so `_commit` is the tag's commit and
-  moves with every bump; the tag archive has no `.git`, and without it the headers and the Python
-  metadata say 6.2.0. `USE_NATIVE_ARCH=OFF` because its `-march=native` is public on ngcore and
-  reaches every consumer's compile line.
-- `opencascade`: `USE_XLIB=OFF` builds TKOpenGl against EGL, so the viewer works in a Wayland EGL
-  context; with it on, the viewer is GLX and X11 only.
-- `openscad`: the port follows upstream's development line at a pinned commit; the last release
-  predates CGAL 6 and Manifold. `_sancommit`, `_micommit` and `_mcadcommit` are the submodule
-  commits that commit pins, and move with it.
-- `pivy`: `PIVY_USE_QT6` matches the Qt `soqt` was built with; pivy finds SoQt's configuration
-  first and then requires that Qt's widgets.
-- `qcad`: `qtjsapi` and `qcadjsapi` are the script bindings, built from the same tag; without
-  them the program starts with no menus.
-- `qhull`: stays at 8.0.2. matplotlib's meson names `v8.0.2` when its system-qhull switch is off,
-  and upstream's later versions are alphas.
-- `solvespace`: the source is the release tarball, not the tag archive: only it carries the
-  libdxfrw and mimalloc submodules.
-
 ### fabrication
 
-3D-printing slicers and hosts, and CNC control. 13 ports, under `ports/core/fabrication/`.
+3D-printing slicers and hosts, and CNC control. 13 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2922,21 +1751,9 @@ Notes:
 | `prusaslicer` | 2.9.7 | Turns 3D models into G-code for FDM and resin printers, with the bundled vendor profiles | `44_apps` |
 | `uranium` | 5.13.0 | The Python and Qt Quick application framework Cura is built on | `43_toolkits` |
 
-Notes:
-
-- `candle2`: runs under Xwayland (`QT_QPA_PLATFORM=xcb` in its desktop entry), because its 3D
-  view is a `QGLWidget`, which Qt 5's Wayland platform composites as transparent.
-- `cncjs`: the desktop entry binds the server to loopback. It otherwise listens on every
-  interface, and it drives the machine without a login.
-- `linuxcnc`: the package ships no setuid file, so `rtapi_app` runs its threads without realtime
-  priority, which is the simulator.
-- `orcaslicer`: the build runs one job per 6 GiB of memory: a compiler on OpenVDB, CGAL or
-  libslic3r holds 3 to 4 GB. Every archive the superbuild would download is a source of the port,
-  accepted only against the SHA-256 the superbuild pins.
-
 ### fonts
 
-Font packages, and font libraries and tooling. 29 ports, under `ports/core/fonts/`.
+Font packages, and font libraries and tooling. 30 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -2946,6 +1763,7 @@ Font packages, and font libraries and tooling. 29 ports, under `ports/core/fonts
 | `font-caladea` | 20130214 | Caladea — a serif face metric-compatible with Cambria | `41_system` |
 | `font-carlito` | 20130920 | Carlito — a sans face metric-compatible with Calibri | `41_system` |
 | `font-cursor-misc` | 1.0.4 | X.org core bitmap fonts, served by Xwayland to its X11 clients | `41_system` |
+| `font-droid-fallback` | 6.0.1r16 | Droid Sans Fallback — one small face for Chinese, Japanese and Korean text | `41_system` |
 | `font-liberation` | 2.1.5 | Liberation Sans, Serif, Mono and Sans Narrow — metric-compatible with Arial, Times New Roman, Courier New and Arial Narrow | `43_toolkits` |
 | `font-manager` | 0.9.6 | Font Manager and Font Viewer: browse, compare, preview and enable fonts, for GTK 4 | `44_apps` |
 | `font-misc-misc` | 1.1.3 | X.org core bitmap fonts, served by Xwayland to its X11 clients | `41_system` |
@@ -2970,51 +1788,9 @@ Font packages, and font libraries and tooling. 29 ports, under `ports/core/fonts
 | `ttf-jetbrains-mono` | 2.304 | JetBrains Mono — the desktop's monospace face, with its no-ligature NL family | `41_system` |
 | `woff2` | 1.0.2 | Web Open Font Format 2 reference implementation: the WOFF2 codec libraries and tools | `41_system` |
 
-Notes:
-
-- `font-caladea`: stays on the crosextrafonts release LibreOffice pins. Later Caladea releases
-  have different metrics, and a Cambria document set in them paginates differently from Word.
-- `fontconfig`: the system cache is `/usr/lib/fontconfig/cache`. The image and every pack exclude
-  `var/cache`, so a cache there would never reach a booted machine and every first client would
-  rescan the font tree.
-- `fontforge`: every optional library is named `ON` or `OFF`; an `AUTO` that misses its library
-  builds a narrower fontforge without a word. Its desktop entry is written by `build.sh` and claims
-  no TrueType or OpenType type, so a double-clicked font opens font-manager's viewer and not the
-  editor.
-- `fonttools`: `FONTTOOLS_WITH_CYTHON=1` makes the compiled modules mandatory; unset, `setup.py`
-  ships the pure-Python fallbacks whenever Cython is not importable.
-- `freetype2`: `--with-harfbuzz=dynamic`: the autohinter dlopens `libharfbuzz.so.0`, because
-  linking it would be a dependency cycle (harfbuzz builds against freetype2).
-- `nerd-fonts-symbols`: the release tarball is flat, and kpkg's `--strip-components=1` leaves
-  `$SRC` empty, so `build.sh` unpacks it. Upstream's `10-nerd-font-symbols.conf` is not installed:
-  it prefers the double-width face for `monospace`. `66-nerd-font-symbols.conf` `<accept>`s the
-  Mono face behind every text face and names `Terminus` and `Terminus (TTF)` one by one, since a
-  pattern for a concrete family carries no generic.
-- `noto-emoji`: the CBDT build, not COLRv1: the vector build needs a rasteriser this tree does not
-  have. `BYPASS_SEQUENCE_CHECK` stays while the pinned nototools carries a newer emoji list than
-  the artwork draws.
-- `noto-fonts`: `56-noto-preferred.conf` must sort before the `57-dejavu-*.conf` set. Noto Sans
-  Mono lacks arrows, dingbats and most symbols, and fontconfig finds them in DejaVu, the next face
-  down the list.
-- `noto-fonts-extra`: `version` is a meta-version and each face is pinned in its own helper.
-  `ports/update` reads notofonts/arabic, whose newest tag can be a NotoNaskhArabic release with no
-  NotoSansArabic asset, so it offers an upgrade the port must not take; bump the helpers by hand.
-- `noto-fonts-extra`: `56-noto-scripts.conf` sorts between `56-noto-preferred` and `57-dejavu-*`,
-  putting these faces ahead of DejaVu, which claims Arabic, Hebrew, Armenian, Georgian and Lao. A
-  face goes on its lists only if its cmap carries no symbol or Latin coverage (Gurmukhi and
-  Sinhala are installed but kept off), and no CJK face is ever named there.
-- `terminus-font`: `75-yes-terminus.conf` exempts Terminus from fontconfig's `70-no-bitmaps.conf`;
-  without it a request for Terminus falls through to DejaVu.
-- `terminus-ttf`: `build.sh` runs the steps of upstream's `mkttf.sh` itself, because that script
-  stamps the build year into every face; the year comes from `SOURCE_DATE_EPOCH` instead, so two
-  builds of one recipe give the same files.
-- `ttf-dejavu`: the make target is `full-ttf`; the default target also regenerates the coverage
-  reports, which need Unicode and fontconfig orthography data this tree does not carry.
-
 ### themes
 
-Icon, cursor, sound and widget themes, and theme-configuration tools. 12 ports, under
-`ports/core/themes/`.
+Icon, cursor, sound and widget themes, and theme-configuration tools. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3031,17 +1807,10 @@ Icon, cursor, sound and widget themes, and theme-configuration tools. 12 ports, 
 | `qt5ct` | 1.9 | Qt 5 appearance settings — the palette, style, fonts and icon theme of every Qt 5 program, as a platform theme plugin | `43_toolkits` |
 | `sound-theme-freedesktop` | 0.8 | The freedesktop default sound theme — event sounds libcanberra plays | `41_system` |
 
-Notes:
-
-- `breeze`: frameworkintegration is required: without it the style builds without its KStyle helpers
-  and the log does not say so.
-- `qt5ct`: `kde-key.patch` makes the plugin answer `QT_QPA_PLATFORMTHEME=kde`, the value the session
-  exports, so every Qt 5 program reads the files `kdos theme` writes.
-
 ### xdg
 
 freedesktop desktop integration: portals, MIME, desktop entries, AppStream, tray and indicators,
-notifications, event sounds, script dialogs. 20 ports, under `ports/core/xdg/`.
+notifications, event sounds, script dialogs. 20 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3059,32 +1828,16 @@ notifications, event sounds, script dialogs. 20 ports, under `ports/core/xdg/`.
 | `libnotify` | 0.8.9 | Desktop notification client library and notify-send | `41_system` |
 | `libportal` | 0.11.0 | Client library for the XDG desktop portals, with GTK 3 and GTK 4 parent windows | `43_toolkits` |
 | `shared-mime-info` | 2.5.1 | The freedesktop.org shared MIME database and update-mime-database | `41_system` |
-| `xdg-desktop-portal` | 1.22.1 | Desktop portal D-Bus framework (Wayland screencast / file-picker integration) | `42_graphics` |
+| `xdg-desktop-portal` | 1.22.2 | Desktop portal D-Bus framework (Wayland screencast / file-picker integration) | `42_graphics` |
 | `xdg-desktop-portal-gtk` | 1.15.3 | GTK backend for xdg-desktop-portal — the GNOME and GTK settings, Print and Email portals | `43_toolkits` |
 | `xdg-desktop-portal-kde` | 6.8.4 | KDE backend for xdg-desktop-portal — file chooser, screen cast, screenshots, settings and the rest under Plasma | `50_desktop` |
 | `xdg-user-dirs` | 0.20 | Well-known user directories (Desktop, Documents, Music…) and their names in user-dirs.dirs | `41_system` |
 | `xdg-utils` | 1.2.1 | Command line tools that assist applications with a variety of desktop integration tasks | `41_system` |
 | `zenity` | 4.2.2 | GTK dialog boxes from the command line, and the file chooser other programs call | `43_toolkits` |
 
-Notes:
-
-- `appstream`: the manual page is off: its stylesheet is the namespaced DocBook XSL release, which
-  `docbook-xsl` does not ship, and setup stops without it.
-- `libcanberra`: install runs with `-j1`. libtool relinks each backend module against the library
-  as it installs it, and a parallel install can relink before the library is in place.
-- `libdbusmenu`: with the tests off, configure never defines the `HAVE_VALGRIND` conditional and
-  refuses to finish; the two values on the configure line settle it. The makefiles put `-Werror`
-  ahead of `CFLAGS`, so `-Wno-error` is required.
-- `xdg-desktop-portal`: the image and sound validators re-execute under bubblewrap, whose path is
-  found at configure and compiled in, so `bubblewrap` stays in `depends`.
-- `xdg-desktop-portal-gtk`: Settings is on, since GTK 4 on Wayland reads every
-  `org.gnome.desktop.*` setting from it; AppChooser, Lockdown and Wallpaper are off. Which backend
-  serves an interface is decided by plasma-workspace's `kde-portals.conf`, not by the portal
-  file's `UseIn=` line.
-
 ### accessibility
 
-Screen readers, speech, braille and alternative input. 10 ports, under `ports/core/accessibility/`.
+Screen readers, speech, braille and alternative input. 10 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3099,37 +1852,13 @@ Screen readers, speech, braille and alternative input. 10 ports, under `ports/co
 | `piper` | 1.8.0 | Piper: neural text to speech on the CPU, with the voice model on the disk and nothing sent anywhere | `42_graphics` |
 | `speech-dispatcher` | 0.12.1 | Speech synthesis server for screen readers, with espeak-ng as its voice | `41_system` |
 
-Notes:
-
-- `brltty`: the source is the release tarball, whose pre-generated `configure` works; regenerating
-  it with this autoconf breaks the speech-driver lookup. The install variable is `INSTALL_ROOT`:
-  `DESTDIR` is ignored and the install writes into the live root. The speech driver is spelled
-  `eSpeak-NG`, matched case-sensitively. The screen-driver list ends in `-all`, or the rest build as
-  external drivers and FileViewer fails to link `-ltinfo`; the speech list has none, because
-  SpeechDispatcher links only as an external module.
-- `liblouis`: the `louis` Python module, which Orca translates braille through, is installed from
-  `python/` after `make`: the build writes its `__init__.py` with the soname of the library it
-  just linked.
-- `orca`: speech needs the `speechd` Python module, which speech-dispatcher installs only with
-  `--enable-python`; without it Orca starts and says nothing. Braille needs brltty's and liblouis's
-  Python modules in the same way.
-- `pcaudiolib`: `--with-alsa` does not fail when its probe misses; alsa-lib in `depends` is what
-  keeps the ALSA backend.
-- `piper`: its bridge calls `espeak_TextToPhonemesWithTerminator`, which no espeak-ng release has,
-  so a static espeak-ng is built from the pinned commit `_espeak` names, handed to CMake as an
-  archive by `espeak-ng-local-archive.patch`; a bump keeps that commit at or past upstream's pin.
-  Playback pipes to `pw-play`, because the ffmpeg port builds no `ffplay`.
-- `speech-dispatcher`: voxin, baratinoo and kali build a shim that dlopens a proprietary engine when
-  the engine is missing, so each is switched off by name. python3-pyxdg is a build dependency as
-  well: `spd-conf`'s manual page is help2man's capture of `spd-conf --help`, which imports it.
-
 ### i18n
 
-Unicode, locale, text shaping and segmentation, conversion, and translation. 20 ports, under
-`ports/core/i18n/`.
+Unicode, locale, text shaping and segmentation, conversion, and translation. 21 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
+| `crow-translate` | 4.1.0 | Translates typed text, a selection or a screen region, and speaks the result (Qt 6) | `44_apps` |
 | `fribidi` | 1.0.18 | Implementation of the Unicode Bidirectional Algorithm (BIDI) | `41_system` |
 | `gettext` | 1.0 | Utilities for internationalization and localization | `30_foundation` |
 | `icu` | 78.3 | International Components for Unicode library | `30_foundation` |
@@ -3151,24 +1880,9 @@ Unicode, locale, text shaping and segmentation, conversion, and translation. 20 
 | `utf8proc` | 2.12.0 | Unicode normalization, case folding and grapheme segmentation library | `41_system` |
 | `utfcpp` | 5.0.0 | Header-only C++ library for checking and converting UTF-8, UTF-16 and UTF-32 text | `41_system` |
 
-Notes:
-
-- `gettext`: `--with-included-libxml`, because libxml2's own closure reaches gettext and the system
-  copy would be a `depends` cycle. `--with-xz` fixes the format of autopoint's archive, which
-  otherwise follows whichever compressor the build root holds and then needs it wherever autopoint
-  runs.
-- `icu`: built with gcc (`CC=gcc CXX=g++`), since configure prefers clang. The recipe compiles the
-  `zoneinfo64` resource with this release's genrb, so node's Temporal and ICU's Intl read one
-  time-zone database version.
-- `libgrapheme`: `config.mk`'s own `CFLAGS` and `LDFLAGS` beat the environment, so the tree's flags
-  go on the make command line.
-- `snowball`: the makefile assigns `CFLAGS`, so the tree's flags and `-fPIC` go on the make command
-  line; the shared library needs `-fPIC` in every object.
-
 ### spelling
 
-Spell checking, hyphenation, thesaurus and their dictionaries. 10 ports, under
-`ports/core/spelling/`.
+Spell checking, hyphenation, thesaurus and their dictionaries. 10 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3183,17 +1897,10 @@ Spell checking, hyphenation, thesaurus and their dictionaries. 10 ports, under
 | `mythes` | 1.2.7 | Thesaurus library and the index generator for its data files | `41_system` |
 | `qtspell` | 1.0.2 | Spell checking for Qt text widgets, through Enchant | `43_toolkits` |
 
-Notes:
-
-- `aspell-en`: configure asks the installed `aspell` where dictionaries go and compiles the word
-  lists with it, so aspell is in `depends`.
-- `hyphen`: `hyph_DATA` is emptied for the build and the install: hunspell-en owns
-  `/usr/share/hyphen/hyph_en_US.dic`.
-
 ### gtk
 
 The GLib and GTK platform and GNOME/Xfce desktop-platform libraries: widgets, settings, bindings,
-GIO plug-ins. 29 ports, under `ports/core/gtk/`.
+GIO plug-ins. 29 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3227,24 +1934,9 @@ GIO plug-ins. 29 ports, under `ports/core/gtk/`.
 | `vte3` | 0.84.1 | Terminal emulator widget for GTK 3 and GTK 4 | `43_toolkits` |
 | `xfconf` | 4.20.0 | Xfce configuration store — libxfconf and the xfconfd daemon | `41_system` |
 
-Notes:
-
-- `glib-introspection`: builds the glib source with the glib port's options and stays at glib's
-  version, or its GIR and typelib files describe a library other than the one installed; it packages
-  only those files, which the glib port leaves out.
-- `gtk3`: every input method is compiled into libgtk (`-Dbuiltin_immodules=all`), because a loadable
-  module is found only through `immodules.cache`, which no install step regenerates. The X11 backend
-  stays on: it is the only one that starts the ATK bridge.
-- `gtksourceview5`: font fallback for the space-drawing glyphs needs fontconfig and pangoft2 at
-  build time; without them it is compiled out with no message.
-- `libpeas`: stays on the 1.x API (libpeas-1.0) that Rhythmbox asks for, at 1.38 or later, because
-  Rhythmbox's Python plugins refuse a libpeas that loads typelibs through girepository 1.0.
-- `xfconf`: the GSettings backend stays unbuilt; installed under `gio/modules` it would offer every
-  GSettings program an xfconf store beside dconf.
-
 ### qt6
 
-The Qt 6 modules, and everything in `group = qt6`. 32 ports, under `ports/core/qt6/`.
+The Qt 6 modules, and everything in `group = qt6`. 32 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3281,37 +1973,12 @@ The Qt 6 modules, and everything in `group = qt6`. 32 ports, under `ports/core/q
 | `qt6-qtwebsockets` | 6.12.1 | Qt 6 WebSockets — RFC 6455 client and server | `43_toolkits` |
 | `qt6-qtwebview` | 6.12.1 | Qt 6 WebView — web content in a Qt Quick item, rendered through Qt WebEngine | `43_toolkits` |
 
-Notes:
-
-- `python3-pyside6`: naming `MODULES` makes every binding in it required; probed, the set would gain
-  or lose bindings with whichever Qt modules happened to be installed first. The install step writes
-  a `PySide6Config.abi3.cmake` that names the build tree's typesystem and glue directories, so the
-  build tree's copy, which names the installed ones, is installed over it. pyside-tools' deployment
-  scripts are moved from `/usr/bin` into the package's `scripts` directory.
-- `qt6-qt3d`: the model importer is Qt's bundled Assimp: Qt 3D asks for Assimp 5, and the assimp
-  port's 6.x declares `SameMajorVersion`, so a system build finds nothing and drops the feature.
-- `qt6-qtbase`: the `INSTALL_*` paths set here are read by every later Qt 6 module from qtbase's
-  installed build internals, and no module passes its own; changing one here moves all of them.
-- `qt6-qtmultimedia`: ALSA stays off: upstream makes it mutually exclusive with PulseAudio, which
-  carries the audio to PipeWire.
-- `qt6-qtwayland`: `TEST_dmabuf_client_buffer=ON` is required: configure runs that test before it
-  has looked EGL up, so it fails however the headers stand, and the dmabuf client buffer is dropped.
-- `qt6-qtwebengine`: the version is Qt WebEngine's own line (6.140 for Qt 6.12), and Chromium is
-  a second source, Qt's `qtwebengine-chromium` branch at a commit newer than the release's.
-  `NINJAFLAGS` is the only job limit of the Chromium build inside Qt's; unset, it starts a job per
-  core at 2–3 GB each. FFmpeg, libvpx and libxml2 stay Chromium's bundled copies:
-  the ffmpeg port is a newer major than Chromium's media code accepts, VA-API does not build
-  against a system libvpx, and Blink's XSLT code is written to an older libxml2 API.
-
 ### qt5
 
-The Qt 5 modules, `group = qt5`. 11 ports, under `ports/core/qt5/`.
+The Qt 5 modules, `group = qt5`. 11 ports.
 
-Qt is a toolkit for writing graphical programs. Qt 5 is its older major version and Qt 6 the
-current one. Qt 5.15 has no public security fixes for 2026, so a program builds against Qt 6
-whenever its release does.
-
-The programs below stay on Qt 5 because no release of theirs builds with Qt 6:
+Qt 5 has no public security fixes for 2026, so a program builds against Qt 6 whenever its release does.
+These have no release that builds with Qt 6:
 
 | Port | Why it stays on Qt 5 |
 |---|---|
@@ -3328,11 +1995,9 @@ The programs below stay on Qt 5 because no release of theirs builds with Qt 6:
 | `wsjtx` | 3.0.1 finds Qt 5 only |
 
 `python3-pyqt5`, `python3-pyqtgraph`, `qwt-qt5`, `qca-qt5`, `sonnet-qt5`, `libdbusmenu-qt5` and
-`qt5ct` are the Qt 5 platform that those programs and their plugins build on.
-
-A Qt 5 port that links OpenSSL links the `openssl3` slot, as `qt5-qtbase` does. A slot is a port
-that installs a second version of some software beside the tree's main one
-([A second version beside the first](../05-developer/writing-ports.md#a-second-version-beside-the-first)).
+`qt5ct` are there for those programs and their plugins. A Qt 5 port that links OpenSSL links the
+`openssl3` port, [a second version beside the
+first](../05-developer/writing-ports.md#a-second-version-beside-the-first).
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3348,22 +2013,9 @@ that installs a second version of some software beside the tree's main one
 | `qt5-qtwebsockets` | 5.15.19 | Qt 5 WebSocket client and server, from C++ and QML | `43_toolkits` |
 | `qt5-qtx11extras` | 5.15.19 | Qt 5 X11 extras — QX11Info, which Qt 5 programs use to reach the X11 display under Xwayland | `43_toolkits` |
 
-Notes:
-
-- `qt5-qtbase`: `qt5-base-cflags.patch` makes qmake read `CFLAGS`, `CXXFLAGS` and `LDFLAGS` from the
-  environment, here and in every later Qt 5 module and qmake program; without it no reproducibility
-  flag reaches a Qt 5 binary. GSSAPI is off because krb5 links OpenSSL 4. The OpenSSL 3 headers are
-  generated with the `openssl3` port's own options: a different option set defines different
-  `OPENSSL_NO_*` macros, and QtNetwork then calls what the library lacks. Every tool gets a `-qt5`
-  name in `/usr/bin`, and `qmake` keeps its plain name too, since Qt 6 installs only `qmake6`.
-- `qt5-qtwayland`: the `wayland.xml` patch must describe the interface versions of the system
-  `libwayland-client`; a wayland port newer than the patch stops the build on a protocol that
-  disagrees with its headers.
-
 ### qt-extra
 
-Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 31 ports, under
-`ports/core/qt-extra/`.
+Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 31 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3399,25 +2051,10 @@ Third-party and KDE-hosted Qt add-on libraries that are not in KF6. 31 ports, un
 | `qwt-qt5` | 6.3.0 | Qwt for Qt 5 — plot, dial and scale widgets for GNU Radio's gr-qtgui and Qt 5 SDR tools | `43_toolkits` |
 | `sonnet-qt5` | 5.116.0 | KDE Frameworks 5 Sonnet — spell checking for Qt 5 widgets, through Hunspell and Aspell | `43_toolkits` |
 
-Notes:
-
-- `python3-qscintilla`: built from the qscintilla tarball's `Python` directory; with no `src` beside
-  it, the project links the installed `libqscintilla2_qt6` instead of compiling a second copy.
-- `libdbusmenu-qt5`, `sonnet-qt5`: Quassel's tray-icon menu and its input-line spell checking.
-  `libdbusmenu-qt5` is the last snapshot upstream published, from Ubuntu's archive. `sonnet-qt5` is
-  the last KDE Frameworks 5 release, built with KDE Frameworks 6's `extra-cmake-modules`
-  (`QT_MAJOR_VERSION=5`); it shares no path with `sonnet`, whose libraries, plugins and trigram
-  tool carry `6` or `kf6` in their names.
-- `qwt`: `qwt` and `qwt-qt5` build one tarball against Qt 6 and Qt 5. The libraries are `libqwt-qt6`
-  and `libqwt-qt5`, so both install side by side. `qwt-qt5`'s fourth patch puts its headers in
-  `/usr/include/qwt-qt5`, the first directory GNU Radio's FindQwt tries; `/usr/include/qwt` is the
-  Qt 6 build's, and its HTML reference is removed because `qwt` installs the same pages at the same
-  path.
-
 ### kf6
 
 KDE Frameworks 6: every port whose homepage is under invent.kde.org/frameworks, whatever it does. 71
-ports, under `ports/core/kf6/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3493,24 +2130,10 @@ ports, under `ports/core/kf6/`.
 | `syntax-highlighting` | 6.32.0 | KDE Frameworks: syntax highlighting engine for structured text | `43_toolkits` |
 | `threadweaver` | 6.32.0 | KDE Frameworks: high-level job-based multithreading | `43_toolkits` |
 
-Notes:
-
-- `kdoctools`: `kdoctools_install` installs every translated manual page and handbook whatever
-  `KF_SKIP_PO_PROCESSING` says, so the build keeps only the English ones; kpackage and kservice
-  prune theirs the same way.
-- `ktexteditor`: saving a file the user cannot write goes through the KAuth helper, which polkit
-  refuses unless `50-kdos.rules` grants it.
-- `kwallet`: ksecretd is built and owns `org.freedesktop.secrets` and
-  `org.kde.secretservicecompat` on the session bus; kwalletd6 is the compatibility front end that
-  forwards the KWallet API to it, so a wallet opened by either API is the same store.
-- `purpose`: the upload share targets (imgur, YouTube, Nextcloud, Review Board, Phabricator) are
-  deleted after the install, and Bluetooth is kept, and a target whose plugin is not found fails the build,
-  so a renamed plugin cannot ship its target silently.
-
 ### kde
 
 KDE Plasma and Gear platform pieces outside Frameworks that have no other domain: KIO workers,
-thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/kde/`.
+thumbnailers, Plasma integration, KDE Wayland glue. 72 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3518,8 +2141,9 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `baloo-widgets` | 26.12.0 | File metadata panel, tag and rating editors used by Dolphin | `43_toolkits` |
 | `bluedevil` | 6.8.4 | Plasma Bluetooth — the tray applet, the settings page, pairing wizard, file sending and OBEX browsing | `50_desktop` |
 | `cxx-rust-cssparser` | 1.1.0 | C++ library over Mozilla's Rust cssparser crate, for Union's style sheets | `41_system` |
-| `discover` | 6.8.4 | Software centre — system updates over the A/B slots and firmware updates through fwupd | `50_desktop` |
+| `discover` | 6.8.4 | Software centre — system updates over the A/B slots, Flatpaks, and firmware updates through fwupd | `50_desktop` |
 | `ffmpegthumbs` | 26.12.0 | KIO thumbnailer for video files, through FFmpeg | `43_toolkits` |
+| `flatpak-kcm` | 6.8.4 | Application Permissions page of System Settings — Flatpak permissions and stored portal answers | `50_desktop` |
 | `kactivitymanagerd` | 6.8.4 | KDE activity manager — the daemon behind activities, recent documents and resource scoring | `50_desktop` |
 | `kcron` | 26.12.0 | Task Scheduler — a System Settings page for user and system crontabs | `44_apps` |
 | `kde-all` | 1 | All of KDE: the Plasma session and every KDE Gear application, as the two metas kde-plasma and kde-gear | `50_desktop` |
@@ -3586,30 +2210,9 @@ thumbnailers, Plasma integration, KDE Wayland glue. 71 ports, under `ports/core/
 | `systemsettings` | 6.8.4 | KDE System Settings — the window that hosts every settings module, with its search and KRunner entry | `50_desktop` |
 | `union` | 6.8.4 | Union — KDE's CSS-driven style engine for Qt Widgets, Qt Quick and Kirigami | `43_toolkits` |
 
-Notes:
-
-- `kio-extras`: the smb and sftp workers are built, Samba and libssh being required; the nfs worker
-  is off by refusing TIRPC. Every other worker's library is required too, because a missing one
-  drops its worker with only a line in the configure summary.
-- `libksysguard`: the per-application network plugin stays off by refusing libpcap; it needs
-  `CAP_NET_RAW` set by `setcap`, which kpkg's tar does not carry. The KAuth helper is built: it is
-  the root D-Bus service that ends or renices another user's process, and polkit asks for an
-  administrator's password for each of its actions. `aggregate-scope-children.patch` counts the
-  processes of a scope's descendant cgroups as the scope's own, and `login-cgroup-root.patch` roots
-  the application model at an elogind login's cgroup, so System Monitor lists each box as an
-  application.
-- `kwin`: carries four patches. `kdos-crt.patch` builds the `kdos_crt` effect behind Phosphor mode
-  into KWin, because KWin's loader refuses an out-of-tree effect built against any other 6.8.x
-  point release. `sandbox-policy.patch` refuses a sandboxed client the desktop-shell globals unless
-  its box grants them, `sandbox-badge.patch` exposes a window's sandbox engine, app id and
-  instance id to the title bar and to scripts, and `sandbox-dmabuf.patch` offers a sandboxed
-  client linux-dmabuf at version 5, the version Debian 13's GTK 4 implements.
-- `plasma-wayland-protocols`: qt6-qtbase stays in `depends` though nothing is compiled: ECM's
-  KDEInstallDirs asks Qt's `qtpaths` for its prefix and stops without it.
-
 ### toolkits
 
-Other GUI and TUI toolkits for applications. 4 ports, under `ports/core/toolkits/`.
+Other GUI and TUI toolkits for applications. 4 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3618,25 +2221,10 @@ Other GUI and TUI toolkits for applications. 4 ports, under `ports/core/toolkits
 | `stfl` | 0.24 | Curses-based structured terminal forms library | `41_system` |
 | `wxwidgets` | 3.2.12 | wxWidgets on GTK 3 — the native-widget C++ toolkit under KiCad, PrusaSlicer, FileZilla, VeraCrypt and wxPython | `43_toolkits` |
 
-Notes:
-
-- `fltk`: with both backends built, a program picks Wayland whenever a Wayland display is reachable
-  and X11 otherwise; `FLTK_BACKEND=x11` forces Xwayland. The X11 half needs cairo with Xlib and
-  pango with Xft, or configure stops.
-- `motif`: `mwm` and `xmbind` are not shipped: X windows are managed by KWin's Xwayland window
-  manager. `--with-mwmrcdir` keeps mwm's rc file off `/etc/X11`, which must not exist.
-- `stfl`: the build includes `<ncursesw/ncurses.h>`, so it gets a directory with that one link into
-  the flat widec headers, and `-D_XOPEN_SOURCE_EXTENDED`, without which the wide-character calls
-  compile against the narrow API. `CFLAGS` on the command line replaces the Makefile's, so it
-  carries `-fPIC`. The recipe makes the `libstfl.so.0` link; without it newsboat links and then
-  does not start.
-- `wxwidgets`: a failed probe turns a backend off with only a warning, so every optional backend is
-  named on and the checks after the install fail the build when one is missing.
-
 ### audio-io
 
 The sound stack: ALSA, PipeWire and WirePlumber, PulseAudio client, and portable audio I/O APIs. 18
-ports, under `ports/core/audio-io/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3659,24 +2247,9 @@ ports, under `ports/core/audio-io/`.
 | `wiremix` | 0.11.0 | PipeWire mixer and routing panel for the terminal | `42_graphics` |
 | `wireplumber` | 0.5.21 | PipeWire's session manager — device policy, routing and Bluetooth profiles | `42_graphics` |
 
-Notes:
-
-- `libpulse`: the client half only. The server is pipewire-pulse, and a second daemon would fight
-  it for the socket. `-lintl` rides `LDFLAGS`: the probe finds musl's `dgettext` while gettext's
-  `libintl.h` renames every call.
-- `pipewire`: `-Dpipewire-v4l2` stays off, because its LD_PRELOAD shim calls `openat64` and
-  `mmap64`, which musl does not export, and every process under it faults. The rlimits file,
-  `/etc/security/limits.d/25-pw-rlimits.conf`, is installed and matches `@audio`, the group every
-  KDOS user is in; upstream's `@pipewire` names a group that does not exist here.
-- `portaudio`: built serially; the library and the C++ binding race under a parallel make.
-- `wiremix`: `crt-static` is off so the bindgen build script can dlopen libclang.
-- `wireplumber`: the Lua version is named, `5.5`. Left to `auto` it settles for any older Lua it
-  finds.
-
 ### audio-codecs
 
-Audio codecs, containers and tagging, including the Bluetooth audio codecs. 28 ports, under
-`ports/core/audio-codecs/`.
+Audio codecs, containers and tagging, including the Bluetooth audio codecs. 28 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3709,41 +2282,10 @@ Audio codecs, containers and tagging, including the Bluetooth audio codecs. 28 p
 | `vorbis-tools` | 1.4.3 | oggenc, oggdec, ogginfo and vorbiscomment | `41_system` |
 | `wavpack` | 5.9.0 | WavPack hybrid lossless audio codec — library and the wavpack, wvunpack, wvgain and wvtag commands | `41_system` |
 
-Notes:
-
-- `audiofile`: Debian's patch series is applied by name, because a glob sorts `0013` before `01`.
-- `codec2`: the command-line tools are installed by hand, so they are linked with the install rpath
-  (`CMAKE_BUILD_WITH_INSTALL_RPATH`); a build-tree binary keeps a RUNPATH into the build directory.
-- `flac`: with LTO, `AR`, `NM` and `RANLIB` are the `gcc-` wrappers: plain `ar` leaves the
-  bytecode-only internal archives without an index and the link fails.
-- `gsm`: the makefile's `CFLAGS` overrides the environment, so the tree's flags go in through
-  `CCFLAGS`. The shared library is linked by hand from the `-fPIC` archive.
-- `id3lib`: the iomanip.h patch edits `configure.in`, so the build system is regenerated, without
-  `autoheader`: it would rewrite the shipped `config.h.in` from the obsolete `acconfig.h`.
-- `lame`: the static library is built and then removed: the frontend calls `hip_*` functions the
-  shared library does not export, and links against the archive.
-- `ldacbt`: the source is the release asset, which carries the libldac submodule; GitHub's tag
-  archive leaves it empty.
-- `libfreeaptx`: `LIBDIR` is relative to `PREFIX`; an absolute `/usr/lib` installs into
-  `/usr/usr/lib`.
-- `liblc3`: `--default-library=shared` stays: pipewire's bluez5 plugin links liblc3 through
-  pkg-config, and a static-only build satisfies the probe with a plugin that cannot link.
-- `libsndfile`: `ENABLE_EXTERNAL_LIBS` is what gives FLAC, Ogg, Vorbis and Opus, and MP3 needs both
-  lame and mpg123. Each codec is required through `CMAKE_REQUIRE_FIND_PACKAGE_*`, because CMake
-  drops a missing one silently.
-- `opus-tools`: libpcap is linked whenever it is found, with no switch, and gives `opusrtp
-  --extract` its reader; it is in `depends` so the feature does not follow build order.
-- `speex`: configure drops speexenc's denoiser and Ogg I/O without an error when speexdsp or libogg
-  is missing, so both are in `depends`.
-- `twolame`: configure builds the `twolame` command only when it finds libsndfile, and warns rather
-  than fails without it, so libsndfile is in `depends`.
-- `vorbis-tools`: FLAC input and ogg123's libao, curl and Opus support rest on `depends`:
-  configure only warns and drops the feature when a library is missing.
-
 ### audio-dsp
 
 Audio DSP, resampling, analysis, spatial audio, and the LV2/LADSPA/Vamp plug-in APIs with their RDF
-libraries. 31 ports, under `ports/core/audio-dsp/`.
+libraries. 31 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3779,25 +2321,10 @@ libraries. 31 ports, under `ports/core/audio-dsp/`.
 | `zita-convolver` | 4.0.3 | Fast partitioned convolution engine library, for reverbs and impulse responses | `41_system` |
 | `zix` | 0.8.2 | C data structures and portability layer under serd, sord and lilv | `41_system` |
 
-Notes:
-
-- `aubio`: the build runs the separate waf release, because the bundled waf imports Python's
-  removed `imp` module. The feature switches go to `configure`, `build` and `install` alike; waf
-  reverts a switch given only to `configure`.
-- `libbs2b`: the shipped `configure` is used as it is; regenerating it fails on `dist-lzma`, an
-  option this automake does not have.
-- `rnnoise`: the release tarball is the source because it carries the trained weights; a git
-  checkout fetches them from a model server.
-- `stk`: the autoconf build, not CMake. Only it gives the library a versioned soname and compiles
-  in `RAWWAVE_PATH`, without which every instrument plays silence.
-- `vamp-sdk`: built serially; the makefile races itself under a parallel make.
-- `webrtc-audio-processing`: `--wrap-mode=nofallback` keeps meson from downloading abseil; the
-  library must link the system `abseil-cpp`, whose ABI every other consumer sees.
-
 ### music-libs
 
 Music-format libraries: tracker modules, chip emulation, MIDI, OSC, synthesis and soundfonts. 18
-ports, under `ports/core/music-libs/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3820,24 +2347,9 @@ ports, under `ports/core/music-libs/`.
 | `portsmf` | 239 | Standard MIDI File and Allegro score reader and writer library | `41_system` |
 | `rtmidi` | 6.1.0 | C++ real-time MIDI input and output classes over the ALSA sequencer | `41_system` |
 
-Notes:
-
-- `fluidr3-gm-sf3`: the SoundFont is also linked as `/usr/share/sounds/sf2/FluidR3_GM.sf2`, the
-  only path SDL2_mixer tries; without it SDL2_mixer's MIDI music is silent.
-- `fluidsynth`: gcem is a second `source =`, unpacked into `gcem/`, where `FindGCEM.cmake` looks
-  before it downloads.
-- `libgig`: `pkglibdir=/usr/lib` and `pc-libdir.patch` put the libraries on musl's library path.
-  The default, `/usr/lib/libgig`, links and then fails to load.
-- `libresidfp`: `--with-simd=runtime`. A fixed instruction set builds a library that faults on a
-  processor without it.
-- `libsidplayfp`: reSIDfp is found through pkg-config, with no configure switch, so `libresidfp`
-  stays in depends; without it only the SIDLite engine is built and audacious-plugins drops its SID
-  plugin.
-
 ### studio
 
-Music production: DAWs, audio editors, trackers, drum machines and notation. 14 ports, under
-`ports/core/studio/`.
+Music production: DAWs, audio editors, trackers, drum machines and notation. 14 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3856,27 +2368,9 @@ Music production: DAWs, audio editors, trackers, drum machines and notation. 14 
 | `schismtracker` | 20261102 | Impulse Tracker clone — compose and play IT, S3M, XM and MOD music, on SDL3 | `44_apps` |
 | `tenacity` | 1.3.5 | Multitrack audio editor on wxWidgets — the Audacity 3 lineage with the network code removed | `44_apps` |
 
-Notes:
-
-- `ardour`: `--cxx17` is required: the sources assign `u8""` literals to `std::string` and
-  `const char *`, which C++20, GCC's default, types as `char8_t`.
-- `audacity`: `EXTDEPS_CACHE` points the dependency engine at the tarball's
-  `offline-deps/downloads`, so nothing is downloaded. utf8cpp is rebuilt from the tarball's copy,
-  which a blanket `EXTDEPS_OVERRIDE_ALL=SYSTEM` would swap for the utfcpp port's CMake package. git
-  is a build dependency: the engine applies its patches with `git apply`.
-- `lmms`: `CMAKE_CXX_FLAGS` carries cairo's include directory: the fltk port is built with Cairo,
-  so its headers include `<cairo.h>`, and the ZynAddSubFX editor takes only FLTK's directory.
-- `musescore`: `FETCHCONTENT_SOURCE_DIR_*` points the MNX importer's DOM library and schema
-  validator at the recipe's sources. The harfbuzz port is required: a missing one makes CMake
-  download a build recipe. `MUE_BUILD_MUSESOUNDS_QML=ON` is required, because the app shell's QML
-  module needs the MuseSounds QML target.
-- `tenacity`: FFmpeg import and export stay off: they know libavformat up to 61, and the ffmpeg port
-  is newer. Each codec and plugin host is a `cmake_dependent_option` that turns itself off when its
-  library is missing, with only a status line.
-
 ### music-players
 
-Music players, library managers and taggers. 14 ports, under `ports/core/music-players/`.
+Music players, library managers and taggers. 15 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3892,29 +2386,18 @@ Music players, library managers and taggers. 14 ports, under `ports/core/music-p
 | `picard` | 3.0.5 | Tag and rename music files from the MusicBrainz database | `44_apps` |
 | `rhythmbox` | 3.5.1 | GNOME music player and library organiser | `44_apps` |
 | `rmpc` | 0.11.0 | An MPD client drawn in ratatui, with album art in the terminal | `44_apps` |
+| `shortwave` | 5.1.0 | Internet radio player with a station directory and recording (GTK 4, libadwaita) | `44_apps` |
 | `strawberry` | 1.2.31 | Music player and collection organiser — tags, playlists, loudness normalisation, CD and MTP devices | `44_apps` |
 | `termusic` | 0.13.2 | A terminal music player drawn in ratatui, with its own playback daemon | `41_system` |
 
-Notes:
-
-- `cmus`: no pulse output. cmus ranks pulse above ALSA, so building it would move every stream onto
-  pipewire-pulse.
-- `rhythmbox`: `gst-libav` in `depends` is the AAC decoder, needed at run time only; without it an
-  `.m4a` or `.aac` file in the library does not play.
-- `rmpc`: `VERGEN_GIT_DESCRIBE` and `VERGEN_GIT_SHA` carry the version, because a tarball has no git
-  and the binary would print a placeholder.
-- `strawberry`: the one music player whose desktop entry claims audio types. The entries of
-  audacious, elisa, picard and rhythmbox leave `MimeType` out, so an audio file opens in one
-  program.
-
 ### video-libs
 
-Video codecs, containers, subtitles, disc playback and effects libraries. 23 ports, under
-`ports/core/video-libs/`.
+Video codecs, containers, subtitles, disc playback and effects libraries. 24 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `dav1d` | 1.5.5 | AV1 cross-platform decoder | `41_system` |
+| `ffms2` | 5.0 | FFmpegSource — open a video through FFmpeg and read any frame by its number, with the ffmsindex tool | `42_graphics` |
 | `frei0r-plugins` | 3.7.1 | frei0r video effect plugins and their plugin API | `42_graphics` |
 | `gavl` | 1.4.0 | Gmerlin audio and video library — colourspace, scaling and sample-format conversion for frei0r's plugins | `41_system` |
 | `libass` | 0.17.5 | SSA/ASS subtitle renderer — what lets ffmpeg burn subtitles in | `42_graphics` |
@@ -3938,33 +2421,9 @@ Video codecs, containers, subtitles, disc playback and effects libraries. 23 por
 | `x264` | 20250608.1624 | H.264 encoder — GPL-2+, and it relicenses the ffmpeg that links it | `41_system` |
 | `x265` | 4.2 | HEVC encoder — GPL-2+ | `41_system` |
 
-Notes:
-
-- `frei0r-plugins`: `FREI0R_VERSION` is what `frei0r.pc` reports; left out, the project calls
-  itself 3.0.0.
-- `gavl`: `--with-cpuflags=none`, because the default compiles for the builder's processor and the
-  library then faults on an older one.
-- `libbluray`: BD-J menus are off (`-Dbdj_jar=disabled`), because building the jar puts a JDK under
-  ffmpeg. A disc plays its titles without the Java menu.
-- `libdvdread`: `-Dlibdvdcss=enabled` links libdvdcss directly. Left at `auto`, a missing
-  `libdvdcss.so.2` at run time is a disc that silently does not open.
-- `libebml`, `libmatroska`: `BUILD_SHARED_LIBS` defaults to off, and a static copy would sit in
-  every consumer, out of reach of an update to the port.
-- `libvpx`: `--as=nasm`, because the default takes yasm whenever it is installed and the assembler
-  would follow build order.
-- `movit`: only the library target is built, because `make` alone builds the unit tests against a
-  GoogleTest source tree. configure still requires `sdl2.pc`.
-- `x264`, `x265`: GPL-2.0-or-later. ffmpeg links them only under `--enable-gpl`, which makes that
-  ffmpeg GPL, as the ffmpeg port's `LICENSE.notice` records.
-- `x265`: one `libx265.so` carries the 8-, 10- and 12-bit encoders, upstream's
-  `build/linux/multilib.sh` layout; an 8-bit-only library makes ffmpeg refuse every 10-bit pixel
-  format. The vendored json11 needs `<cstdint>` forced in. The LTO warning that
-  `x265_analysis_distortion_data` breaks the ODR is expected.
-
 ### media-frameworks
 
-Multimedia frameworks, capture, and media inspection. 19 ports, under
-`ports/core/media-frameworks/`.
+Multimedia frameworks, capture, and media inspection. 19 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -3988,35 +2447,16 @@ Multimedia frameworks, capture, and media inspection. 19 ports, under
 | `v4l-utils` | 1.32.0 | Video4Linux userspace — libv4l2 and libv4lconvert, libdvbv5, v4l2-ctl, media-ctl, ir-keytable, cec-ctl | `41_system` |
 | `v4l2loopback-utils` | 0.15.4 | v4l2loopback-ctl — add, list and remove the virtual video devices of the v4l2loopback module | `41_system` |
 
-Notes:
-
-- `ffmpeg`: `--disable-sdl2`, and with it no `ffplay`: sdl2-compat reaches back to ffmpeg through
-  sdl3 and pipewire, a dependency cycle.
-- `gst-plugins-bad`: `-Dgpl=enabled` stands beside x265, faad and resindvd; without it each GPL
-  plugin is skipped with nothing but a line in meson's summary.
-- `gst-plugins-good`: `souphttpsrc` and the `adaptivedemux2` HLS and DASH elements `dlopen`
-  libsoup 3 at run time, so `libsoup3` stays in `depends` though no build step needs it; without
-  it both plugins load and register no element.
-- `gst-plugins-ugly`: `-Dgpl=enabled` stands beside x264, a52dec, dvdread and mpeg2dec; without it
-  the package builds with those plugins missing.
-- `libcamera`: not byte-reproducible. The build generates a fresh IPA signing key, so
-  `kpkg verify --repro libcamera` reports a difference. `-Dv4l2` stays off: the `libcamerify`
-  preload shim resolves glibc-only symbols and faults on musl. `-Dipas` names every pipeline that
-  has an IPA, or that pipeline runs without auto-exposure and white balance. `cam`'s SDL2 sink
-  stays off, because sdl3 pulls pipewire, which depends on libcamera.
-- `opentimelineio`: RapidJSON is the commit upstream pins, unpacked into `src/deps/rapidjson`; the
-  rapidjson port's 1.1.0 predates the API the code uses.
-
 ### video-players
 
-Video players and media centres, and their front-end add-ons. 11 ports, under
-`ports/core/video-players/`.
+Video players and media centres, and their front-end add-ons. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `celluloid` | 0.30 | GTK 4 video player over libmpv | `44_apps` |
 | `dragon` | 26.12.0 | Dragon Player — a simple video player for files, discs and streams | `44_apps` |
 | `haruna` | 1.9.1 | Haruna: a Qt 6 and Kirigami video player over libmpv | `44_apps` |
+| `jellyfin-desktop` | 2.0.0 | Jellyfin Desktop: client for a Jellyfin home media server, playing its films, series and music through mpv | `44_apps` |
 | `kodi` | 21.3 | Ten-foot media centre for local and network video, music and pictures, with add-ons | `44_apps` |
 | `mpv` | 0.42.0 | Command-line media player for Wayland, with no toolkit | `42_graphics` |
 | `mpv-mpris` | 1.3 | Puts mpv on the session bus, so the media keys and the panel reach it | `44_apps` |
@@ -4026,31 +2466,9 @@ Video players and media centres, and their front-end add-ons. 11 ports, under
 | `uosc` | 5.13.0 | Minimalist, proximity-based on-screen controls, menus and playlist for mpv | `44_apps` |
 | `vlc` | 3.0.24 | VLC media player 3 with its Qt 5 interface — plays files, discs, devices and streams | `43_toolkits` |
 
-Notes:
-
-- `kodi`: every library Kodi would download is a source of the recipe, checked against the hashes
-  in Kodi's `VERSION` files and linked statically; Kodi 21 builds against neither the ffmpeg port's
-  FFmpeg nor fmt 12. Groovy must be 4.0.33 or later to read the openjdk port's class files. The SIMD
-  level is fixed at SSE2, the thread stack is raised to 2 MiB for musl, and
-  `CMAKE_POLICY_VERSION_MINIMUM` is exported so it reaches every nested CMake run. `ninja crossguid`
-  runs before the full build, because `libcrossguid.a` is not a tracked output and a parallel link
-  can reach it before it exists. Add-on updates default to never through `appliance.xml`.
-- `mpv`: `-Dx11=enabled` serves front ends that embed mpv by window id (SMPlayer), `-Dsixel=enabled`
-  is the video output on a terminal with no compositor, and `-Dcplugins=enabled` loads mpv-mpris.
-  `build-date` is off, so two builds of one source match.
-- `smplayer`: runs under Xwayland (`QT_QPA_PLATFORM=xcb`), because mpv draws into its window by X11
-  window id. qmake reads no compiler flags from the environment, so they are passed as `QMAKE_*`
-  assignments.
-- `vlc`: every module with an outside library is named on or off, so a missing port fails
-  configure. `--enable-lirc` is the exception: a missing library drops the module silently, and
-  lirc in `depends` keeps it. Lua is 5.4 through `LUA_CFLAGS` and `LUA_LIBS`, because the system
-  lua is 5.5. `plugins.dat` is not in the package, because it records each plugin's mtime, which
-  packaging resets; kpkg's `vlc` index trigger writes it after the install.
-
 ### video-tools
 
-Video editing, transcoding, muxing, recording, streaming and webcam apps. 11 ports, under
-`ports/core/video-tools/`.
+Video editing, transcoding, muxing, recording, streaming and webcam apps. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4059,6 +2477,7 @@ Video editing, transcoding, muxing, recording, streaming and webcam apps. 11 por
 | `handbrake` | 1.11.2 | HandBrake video transcoder: the GTK 4 application and HandBrakeCLI | `44_apps` |
 | `kamoso` | 26.12.0 | KDE webcam booth — take pictures and record videos from a camera | `44_apps` |
 | `kdenlive` | 26.12.0 | Kdenlive: the KDE multi-track video editor, on MLT | `44_apps` |
+| `media-downloader` | 5.6.9 | Window over yt-dlp and other downloaders, with playlists and batches (Qt 6) | `44_apps` |
 | `mkvtoolnix` | 104.0 | MKVToolNix: create, split, edit and inspect Matroska files, with the Qt 6 GUI | `44_apps` |
 | `obs-studio` | 33.0.3 | OBS Studio: screen recording and live streaming, with PipeWire screen capture on Wayland | `44_apps` |
 | `plasma-camera` | 26.12.0 | Camera app — photos and video from libcamera devices such as laptop webcams | `44_apps` |
@@ -4066,26 +2485,10 @@ Video editing, transcoding, muxing, recording, streaming and webcam apps. 11 por
 | `subtitlecomposer` | 0.8.2 | Subtitle editor with a video preview, a waveform to time lines against, and error checks | `44_apps` |
 | `yt-dlp` | 2026.12.06 | Download video and audio from YouTube and thousands of other sites | `41_system` |
 
-Notes:
-
-- `avidemux`: built in upstream's `bootStrap.bash` order, each part against the ones installed in
-  `$PKG` before it (`FAKEROOT`). The core carries its own patched FFmpeg 4.4, linked privately as
-  `libADM6av*`.
-- `handbrake`: links its own patched FFmpeg and codecs statically into libhb. Each is a recipe
-  source under the name its `contrib/*/module.defs` fetches, and `--disable-df-fetch` makes a
-  missing one a build error instead of a download.
-- `kamoso`: needs `qml6glsink` from gst-plugins-good; without it Kamoso opens a window with no
-  picture.
-- `mkvtoolnix`: an empty `ac_cv_path_INKSCAPE` keeps the Windows icon render out when Inkscape and
-  ImageMagick are both installed.
-- `obs-studio`: `OBS_VERSION_OVERRIDE` is required: the release tarball has no `.git`, and the
-  version would read 0.0.1.
-- `shotcut`: `SHOTCUT_VERSION` is set; unset, it is the build date and two builds differ.
-
 ### game-libs
 
 Game engines and game-development libraries, SDL in all versions, and shared game libraries. 21
-ports, under `ports/core/game-libs/`.
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4111,26 +2514,9 @@ ports, under `ports/core/game-libs/`.
 | `sdl3-mixer` | 3.2.4 | Play music and sound effects from SDL3 programs: Ogg, Opus, FLAC, MP3, WavPack, MOD, MIDI and chiptunes | `42_graphics` |
 | `sdl3-ttf` | 3.2.2 | Render TrueType and OpenType text into SDL3 surfaces and GPU text, shaped by HarfBuzz | `42_graphics` |
 
-Notes:
-
-- `sdl3`: `SDL_KMSDRM=OFF`. A KMSDRM program would take the card and the input devices from the
-  running compositor; without the driver, a program started outside a Wayland or X session exits
-  with "No available video device".
-- `sdl3`: libusb and liburing are in `depends` because `SDL_HIDAPI_LIBUSB` and `SDL_LIBURING` only
-  permit a probe, which configures without the feature when nothing is found. HIDAPI over libusb
-  reaches the GameCube adapter and the Switch 2 controllers.
-- `sdl2-compat`: `SDL2COMPAT_X11` stays off while sdl3 is built without its X11 driver; the two go
-  on together. `sdl2-config` is removed, so a consumer that pkg-config cannot answer fails instead
-  of taking a hardcoded prefix.
-- `sdl12-compat`: `sdl-config` is kept, because SDL 1.2 makefiles run it directly.
-- `sdl2-image`, `sdl3-image`, `sdl2-mixer`, `sdl3-mixer`: every codec switch is named and
-  `DEPS_SHARED=OFF`. Upstream's defaults pick bundled decoders or a dlopen, and a missing codec
-  library is then a format that silently stops working instead of a link the solver sees. The
-  mixers keep modplug off: it and libxmp claim the same formats, and the first found wins.
-
 ### games-action
 
-Action, arcade, racing, platform and sandbox games. 13 ports, under `ports/core/games-action/`.
+Action, arcade, racing, platform and sandbox games. 13 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4148,26 +2534,9 @@ Action, arcade, racing, platform and sandbox games. 13 ports, under `ports/core/
 | `supertux` | 0.7.0.1 | Classic 2D side-scrolling platformer with Tux, with a level editor | `44_apps` |
 | `supertuxkart` | 1.5 | 3D kart racing with story mode, grand prix, battles and soccer | `44_apps` |
 
-Notes:
-
-- `ddnet`: the cargo vendor bundle is unpacked in the source root, because cargo finds its
-  configuration by walking up from the build directory.
-- `moon-buggy`: installed through named make targets, not `make install`, whose
-  `install-data-hook` makes the binary setgid `games` for a shared score file.
-- `neverball`: the makefile's `CFLAGS := -O2` replaces the build's flags and it asks a
-  `sdl2-config` that does not exist, so `build.sh` passes the flags (with `-fcommon`) and the SDL
-  and PNG flags from pkgconf as make variables.
-- `powder-toy`: `can_install=no` keeps the game from writing its own desktop entry and MIME type
-  into the home directory at start-up.
-- `srb2`: GME, libopenmpt and miniupnpc are looked up `QUIET` upstream and required by name here.
-  The executable is named outright: left empty, its name comes from the git branch, which a
-  release tarball does not have.
-- `supertuxkart`: ENet stays bundled, because STK's IPv6 support lives in its own copy.
-
 ### games-shooter
 
-First-person shooters, Doom and Quake engines, and their data. 11 ports, under
-`ports/core/games-shooter/`.
+First-person shooters, Doom and Quake engines, and their data. 11 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4183,24 +2552,9 @@ First-person shooters, Doom and Quake engines, and their data. 11 ports, under
 | `xonotic-data` | 0.8.6 | Xonotic's game data — maps, models, textures, sounds and music, about 1.2 GB | `41_system` |
 | `yamagi-quake2` | 8.70 | Quake II engine kept faithful to the original — OpenGL 1.4, 3.2, GLES3 and software renderers | `44_apps` |
 
-Notes:
-
-- `ioquake3`, `ironwail`: the engine finds its renderers, game modules or `ironwail.pak` beside the
-  path it was started by, so `/usr/bin` holds scripts that start it by its full path, not links.
-- `yamagi-quake2`: the engine loads its renderers from its own directory and nowhere else, so the
-  whole `release/` tree is installed together and `/usr/bin` holds links into it.
-- `sauerbraten`: the makefile assigns its own `CXXFLAGS` and link lines, so the build's flags are
-  passed ahead of upstream's, for the engine and the ENet sub-make, and `LDFLAGS` leads both link
-  lines; without them the binary records the build path and loses the tree's hardening.
-- `xonotic`: the build flags travel in `CPUOPTIMIZATIONS`, the one variable the makefile adds to
-  its own, and `LDFLAGS` rides there too; the exported `-std=gnu11` is removed because
-  `gcc-15.patch` leaves C23 `bool` in use. libpng, libogg, libvorbis, libtheora and libcurl are
-  dlopened at run time, so they are dependencies no link line shows.
-
 ### games-strategy
 
-Strategy, simulation and space-trading games, and their data. 13 ports, under
-`ports/core/games-strategy/`.
+Strategy, simulation and space-trading games, and their data. 13 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4218,25 +2572,9 @@ Strategy, simulation and space-trading games, and their data. 13 ports, under
 | `wesnoth` | 1.18.8 | Turn-based fantasy strategy with campaigns, skirmishes and a map editor | `44_apps` |
 | `widelands` | 1.3.1 | Real-time strategy about building an economy and its roads, in the line of The Settlers II | `44_apps` |
 
-Notes:
-
-- `fheroes2`: only the game target is built: the `translations` target re-encodes every catalogue
-  with GNU iconv's `//TRANSLIT`, which musl's iconv does not implement.
-- `openttd`: the link asks for a 1 MiB thread stack; musl's default 128 KiB overflows in the
-  pathfinder and script threads.
-- `pioneer`: `ninja build-data` runs the model compiler that writes the `.sgm` models the install
-  copies; without it the package carries no ship or station models. GLEW's CMake package is
-  ignored so that FindGLEW searches for the library itself: through the package it leaves
-  `GLEW_LIBRARIES` empty. SSE4.2 and AVX2 are off because upstream turns them on for every x86
-  target.
-- `wesnoth`: Lua is the patched copy in `src/modules`, built as C++; the system Lua is C and cannot
-  stand in for it.
-- `widelands`: gettext's `libintl.h` maps its calls to `libintl_*` symbols musl does not carry, so
-  `-lintl` ends every link line.
-
 ### games-rpg
 
-RPGs, roguelikes and interactive fiction. 8 ports, under `ports/core/games-rpg/`.
+RPGs, roguelikes and interactive fiction. 8 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4249,24 +2587,10 @@ RPGs, roguelikes and interactive fiction. 8 ports, under `ports/core/games-rpg/`
 | `frotz` | 2.55 | Z-machine interpreter — Infocom-era interactive fiction in a terminal | `41_system` |
 | `nethack` | 5.0.0 | Roguelike dungeon game in characters, with saves under the player's own home | `41_system` |
 
-Notes:
-
-- `cataclysm-dda`: `WARNINGS` replaces upstream's warning list, which carries `-Werror`.
-- `flare-engine`, `flare-game`: the data directory is compiled into the engine, so both build with
-  `DATADIR=share/flare`.
-- `frotz`: the Makefile appends `-g` after `CFLAGS`, so the debug information is dropped at the
-  link with `-Wl,--strip-debug`.
-- `nethack`: the hints file written by `build.sh` is the whole configuration; `LIBS` goes in its
-  `#-POST` segment, because the stock Makefile body beats anything assigned in `#-PRE`.
-  `-D_GNU_SOURCE` and `-D_XOPEN_SOURCE_EXTENDED` are what let the curses interface compile against
-  musl and the wide-character ncurses. `hacklib.a` is built before `make install`: under a
-  parallel make the two archive runs of `src/` and `util/` can meet and leave an archive with no
-  index. A build with SYSCF refuses to start without `/etc/nethack/sysconf`.
-
 ### games-board
 
 Board, card, puzzle, chess and classic small games, whatever toolkit or desktop project they come
-from. 48 ports, under `ports/core/games-board/`.
+from. 48 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4319,30 +2643,9 @@ from. 48 ports, under `ports/core/games-board/`.
 | `skladnik` | 26.12.0 | Sokoban: push every gem into the store room | `44_apps` |
 | `stockfish` | 19 | UCI chess engine, with its evaluation network built in | `41_system` |
 
-Notes:
-
-- `black-hole-solver`, `freecell-solver`: the configure runs Perl (and, for freecell-solver,
-  Python) generators whose modules — Path::Tiny, Moo and its dependencies, the Template Toolkit,
-  pysol_cards — are build-only sources unpacked beside the tree and never installed.
-  freecell-solver's Python deal generators import pysol_cards at run time, so they are removed.
-- `bsd-games`: `build_dirs` names the three games built. hangman stays out: it exits at start-up
-  without `/usr/share/dict/words`, and no port ships a word list. libbsd is in `depends` for its
-  `<sys/cdefs.h>`, which bsd-games' own wrapper includes and musl lacks; nothing links it. The
-  tree's flags go in through `other_cflags`/`other_ldflags`, because `Makeconfig` assigns `CFLAGS`
-  with `:=` and drops the environment's. The binary carries no setgid bit, and a patch keeps each
-  player's tetris scores in `~/.local/share/tetris-bsd.scores`, so the package installs no shared,
-  world-writable score file.
-- `ksudoku`: Roxdoku is compiled in only when OpenGL and GLU are both found, and is otherwise
-  dropped silently; GLU comes from the `glu` port in `depends`.
-- `stockfish`: the evaluation network is a recipe source copied into `src/`, so the build fetches
-  nothing. `ARCH=x86-64-universal` builds one binary that picks its instruction-set level at
-  start-up, and the `build` target skips profile-guided optimisation, whose benchmark-timed
-  profile differs between builds.
-
 ### emulators
 
-Standalone emulators of computers and consoles, and compatibility layers. 19 ports, under
-`ports/core/emulators/`.
+Standalone emulators of computers and consoles, and compatibility layers. 19 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4366,25 +2669,9 @@ Standalone emulators of computers and consoles, and compatibility layers. 19 por
 | `wine-mono` | 10.4.1 | The .NET Framework runtime Wine installs into a prefix, as upstream builds it | `41_system` |
 | `winetricks` | 20260125 | Winetricks — installs runtimes, fonts and settings into a Wine prefix to make Windows programs run | `41_system` |
 
-Notes:
-
-- `libretro-mgba`: only the core is copied into the package; the tarball's header and licence
-  install rules would collide with `mgba`'s.
-- `mupen64plus`: Glide64mk2 links libglvnd's `libGL`, not `libOpenGL`. It calls the ARB and EXT
-  entry points by name, and musl binds every symbol when the plugin loads.
-- `openmsx`, `scummvm`, `stella`: configure asks `sdl2-config`, which does not exist here; a
-  build-local shim first on `PATH` answers it from pkgconf.
-- `openmsx`: the makefile prefixes every `LDFLAGS` word with `-Wl,`, so the tree's flags are
-  passed with their own `-Wl,` removed.
-- `wine`: the unix libraries name each other by bare file name, and musl matches an
-  already-loaded library only when a search found it, so the `$ORIGIN` run path the patch adds is
-  what lets them load.
-- `wine-gecko`, `wine-mono`: Wine accepts only the version its own `appwiz.cpl`
-  (`GECKO_VERSION`) and `mscoree` (`WINE_MONO_VERSION`) name, so both move with the `wine` port.
-
 ### libretro
 
-RetroArch, its assets, databases and libretro cores. 12 ports, under `ports/core/libretro/`.
+RetroArch, its assets, databases and libretro cores. 12 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4401,19 +2688,9 @@ RetroArch, its assets, databases and libretro cores. 12 ports, under `ports/core
 | `retroarch-assets` | 1.22.0 | RetroArch menu artwork — the XMB, Ozone, RGUI and GLUI themes, their icons, fonts and sounds | `41_system` |
 | `retroarch-joypad-autoconfig` | 1.22.0 | RetroArch controller profiles — a game pad is mapped the moment it is plugged in | `41_system` |
 
-Notes:
-
-- `libretro-database`: the cheat collection is not shipped, so the skeleton `retroarch.cfg` leaves
-  the cheat directory at its per-user default, where the online updater writes cheats.
-- `retroarch`: `-std=gnu11` is removed from `CFLAGS`. configure tests C++ with `CFLAGS` and
-  `-Werror`, so it would fail every C++ standard and drop the Vulkan driver without an error. The
-  desktop entry replaces upstream's, which claims every ROM type, mgba's Game Boy Advance types
-  among them.
-
 ### education
 
-Learning software, offline encyclopedias and reference dictionaries. 28 ports, under
-`ports/core/education/`.
+Learning software, offline encyclopedias and reference dictionaries. 29 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4440,39 +2717,32 @@ Learning software, offline encyclopedias and reference dictionaries. 28 ports, u
 | `libkiwix` | 14.2.1 | The library under kiwix-serve and kiwix-desktop that searches and serves ZIM archives | `41_system` |
 | `libzim` | 9.8.2 | Library that reads and writes ZIM archives, the format offline Wikipedia ships in | `41_system` |
 | `minuet` | 26.12.0 | KDE ear trainer — intervals, chords, scales and rhythm, played through FluidSynth | `44_apps` |
+| `openboard` | 1.7.7 | OpenBoard: an interactive whiteboard for teaching, with pages, PDF annotation and a second-screen view | `44_apps` |
 | `parley` | 26.12.0 | KDE vocabulary trainer — spaced repetition over KVTML word lists, with themes and HTML export | `44_apps` |
 | `rocs` | 26.12.0 | KDE graph theory IDE — draw graphs and run algorithms on them in JavaScript | `44_apps` |
 | `sdcv` | 0.5.5 | Look a word up in a StarDict dictionary, offline | `41_system` |
 | `step` | 26.12.0 | KDE physics simulator — mechanics, springs, gases and charged particles | `44_apps` |
 | `tuxpaint` | 0.9.35 | Drawing program for children — brushes, stamps, shapes, text and magic tools | `44_apps` |
 
-Notes:
-
-- `kalzium`: upstream's `chemical/x-cml` entry writes `-molecule %f`, which `QCommandLineParser`
-  reads as `-m olecule`; the recipe's replacement entry is what opens the file.
-- `kiwix-desktop`: Qt 6's qmake reads no compiler flags from the environment, so the tree's flags
-  are passed in, and `-Wno-error` goes behind `-after` because the project file appends `-Werror`
-  after the command line.
-- `kolibri`: the launcher sets `KOLIBRI_DISABLE_PING`. Kolibri lets the environment override
-  `options.ini`, so only the environment turns the telemetry pingback back on.
-- `sdcv`: the `lang` target is outside the default build and the install copies its output, so it
-  is built by name or the install fails.
-- `tuxpaint`: the makefile is not safe in parallel; it builds and installs with one job.
-
 ### office
 
 Office suites, word processors, spreadsheets, presentations, accounting and finance, and
-office-format import libraries. 27 ports, under `ports/core/office/`.
+office-format import libraries. 33 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `abiword` | 3.0.8 | AbiWord word processor — reads and writes Word, OpenDocument, RTF and HTML | `44_apps` |
+| `alkimia` | 8.2.1 | Library for exact money values and online price quotes, used by KMyMoney | `43_toolkits` |
+| `aqbanking` | 6.9.2 | Online banking library and command-line tools — FinTS/HBCI, OFX Direct Connect and bank file formats | `43_toolkits` |
 | `calligra` | 26.12.0 | Office suite — Words, Sheets, Stage and Karbon on OpenDocument, with import filters | `44_apps` |
+| `calligraplan` | 4.0.1 | Project planner — tasks, resources, costs, Gantt charts and portfolios | `44_apps` |
 | `freexl` | 2.0.0 | Reads Excel .xls, .xlsx and LibreOffice .ods sheets, for SpatiaLite and GDAL | `41_system` |
 | `gnucash` | 5.17 | Double-entry accounting — personal and small-business books, invoices, reports | `44_apps` |
 | `gnumeric` | 1.12.62 | GNOME spreadsheet — accurate statistics, and reads Excel, OpenDocument and Lotus files | `44_apps` |
 | `goffice` | 0.10.62 | GLib/GTK office library — charts, formats and canvas shared by Gnumeric and AbiWord | `43_toolkits` |
+| `gwenhywfar` | 5.14.6 | Helper library under AqBanking — TLS networking, crypto tokens, settings files and dialogs for Qt and GTK | `43_toolkits` |
 | `homebank` | 5.10.4 | Personal finance manager — accounts, budgets, reports, QIF, CSV and OFX import | `44_apps` |
+| `kmymoney` | 5.2.2 | Personal finance manager — accounts, budgets, investments and reports, with online banking over FinTS and OFX | `44_apps` |
 | `ledger` | 3.4.1 | Double-entry accounting over a plain-text journal | `44_apps` |
 | `libcdr` | 0.1.9 | CorelDRAW file import library | `41_system` |
 | `libetonyek` | 0.1.15 | Import filter library and conversion tools for Apple Keynote, Pages and Numbers documents | `41_system` |
@@ -4492,46 +2762,13 @@ office-format import libraries. 27 ports, under `ports/core/office/`.
 | `presenterm` | 0.16.1 | Slides from a markdown file, drawn in the terminal | `41_system` |
 | `sc-im` | 0.8.5 | Terminal spreadsheet with vi keys | `44_apps` |
 | `tryton` | 7.0.45 | Desktop client for the Tryton business platform and GNU Health, in GTK 3 | `44_apps` |
+| `vym` | 3.0.0 | Mind-map editor — branches, notes, links and tasks, with export to HTML, PDF, LaTeX and more | `44_apps` |
 | `wv` | 1.2.9 | Library and converters for Microsoft Word 2000, 97, 95 and 6 documents | `41_system` |
-
-Notes:
-
-- `abiword`: the plugin list is explicit, so a missing library fails configure rather than
-  dropping a file format. The desktop entry claims only `application/x-abiword`; the shared
-  office types belong to LibreOffice.
-- `gnucash`: `-Wno-error` follows the `-Werror` upstream prepends on every Unix build, so a newer
-  compiler's warning does not stop it. GTest is required at configure time with the tests off.
-- `gnumeric`: the desktop entry claims only `application/x-gnumeric`; the spreadsheet types belong
-  to LibreOffice Calc.
-- `ledger`: `BOOST_REGEX_UNICODE_RUNS=1` is set because its probe does not compile under GCC 15
-  and would report no, dropping case-folded matching of non-ASCII names. `ninja doc` runs before
-  the install, whose rule names the info manual whether or not it was built. The vendored utfcpp
-  include goes in `CXXFLAGS`, or the unit tests do not compile.
-- `libreoffice`: the vendor bundle holds every file `download.lst` names, at the name and sha256
-  it gives. On a version bump it is rebuilt from the new `download.lst` (each `*_TARBALL`,
-  `*_JAR` or `*_TTF` with its `*_SHA256SUM`), fetched from `dev-www.libreoffice.org/src` or
-  `/extern`, placed under `externals/` and packed with `ports/fetch`'s vendor tar flags plus
-  `--mode=go-w`. The configure patches change `configure` alone, because a `configure.ac` newer
-  than the configuration makes the build rerun `autogen.sh`. `container` is set because the
-  top-level Makefile refuses to run as root without it.
-- `liborcus`: its library names carry the series (`-0.20`), which LabPlot's finder looks for.
-- `libxlsxwriter`: `USE_DTOA_LIBRARY=ON` keeps a comma-decimal locale from writing `1,5` into a
-  cell's XML.
-- `presenterm`: the highlighting sets are bat's, copied from `/usr/share/bat/assets` before cargo
-  runs and read as unversioned bincode of presenterm's own syntect types, so a bump of `bat` or
-  `presenterm` checks that both `Cargo.lock` files name the same syntect major.
-- `sc-im`: `CFLAGS` is exported, never passed on the make line, because the Makefile builds its
-  configuration with `CFLAGS +=`. `LUA_PKGNAME=lua` keeps the scripting Lua from following
-  whichever of `lua` and `lua54` is installed.
-- `tryton`: stays on the 7.0 series, which GNU Health 5.0 runs on; a client speaks only to a
-  server of its own series.
-- `wv`: `MKDIR_P` is given to configure, which accepts only GNU or BusyBox `mkdir` and otherwise
-  falls back to a bundled `install-sh` with no `-d`, so the install stops at its first directory.
 
 ### documents
 
-PDF, PostScript, DjVu, EPUB, CHM and DOCX viewers, libraries and tools, and ebook managers. 24
-ports, under `ports/core/documents/`.
+PDF, PostScript, DjVu, EPUB, CHM and DOCX viewers, libraries and tools, and ebook managers. 25
+ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4559,34 +2796,11 @@ ports, under `ports/core/documents/`.
 | `poppler-data` | 0.4.12 | CMaps and encoding tables poppler needs to render CJK and Cyrillic PDFs | `41_system` |
 | `qpdf` | 12.4.2 | Restructure a PDF — split, merge, decrypt, repair | `41_system` |
 | `xournalpp` | 1.3.8 | Handwritten notes and PDF annotation with a pen, a mouse or a touchscreen | `44_apps` |
-
-Notes:
-
-- `calibre`: apsw's `setup.apsw` is deleted before the vendored modules install, so apsw links the
-  sqlite port instead of downloading SQLite's source. `setup.py install` empties calibre's library
-  directory, so the vendored modules are copied into `/usr/lib/calibre` after it.
-- `chmlib`: `--disable-io64` stays: musl's `off_t` is 64-bit and musl exports no `pread64` or
-  `lseek64`, so the LFS64 path fails to link.
-- `koreader`: the second source, `koreader-thirdparty-<version>.tar.xz`, is made by hand: the tree
-  after `make TARGET= KODEBUG= download-all`, with every `base/thirdparty/*/build/downloads`
-  directory packed as `ports/fetch` packs a bundle. A version bump remakes it. `PKG_CONFIG_PATH` is
-  unset so base's patched Leptonica and Tesseract are found before the system's, which k2pdfopt does
-  not compile against.
-- `mupdf`: `USE_SYSTEM_LIBS=yes` switches every vendored library to the system's at once; gumbo,
-  mujs and lcms2mt are mupdf's own forks with no port and stay bundled through their
-  `USE_SYSTEM_*=no`.
-- `pdfium`: the vendor bundle's Chromium `//build` and abseil must be the revisions the branch's
-  `DEPS` names (`_build_rev`, `_abseil_rev`), which the build checks first. `libpdfium.pc` carries
-  the Chromium version python3-pypdfium2 reads and `pdfium.pc` the branch number libvips compares,
-  so neither may become a link to the other.
-- `poppler`: `-DENABLE_UNSTABLE_API_ABI_HEADERS=ON` installs the private headers GDAL's PDF driver
-  compiles against, so a poppler bump is test-built with gdal. NSS stays off: with it on, NSS
-  becomes the default signature backend in place of GPG.
+| `yacreader` | 10.6.0 | Comic reader and comic library manager (Qt 6) | `44_apps` |
 
 ### pim
 
-Personal information: calendars, contacts, tasks, time tracking, notes and genealogy. 47 ports,
-under `ports/core/pim/`.
+Personal information: calendars, contacts, tasks, time tracking, notes and genealogy. 49 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4633,37 +2847,16 @@ under `ports/core/pim/`.
 | `qownnotes` | 26.11.18 | Plain-text Markdown notes with a live preview, to-do lists and optional Nextcloud sync | `44_apps` |
 | `taskwarrior` | 3.6.0 | Tasks with dates, dependencies and a query language | `41_system` |
 | `taskwarrior-tui` | 0.27.0 | Terminal UI for taskwarrior | `41_system` |
+| `tellico` | 4.3.2 | Collection manager — books, films, music, games, coins, stamps and wine, with online lookups | `44_apps` |
 | `timewarrior` | 1.10.0 | Time tracking in a text file | `41_system` |
 | `vdirsyncer` | 0.21.0 | Makes a CalDAV or CardDAV collection and a local vdir equal | `41_system` |
+| `workrave` | 1.11.6 | Break reminder — timed micro-breaks, rest breaks and a daily limit against repetitive strain injury | `44_apps` |
 | `zanshin` | 26.12.0 | Getting Things Done task manager on Akonadi to-dos, with a KRunner plugin | `44_apps` |
 | `zim` | 0.77.2 | Desktop wiki — linked notebook pages, journal, tasks and attachments in plain text | `44_apps` |
 
-Notes:
-
-- `calcurse`: the source is a tag archive with no generated manual, so asciidoc and a2x are
-  required. Configure's `auto` default demands both; `--with-asciidoc` alone leaves `calcurse.1`
-  with no rule and fails the build after every binary has compiled. a2x's `manpage.xsl` imports
-  docbook-xsl by URL, which resolves only through `XML_CATALOG_FILES`; without it xsltproc exits 5.
-- `khard`: `vobject` stays at 0.9.8: 0.9.9 reads its version by importing itself, which needs
-  dateutil in the isolated metadata build, and the download fails.
-- `taskwarrior`: `LIBSQLITE3_SYS_USE_PKG_CONFIG` links the system sqlite, and with it set
-  upstream's CMake adds SQLite to the Rust archive's interface, so the C++ link of `task` names it
-  after the archive. cxxbridge is built from the vendor bundle with the workspace's
-  `Cargo.lock`, because corrosion accepts only the exact cxx version and otherwise downloads one.
-  `SYSTEM_CORROSION=ON` keeps corrosion from being cloned with FetchContent.
-- `timewarrior`: naming `ASCIIDOCTOR_EXECUTABLE` makes the manual pages rendered rather than copied
-  from the tarball, which would make the shipped pages depend on build order. The rendering branch
-  installs only what it renders, so the `timew-day`, `timew-week` and `timew-month` redirects are
-  installed from the tarball.
-- `vdirsyncer`: `multidict` stays on 6.x, because aiohttp declares `multidict<7`. `expandvars` and
-  `hatch-fancy-pypi-readme` are build backends of the bundle alone and go into a private
-  `PYTHONPATH` directory, never into the package or the build root.
-- `zim`: `setup.py` lists its data files before its build step renders `xdg/hicolor`, so the icons
-  are copied after the install, or the Start row has no picture.
-
 ### printing
 
-Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core/printing/`.
+Printing, printer drivers, labels, scanning and OCR. 30 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4672,6 +2865,7 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | `cups-browsed` | 2.1.1 | Daemon that turns printers announced on the network into local CUPS queues | `43_toolkits` |
 | `cups-filters` | 2.0.1 | The filters CUPS needs to turn a job into something a printer prints | `43_toolkits` |
 | `epson-inkjet-printer-escpr` | 1.8.10 | CUPS driver for Epson inkjet printers that speak ESC/P-R | `41_system` |
+| `foo2zjs` | 20261211 | CUPS drivers for ZjStream, XQX and other host-based laser printers: HP LaserJet 1018 to P2035, Minolta, Oki, Samsung | `44_apps` |
 | `foomatic-db` | 20261209 | Foomatic printer database — printer and driver XML plus manufacturer PPDs for CUPS | `44_apps` |
 | `foomatic-db-engine` | 4.0.13 | Foomatic PPD generator — builds CUPS PPDs from the foomatic-db printer database | `43_toolkits` |
 | `ghostscript` | 10.08.0 | PostScript and PDF interpreter | `41_system` |
@@ -4697,58 +2891,10 @@ Printing, printer drivers, labels, scanning and OCR. 29 ports, under `ports/core
 | `tessdata-eng` | 4.1.0 | English and script-detection models for the tesseract OCR engine | `41_system` |
 | `tesseract` | 5.5.5 | OCR engine — text from scanned images | `41_system` |
 
-Notes:
-
-- `cups`: `local-names-through-avahi.patch` makes libcups ask Avahi for a `.local` host name that
-  `getaddrinfo()` cannot resolve, because musl has no NSS and no nss-mdns; without it a printer
-  DNS-SD discovered cannot be added by its name.
-- `cups-browsed`: linked with `-z stack-size=8388608`: its queue-creation thread overflows musl's
-  128 KiB default thread stack inside libcupsfilters, and the daemon crash-loops as soon as an IPP
-  printer is announced.
-- `cups-filters`: every filter is named on the configure line: each switch answers a missing
-  dependency by turning its filter off, and the package then installs and cannot render a PDF, an
-  image or a PostScript job. foomatic-rip is C17 code, in which `()` is not `(void)`. The install
-  runs `-j1`, because the bundled install-sh races on directories it creates in parallel.
-- `foomatic-db`: the manufacturer PPDs are compressed with `gzip -n`; upstream's bare gzip records
-  each file's time and name and makes the package differ on every build.
-- `ghostscript`: the bundled trees of libraries the tree ships are deleted, not disabled: configure
-  picks bundled or system per library by whether its directory exists, and stops on a mix such as
-  a bundled libjpeg with a system libtiff. `lcms2mt`, `leptonica` and `tesseract` stay: gs's lcms is
-  a thread-safe fork the system lcms2 is not, and the OCR device is version-locked to its
-  leptonica and tesseract. `--enable-dynamic` is refused alongside the default hidden visibility.
-- `glabels`: the Zint backend calls `ZBarcode_Render`, which the zint port's API lacks, so it stays
-  off; QR codes come from qrencode and the rest from the built-in encoders.
-- `gutenprint`: the dye-sub backend (`gutenprint53+usb`) is built only when configure finds
-  libusb-1.0, so libusb stays in `depends`.
-- `hplip`: `--disable-imageProcessor-build` keeps hpcups off `libImageProcessor`, a prebuilt closed
-  object in the tarball; no prebuilt object from the tarball may reach the package.
-- `libcupsfilters`: configure runs `gs` and `pdftoppm` to find them, so ghostscript and poppler are
-  build dependencies as well as run-time ones.
-- `libppd`: `--disable-ppdc-utils` is required: cups installs `ppdc`, `ppdhtml`, `ppdi`, `ppdmerge`
-  and `ppdpo` under the same names, and two packages cannot own one file.
-- `ocrmypdf`: `Occulta.ttf` is regenerated with `time.time()` pinned to `SOURCE_DATE_EPOCH`, and
-  each glyph's advance comes from Python's `unicodedata`, so a python3 bump that moves the Unicode
-  version changes the font. `pydantic` is pinned to the release that names python3-pydantic-core's
-  exact version.
-- `ptouch-print`: the source file is `git archive --prefix=ptouch-print-$version/ $_commit | gzip -n
-  -9` of the `v$version` tag and exists only in the source archive; upstream's cgit serves no
-  snapshots. git must be on the path or cmake refuses to configure.
-- `sane-backends`: the GitLab tag archive has no `.tarball-version`, which build.sh writes; without
-  it the version is `UNKNOWN` and every backend fails to compile inside `SANE_VERSION_CODE`. udev
-  gets the scanner table as `20-sane.hwdb` and `65-libsane.rules` from `tools/sane-desc` in the
-  udev+hwdb form: the plain form names a `scanner` group this system does not have, which eudev
-  resolves to gid 0.
-- `splix`: JBIG stays on (`DISABLE_JBIG=0`): with it off the colour models are still listed in the
-  `.drv` files and fail at print time.
-- `tesseract`: `DISABLE_*=OFF` only means "look", and FindCURL cannot be made required against the
-  autotools-built curl, so build.sh checks `config_auto.h` for TIFF, libarchive and libcurl and
-  stops when one is missing. `TESSDATA_PREFIX=/usr/share` compiles in where the language files
-  are, which the CMake build otherwise leaves as the current directory; it is checked the same way.
-
 ### math
 
 Mathematics applications and libraries: computer algebra, arbitrary precision, solvers, calculators,
-statistics and plotting apps. 33 ports, under `ports/core/math/`.
+statistics and plotting apps. 33 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4786,27 +2932,9 @@ statistics and plotting apps. 33 ports, under `ports/core/math/`.
 | `yices2` | 2.8.0 | The SMT solver SymbiYosys proves properties with | `41_system` |
 | `z3` | 5.4.1 | Microsoft Research's SMT solver and theorem prover — libz3, the z3 command and its Python bindings | `41_system` |
 
-Notes:
-
-- `ceres-solver`: the version is a commit, not a release, because the 2.2.0 release asks for Eigen
-  3.3 exactly and the eigen port is 5.x.
-- `coolprop`: every `CPMAddPackage` is given a local tree through `CPM_<name>_SOURCE`; one left out
-  is a network fetch at configure time.
-- `highs`: `BUILD_OPENBLAS` stays off, or configure fetches OpenBLAS. `libhighs_extras.so`, which
-  libhighs opens at solve time for `--solver hipo`, is installed by hand, because upstream installs
-  it only in a static build.
-- `labplot`: Cantor and NetCDF are checked in `build.ninja` after configure instead of required,
-  because their find modules pass a requirement on as a version. `EIGEN3_*` are set from
-  `eigen3.pc`, because Eigen's config file defines none of them.
-- `numbat`: the modules under `/usr/share/numbat` are run-time data; without them numbat starts and
-  knows no units.
-- `qalculate-qt`: qmake 6 reads no compiler flags from the environment, so `CFLAGS`, `CXXFLAGS` and
-  `LDFLAGS` are passed as `QMAKE_*` assignments.
-
 ### sci-libs
 
-Numerical and scientific-data libraries, and the unprefixed core Python science stack. 22 ports,
-under `ports/core/sci-libs/`.
+Numerical and scientific-data libraries, and the unprefixed core Python science stack. 22 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4833,39 +2961,9 @@ under `ports/core/sci-libs/`.
 | `udunits` | 2.2.28 | Unit conversion library for scientific data | `41_system` |
 | `xsimd` | 14.3.0 | C++ wrappers for SIMD intrinsics (headers) | `41_system` |
 
-Notes:
-
-- `fftw`: configure builds one precision per run, so double, single (`--enable-float`) and long
-  double are three builds into one package; the long-double run takes no SIMD flags. `F77=gfortran`
-  is named so a missing Fortran compiler fails configure instead of dropping the Fortran wrappers.
-- `gsl`: the patch makes `gsl.pc` and `gsl-config --libs` name OpenBLAS for the `cblas_*` symbols
-  libgsl leaves undefined; `libgslcblas` is still installed. The installed headers are re-encoded
-  from ISO-8859-1 to UTF-8, because a consumer that reads a header as text fails on upstream's.
-- `hdf5`: the tarball's members are prefixed `./`, so kpkg's stripped unpack leaves the tree one
-  level down, and `build.sh` starts with `cd "$name-$version"`.
-- `libmed`: the HDF5 patch replaces upstream's check for exactly 1.12 with a floor of 1.12.1 and
-  moves the internal-model guards past 1.14; the hdf5 port is 2.x, whose minor number is below both.
-- `matplotlib`: `system-freetype`, `system-libraqm` and `system-qhull` are required: each default
-  downloads its own copy, and the build has no network.
-- `netcdf-c`: the HDF5 filter plugins install to `/usr/lib/hdf5/plugin`, which
-  `NETCDF_WITH_PLUGIN_DIR` also puts first on libnetcdf's search path; hdf5's compiled-in default is
-  under `/usr/local`, and without the plugins a zstd- or bzip2-compressed variable is unreadable.
-- `openblas`: `TARGET=CORE2` names the CPU the code outside the `DYNAMIC_ARCH` kernels is built for;
-  unset, getarch takes the build machine's, and the library can then fault on an older CPU before it
-  reaches a kernel. `libblas`, `liblapack` and `libcblas` are links to `libopenblas`: consumers look
-  the libraries up by those names, and without them a configure script reports no BLAS.
-- `scipy`: `-Duse-pythran=false` is required while pythran is not a port: with it on, meson's lookup
-  is unconditional and the build stops before compiling anything.
-- `spooles`: the tarball has no wrapping directory, so `build.sh` unpacks it again unstripped. Make
-  runs `-j1`: each makefile updates one archive member per object, and parallel `ar` runs corrupt
-  the archive. One shared library carries the serial and the threaded solvers.
-- `suitesparse`: `SUITESPARSE_USE_64BIT_BLAS=OFF` matches the openblas port's 32-bit integers; a
-  mismatched width corrupts every BLAS call instead of failing the link.
-
 ### astronomy
 
-Astronomy, planetaria, ephemerides, FITS and satellite prediction. 17 ports, under
-`ports/core/astronomy/`.
+Astronomy, planetaria, ephemerides, FITS and satellite prediction. 19 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4880,35 +2978,22 @@ Astronomy, planetaria, ephemerides, FITS and satellite prediction. 17 ports, und
 | `kstars` | 3.8.6 | Desktop planetarium and observatory control: sky map, observing tools and telescope automation (Ekos) | `44_apps` |
 | `libindi` | 2.2.6.1 | INDI: telescope, camera and focuser control over a network protocol, with its server, drivers and simulators | `41_system` |
 | `libnova` | 0.15.0 | Celestial mechanics and astronomical calculation library — sun and moon rise, set and phase for Viking | `41_system` |
+| `libxisf` | 0.2.18 | Read and write XISF, the picture format of the PixInsight astronomy program | `41_system` |
 | `predict` | 3.0.3 | Curses satellite tracker — passes, doppler and footprints from a TLE | `41_system` |
 | `sgp4` | 3.0 | C++ library for satellite orbit propagation from two-line element sets | `41_system` |
+| `siril` | 1.4.6 | Siril — process pictures of the night sky: calibrate, align, stack and enhance | `44_apps` |
 | `skyfield` | 1.55 | Planet, moon and satellite positions from JPL kernels | `41_system` |
 | `stellarium` | 26.3 | Planetarium — a realistic sky in 3D, as seen with the eye, binoculars or a telescope | `44_apps` |
 | `stellarsolver` | 2.9 | Star extractor and plate solver library, built on SExtractor's and astrometry.net's code | `43_toolkits` |
 | `wcslib` | 8.10 | The FITS World Coordinate System — pixel to sky, and back | `41_system` |
 
-Notes:
-
-- `cfitsio`: `-D_GNU_SOURCE` is required: `drvrnet.c` calls `gethostbyname()`, which musl declares
-  only under `_GNU_SOURCE` or `_BSD_SOURCE`, and the file builds whatever `--disable-curl` says.
-  `F77=gfortran` makes a missing Fortran compiler a configure failure rather than a library without
-  the Fortran API.
-- `cspice`: the project turns on CMake's user package registry, so the configure runs with `HOME`
-  inside the work tree.
-- `gnuastro`: ghostscript is a build dependency: configure defines `PATH_GHOSTSCRIPT` only when it
-  finds `gs`, and `pdf.c` uses it unconditionally.
-- `sgp4`: the project declares GoogleTest through FetchContent even with the tests off; the recipe
-  carries it as a source and points `FETCHCONTENT_SOURCE_DIR_GOOGLETEST` at it.
-- `stellarium`: kpkg copies a `.zip` source into `$SRC` unextracted, so the build unpacks QXlsx and
-  INDI itself before CPM's per-package source overrides name them.
-
 ### bioscience
 
-Bioinformatics, chemistry and medical informatics or imaging. 12 ports, under
-`ports/core/bioscience/`.
+Bioinformatics, chemistry and medical informatics or imaging. 13 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
+| `avogadroapp` | 2.1.0 | Avogadro 2 — molecule editor: build, view and analyse molecules and crystals, and write input for quantum chemistry programs | `44_apps` |
 | `avogadrolibs` | 2.1.0 | Avogadro libraries — molecular data, file formats, OpenGL rendering and Qt widgets for chemistry programs | `43_toolkits` |
 | `bcftools` | 1.25 | Call and filter variants | `41_system` |
 | `dcmtk` | 3.7.1 | The OFFIS DICOM toolkit — medical image conversion, network storage and query tools | `41_system` |
@@ -4922,22 +3007,9 @@ Bioinformatics, chemistry and medical informatics or imaging. 12 ports, under
 | `samtools` | 1.25 | Sort, index and view alignments | `41_system` |
 | `seqkit` | 2.14.0 | FASTA/FASTQ manipulation toolkit | `41_system` |
 
-Notes:
-
-- `bcftools`: `--enable-libgsl` turns on the polysomy and association plugins and makes the binary
-  GPL-3.0-or-later; without GSL it is MIT.
-- `gnuhealth`: vobject is pinned to 0.9.8 in the bundle; 0.9.9's metadata imports dateutil, which
-  the isolated fetch build lacks.
-- `htslib`: `htslib`, `samtools` and `bcftools` share one version and move together; a mismatch
-  fails at run time, not at link time.
-- `mafft`: `PREFIX` is written into the wrapper script at build time, so it is the installed path
-  and `DESTDIR` carries the staging root.
-- `openbabel`: Boost is kept out and the Maestro and Coordgen formats off, because with Boost found
-  they download their parsers at configure time.
-
 ### gis
 
-GIS, maps, projections, GPS, navigation and location. 27 ports, under `ports/core/gis/`.
+GIS, maps, projections, GPS, navigation and location. 27 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -4959,8 +3031,8 @@ GIS, maps, projections, GPS, navigation and location. 27 ports, under `ports/cor
 | `libspatialindex` | 2.1.0 | R-tree spatial indexing, under QGIS | `41_system` |
 | `marble` | 26.12.0 | Marble: virtual globe and world atlas, with offline Atlas, satellite and OpenStreetMap vector views | `43_toolkits` |
 | `opencpn` | 5.14.2 | Chart plotter and navigation for S-57/S-63 ENC and raster charts, AIS and GPS (wxWidgets) | `44_apps` |
-| `osm-gps-map` | 1.2.2 | GTK 3 widget that shows and caches OpenStreetMap tiles, with tracks, images and markers | `43_toolkits` |
 | `organicmaps` | 2025.09.05.1 | Organic Maps: offline maps with search and turn-by-turn routing for walking, cycling and driving, from OpenStreetMap data | `44_apps` |
+| `osm-gps-map` | 1.2.2 | GTK 3 widget that shows and caches OpenStreetMap tiles, with tracks, images and markers | `43_toolkits` |
 | `pdal` | 2.10.2 | Point cloud translation and processing: LAS/LAZ, E57, Draco, HDF and the pdal tool | `43_toolkits` |
 | `proj` | 9.9.0 | Cartographic projection and coordinate transformation library | `41_system` |
 | `qgis` | 4.4.0 | Desktop geographic information system, with PyQGIS and Processing | `44_apps` |
@@ -4969,32 +3041,10 @@ GIS, maps, projections, GPS, navigation and location. 27 ports, under `ports/cor
 | `shapelib` | 1.6.3 | Read and write ESRI shapefiles and their dBase attribute tables | `41_system` |
 | `viking` | 1.11 | GPS track, waypoint and route manager on maps, with MBTiles and gpsd (GTK 3) | `44_apps` |
 
-Notes:
-
-- `geoclue`: no consent agent runs, and upstream holds every `GetClient` until one registers;
-  `no-agent.patch` lets a client through when the agent whitelist is empty, so the whitelist in
-  the shipped `/etc/geoclue/conf.d/90-kdos.conf` stays empty or the Location portal's call hangs.
-- `gpsd`: SConscript drops `dbus_export`, `bluez`, `usb` and `ncurses` without an error when their
-  library is missing, so the `depends` line is what keeps them. Build and install are one `scons`
-  run: a second `scons install` re-reads an option cache the first run does not leave, and fails.
-- `gpxsee`: Qt 6's qmake reads no compiler flags from the environment, so the tree's flags, with
-  the reproducibility maps, are passed on the qmake line.
-- `opencpn`: GLEW's CMake package is ignored under `/usr/lib` and `/lib` alike, so FindGLEW
-  searches for the library itself; through the package `GLEW_LIBRARY` is left `NOTFOUND`.
-  `OCPN_TARGET_TUPLE` is given because the build otherwise asks `lsb_release`, which does not
-  exist here.
-- `qmapshack`: PROJ's exported target requires a C standard of whatever links it, and the project
-  enables C++ alone; the project include that enables C is what lets CMake generate.
-- `routino`: `Makefile.conf` assigns `CFLAGS` and `LDFLAGS` outright, so both are passed on the
-  make line, with upstream's defines and libraries and without its `-g`. `HAVE_SWIG=` keeps out a
-  Python binding that cannot build against Python 3.
-- `shapelib`: `CMAKE_INSTALL_LIBDIR` is not passed: the project declares it a `PATH` cache entry,
-  and a relative value from the command line is made absolute against the build directory.
-
 ### eda
 
 Electronics: schematic and PCB, circuit simulation, antenna modelling, FPGA synthesis and
-simulation, logic analysers and bench instruments. 29 ports, under `ports/core/eda/`.
+simulation, logic analysers and bench instruments. 29 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5028,55 +3078,10 @@ simulation, logic analysers and bench instruments. 29 ports, under `ports/core/e
 | `xnec2c` | 4.4.18 | GTK antenna modelling with NEC2: patterns, impedance, gain and SWR over frequency | `44_apps` |
 | `yosys` | 0.71 | Verilog synthesis — the first stage of the open FPGA flow | `43_toolkits` |
 
-Notes:
-
-- `digital`: the jar is compiled from its dependencies' source jars on javac's source path. XStream
-  loads its mappers and converters by name, so all of it is compiled except the drivers for
-  libraries KDOS does not carry. The manifest's revision, `v<version>-kdos`, is longer than seven
-  characters, which keeps Digital from asking api.github.com for a newer release.
-- `kicad`: `common/pcb_lexer.h` is built as its own target first: the generated header is not
-  ordered before its first consumer, and a parallel build can compile against it before it exists.
-- `libsigrok`: `60-libsigrok.rules` only marks supported devices with `ID_SIGROK`;
-  `fs/etc/udev/rules.d/70-kdos-sigrok.rules` turns the mark into the `dialout` grant. VXI-11 is
-  built only when configure links `clnt_create`, which needs libtirpc's flags and
-  `-D_DEFAULT_SOURCE`; the build checks `HAVE_RPC`.
-- `libsigrokdecode`: the library links `pkg-config --libs python3-embed`: configure's probe falls
-  through to plain `python3`, which carries no `-lpython`, and every consumer then fails to link on
-  Python symbols.
-- `librepcb`: the vendor bundle is unpacked into `$SRC_ROOT`: Cargo reads its configuration from
-  `CARGO_HOME` and resolves the bundle's relative vendor directory against that directory's parent.
-- `logisim-evolution`: the libraries that find their parts by name at run time — FlatLaf,
-  RSyntaxTextArea, JavaHelp, SwingX's look-and-feel add-ons and slf4j-simple — are compiled whole;
-  of the rest, javac compiles what Logisim reaches.
-- `mbpoll`: `MBPOLL_CUSTOM_RTS_GPIO=OFF`: with it on and libpiduino found, mbpoll installs setuid
-  root.
-- `nextpnr`: icestorm's and prjtrellis's chip databases are read when nextpnr is compiled, so a
-  database installed after it is never seen. `pybind11_DIR` names the system pybind11, whose CMake
-  package sits inside site-packages; a miss falls back to the bundled copy without a word.
-  `CMP0167=NEW` finds Boost through its own config package, which knows Boost.System is header-only.
-  Only the MachXO2 parts in `MACHXO2_DEVICES` get a chip database.
-- `ngspice`: `--without-x` is spelled out, because configure looks for X by default and stops on a
-  missing Xaw. One configure builds either the program or `libngspice`, so each has its own build
-  directory.
-- `prjtrellis`: the database tarball is unpacked at the top of the source tree, where
-  `install(DIRECTORY ../database)` reads it; anywhere else it installs empty and nextpnr's ECP5 chip
-  database fails to generate. `CURRENT_GIT_VERSION` is set because libtrellis takes its version from
-  `git describe`, and `BUILD_PYTHON=ON` builds the pytrellis module nextpnr's ECP5 target requires.
-- `qucs-s`: the source is the release archive, which carries the qucsator-rf, RxCalc and S-parameter
-  viewer submodules; a tag archive leaves them out and the build still succeeds.
-- `surfer`: the vendor bundle is made by hand, `cargo vendor` over the tree with the f128 and
-  instruction-decoder submodules in place; `ports/fetch` vendors from the first source alone, where
-  those path dependencies are missing.
-- `verilator`: `help2man` is a build dependency with no switch to drop it: the default target pipes
-  each program's `--help` through it, and without it the build exits 127 at `verilator_gantt.1`.
-- `yosys`: the source is the release `yosys.tar.gz`, which carries the abc submodule a tag archive
-  omits. It has no top-level directory, and kpkg strips one from the first source, so the build
-  unpacks it again unstripped.
-
 ### embedded
 
 Microcontroller and bare-metal development: cross toolchains, C libraries, flashers, debug probes
-and serial consoles. 30 ports, under `ports/core/embedded/`.
+and serial consoles. 30 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5111,39 +3116,9 @@ and serial consoles. 30 ports, under `ports/core/embedded/`.
 | `tio` | 3.9 | Serial terminal that reconnects when the device returns | `41_system` |
 | `xa` | 2.4.1 | Cross-assembler for the 6502, 65816 and R65C02 (xa65), with the o65 relocation tools | `41_system` |
 
-Notes:
-
-- `gcc-arm-none-eabi`, `gcc-avr`, `gcc-riscv64-unknown-elf`: only `all-gcc` and
-  `all-target-libgcc` are built; a plain `make` reaches for the target libstdc++, which needs a C
-  library that does not exist yet. Multilib stays on: each core gets its own libgcc, and without
-  it only the default core links. The `libstdcxx-*` ports configure the same source and keep the
-  compiler's prefix, sysroot and multilib options.
-- `libstdcxx-arm-none-eabi`, `libstdcxx-riscv64-unknown-elf`: the install runs in the target's
-  `libstdc++-v3` directory; the top-level `install-target-libstdc++-v3` installs libgcc first and
-  would give the package every file the cross compiler's port owns.
-- `lrzsz`: the install runs with one job: `install-exec-local` links `lsz` to `lsb` with no
-  dependency on the rule that installs `lsz`.
-- `minicom`: configured through `autoreconf`, not `autogen.sh`, which runs `aclocal-1.16` by its
-  versioned name.
-- `openocd`: `--disable-linuxgpiod` stays while openocd's driver is written to libgpiod's v1 API
-  and the port is v2. Every adapter the build enables needs its USB ids in
-  `fs/etc/udev/rules.d/70-kdos-debug.rules` or `70-kdos-serial.rules`; upstream's rules file is not
-  installed, and an adapter missing there opens for root only.
-- `picocom`: `NO_CUSTOM_BAUD`: musl does not expose `termios2`, so only the standard rates up to
-  4000000 work. `UUCP_LOCK_DIR` must match every other serial program's lock directory.
-- `picotool`: the install is `cmake --install`, never `make install`, which reruns each device
-  stub's ExternalProject install and copies the stubs into the package under the source tree's
-  path.
-- `srecord`: the three programs are built by name; `all` takes in the `doc` targets, which need
-  groff, a2ps and TeX.
-- `stlink`: `-Wno-error` goes in `CMAKE_C_FLAGS_RELEASE`, because upstream appends `-Werror` to
-  `CMAKE_C_FLAGS` after the environment's flags. Upstream's udev rules (`MODE:="0666"`) are
-  deleted; `fs/etc/udev/rules.d/70-kdos-debug.rules` grants vendor 0483 to `dialout`.
-- `xa`: built and installed with one job: `all` deletes `./xa` beside the target that links it.
-
 ### sdr-hw
 
-SDR hardware drivers and the SoapySDR device layer. 18 ports, under `ports/core/sdr-hw/`.
+SDR hardware drivers and the SoapySDR device layer. 18 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5166,32 +3141,9 @@ SDR hardware drivers and the SoapySDR device layer. 18 ports, under `ports/core/
 | `soapysdr` | 0.9.0 | Vendor-neutral API over SDR hardware | `41_system` |
 | `uhd` | 4.10.0.0 | USRP Hardware Driver — Ettus/NI USRP radios for GNU Radio's gr-uhd, with the uhd_* utilities and Python API | `41_system` |
 
-Notes:
-
-- `airspy`: `-std=gnu17` is required: `airspy.c` declares its own `typedef int bool`, which C23
-  rejects.
-- `bladerf`: the release archive carries its no-OS and bladeRF-fsk submodules empty, so each is a
-  source of its own at the commit the tag pins; configure stops without bladeRF-fsk.
-- `libfobos`: the source is upstream's branch at 2.4.1, not the 2.4.0 tag, which lacks the
-  device-open fix.
-- `libiio`: the port stays on the 0.x line: gr-iio and libad9361 are written against its buffer API,
-  which 1.0 removes. The man install puts each page one level down (`man1/man`), so the build moves
-  them.
-- `libperseus-sdr`: `AM_CFLAGS` is given on make's command line, because configure writes
-  `-march=native`, `-ffast-math` and `-fopenmp` into it.
-- `limesuite`: `ENABLE_SIMD_FLAGS=none`: the default tunes to the build machine.
-  `CMAKE_INSTALL_LIBDIR=lib` places the SoapySDR module, whose directory comes from SoapySDR's
-  GNUInstallDirs, not from `LIB_SUFFIX`.
-- `rtl-sdr`: `DETACH_KERNEL_DRIVER` pairs with the DVB-T driver blacklist in
-  `fs/etc/modprobe.d/kdos-sdr.conf`. A stick added to librtlsdr's table needs its ids in
-  `fs/etc/udev/rules.d/70-kdos-sdr.rules`.
-- `uhd`: the port follows the 4.10 line: 4.11 moves the N3xx, E3xx and X4xx devices onto gRPC, which
-  is not a port.
-
 ### sdr
 
-SDR DSP libraries, GNU Radio and its blocks, receivers, decoders and signal analysis. 24 ports,
-under `ports/core/sdr/`.
+SDR DSP libraries, GNU Radio and its blocks, receivers, decoders and signal analysis. 24 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5220,52 +3172,10 @@ under `ports/core/sdr/`.
 | `serialdv` | 1.1.5 | AMBE3000 hardware vocoder dongles over serial and UDP, and the dvtest tool | `41_system` |
 | `urh` | 2.10.0 | Record, demodulate, decode and replay wireless protocols | `44_apps` |
 
-Notes:
-
-- `aptdec`: only the library is built: the command-line program needs the argparse submodule, which
-  the archive carries empty, so its PNG and libsndfile lookups stay disabled.
-- `cm256cc`: the library has no scalar path, so on x86-64 it needs SSSE3; `ENABLE_DISTRIBUTION`
-  fixes that floor instead of probing the build machine, which would bake in AVX2 or AVX-512.
-- `cubicsdr`: audio is the bundled RtAudio: the rtaudio port has the 6.x API, which reports errors
-  by return code where CubicSDR catches `RtAudioError`.
-- `dsdcc`: SerialDV's include directory and library are named, because the bundled find module looks
-  for them where the serialdv port does not install them.
-- `gnuradio`: `CMAKE_POLICY_DEFAULT_CMP0167=NEW` makes `find_package(Boost)` read Boost's own config
-  package, since the legacy module looks for a `libboost_system` file and Boost.System is
-  header-only; FindPythonLibs is handed the python library and headers, because its version table is
-  older than the python port. `gqrx`, `gr-funcube`, `gr-iqbal`, `gr-osmosdr` and `sdrangel` set the
-  same policy. The installed top-level `sip.py` re-exports `PyQt5.sip`: gr-qtgui, ControlPort's
-  plotter and the code GRC generates for a Qt sink run `import sip`, which no port provides
-  otherwise.
-- `gr-funcube`: hidapi is named outright: the bundled find module knows only hidapi's libusb
-  backend, and the hidapi port builds the hidraw one alone.
-- `libdab`: `LIB_INSTALL_DIR` must be set: the install rule reads it and never sets it, and would
-  put the library in `/usr`. `X64_DEFINED` (the SSE2 Viterbi decoder) is passed on x86-64 only,
-  because the NEON switch forces 32-bit Arm code.
-- `libsigmf`: the FlatBuffers release beside the source fills the empty submodule; flatc is built
-  from it, and its headers are installed with the generated ones. musl has no `strtoll_l`, so
-  `FLATBUFFERS_LOCALE_INDEPENDENT=0` is defined here and in every consumer that includes those
-  headers, `sdrangel` among them.
-- `libvolk`: the cpu_features release beside the source fills the empty submodule and is linked in
-  statically. `FMT_DEPRECATED_HEAVY_CORE` is defined because `qa_utils.cc` includes only
-  `<fmt/core.h>`, which in fmt 12 includes `format.h` only under that macro.
-- `satdump`: `SOL_NO_LUA_HPP` makes the bundled sol2 include the bundled Lua 5.4 headers; through
-  `<lua.hpp>` it reaches the system Lua 5.5's and fails. `satdump-dvb-generic.patch` adds a second
-  DVB plugin built without `-msse4.1`, which registers only on a CPU the SSE4.1 build refuses, so
-  DVB-S and DVB-S2 work on a baseline x86-64 machine.
-- `sdrangel`: `ARCH_OPT` goes straight to `-march` and defaults to `native`, so it names the
-  architecture's baseline. `ENABLE_EXTERNAL_LIBRARIES=OFF` stops configure cloning helper libraries
-  from git. The four remote plugins need SSE3 or NEON at compile time and are built on aarch64 only.
-- `sdrpp`: upstream publishes no release after 1.0.4, only rolling builds, so the port follows a
-  master commit. `HAVE_SSE=OFF` skips the bundled libcorrect's `-march=native` probe.
-- `urh`: `setup.py` takes its device switches only on its own command line, so it builds the wheel
-  and pip installs it. Each radio is named; an unnamed one is built only when a probe compile finds
-  its library.
-
 ### hamradio
 
 Amateur-radio operation: rig control, digital modes, logging, packet and APRS, propagation, and mesh
-radio. 26 ports, under `ports/core/hamradio/`.
+radio. 26 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5296,41 +3206,9 @@ radio. 26 ports, under `ports/core/hamradio/`.
 | `wsjtx` | 3.0.1 | FT8, FT4, JT65, Q65, WSPR and other weak-signal digital modes for amateur radio | `44_apps` |
 | `xastir` | 2.2.6 | APRS mapping and messaging over TNCs, AX.25 and APRS-IS (Motif, under Xwayland) | `44_apps` |
 
-Notes:
-
-- `ardopcf`: the makefile assigns `CFLAGS` and `LDFLAGS` outright, so the tree's flags reach it only
-  on the make command line, and `-MMD` stays among them because the makefile includes the dependency
-  files it writes.
-- `chirp`: the desktop entry runs `chirp --no-install-desktop-app`; without it the first run offers
-  to write a per-user entry that shadows the packaged one.
-- `direwolf`: the package replaces upstream's desktop entry, which runs `xterm -e direwolf`, with
-  a `NoDisplay=true` one: direwolf is a TNC server that exits without `direwolf.conf`.
-- `fldigi`: `--without-libmbedtls` keeps the bundled mbedtls 2.x copy the network code is written
-  against; the mbedtls port's 3.x API has no `net.h` or `certs.h`. flarq's window class is `fldigi`,
-  so its entry's `StartupWMClass` is `fldigi` too.
-- `freedv-gui`: the CMake generator is Unix Makefiles, never Ninja: the Opus and RNNoise
-  ExternalProjects build with a literal `$(MAKE)`, which Ninja refuses.
-- `js8call`: `GIT_EXECUTABLE` is cleared so the version string is not taken from whatever repository
-  the build directory sits in.
-- `pat`: the web interface listens on port 8083, because 8080 to 8082 belong to kiwix-serve, kolibri
-  and llama-server and `pat http` stops at once when its port is taken.
-- `sideband`: the `platlib` path is resolved with both `base` and `platbase` set to the prefix; with
-  `base` alone it resolves to the build root's own site-packages, and the removal of the bundled
-  Windows and macOS libraries reaches outside `$PKG`.
-- `splat`: upstream's `build` script is not used: it exits 0 after a failed compile, so a broken
-  build would package an empty directory.
-- `tlf`: `-largp` goes in `LIBS`, not `LDFLAGS`: automake puts `LDFLAGS` before the objects, where
-  the static argp archive resolves nothing.
-- `voacapl`: builds with `make -j1`; the makefile declares no order between Fortran modules, and a
-  parallel build compiles a module's user before its `.mod` file exists.
-- `wsjtx`: `-Wno-error` goes in `CMAKE_CXX_FLAGS_RELEASE`, which follows upstream's `-Werror` on the
-  compiler line; in `CXXFLAGS` it would come before it and do nothing.
-- `xastir`: image maps come through GraphicsMagick, because configure refuses ImageMagick 7.
-
 ### ai
 
-Machine learning inference, speech recognition, computer vision and neural translation. 7 ports,
-under `ports/core/ai/`.
+Machine learning inference, speech recognition, computer vision and neural translation. 7 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5342,28 +3220,9 @@ under `ports/core/ai/`.
 | `whisper-model-base-en` | 20241029 | The Whisper base.en speech model in ggml form, for whisper.cpp, kdos speech and Dolphin's Transcribe | `41_system` |
 | `whisper.cpp` | 1.9.6 | Speech to text on the CPU or a Vulkan GPU, with the model on the disk and nothing sent anywhere | `42_graphics` |
 
-Notes:
-
-- `libggml`: `GGML_NATIVE` stays off, or the library is tuned to the build machine and dies with
-  SIGILL elsewhere. `GGML_CPU_ALL_VARIANTS` builds one CPU backend per microarchitecture under
-  `/usr/lib/ggml` and needs `GGML_BACKEND_DL`, which needs shared libraries; a program that finds no
-  module there has no CPU backend.
-- `onnxruntime`: the pinned third-party archives are the `ort-*` sources, linked into the mirror
-  directory `onnxruntime_CMAKE_DEPS_MIRROR_DIR` names; one missing from it is downloaded, which the
-  offline build cannot do. `FETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER` keeps the tree's abseil and
-  protobuf out, or two abseils load into one process.
-- `opencv`: the port stays on the 4.x line, the API digiKam, MLT and SDRangel are written against.
-  Contrib modules are moved in one by one; `face` stays out, because its configure downloads a
-  model.
-- `translatelocally`: `BUILD_ARCH` defaults to `native`, which tunes to the build machine; `x86-64`
-  keeps the binary portable, and intgemm picks its AVX2 or AVX-512 kernels at run time.
-- `whisper.cpp`: `WHISPER_SDL2` also builds talk-llama, which fetches llama.cpp at configure time;
-  `sdl2-stream-only.patch` limits the flag to the streaming program.
-
 ### python
 
-The python3 interpreter, tkinter, and Python build, packaging and extension tooling. 37 ports, under
-`ports/core/python/`.
+The python3 interpreter, tkinter, and Python build, packaging and extension tooling. 37 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5405,34 +3264,17 @@ The python3 interpreter, tkinter, and Python build, packaging and extension tool
 | `python3-versioneer` | 0.29 | Derives a package version from git metadata — a build-time import pandas needs | `40_lang` |
 | `python3-wheel` | 0.48.0 | The reference implementation of the Python wheel format | `40_lang` |
 
-Notes:
-
-- `python3`: `--with-ensurepip=no` keeps CPython's prebuilt pip wheel out; `python3 -m venv`
-  installs pip from the wheel python3-pip puts in `/usr/share/python-wheels`. OpenSSL 4 has no SSLv3
-  and no per-version method constructors and declares no guard for either, so build.sh sets the
-  `OPENSSL_NO_*` guards or `_ssl` fails to import. The Tk-only standard library (turtle, idlelib,
-  turtledemo, idle3) is removed with tkinter. `EXTERNALLY-MANAGED` makes pip refuse a system-wide
-  install outside a virtual environment; a port's `pip install --root=$PKG` is unaffected. Not
-  byte-reproducible: the profile-guided build follows the execution counts of a training run,
-  which differ from run to run, so `kpkg verify --repro python3` reports a difference.
-- `python3-maturin`: `MATURIN_SETUP_ARGS` replaces setup.py's argument list whole, so it repeats
-  `--no-default-features` and names every feature: upstream's `full` set less `xwin`.
-- `python3-pip`: without the wheel in `/usr/share/python-wheels`, `python3 -m venv` exits 1 and
-  leaves an environment with no pip and no activate scripts.
-- `python3-tkinter`: built from python3's source at python3's version: the module is compiled for
-  that interpreter's ABI.
-
 ### python-libs
 
 General-purpose python3-* runtime libraries: text, templating, markup, parsing, config, CLI, system,
-files, crypto, imaging. 74 ports, under `ports/core/python-libs/`.
+files, crypto, imaging. 75 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `python3-attrs` | 26.1.0 | Classes without boilerplate: declared attributes, validators and converters for Python | `40_lang` |
-| `python3-cattrs` | 26.2.1 | Structuring and unstructuring of attrs classes and dataclasses to and from plain Python data | `40_lang` |
 | `python3-automat` | 25.4.16 | Finite-state machines for Python, declared as states, inputs and outputs on a class | `40_lang` |
 | `python3-bcrypt` | 5.0.0 | The bcrypt password hash for Python, in Rust | `40_lang` |
+| `python3-cattrs` | 26.2.1 | Structuring and unstructuring of attrs classes and dataclasses to and from plain Python data | `40_lang` |
 | `python3-click` | 8.5.1 | Composable command-line interfaces for python programs | `40_lang` |
 | `python3-click-log` | 0.4.0 | Logging integration for click command-line programs | `40_lang` |
 | `python3-colorama` | 0.4.6 | ANSI colour codes in Python that also work on a Windows console | `40_lang` |
@@ -5479,6 +3321,7 @@ files, crypto, imaging. 74 ports, under `ports/core/python-libs/`.
 | `python3-psycopg2` | 2.9.13 | The PostgreSQL adapter for Python, over libpq | `41_system` |
 | `python3-pydantic-core` | 2.46.5 | pydantic's validation core, in Rust — pinned to the version pydantic names | `40_lang` |
 | `python3-pyemf3` | 3.3 | Pure-Python Enhanced Metafile writer, for Veusz's EMF export | `40_lang` |
+| `python3-pyenchant` | 3.3.0 | Python bindings for the Enchant spell-checking library | `41_system` |
 | `python3-pygments` | 2.21.0 | Python syntax highlighter | `30_foundation` |
 | `python3-pyicu` | 2.17 | ICU bindings for Python: collation, transliteration, locale-aware formatting | `40_lang` |
 | `python3-pyparsing` | 3.3.3 | Grammar-based text parsing — matplotlib's mathtext and fontconfig patterns | `40_lang` |
@@ -5504,44 +3347,9 @@ files, crypto, imaging. 74 ports, under `ports/core/python-libs/`.
 | `python3-zope-interface` | 8.7 | Interfaces for Python: declared contracts that objects provide and adapters look up | `40_lang` |
 | `python3-zstandard` | 0.25.0 | Python bindings for the zstd library | `40_lang` |
 
-Notes:
-
-- `python3-attrs`, `python3-jsonschema`, `python3-keyring`: the build-only backend plugin
-  (hatch-fancy-pypi-readme, coherent.licensed) goes into a private `PYTHONPATH` directory;
-  installed into the build root it would be a file no package owns.
-- `python3-cryptography`: the Rust vendor bundle unpacks at the source root, not at `src/rust`:
-  cargo reads `.cargo/config` from the directory maturin runs in, and a config beside
-  `src/rust/Cargo.toml` leaves every crate unresolved offline.
-- `python3-keyring`: the vendored wheels unpack outside the source tree; setuptools' flat-layout
-  discovery takes a `vendor/` beside `keyring/` for a second top-level package and stops.
-- `python3-pillow`: every codec is set to `enable`, so a missing header fails the build instead of
-  dropping the format. With `-flto`, `AR`, `NM` and `RANLIB` must be the `gcc-` wrappers, or the
-  static mode library is indexed empty and `import PIL.Image` fails on `getRawModeData`.
-- `python3-pillow-heif`: upstream compiles with `-Werror` and refuses a libheif older than
-  1.23.7, so a libheif header that grows a deprecation warning fails this build.
-- `python3-protobuf`: its version is the `protobuf` port's with a leading 7, and code protoc
-  generates checks the runtime against it; the two ports move together.
-- `python3-pydantic-core`: `series` holds it at the exact version the pydantic vendored in
-  ocrmypdf pins; a bump of one is a bump of both.
-- `python3-pypdfium2`: the ctypes bindings are generated from `/usr/include/pdfium` by
-  pypdfium2's own ctypesgen fork, which the sdist carries under `deps/ctypesgen`. Without
-  `PDFIUM_HEADERS` setup falls back to bindings for another pdfium release, and without
-  `GIVEN_FULLVER` it lists Chromium's tags over the network.
-- `python3-sphinx`: the vendored closure lives under `/usr/lib/python3-sphinx`, because other
-  ports put the same modules in site-packages; `import sphinx` from a plain `python3` fails, and
-  only the `/usr/bin` launchers reach it. `--ignore-installed` keeps a copy already in the build
-  root from satisfying a requirement the prefix then lacks.
-- `python3-uharfbuzz`: `USE_SYSTEM_LIBS` links harfbuzz-subset and harfbuzz-raster, so the
-  `harfbuzz` port must build both.
-- `python3-wcwidth`: `CIBUILDWHEEL=1` makes the C extension mandatory; unset, a failed compile
-  falls back to the pure-Python tables without a word.
-- `python3-zstandard`: the system zstd must be at least the release the bindings were cut
-  against, or the module refuses to import.
-
 ### python-net
 
-python3-* HTTP, web-framework, TLS-trust and network-stack modules. 25 ports, under
-`ports/core/python-net/`.
+python3-* HTTP, web-framework, TLS-trust and network-stack modules. 25 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5571,21 +3379,9 @@ python3-* HTTP, web-framework, TLS-trust and network-stack modules. 25 ports, un
 | `python3-werkzeug` | 3.1.9 | Werkzeug, the WSGI toolkit under Flask: request, response, routing and a development server | `40_lang` |
 | `python3-ytmusicapi` | 1.12.3 | Unofficial YouTube Music API for Python: search, library, playlists and uploads | `40_lang` |
 
-Notes:
-
-- `python3-certifi`: the file `certifi.where()` names is a link to `/etc/ssl/cert.pem`, so Python
-  trusts the system roots; the link dangles until `ca-certificates` is installed, which is why it
-  is a dependency.
-- `python3-charset-normalizer`: `CHARSET_NORMALIZER_USE_CYTHON=1` makes a missing Cython fail
-  the build instead of shipping the pure-Python modules.
-- `python3-meshtastic`: bleak is held at 3.0.1, since 3.0.2 builds with uv_build, which is not a
-  port; `SKIP_CYTHON` installs dbus-fast as pure Python, because its Cython accelerator does not
-  build with the Cython port; build isolation stays off because pypubsub declares
-  `setuptools<77`.
-
 ### python-sci
 
-python3-* science, numerics, astronomy and geo modules. 13 ports, under `ports/core/python-sci/`.
+python3-* science, numerics, astronomy and geo modules. 13 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5603,14 +3399,9 @@ python3-* science, numerics, astronomy and geo modules. 13 ports, under `ports/c
 | `python3-sgp4` | 2.27 | SGP4 satellite orbit propagation from a TLE | `41_system` |
 | `python3-shapely` | 2.2.0 | Planar geometry (points, lines, polygons and their set operations) over GEOS, for Python | `41_system` |
 
-Notes:
-
-- `python3-sgp4`: `PYTHON_SGP4_COMPILE=always` makes the C++ propagator mandatory; without it a
-  failed compile installs the slower pure-Python path and the build passes.
-
 ### python-gui
 
-python3-* GUI toolkit, desktop and D-Bus bindings. 17 ports, under `ports/core/python-gui/`.
+python3-* GUI toolkit, desktop and D-Bus bindings. 17 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5632,33 +3423,9 @@ python3-* GUI toolkit, desktop and D-Bus bindings. 17 ports, under `ports/core/p
 | `python3-wxpython` | 4.2.5 | The wxWidgets GTK 3 toolkit for Python programs such as CHIRP and Pronterface | `43_toolkits` |
 | `python3-xlib` | 0.33 | The X11 client protocol implemented in pure Python | `41_system` |
 
-Notes:
-
-- `python3-cairo`, `python3-dbus`, `python3-gobject`: built with meson, not pip; only that build
-  installs the `.pc` files and headers PyGObject's cairo support, PyQt6's
-  `dbus.mainloop.pyqt6` and C embedders compile against.
-- `python3-kivy`: `python314-ast-str.patch` must keep its exact text: Sideband checks the
-  installed kv parser for it at start-up and rewrites the file when it is missing, which ends the
-  program on a read-only system directory. Build isolation stays off, since pyproject pins a
-  Cython 3.0 whose generated C does not build against Python 3.14.
-- `python3-pyqt5`: modules for Qt 5 libraries that are not ported are disabled by name, so the
-  module set cannot change with build order; the build fails if any expected module is missing.
-  QtNetwork and the modules that link `libQt5Network` (QtQml, QtQuick, QtQuickWidgets,
-  QtMultimedia, QtMultimediaWidgets, QtWebSockets) bring OpenSSL 3 into a Python process whose
-  `_hashlib` and `_ssl` link OpenSSL 4; see
-  [known gaps](known-gaps.md#a-pyqt5-program-that-also-uses-pythons-ssl-or-hashlib-can-crash).
-  The install runs with `-j1`: the generated install rules race.
-- `python3-pyqt6-webengine`: its bindings are generated against the `.sip` files `python3-pyqt6`
-  installs, so it must be the release made for that PyQt6's Qt minor release, numbered as Qt
-  WebEngine is (6.140 for Qt 6.12). The install runs with `-j1`.
-- `python3-wxpython`: the sdist's sip-generated C++ is built as shipped, so its release must match
-  the `wxwidgets` port's; `build.py` fetches waf unless the sdist's `bin/` carries the pinned
-  `waf-<version>`, so a release without it fails the offline build.
-
 ### python-dev
 
-python3-* Jupyter, kernel, language-server and debugger modules. 14 ports, under
-`ports/core/python-dev/`.
+python3-* Jupyter, kernel, language-server and debugger modules. 14 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5677,16 +3444,9 @@ python3-* Jupyter, kernel, language-server and debugger modules. 14 ports, under
 | `python3-pyzmq` | 27.3.0 | Python bindings for ZeroMQ, the transport of Jupyter kernels | `41_system` |
 | `python3-tornado` | 6.6.2 | The asynchronous web server and networking library under Jupyter | `40_lang` |
 
-Notes:
-
-- `python3-lsp-ruff`: the vendor bundle unpacks beside the source tree, not in it: a `vendor/`
-  directory at its top is a second top-level package to setuptools' discovery, which then refuses to
-  build.
-
 ### python-hw
 
-python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 14 ports, under
-`ports/core/python-hw/`.
+python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 14 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5705,28 +3465,9 @@ python3-* hardware, serial, USB, instrument, CAN and device-protocol modules. 14
 | `python3-pyvisa` | 1.16.2 | VISA instrument-automation API for Python, with no NI-VISA dependency | `40_lang` |
 | `python3-pyvisa-py` | 0.8.1 | The pure-python VISA backend — USB, TCPIP and serial with no vendor library | `41_system` |
 
-Notes:
-
-- `python3-esptool`: `BUILD_EXTENSION=yes` makes websockets' C speedups mandatory; unset, a
-  failed compile falls back to pure Python without a word.
-- `python3-obd`: the vendor bundle unpacks beside the source, not inside it: obd is a flat layout
-  and setuptools refuses to choose between `obd` and a `vendor/` next to it. pint stays in the
-  0.24 series obd declares.
-- `python3-pyarcus`, `python3-pynest2d`, `python3-pysavitar`: sip's own backend builds the module
-  in place of upstream's Conan and CMake build. `-std=c++17` in `extra-compile-args` must stay:
-  sip compiles as C++11, and the headers need C++17. pyArcus links every library protobuf's
-  pkg-config names, because protobuf's headers call into abseil.
-- `python3-pyusb`: libusb is loaded at run time through ctypes; without it every device reports
-  "No backend available".
-- `python3-pyuvula`: a CMake shim answers Conan's `standardprojectsettings` package and
-  `clipper::clipper` target from this system. The library has no install rules, so the recipe
-  copies the module into site-packages.
-- `python3-pyvisa-py`: `python3-pyusb` must stay in depends: the USBTMC and USB-raw sessions are
-  dropped without an error when pyusb fails to import.
-
 ### perl-cpan
 
-The perl interpreter and every perl-* CPAN module. 20 ports, under `ports/core/perl-cpan/`.
+The perl interpreter and every perl-* CPAN module. 20 ports.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5751,55 +3492,25 @@ The perl interpreter and every perl-* CPAN module. 20 ports, under `ports/core/p
 | `perl-xml-simple` | 2.25 | Perl module that reads and writes XML as nested data structures (config files especially) | `40_lang` |
 | `perl-yaml-tiny` | 1.77 | Read and write a subset of YAML in pure perl | `40_lang` |
 
-Notes:
-
-- `perl`: `-Duseshrplib` builds `libperl.so`; the static default is not PIC, and `perf script`'s
-  Perl engine cannot link it into a PIE. GDBM_File, NDBM_File and ODBM_File have no switch and are
-  built only when Configure finds gdbm, so gdbm stays in `depends`. Configure reads neither `CFLAGS`
-  nor `LDFLAGS`: the flags go in `optimize`, `ldflags` and `lddlflags`, which `Config` records for
-  every XS module built afterwards.
-- `perl-net-ssleay`: `OPENSSL_PREFIX=/usr` pins the openssl port, where `Makefile.PL` would
-  otherwise guess among directories, and `PERL_MM_USE_DEFAULT` answers its network-test prompt,
-  which otherwise waits on input.
-
 ## KDOS's own programs
 
-The ports in this section are the programs KDOS writes itself. Use it to look up one of them the
-same way you would look up a port on a shelf: its version, its one-line description and the phase
-that installs it.
+These are the programs KDOS writes itself, filed under `src/` by [area](glossary.md#area).
 
-These ports are not on a shelf. They are filed under `src/`, in the [area](glossary.md#area) for
-the part of the system they belong to, and each area has its own section below.
-
-Three directories under `src/` have no recipe, so the catalogue does not list them:
-
-- `src/system/kinstall-core` is the installer's backend. The recipe of `kdos-installer` compiles it
-  into `kinstall`.
-- `src/devtools/kdosbuild` is the build orchestrator, the program that runs the phases.
-- `src/devtools/kdos-portup` is the upstream version checker behind `ports/update`.
-
-The last two run on the build host, the machine that does the building, and are not in the image.
-
-`src/libs` holds the `libk*` libraries that these programs compile in. It holds no ports.
+Three directories there have no recipe. `src/system/kinstall-core` is the installer's back end, which
+`kdos-installer` compiles in. `src/devtools` holds the two tools that run on the build host: the build
+orchestrator, and the version checker behind `ports/update`. `src/libs` holds the libraries these
+programs compile in.
 
 ### src/system
 
-The system layer. It holds:
-
-- the package manager, and the files KDOS ships from `fs/`;
-- the `kdos` command and its services;
-- [packs](glossary.md#pack) and [boxes](glossary.md#box), and the box socket;
-- the installer;
-- the two books. The image carries the KDOS book. *KDOS from Scratch* is added by
-  `sudo kdos update install kdos-kfs`.
-
-This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. `PORT_REPO` is the
-list of port directories a phase's build searches. 10 ports.
+The system layer: the package manager, the files KDOS ships from `fs/`, the `kdos` command and its
+services, [packs](glossary.md#pack) and [boxes](glossary.md#box), the installer, and the two books.
+11 ports. Phases `40_lang` to `60_kernel` can build them.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
 | `kdos-appbox` | 1.3.0 | KDOS alien app runtime and appbox manager | `43_toolkits` |
-| `kdos-base-files` | 0.4.0 | The files KDOS ships from fs/ — the boot scripts, /etc's defaults and the desktop's | `41_system` |
+| `kdos-base-files` | 0.5.0 | The files KDOS ships from fs/ — the boot scripts, /etc's defaults and the desktop's | `41_system` |
 | `kdos-boxinit` | 0.1.0 | pid 1 inside a pack box, in place of distrobox-init | `41_system` |
 | `kdos-boxsock` | 0.2.0 | Per-launcher tagged Wayland socket in a box's private runtime directory — the security-context-v1 engine | `42_graphics` |
 | `kdos-doc` | 1.0.0 | The KDOS book as HTML, kdos(7), kdos-doc and a manual page per kdos-* command | `41_system` |
@@ -5807,39 +3518,13 @@ list of port directories a phase's build searches. 10 ports.
 | `kdos-kfs` | 1.0.0 | KDOS from Scratch, the build book, as HTML and one PDF | `41_system` |
 | `kdos-kpkg` | 1.0.0 | kpkg, the KDOS package manager, and what puts a package's /etc defaults in place | `41_system` |
 | `kdos-pack` | 0.1.0 | Build, sign, index and delta packs | `41_system` |
+| `kdos-stubld` | 0.1.0 | What answers a program built for glibc: why it cannot start here, and that a box runs it | `41_system` |
 | `kdos-tools` | 1.3.0 | KDOS system tools — kdos, services, getty, slots, fetch | `42_graphics` |
-
-Notes:
-
-- `kdos-appbox`: the `xdg-open` link to it is installed by this package in `/usr/local/bin`, ahead
-  of xdg-utils' `/usr/bin/xdg-open` on `PATH`; a link under `fs/` would outlive the binary it names.
-  The box catalogue ships with the program, at `/usr/share/kdos/appstore/catalogue`.
-- `kdos-base-files`: its `fs` is a link to the repository's `fs/`, which the recipe hash follows. The
-  files of `fs/etc` ship under `/usr/share/kdos/etc-default`, and its install hook places them
-  without replacing an edited one.
-- `kdos-boxinit`: links statically; it runs inside a box whose `/usr` is a glibc pack, where a
-  dynamically linked musl binary finds no loader.
-- `kdos-boxsock`: generates the `security-context-v1` client code from wayland-protocols at build
-  time, so it needs no compositor's headers.
-- `kdos-installer`: `build.sh` compiles `src/system/kinstall-core` into a static archive and links
-  the terminal front end over it as `kinstall`, the binary `kdos-installer-gui` drives.
-- `kdos-kfs`: renders from a checkout, never from `/ports`: the book reads every recipe under
-  `ports/core` and the phase lists under `script/phases`. Its directory holds two links,
-  `docs` to `docs/kfs` and `book` to `script/book`, which the recipe hash follows; a recipe edit
-  reaches the hash through `docs/kfs/data/recipes.stamp`. The full file list on a package's page
-  comes from the package database, so it names only what was installed before this port.
-  `usr/share/doc/kfs` is in the prune's `DOC_KEEP`, or the HTML and the PDF would be stripped.
-- `kdos-kpkg`: `120_kpkg.sh` compiles the same sources in `10_bootstrap`, and this package adopts
-  what that step installed.
-- `kdos-tools`: `/usr/bin/kdos-bootctl` is a symlink to `/usr/sbin/ksvc`, the path
-  `090_initramfs.sh` copies it from into the initramfs.
 
 ### src/art
 
-The look of the system. It holds the identity generators, icons, wallpapers, sounds, the login
-screen theme, the curated add-ons, the boot [splash](glossary.md#splash) and the demo.
-
-This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. 8 ports.
+The look of the system: icons, wallpapers, sounds, the login screen, the boot
+[splash](glossary.md#splash) and the demo. 8 ports. Phases `40_lang` to `60_kernel` can build them.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5852,49 +3537,24 @@ This area is on the `PORT_REPO` of every phase from `40_lang` to `60_kernel`. 8 
 | `kdos-theme` | 2.0.0 | KDOS identity generators — KDE colour schemes, editor themes, Konsole, qt5ct, wallpapers, greeter palette | `41_system` |
 | `kdos-wallpapers` | 1.0.0 | KDOS wallpapers — the mark in each accent, dark and light, as Plasma wallpaper packages | `41_system` |
 
-Notes:
-
-- `kdos-bb`: built without configure; `src/aconfig.h` holds the platform answers.
-- `kdos-theme`: builds the `kdos-theme` generator, which `kdos-plasma-look`, `kdos-wallpapers` and
-  `kdos-sddm-theme` run at build time and `kdos theme --audit` runs on the running system to compare
-  the installed schemes with the palette, and runs it once itself to install the editor themes into
-  `/usr/share/org.kde.syntax-highlighting/themes`. An accent switch, `kdos theme <accent>`, does not run
-  `kdos-theme`. It picks among the Plasma files these packages installed and writes only the
-  terminal programs' files in the home itself.
-- `kdos-sddm-theme`: copies the Breeze SDDM theme that `plasma-desktop` installs and applies
-  `kdos-sddm.patch` to it, so it is built in `50_desktop`, after that theme exists.
-- `kdos-sounds`: renders its sounds with `kdos-sfx render` at build time; no recorded audio is in
-  the tree.
-- `kdos-splash`: runs from the initramfs, so it is linked statically, takes libkcolor's header
-  only, and ships the console font decompressed to need no zlib.
-
 ### src/desktop
 
-KDOS's own parts of the [Plasma](glossary.md#plasma) desktop. It holds:
-
-- System Settings pages;
-- a [kded](glossary.md#kded) module;
-- a [Discover](glossary.md#discover) backend;
-- [KWin](glossary.md#kwin) effects and scripts;
-- Plasma widgets;
-- a [KRunner](glossary.md#krunner) runner;
-- a [KIO](glossary.md#kio) worker;
-- a System Monitor plugin;
-- the Welcome Center pages;
-- the [global themes](glossary.md#global-theme);
-- the graphical installer.
-
-This area is on the `PORT_REPO` of `50_desktop` only. Its ports build against KWin, libplasma and
-Discover, and `50_desktop` is the phase that installs those. 23 ports.
+KDOS's parts of the [Plasma](glossary.md#plasma) desktop: settings pages, widgets,
+[KWin](glossary.md#kwin) effects and scripts, the [Discover](glossary.md#discover) and
+[KRunner](glossary.md#krunner) plugins, the [global themes](glossary.md#global-theme), the Welcome
+Center pages and the graphical installer. 25 ports. Only `50_desktop` can build them, because
+they need KWin, Plasma and Discover, which it installs.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
-| `kcm-kdos-boxes` | 1.0.0 | System Settings page for boxes — per-box permissions, grants, colour and lifecycle over kdos-box | `50_desktop` |
+| `kcm-kdos-boxes` | 1.0.0 | Boxes — the application that makes and looks after them, and the System Settings page of what each may reach, both over kdos-box | `50_desktop` |
 | `kcm-kdos-firewall` | 1.0.0 | System Settings Firewall and Encrypted DNS pages, and the prompt that offers to let a blocked program in | `50_desktop` |
 | `kcm-kdos-health` | 1.0.0 | Health page of Info Center and System Settings, and the KDOS rows of About this System | `50_desktop` |
 | `kcm-kdos-look` | 1.0.0 | System Settings KDOS Look page — one accent everywhere, and Phosphor mode | `50_desktop` |
 | `kcm-kdos-system` | 1.0.0 | System Settings page for the A/B system slots — which version starts, its trial, and where updates come from | `50_desktop` |
 | `kded-kdos` | 1.0.0 | KDOS kded6 module — keeps the accent in step with Plasma, offers sets found on sticks, starts Samba for a login that can share folders, restarts a stopped plasmashell | `50_desktop` |
+| `kdos-about` | 1.0.0 | About KDOS — the release, the licence of every package, and the projects it is made from | `50_desktop` |
+| `kdos-appimage` | 1.0.0 | AppImages — the question before one is installed, and their pictures in Dolphin | `50_desktop` |
 | `kdos-discover` | 0.1.0 | Discover backend for packs, boxes and ports, and the A/B update tray notifier | `50_desktop` |
 | `kdos-installer-gui` | 1.0.0 | Install KDOS — the graphical installer, a Kirigami front end over kinstall | `50_desktop` |
 | `kdos-kwin-motion` | 1.0.0 | KDOS CRT motion for KWin — windows unfold and fold, the splash powers on, logout powers down | `50_desktop` |
@@ -5913,27 +3573,10 @@ Discover, and `50_desktop` is the phase that installs those. 23 ports.
 | `plasmoid-kdos-checklist` | 1.0.0 | First-run checklist that ticks itself: the org.kdos.checklist QML module and its tray entry | `50_desktop` |
 | `plasmoid-kdos-privacy` | 1.0.0 | Privacy lamps for the system tray: microphone, camera and screen, naming the program and its box | `50_desktop` |
 
-Notes:
-
-- Every Qt port here builds with extra-cmake-modules and the KDE install directories, the same shape
-  as a KDE port; `kdos-notice` and `kdos-runner` are C on basu and libkbase, and `kdos-discover`
-  compiles its root helper `kdos-ports-helper` in C beside the Qt backend.
-- `kcm-kdos-firewall`, `kdos-notice`: their autostart entries go under
-  `/usr/share/kdos/xdg/autostart`, which a session finds through `XDG_CONFIG_DIRS`
-  (`/etc/profile.d/10-wayland.sh` appends `/usr/share/kdos/xdg`).
-- `kdos-plasma-look`: runs `kdos-theme` for the colour schemes, the Konsole schemes, the qt5ct
-  palettes and the greeter's colours, and fails the build when a generated scheme misses its
-  contrast floor (`kdos-theme contrast`).
-- `kdos-installer-gui`: `KDOS_KINSTALL` names `/usr/bin/kinstall`, the backend the pkexec policy
-  lets it run as root.
-
 ### src/daemons
 
-The daemons. A daemon is a program that runs in the background, with no window. These run as root,
-the administrator account, except `kdos-mdnsd`, which drops to `nobody`, an account with no
-privileges.
-
-This area is on the `PORT_REPO` of `50_desktop` only. 7 ports.
+Programs that run in the background as root, except `kdos-mdnsd`, which drops to `nobody`.
+7 ports, built by `50_desktop`.
 
 | Port | Version | Description | Phase |
 |---|---|---|---|
@@ -5945,29 +3588,10 @@ This area is on the `PORT_REPO` of `50_desktop` only. 7 ports.
 | `kdos-settingsd` | 0.1.0 | hostname1, timedate1, locale1 and encrypted DNS on the system bus, over the files KDOS keeps | `50_desktop` |
 | `kdos-sysupdated` | 0.1.0 | org.freedesktop.sysupdate1 and io.kdos.Slots1 over the A/B root slots, for Discover | `50_desktop` |
 
-Notes:
-
-- Every daemon here links only the `libk*` libraries its `build.sh` names, and basu where it is on
-  the system bus: each is code running as root.
-- `kdos-powerd`: libkcolor is linked so the `accent` verb matches its argument against the
-  compiled-in scheme list; that match is the whole check on the argument, which therefore can name
-  no path. Who may call the verb is decided separately, by the caller's credentials and polkit.
-
 ## The application-developer platform
 
-This section is for you if you write a program of your own on KDOS and want to know which libraries
-are there for it to build against.
-
-The library ports below are named by no recipe's `depends =`, the line where a recipe lists what it
-needs. Nothing in the tree links them. KDOS builds and ships them as the platform that a program
-written on KDOS builds against. With them, the GTK 4, Qt 6, Qt 5 and C/C++ toolkits an application
-developer reaches for are complete on the image, including their less common pieces.
-
-Together they install about 180 MB. 149 MB of that is `webkitgtk6`, the GTK 4 web view.
-
-Each port is in its shelf's table above as well. `testing/bookcounts.py`, one of the book checks,
-fails when a port here gains a consumer, a recipe that names it in `depends =`, because the port
-then belongs to that consumer and not to the platform.
+No port in the tree uses these libraries. KDOS builds them for programs you write yourself. Install one
+with its headers by `sudo kdos update install --dev <port>`.
 
 | Port | Shelf | Platform |
 |---|---|---|
@@ -5985,19 +3609,12 @@ then belongs to that consumer and not to the platform.
 | `sdl3-mixer` | `game-libs` | SDL 3 audio mixing |
 | `webkitgtk6` | `web-engines` | The GTK 4 web view |
 
+`testing/bookcounts.py` fails when a port here gains a user in the tree. Take it out of this table then.
+
 ## Ports named in more than one list
 
-Read this section if you see the same port in two phases' package lists and want to know which
-phase builds it.
-
-A phase's list may name a port that an earlier phase already installed. `kpkg` skips a port whose
-recipe is unchanged since it was installed, wherever it is listed. The later listing therefore
-rebuilds the port only when its recipe has changed. The tables above give the phase that installs
-it first.
-
-Each of the ports below is a toolchain or base port. `20_selfhost` installs the compilers and their
-tools. `30_foundation` names them again so that a changed recipe is rebuilt before anything uses
-it. No other list names a port an earlier phase installs.
+`20_selfhost` installs the first compilers and their tools. `30_foundation` names them again, so that one
+whose recipe changed is rebuilt before anything uses it. A port whose recipe is unchanged is skipped.
 
 | Port | Named by | Installed by |
 |---|---|---|
@@ -6013,16 +3630,11 @@ it. No other list names a port an earlier phase installs.
 
 ## See also
 
-- [Packaging](../03-architecture/packaging.md) explains recipes, the repositories, shelves, phase
-  lists and the `group =` key.
-- [The build system](../05-developer/build-system.md) covers how phases are discovered, run and
-  snapshotted.
-- [Writing ports](../05-developer/writing-ports.md) lists every recipe key, and shows how to choose
-  a port's shelf and how to add it to a list.
-- [Build troubleshooting](../05-developer/build-troubleshooting.md) is the page to open when a port
-  in these tables fails to build.
-- [Repository layout](repository-layout.md) shows where `ports/`, `script/` and `src/` sit in the
-  tree.
+- [Packaging](../03-architecture/packaging.md) — recipes, shelves, phase lists and the `group =` key
+- [The build system](../05-developer/build-system.md) — how a phase runs
+- [Writing ports](../05-developer/writing-ports.md) — every recipe key, and how to add a port
+- [Build troubleshooting](../05-developer/build-troubleshooting.md) — when a port fails to build
+- [Repository layout](repository-layout.md) — where `ports/`, `script/` and `src/` sit
 
 <!-- book-nav -->
 ---

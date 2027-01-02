@@ -1,0 +1,25 @@
+#!/bin/bash
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+#
+# A kdos-box that answers from files: $KDOS_FAKE_DIR/answer/<verb>.out on
+# stdout, <verb>.err on stderr and the status in <verb>.exit. With <verb>.hang
+# it then waits, and a SIGTERM ends it the way the real one ends. Every call
+# is a line of calls.log.
+A="$KDOS_FAKE_DIR/answer/$1"
+printf '%s\n' "kdos-box $*" >> "$KDOS_FAKE_DIR/calls.log"
+[ ! -f "$A.out" ] || cat "$A.out"
+[ ! -f "$A.err" ] || cat "$A.err" >&2
+if [ -f "$A.hang" ]; then
+	trap 'echo "{\"error\":\"cancelled\",\"text\":\"cancelled\",\"kept\":false}"; echo "ended by TERM" >> "$KDOS_FAKE_DIR/calls.log"; exit 143' TERM
+	for ((i = 0; i < 600; i++)); do sleep 0.1; done
+fi
+[ ! -f "$A.exit" ] || exit "$(cat "$A.exit")"
+exit 0

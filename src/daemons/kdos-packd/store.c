@@ -276,7 +276,6 @@ static void scan_dir(const char *dir, KdOrigin origin)
 		} else {
 			at = kd_npack++;
 			memset(&kd_pack[at], 0, sizeof(kd_pack[at]));
-			kd_pack[at].loop = -1;
 		}
 		kd_pack[at].meta = p.meta;
 		kd_pack[at].origin = origin;
@@ -323,22 +322,20 @@ void kd_scan(void)
 		kb_strlcpy(keep[i].id, kd_pack[i].meta.id, sizeof(keep[i].id));
 		kb_strlcpy(keep[i].mnt, kd_pack[i].mnt, sizeof(keep[i].mnt));
 		keep[i].refs = kd_pack[i].refs;
-		keep[i].loop = kd_pack[i].loop;
 	}
+	/* scan_dir clears each row as it takes it. Clearing the whole table here
+	 * would write all 16 MB of it, and the daemon would keep them. */
 	kd_npack = 0;
-	memset(kd_pack, 0, sizeof(kd_pack));
 
 	scan_dir(kd_store_dir(), KD_ORIGIN_STORE);
 	scan_dir(kd_medium_dir(), KD_ORIGIN_MEDIUM);
 
 	for (int i = 0; i < kd_npack; i++) {
-		kd_pack[i].loop = -1;
 		for (int k = 0; k < nkeep; k++)
 			if (!strcmp(keep[k].id, kd_pack[i].meta.id)) {
 				kb_strlcpy(kd_pack[i].mnt, keep[k].mnt,
 					   sizeof(kd_pack[i].mnt));
 				kd_pack[i].refs = keep[k].refs;
-				kd_pack[i].loop = keep[k].loop;
 				break;
 			}
 	}

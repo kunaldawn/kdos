@@ -43,6 +43,7 @@
 #include "kproc.h"
 #include "kxdg.h"
 #include "kpack.h"
+#include "kdos-theme.h"
 
 static int failures;
 static int checks;
@@ -112,13 +113,15 @@ static void test_colour(void)
 	ok(rt, "HLS round-trip is exact for every scheme colour");
 
 	/* The terminal colours: phosphor's bright slots are the anchors the
-	 * derivation was tuned on, byte for byte, and every scheme's ANSI 1-3
-	 * and 7 are its own slots, so the Konsole schemes and the terminal
-	 * programs' palettes name the accent itself. */
+	 * derivation was tuned on, byte for byte. ANSI 1, 7 and bright black
+	 * are every scheme's own slots; 2 and 3 are its own only where they
+	 * are a hue no other slot has. Every slot that carries text reads at
+	 * 4.5:1 on both grounds, and no two of the six hues are close enough
+	 * to take one for the other. */
 	{
 		KcolAnsi a;
 		const KcolScheme *ph = kcol_find("phosphor");
-		int slots = 1;
+		int slots = 1, floors = 1, apart = 1, real = 1;
 
 		kcol_ansi(ph, &a);
 		ok(a.bright[1] == 0xff6b6b && a.bright[2] == 0x7dff5c &&
@@ -127,13 +130,58 @@ static void test_colour(void)
 		for (int i = 0; i < kcol_nscheme; i++) {
 			const KcolScheme *sc = &kcol_schemes[i];
 			kcol_ansi(sc, &a);
-			if (a.normal[1] != sc->urgent || a.normal[2] != sc->primary ||
-			    a.normal[3] != sc->secondary || a.normal[7] != sc->text ||
+			if (a.normal[1] != sc->urgent || a.normal[7] != sc->text ||
 			    a.bright[0] != kcol_muted(sc))
 				slots = 0;
+			if (!strcmp(sc->name, "phosphor") ||
+			    !strcmp(sc->name, "amber") ||
+			    !strcmp(sc->name, "norton"))
+				if (a.normal[2] != sc->primary ||
+				    a.normal[3] != sc->secondary)
+					slots = 0;
+			/* Slot 0 is a ground and bright black is measured with
+			 * kcol_muted, on `deep` alone. */
+			for (int k = 1; k < 8; k++) {
+				const uint32_t c[2] = { a.normal[k], a.bright[k] };
+
+				for (int j = 0; j < 2; j++)
+					if (kcol_contrast(c[j], sc->deep) < 450 ||
+					    kcol_contrast(c[j], sc->variant) < 450) {
+						printf("  %s: ANSI %d is %06x\n",
+						       sc->name, k + 8 * j,
+						       (unsigned)c[j]);
+						floors = 0;
+					}
+			}
+			for (int k = 1; k < 7; k++)
+				for (int j = k + 1; j < 8; j++)
+					if (kth_delta_e(a.normal[k], a.normal[j]) < 1200 ||
+					    kth_delta_e(a.bright[k], a.bright[j]) < 1000) {
+						printf("  %s: ANSI %d and %d: "
+						       "dE %.1f, bright %.1f\n",
+						       sc->name, k, j,
+						       kth_delta_e(a.normal[k], a.normal[j]) / 100.0,
+						       kth_delta_e(a.bright[k], a.bright[j]) / 100.0);
+						apart = 0;
+					}
 		}
-		ok(slots, "every scheme's ANSI 1-3, 7 and bright black are its "
-			  "own slots");
+		for (int i = 0; i < 2; i++) {
+			KcolRgb v;
+
+			kcol_ansi(kcol_find(i ? "perfect" : "bone"), &a);
+			v = kcol_rgb(a.normal[2]);
+			if (v.g < v.r + 64 || v.g < v.b + 64)
+				real = 0;
+			v = kcol_rgb(a.normal[3]);
+			if (v.r < v.b + 64 || v.g < v.b + 64)
+				real = 0;
+		}
+		ok(slots, "ANSI 1, 7 and bright black are every scheme's own "
+			  "slots, and 2 and 3 a chromatic scheme's");
+		ok(floors, "every terminal hue reads at 4.5:1 on both grounds "
+			   "of every scheme");
+		ok(apart, "no two terminal hues of a scheme look alike");
+		ok(real, "green is green and yellow is yellow on bone and perfect");
 	}
 
 	/* The boot menu's plate is bone's floor under every accent, because
@@ -168,7 +216,7 @@ static void test_colour(void)
 	/* The console's bright black is text, as the terminal's is: htop and
 	 * ls write figures in slot 8, so it has to read on slot 0. */
 	{
-		int vt8 = 1;
+		int vt8 = 1, vtf = 1;
 
 		for (int i = 0; i < kcol_nscheme; i++) {
 			const KcolScheme *sc = &kcol_schemes[i];
@@ -190,7 +238,14 @@ static void test_colour(void)
 
 			if (s8 != kcol_muted(sc) || kcol_contrast(s8, s0) < 450)
 				vt8 = 0;
+			for (int k = 1; k < 16; k++)
+				if (kcol_contrast(rgb[0][k] << 16 |
+						  rgb[1][k] << 8 | rgb[2][k],
+						  s0) < 450)
+					vtf = 0;
 		}
+		ok(vtf, "every console slot but the ground reads at 4.5:1 on "
+			"slot 0, in every scheme");
 		ok(vt8, "every scheme's console slot 8 is kcol_muted, at 4.5:1 "
 			"on slot 0");
 	}
@@ -525,6 +580,36 @@ static void test_colour(void)
 		       "handlers: the layer as the page prints it");
 		eq_int(kxdg_handlers("application/x-kdos-none", h, 8, NULL), 0,
 		       "handlers: an unclaimed type has none");
+
+		/* The user's own glob table: a type a boxed application brings
+		 * is only there. */
+		{
+			char m[128];
+
+			eq_int(kxdg_mime_from_globs("a.kdosselftest", m,
+						    sizeof(m)), 0,
+			       "globs: no table names the suffix yet");
+			snprintf(p, sizeof(p), "%s/data/mime", dir);
+			kb_mkdir_p(p);
+			snprintf(p, sizeof(p), "%s/data/mime/globs", dir);
+			kb_write_file(p, "# comment\n"
+				      "application/x-kdos-selftest:*.kdosselftest\n"
+				      "application/x-kdos-long:*.b.kdosselftest\n"
+				      "application/x-kdos-name:KDOSselftest\n");
+			kxdg_mime_from_globs("a.kdosselftest", m, sizeof(m));
+			eq_str(m, mt, "globs: the user's table is read, and as "
+				      "soon as it is there");
+			kxdg_mime_from_globs("a.b.kdosselftest", m, sizeof(m));
+			eq_str(m, "application/x-kdos-long",
+			       "globs: the longest suffix wins in it");
+			kxdg_mime_from_globs("KDOSselftest", m, sizeof(m));
+			eq_str(m, "application/x-kdos-name",
+			       "globs: and an exact name");
+			unlink(p);
+			eq_int(kxdg_mime_from_globs("a.kdosselftest", m,
+						    sizeof(m)), 0,
+			       "globs: a table that is gone answers nothing");
+		}
 
 		/* The shipped layer is every $XDG_CONFIG_DIRS directory in
 		 * order, each one's desktop-named list ahead of its plain one:

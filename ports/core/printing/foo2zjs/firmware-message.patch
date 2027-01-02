@@ -1,0 +1,28 @@
+Subject: name what to do when a printer's firmware file is missing
+
+`getweb` is not installed, and the file is HP's.
+
+--- a/hplj1000
++++ b/hplj1000
+@@ -203,7 +203,9 @@
+     fw="$FWDIR/sihp$FWMODEL.dl"
+     if [ ! -f "$fw" ]; then
+ 	log "Missing HP LaserJet $MODEL firmware file $fw"
+-	log "...read foo2zjs installation instructions and run ./getweb $MODEL"
++	log "...KDOS may not ship it. With HP's sihp$FWMODEL.img, run as root:"
++	log "...arm2hpdl sihp$FWMODEL.img > $fw"
++	log "...then switch the printer off and on again"
+ 	return 1
+     fi
+ 
+@@ -223,7 +225,9 @@
+     fw="$FWDIR/sihp$FWMODEL.dl"
+     if [ ! -f "$fw" ]; then
+ 	log "Missing HP LaserJet $MODEL firmware file $fw"
+-	log "...read foo2zjs installation instructions and run ./getweb $MODEL"
++	log "...KDOS may not ship it. With HP's sihp$FWMODEL.img, run as root:"
++	log "...arm2hpdl sihp$FWMODEL.img > $fw"
++	log "...then switch the printer off and on again"
+ 	return 1
+     fi
+ 

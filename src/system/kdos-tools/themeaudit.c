@@ -162,7 +162,7 @@ both_dirs:
 
 /* ── the artefacts ─────────────────────────────────────────────────────── */
 
-enum { A_CONFIG, A_DATA };
+enum { A_CONFIG, A_DATA, A_HOME };
 
 static const struct {
 	int base;
@@ -186,18 +186,21 @@ static const struct {
 	{ A_CONFIG, "mc/ini",                   "mc skin selection"  },
 	{ A_DATA,   "mc/skins/kdos.ini",        "mc skin"            },
 	{ A_CONFIG, "yazi/theme.toml",          "yazi"               },
+	{ A_HOME,   ".Xdefaults",               "X resources"        },
 };
 #define NARTEFACTS ((int)(sizeof(ARTEFACTS) / sizeof(ARTEFACTS[0])))
 
 static char *live_path(int base, const char *rel)
 {
-	return base == A_CONFIG ? kdt_cfg_home(rel) : kdt_data_home(rel);
+	return base == A_CONFIG ? kdt_cfg_home(rel) :
+	       base == A_DATA ? kdt_data_home(rel) :
+				kb_path_join(kb_home_dir(), rel);
 }
 
 static char *tmp_path(const char *root, int base, const char *rel)
 {
-	char *dir = kb_path_join(root, base == A_CONFIG ? ".config"
-							: ".local/share");
+	char *dir = kb_path_join(root, base == A_CONFIG ? ".config" :
+				       base == A_DATA ? ".local/share" : ".");
 	char *p = kb_path_join(dir, rel);
 
 	free(dir);
@@ -380,6 +383,7 @@ int kdt_theme_audit(const KcolScheme *sc, void (*apply)(const KcolScheme *),
 	 *   starship.toml   only the block between the markers is ours
 	 *   mc/ini          mc keeps real user state there and the generator
 	 *                   only sets `skin`
+	 *   .Xdefaults      only the block between the markers is ours
 	 *
 	 * A machine with none of the files produces none on either side and is
 	 * reported as absent, which is also correct.
@@ -397,6 +401,14 @@ int kdt_theme_audit(const KcolScheme *sc, void (*apply)(const KcolScheme *),
 			*slash = '/';
 		}
 		kb_copy_file(live, tmp);	/* absent is fine */
+		free(live);
+		free(tmp);
+	}
+	{
+		char *live = kb_path_join(kb_home_dir(), ".Xdefaults");
+		char *tmp = kb_path_join(root, ".Xdefaults");
+
+		kb_copy_file(live, tmp);
 		free(live);
 		free(tmp);
 	}

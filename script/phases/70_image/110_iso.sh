@@ -508,7 +508,8 @@ ISO_NAME=kdos.iso
 [ "${KDOS_ISO_SOURCES:-0}" != "1" ] || ISO_NAME=kdos-sources.iso
 ISO_OUT=$ISO_BUILD/$ISO_NAME
 mkdir -p $ISO_BUILD
-rm -f $ISO_BUILD/efiboot.img
+# xorriso writes into a file that exists, and another name may be linked to it.
+rm -f $ISO_BUILD/efiboot.img "$ISO_OUT"
 
 xorriso -as mkisofs \
     -iso-level 3 \

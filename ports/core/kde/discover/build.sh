@@ -23,6 +23,8 @@ patch -p1 -i "$PORT_SRC/origin-beside-install.patch"
 patch -p1 -i "$PORT_SRC/broken-install-label.patch"
 patch -p1 -i "$PORT_SRC/sysupdate-call-timeout.patch"
 patch -p1 -i "$PORT_SRC/no-offline-sheet.patch"
+patch -p1 -i "$PORT_SRC/flatpak-user-installation.patch"
+patch -p1 -i "$PORT_SRC/flatpak-reviews-offline.patch"
 
 cmake -S . -B build -G Ninja \
 	-D CMAKE_INSTALL_PREFIX=/usr \
@@ -33,7 +35,7 @@ cmake -S . -B build -G Ninja \
 	-D KF_SKIP_PO_PROCESSING=ON \
 	-D BUILD_SystemdSysupdateBackend=ON \
 	-D BUILD_FwupdBackend=ON \
-	-D BUILD_FlatpakBackend=OFF \
+	-D BUILD_FlatpakBackend=ON \
 	-D BUILD_SnapBackend=OFF \
 	-D BUILD_PackageKitBackend=OFF \
 	-D BUILD_RpmOstreeBackend=OFF \
@@ -61,4 +63,4 @@ install -Dm644 -t "$PKG/usr/include/discover" build/DiscoverConfig.h \
 rm "$PKG/usr/share/applications/org.kde.discover.snap.desktop" \
 	"$PKG/usr/share/applications/org.kde.discover.appstreampreview.desktop"
 
-test "$(ls "$PKG/usr/lib/qt6/plugins/discover")" = "$(printf '%s\n' fwupd-backend.so systemdsysupdate-backend.so)"
+test "$(ls "$PKG/usr/lib/qt6/plugins/discover")" = "$(printf '%s\n' flatpak-backend.so fwupd-backend.so systemdsysupdate-backend.so)"

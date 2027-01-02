@@ -24,3 +24,4 @@
 poxml
 kcharselect
 lokalize
+crow-translate

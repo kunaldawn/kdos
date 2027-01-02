@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = heaptrack
+version     = 1.5.0
+release     = 1
+source      = https://download.kde.org/stable/$name/$version/$name-$version.tar.xz
+sha256      = a278d9d8f91e8bfb8a1c2f5b73eecab47fd45d0693f5dbea637536413cec2ea5  heaptrack-1.5.0.tar.xz
+description = Heap memory profiler — records every allocation of a program and shows leaks, peaks and who allocated
+homepage    = https://apps.kde.org/heaptrack/
+license     = LGPL-2.1-or-later AND GPL-2.0-or-later AND MIT AND BSD-3-Clause AND Apache-2.0
+depends     = cmake ninja extra-cmake-modules gettext qt6-qtbase qt6-qtsvg kcoreaddons kconfig kconfigwidgets kcolorscheme kwidgetsaddons ki18n kio kiconthemes kitemmodels threadweaver kdiagram libunwind-nongnu elfutils boost zlib zstd

@@ -10,7 +10,7 @@
 
 name        = kio
 version     = 6.32.0
-release     = 2
+release     = 3
 source      = $name-$version.tar.xz::https://download.kde.org/stable/frameworks/${version%.*}/$name-$version.tar.xz
 sha256      = d16d302a3db7a140703082f0a9a7c7127a5bff795c497f2ae7f8cbb53b100b59  kio-6.32.0.tar.xz
 description = KDE Frameworks: network-transparent file access, workers and file dialogs

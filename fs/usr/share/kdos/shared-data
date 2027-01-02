@@ -1,0 +1,44 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   the data of a machine with two slots that no slot owns
+# ---------------------------------
+#
+#   share <path> <mode>   one tree for both slots: /home/.kdos/data/<path>,
+#                         bound over <path> at every start, before any
+#                         service (kdos-bootctl carry-data)
+#   carry <path>          the files there that no package owns are copied
+#                         into the new slot by each update
+#
+# A root with one slot is left as it is. So is a path the fstab names, a path
+# with another filesystem mounted on it or under it, and one that is a link.
+#
+# Only data belongs here. A tree that holds files a package installs is never
+# `share`: the bind would keep the old version's files over the new slot's.
+# /usr/local holds the kdos commands, so it is `carry`. <mode> is the mode of
+# a tree that exists in neither slot yet; the package that uses it sets its
+# owner. No path may be under another one.
+
+carry /usr/local
+
+share /opt                     0755
+share /srv                     0755
+share /var/krb5kdc             0755
+share /var/lib/containers      0755
+share /var/lib/flatpak         0755
+share /var/lib/gnuhealth       0750
+share /var/lib/kolibri         0750
+share /var/lib/libvirt         0755
+share /var/lib/maddy           0750
+share /var/lib/mosquitto       0755
+share /var/lib/mumble-server   0750
+share /var/lib/postgres        0700
+share /var/lib/prosody         0755
+share /var/lib/radicale        0750
+share /var/lib/samba           0755
+share /var/lib/swtpm-localca   0750
+share /var/lib/tor             0700

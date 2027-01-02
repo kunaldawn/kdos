@@ -22,13 +22,19 @@
 
 #include "kdos-appbox.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/statvfs.h>
 #include <sys/vfs.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 
 /* A process's start time in clock ticks, field 22 of /proc/<pid>/stat: what
  * tells the pid a ledger line names from a later process given the same
@@ -93,29 +99,168 @@ void tracef(const char *fmt, ...)
  * kb_notify's, "KDOS Tools" and kdos, so a box's notices join the KDOS tools'
  * one history group in Plasma.
  */
+static void call_args(KbArgv *a, const char *method)
+{
+	kb_argv_add(a, "gdbus");
+	kb_argv_add(a, "call");
+	kb_argv_add(a, "--timeout");
+	kb_argv_add(a, "2");
+	kb_argv_add(a, "--session");
+	kb_argv_add(a, "--dest");
+	kb_argv_add(a, "org.freedesktop.Notifications");
+	kb_argv_add(a, "--object-path");
+	kb_argv_add(a, "/org/freedesktop/Notifications");
+	kb_argv_add(a, "--method");
+	kb_argv_addf(a, "org.freedesktop.Notifications.%s", method);
+}
+
+/*
+ * A STRING gdbus READS BACK AS ITSELF. It parses each argument as a GVariant
+ * and only then falls back to the bare text, so an application's name that
+ * holds a quote is a value cut short, or no call at all.
+ */
+static void add_string(KbArgv *a, const char *s)
+{
+	KbBuf b = {0};
+
+	kb_buf_str(&b, "'");
+	for (; *s; s++) {
+		if (*s == '\'' || *s == '\\')
+			kb_buf_str(&b, "\\");
+		kb_buf_add(&b, (unsigned char)*s < 0x20 ? " " : s, 1);
+	}
+	kb_buf_str(&b, "'");
+	kb_argv_addf(a, "%s", b.p);
+	kb_buf_free(&b);
+}
+
+static void notify_args(KbArgv *a, unsigned id, const char *summary,
+			const char *body, const char *icon, int ms)
+{
+	call_args(a, "Notify");
+	kb_argv_add(a, "KDOS Tools");
+	kb_argv_addf(a, "%u", id);
+	add_string(a, icon);
+	add_string(a, summary);
+	add_string(a, body);
+	kb_argv_add(a, "[]");
+	kb_argv_add(a, "{'x-kde-appname': <'kdos'>}");
+	kb_argv_addf(a, "%d", ms);
+	kb_argv_end(a);
+}
+
+/*
+ * THE NOTICE A COLD LAUNCH PUTS UP. Its id comes back from the notification
+ * server, and the launch does not wait for it: gdbus is left running on a
+ * pipe, and the answer is read when the notice is taken down or written over,
+ * by when it has long been given. It stands for as long as Plasma's own
+ * starting feedback does (klaunchrc), should the launch be killed. A launch
+ * that gives up takes it down as it exits; the keeper it forked, which has a
+ * copy of all this, never does.
+ */
+#define NOTICE_MS 30000
+
+static pid_t notice_pid, notice_owner;
+static int notice_fd = -1;
+
+void notice_start(const char *summary, const char *body, const char *icon)
+{
+	KbArgv a = {0};
+	int fd[2];
+
+	if (notice_fd >= 0 || pipe2(fd, O_CLOEXEC) != 0)
+		return;
+	notify_args(&a, 0, summary, body, icon, NOTICE_MS);
+	notice_pid = fork();
+	if (notice_pid == 0) {
+		int null = open("/dev/null", O_RDWR);
+
+		if (null >= 0) {
+			dup2(null, STDIN_FILENO);
+			dup2(null, STDERR_FILENO);
+		}
+		dup2(fd[1], STDOUT_FILENO);
+		kb_child_reset_signals();
+		execvp(a.v[0], (char *const *)a.v);
+		_exit(127);
+	}
+	close(fd[1]);
+	if (notice_pid < 0) {
+		close(fd[0]);
+		return;
+	}
+	notice_fd = fd[0];
+	notice_owner = getpid();
+	atexit(notice_end);
+}
+
+/* The notice's id, and the notice no longer ours to take down; 0 when there is
+ * none. gdbus answers `(uint32 7,)`, and ends within its own timeout. */
+static unsigned notice_take(void)
+{
+	char buf[64];
+	size_t got = 0;
+	const char *p;
+
+	if (notice_fd < 0 || notice_owner != getpid())
+		return 0;
+	while (got < sizeof(buf) - 1) {
+		struct pollfd pf = { .fd = notice_fd, .events = POLLIN };
+		ssize_t r;
+
+		if (poll(&pf, 1, 2500) <= 0)
+			break;
+		r = read(notice_fd, buf + got, sizeof(buf) - 1 - got);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r <= 0)
+			break;
+		got += (size_t)r;
+	}
+	buf[got] = '\0';
+	close(notice_fd);
+	notice_fd = -1;
+	p = strstr(buf, "uint32 ");
+	/* One that has not answered by now is stuck on a bus that does not
+	 * answer either, and is not waited for. */
+	if (!p)
+		kill(notice_pid, SIGKILL);
+	waitpid(notice_pid, NULL, 0);
+	return p ? (unsigned)strtoul(p + 7, NULL, 10) : 0;
+}
+
+void notice_end(void)
+{
+	unsigned id = notice_take();
+	KbArgv a = {0};
+
+	if (!id)
+		return;
+	call_args(&a, "CloseNotification");
+	kb_argv_addf(&a, "%u", id);
+	kb_argv_end(&a);
+	kb_run_detach(&a);
+}
+
+/* The body is markup to Plasma, and a reason is podman's or a file's words: a
+ * `<` in one would take what follows it out of sight. */
 void notify(const char *summary, const char *body)
 {
 	KbArgv a = {0};
-	kb_argv_add(&a, "gdbus");
-	kb_argv_add(&a, "call");
-	kb_argv_add(&a, "--timeout");
-	kb_argv_add(&a, "2");
-	kb_argv_add(&a, "--session");
-	kb_argv_add(&a, "--dest");
-	kb_argv_add(&a, "org.freedesktop.Notifications");
-	kb_argv_add(&a, "--object-path");
-	kb_argv_add(&a, "/org/freedesktop/Notifications");
-	kb_argv_add(&a, "--method");
-	kb_argv_add(&a, "org.freedesktop.Notifications.Notify");
-	kb_argv_add(&a, "KDOS Tools");
-	kb_argv_add(&a, "0");
-	kb_argv_add(&a, "distributor-logo-kdos");
-	kb_argv_add(&a, summary);
-	kb_argv_add(&a, body);
-	kb_argv_add(&a, "[]");
-	kb_argv_add(&a, "{'x-kde-appname': <'kdos'>}");
-	kb_argv_add(&a, "8000");
-	kb_argv_end(&a);
+	KbBuf b = {0};
+
+	kb_buf_str(&b, "");
+	for (; *body; body++) {
+		if (*body == '&')
+			kb_buf_str(&b, "&amp;");
+		else if (*body == '<')
+			kb_buf_str(&b, "&lt;");
+		else
+			kb_buf_add(&b, body, 1);
+	}
+	notify_args(&a, notice_take(), summary, b.p, "distributor-logo-kdos",
+		    8000);
+	kb_buf_free(&b);
 	kb_run_detach(&a);
 }
 

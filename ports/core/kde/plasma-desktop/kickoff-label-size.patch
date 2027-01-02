@@ -1,0 +1,22 @@
+Subject: Draw the Application Launcher's panel label at the desktop font's size
+
+The label is sized from the icon, two grid units rounded up to an icon
+size, and only shrunk to fit: on a 46 pixel panel it is 32 pixels, more
+than twice the text of the clock and the task manager beside it. It is
+the one text of the panel with a size of its own. It takes the default
+font's size, as on a panel too thin for the larger one.
+
+To offer upstream: plasma/plasma-desktop.
+
+diff -ruN a/applets/kickoff/main.qml b/applets/kickoff/main.qml
+--- a/applets/kickoff/main.qml
++++ b/applets/kickoff/main.qml
+@@ -342,7 +342,7 @@
+                 verticalAlignment: Text.AlignVCenter
+                 wrapMode: Text.NoWrap
+                 fontSizeMode: Text.VerticalFit
+-                font.pixelSize: compactRoot.tooSmall ? Kirigami.Theme.defaultFont.pixelSize : Kirigami.Units.iconSizes.roundedIconSize(Kirigami.Units.gridUnit * 2)
++                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
+                 minimumPointSize: Kirigami.Theme.smallFont.pointSize
+                 visible: compactRoot.shouldHaveLabel
+             }

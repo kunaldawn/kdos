@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = openboard
+version     = 1.7.7
+release     = 1
+source      = https://github.com/OpenBoard-org/OpenBoard/archive/refs/tags/v$version.tar.gz
+sha256      = 2ea0989b8c304f64a124c09eb5e3cc71808c395f0942a26d5a3f79d4125df969  openboard-1.7.7.tar.gz
+description = OpenBoard: an interactive whiteboard for teaching, with pages, PDF annotation and a second-screen view
+homepage    = https://openboard.ch/
+license     = GPL-3.0-only WITH LicenseRef-OpenSSL-Exception AND GPL-2.0-only AND LGPL-2.1-only AND Apache-2.0 AND MIT AND CC-BY-SA-3.0 AND LicenseRef-CC-BY-NC-SA
+depends     = cmake ninja pkgconf qt6-qtbase qt6-qtsvg qt6-qtmultimedia qt6-qtwebchannel qt6-qtwebengine qt6-qttools qt6-qt5compat qt6-qtwayland quazip poppler ffmpeg openssl zlib libX11 shared-mime-info hicolor-icon-theme

@@ -11,6 +11,7 @@
  *                   [--prev-root DIR]]... [--exclude PATH]...
  *   kdos image verify DIR|URL [--keys DIR]
  *   kdos image unpack DIR|URL TARGET [--seed ROOT] [--keys DIR]
+ *                   [--drop-data]
  *   kdos image carry RUNNING SLOT
  *
  * One file holds both halves, the release step that makes an image and the
@@ -2428,6 +2429,12 @@ int kdt_image_has(const KdtImage *m, const char *rel)
 	return k >= 0 && m->ent[k].type == 'f';
 }
 
+/* 1 when the image names `rel`, whatever it is there. */
+int kdt_image_names(const KdtImage *m, const char *rel)
+{
+	return map_get(m, &m->bypath, rel, 0) >= 0;
+}
+
 int kdt_image_fill(const KdtImage *m, const KdtRelIdx *ix, const char *target,
 		   const char *seed, KdtImageTick cb, void *cbd,
 		   volatile sig_atomic_t *stop, char *why, size_t wcap)
@@ -2577,7 +2584,11 @@ out:
  * record, and caches regenerated from what the slot holds.
  *
  * Machine state under /var follows as whole trees (CARRY_STATE), and so do
- * the `carry =` paths of /etc/kdos/update.conf.
+ * the `carry =` paths of /etc/kdos/update.conf. The larger trees, where a
+ * person's files and a server's data are, are in no slot: both slots bind them
+ * from /home, and the files no package owns in /usr/local are copied (data.c).
+ * A `carry =` path in a bound tree is passed over, since the slot binds the
+ * same tree.
  */
 static const char *const CARRY_SKIP[] = {
 	"etc/kdos-release", "etc/mtab", "etc/ld.so.cache", "etc/udev/hwdb.bin",
@@ -2594,7 +2605,16 @@ static const char *const CARRY_STATE[] = {
 	"var/lib/kdos/groups-pending", "var/lib/dbus/machine-id",
 	"var/lib/bluetooth", "var/lib/AccountsService", "var/lib/sddm",
 	"var/lib/alsa", "var/lib/NetworkManager", "var/spool/cron", "root",
-	NULL
+	"var/lib/fprint", "var/lib/boltd", "var/lib/lockdown",
+	"var/lib/tpm2-tss/system/keystore", NULL
+};
+
+/* The part of CARRY_STATE that 0.4's arm does not copy, which a slot it armed
+ * takes from the other slot on its first start: fingerprints, authorised
+ * Thunderbolt devices, paired phones and the TPM's system keys. */
+static const char *const STATE_LATE[] = {
+	"var/lib/fprint", "var/lib/boltd", "var/lib/lockdown",
+	"var/lib/tpm2-tss/system/keystore", NULL
 };
 
 typedef struct {
@@ -3335,6 +3355,37 @@ int kdt_services_carry(const char *run, const char *slot)
 	return kb_write_file_atomic(done, "") == 0 ? gone : -1;
 }
 
+/* 1 when the directory holds anything but directories. */
+static int has_files(const char *dir)
+{
+	int n = 0, yes = 0;
+	char **names = kb_listdir(dir, &n);
+	for (int i = 0; names && i < n && !yes; i++) {
+		char *p = kb_path_join(dir, names[i]);
+		struct stat st;
+		yes = lstat(p, &st) == 0 &&
+		      (!S_ISDIR(st.st_mode) || has_files(p));
+		free(p);
+	}
+	kb_strv_free(names);
+	return yes;
+}
+
+void kdt_state_late(const char *run, const char *slot)
+{
+	for (int i = 0; STATE_LATE[i]; i++) {
+		char rp[4200], sp[4200];
+		join(rp, sizeof(rp), run, STATE_LATE[i]);
+		join(sp, sizeof(sp), slot, STATE_LATE[i]);
+		if (!has_files(rp) || has_files(sp))
+			continue;
+		parents(run, slot, STATE_LATE[i]);
+		if (copy_tree(rp, sp) != 0)
+			fprintf(stderr, "bootctl: /%s could not be copied from "
+					"the other slot\n", STATE_LATE[i]);
+	}
+}
+
 /*
  * The running root's configuration and state into `slot`. `db` is the
  * running root's package database directory; `root_dev` the slot's own fstab
@@ -3380,6 +3431,8 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		const char *const *list = pass ? (const char *const *)extra
 					       : CARRY_STATE;
 		for (int i = 0; list && list[i]; i++) {
+			if (pass && kdt_data_shared(run, list[i]))
+				continue;
 			join(rp, sizeof(rp), run, list[i]);
 			join(sp, sizeof(sp), slot, list[i]);
 			if (lstat(rp, &st) != 0) {
@@ -3399,6 +3452,8 @@ int kdt_image_carry(const char *run, const char *slot, const char *db,
 		}
 	}
 	kb_strv_free(extra);
+	if (!rc && kdt_data_carry(run, slot, db, why, wcap) != 0)
+		rc = -1;
 	if (kdt_services_carry(run, slot) < 0 && !rc) {
 		snprintf(why, wcap, "the services switched on here could not "
 			 "be switched on in %s", slot);
@@ -3844,27 +3899,32 @@ static void cli_tick(int done, int total, void *d)
 static int cmd_unpack(int argc, char **argv)
 {
 	const char *src = NULL, *target = NULL, *seed = NULL, *keys = NULL;
+	const char *run = getenv("KDOS_UPDATE_SYSROOT");
 	char origin[4200], why[512], scratch[4300];
-	int how;
+	int how, drop = 0;
 
 	for (int i = 0; i < argc; i++) {
 		if (!strcmp(argv[i], "--seed") && i + 1 < argc)
 			seed = argv[++i];
 		else if (!strcmp(argv[i], "--keys") && i + 1 < argc)
 			keys = argv[++i];
+		else if (!strcmp(argv[i], "--drop-data"))
+			drop = 1;
 		else if (argv[i][0] != '-' && !src)
 			src = argv[i];
 		else if (argv[i][0] != '-' && !target)
 			target = argv[i];
 		else {
 			fprintf(stderr, "usage: kdos image unpack DIR|URL TARGET "
-					"[--seed ROOT] [--keys DIR]\n");
+					"[--seed ROOT] [--keys DIR] "
+					"[--drop-data]\n");
 			return 2;
 		}
 	}
 	if (!src || !target) {
 		fprintf(stderr, "usage: kdos image unpack DIR|URL TARGET "
-				"[--seed ROOT] [--keys DIR]\n");
+				"[--seed ROOT] [--keys DIR] "
+				"[--drop-data]\n");
 		return 2;
 	}
 	as_url(src, origin, sizeof(origin));
@@ -3896,6 +3956,16 @@ static int cmd_unpack(int argc, char **argv)
 		kb_rmtree(scratch);
 		kdt_image_free(m);
 		fprintf(stderr, "kdos image: %s\n", why);
+		return 3;
+	}
+	if (!drop && kdt_data_check(run && *run ? run : "/", target, NULL, m, why,
+				    sizeof(why))) {
+		kdt_relidx_free(ix);
+		kb_rmtree(scratch);
+		kdt_image_free(m);
+		fprintf(stderr, "kdos image: %s holds files that are nowhere "
+				"else and the image would erase: %s; "
+				"--drop-data erases them\n", target, why);
 		return 3;
 	}
 	printf("==> image %s, signed by %s (key %s), into %s\n", m->version,
@@ -4051,7 +4121,8 @@ int kdt_image_main(int argc, char **argv)
 		"earlier images\n"
 		"  verify  DIR [--keys DIR]   the signature and every file a "
 		"manifest names\n"
-		"  unpack  DIR|URL TARGET [--seed ROOT] [--keys DIR]\n"
+		"  unpack  DIR|URL TARGET [--seed ROOT] [--keys DIR] "
+		"[--drop-data]\n"
 		"          write an image into TARGET, copying what ROOT "
 		"already holds\n"
 		"  carry   RUNNING SLOT [--root-dev UUID=…]   a running "

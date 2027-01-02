@@ -1,0 +1,17 @@
+Subject: make no update check at start and hide its menu entry
+
+The package manager updates OpenBoard. The check fetches a file from
+openboard.ch over plain HTTP and points at installers for other systems.
+
+--- a/resources/etc/OpenBoard.config
++++ b/resources/etc/OpenBoard.config
+@@ -1,7 +1,7 @@
+ [App]
+-HideCheckForSoftwareUpdate=false
++HideCheckForSoftwareUpdate=true
+ HideSwapDisplayScreens=true
+-EnableAutomaticSoftwareUpdates=true
++EnableAutomaticSoftwareUpdates=false
+ EnableSoftwareUpdates=true
+ EnableStartupHints=true
+ FavoriteToolURIs=openboardtool://openboard/mask, openboardtool://ruler, openboardtool://compass, openboardtool://protractor, openboardtool://triangle, openboardtool://magnifier, openboardtool://cache

@@ -1,0 +1,62 @@
+Subject: Read the system colours from ~/.Xdefaults on Wayland too
+
+Fl::get_system_colors() takes background, foreground, Text.background
+and Text.selectBackground from the X resources on the X11 backend and
+always the built-in greys on the Wayland one, so the same program has
+the user's colours under Xwayland and not in a Wayland window. In a
+hybrid build the Wayland backend now looks the same names up in
+~/.Xdefaults with Xlib's resource database, which needs no display. The
+-fg, -bg and -bg2 switches still win, and a build without X11 is
+unchanged.
+
+To offer upstream: fltk/fltk.
+
+diff -ruN a/src/drivers/Wayland/Fl_Wayland_Screen_Driver.cxx b/src/drivers/Wayland/Fl_Wayland_Screen_Driver.cxx
+--- a/src/drivers/Wayland/Fl_Wayland_Screen_Driver.cxx
++++ b/src/drivers/Wayland/Fl_Wayland_Screen_Driver.cxx
+@@ -45,6 +45,9 @@
+ #include <poll.h>
+ #include <errno.h>
+ #include <string.h> // for strerror()
++#ifdef FLTK_USE_X11
++#  include <X11/Xresource.h>
++#endif
+ extern "C" {
+   bool libdecor_get_cursor_settings(char **theme, int *size);
+   bool fl_is_surface_from_GTK_titlebar (struct wl_surface *surface, struct libdecor_frame *frame,
+@@ -1698,9 +1701,35 @@
+ }
+ 
+ 
++#ifdef FLTK_USE_X11
++// The colour ~/.Xdefaults gives <key1>.<key2>, by the class XGetDefault() asks
++// for, or NULL. Read from the file: Xwayland need not be running, and the X11
++// backend reads the same lines through XGetDefault().
++static const char *xdefault(const char *key1, const char *key2) {
++  static XrmDatabase db = NULL;
++  static bool loaded = false;
++  if (!loaded) {
++    char path[FL_PATH_MAX];
++    loaded = true;
++    XrmInitialize();
++    if (fl_filename_expand(path, sizeof(path), "~/.Xdefaults"))
++      db = XrmGetFileDatabase(path);
++  }
++  if (!db) return NULL;
++  char name[256], *type = NULL;
++  XrmValue value;
++  snprintf(name, sizeof(name), "%s.%s", key1, key2);
++  return XrmGetResource(db, name, "Program.Name", &type, &value) ? value.addr : NULL;
++}
++#endif
++
++
+ static void getsyscolor(const char *key1, const char* key2, const char *arg,
+                         const char *defarg, void (*func)(uchar,uchar,uchar)) {
+   uchar r, g, b;
++#ifdef FLTK_USE_X11
++  if (!arg) arg = xdefault(key1, key2);
++#endif
+   if (!arg) arg = defarg;
+   if (!Fl::screen_driver()->parse_color(arg, r, g, b))
+     Fl::error("Unknown color: %s", arg);

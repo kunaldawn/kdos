@@ -286,6 +286,16 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
         return plan;
     }
 
+    case Lane::AppImage:
+        if (!isSafeId(e.id))
+            return refuse(i18n("“%1” is not an AppImage's id.", e.id));
+        // The file is the application: Discover has none to install, and
+        // rebuilds an installed one over newer shared parts.
+        if (e.state != EntryState::Upgradeable)
+            return refuse(i18n("An AppImage is installed by opening its file."));
+        plan.steps << run(u"kdos-appbox"_s, {u"update"_s, u"appimage:"_s + e.id}, Meter::AppboxInstall, 5, true);
+        return plan;
+
     case Lane::Pack: {
         if (!isSafeId(e.id))
             return refuse(i18n("“%1” is not a pack id.", e.id));
@@ -307,7 +317,7 @@ Plan installPlan(const Entry &e, const PlanContext &ctx)
     }
 
     case Lane::Box:
-        return refuse(i18n("A box is made by installing an application, or with “kdos-box create”."));
+        return refuse(i18n("A box is made by installing an application, or in the Boxes application."));
 
     case Lane::Port:
         if (!isSafeId(e.id))
@@ -398,6 +408,12 @@ Plan removePlan(const Entry &e, const PlanContext &ctx)
         plan.steps << run(u"kdos-appbox"_s, {u"uninstall"_s, u"deb:"_s + pkg});
         return plan;
     }
+
+    case Lane::AppImage:
+        if (!isSafeId(e.id))
+            return refuse(i18n("“%1” is not an AppImage's id.", e.id));
+        plan.steps << run(u"kdos-box"_s, {u"stop"_s, u"appimage."_s + e.id}) << run(u"kdos-appbox"_s, {u"uninstall"_s, u"appimage:"_s + e.id});
+        return plan;
 
     case Lane::Pack: {
         if (!isSafeId(e.id))

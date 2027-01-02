@@ -1,0 +1,30 @@
+Subject: flatpak: let discoverrc put the user's installation first
+
+The backend adds remotes, and installs local files, in the first
+installation it finds, and it lists the system-wide ones first. Where
+flatpak is built without its system helper nobody but root can write there,
+so "Add Flathub" fails for everybody else. With
+[FlatpakSources] PreferUserInstallation=true in discoverrc the person's own
+installation comes first; the key defaults to false, which keeps the order.
+
+To offer upstream: plasma/discover.
+
+--- a/libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp
++++ b/libdiscover/backends/FlatpakBackend/FlatpakBackend.cpp
+@@ -1280,7 +1280,15 @@
+     }
+ 
+     if (auto user = flatpak_installation_new_user(m_cancellable, error)) {
+-        m_installations << user;
++        // The first installation is the one remotes are added to and files are installed in.
++        // [FlatpakSources] PreferUserInstallation=true puts the person's own first, for a
++        // system where nobody but root can write to the system-wide one.
++        const KConfigGroup sourcesGroup(KSharedConfig::openConfig(), u"FlatpakSources"_s);
++        if (sourcesGroup.readEntry("PreferUserInstallation", false)) {
++            m_installations.prepend(user);
++        } else {
++            m_installations << user;
++        }
+     }
+ 
+     return !m_installations.isEmpty();

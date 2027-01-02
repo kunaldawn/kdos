@@ -115,28 +115,6 @@ static void winter_url(char *out, size_t n, const char *accent)
 	snprintf(out, n, "file://" WINTER_DIR "%s/", accent);
 }
 
-/* A value the accent switch treats as KDOS's own: a KDOS-<Title> package,
- * with or without file://, or nothing set. */
-static int kdos_owned(const char *v)
-{
-	static const char dir[] = "/usr/share/wallpapers/KDOS-";
-
-	if (!v || !*v)
-		return 1;
-	if (!strncmp(v, "file://", 7))
-		v += 7;
-	return !strncmp(v, dir, sizeof(dir) - 1);
-}
-
-static int winter_owned(const char *v)
-{
-	if (!v)
-		return 0;
-	if (!strncmp(v, "file://", 7))
-		v += 7;
-	return !strncmp(v, WINTER_DIR, sizeof(WINTER_DIR) - 1);
-}
-
 /* ── the machine's half ───────────────────────────────────────────────── */
 
 static void splash(const char *motion)
@@ -275,7 +253,7 @@ int kdt_season_follow(KdtBus *b, const KcolScheme *sc)
 {
 	KdtRec s = { 0 };
 	KbBuf js = { 0 };
-	char url[192], err[256];
+	char url[192], lurl[128], err[256];
 	char *out, *lock;
 	int rc = 0;
 
@@ -285,9 +263,10 @@ int kdt_season_follow(KdtBus *b, const KcolScheme *sc)
 		return 0;
 	}
 	winter_url(url, sizeof(url), sc->name);
+	kdt_lock_url(lurl, sizeof(lurl), sc->name, 1);
 	lock = kdt_kcfg_cascade(LOCK_FILE, LOCK_GROUP, "Image");
-	if (winter_owned(lock) && strcmp(lock, url) &&
-	    kdt_kcfg_set(LOCK_FILE, LOCK_GROUP, "Image", url, 1) != 0)
+	if (kdt_lock_owner(lock) == KDT_LOCK_WINTER && strcmp(lock, lurl) &&
+	    kdt_kcfg_set(LOCK_FILE, LOCK_GROUP, "Image", lurl, 1) != 0)
 		rc = -1;
 	free(lock);
 	if (b) {
@@ -364,7 +343,7 @@ static int cmd_on(int argc, char **argv)
 	int snow = 0, spl = 0, rc = 0;
 	KdtRec s = { 0 };
 	KdtBus *b;
-	char accent[32], url[192];
+	char accent[32], lurl[128];
 	char *cur;
 
 	for (int i = 0; i < argc; i++) {
@@ -408,7 +387,7 @@ static int cmd_on(int argc, char **argv)
 		return 2;
 	}
 	kb_strlcpy(accent, kdt_current_accent(), sizeof(accent));
-	winter_url(url, sizeof(url), accent);
+	kdt_lock_url(lurl, sizeof(lurl), accent, 1);
 
 	/* Everything this run may change, recorded before any of it is. */
 	kdt_rec_set(&s, "Settings", "Snow", snow ? "true" : "false");
@@ -435,8 +414,8 @@ static int cmd_on(int argc, char **argv)
 	free(cur);
 
 	cur = kdt_kcfg_cascade(LOCK_FILE, LOCK_GROUP, "Image");
-	if (kdos_owned(cur) &&
-	    kdt_kcfg_set(LOCK_FILE, LOCK_GROUP, "Image", url, 1) != 0)
+	if (kdt_lock_owner(cur) == KDT_LOCK_KDOS &&
+	    kdt_kcfg_set(LOCK_FILE, LOCK_GROUP, "Image", lurl, 1) != 0)
 		rc = 1;
 	free(cur);
 
@@ -493,7 +472,7 @@ static int cmd_off(int argc, char **argv)
 
 		if (snd && strcmp(snd, "kdos-winter"))
 			kdt_rec_forget(&s, "kdeglobals/" SOUNDS_GROUP "/");
-		if (!winter_owned(lock))
+		if (kdt_lock_owner(lock) != KDT_LOCK_WINTER)
 			kdt_rec_forget(&s, LOCK_FILE "/");
 		free(snd);
 		free(lock);
@@ -508,12 +487,11 @@ static int cmd_off(int argc, char **argv)
 		const KcolScheme *sc = kcol_find(accent);
 		char *cur = kdt_kcfg_cascade(LOCK_FILE, LOCK_GROUP, "Image");
 
-		if (sc && cur && *cur && kdos_owned(cur)) {
-			char want[192];
+		if (sc && cur && *cur &&
+		    kdt_lock_owner(cur) == KDT_LOCK_KDOS) {
+			char want[128];
 
-			snprintf(want, sizeof(want),
-				 "file:///usr/share/wallpapers/%s/",
-				 sc->theme_name);
+			kdt_lock_url(want, sizeof(want), sc->name, 0);
 			if (strcmp(cur, want) &&
 			    kdt_kcfg_set(LOCK_FILE, LOCK_GROUP, "Image", want,
 					 1) != 0)

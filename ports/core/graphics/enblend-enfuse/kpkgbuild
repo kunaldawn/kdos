@@ -1,0 +1,19 @@
+# ██╗  ██╗██████╗  ██████╗ ███████╗
+# ██║ ██╔╝██╔══██╗██╔═══██╗██╔════╝
+# █████╔╝ ██║  ██║██║   ██║███████╗
+# ██╔═██╗ ██║  ██║██║   ██║╚════██║
+# ██║  ██╗██████╔╝╚██████╔╝███████║
+# ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚══════╝
+# ---------------------------------
+#   KD's Homebrew Linux Distro
+# ---------------------------------
+
+name        = enblend-enfuse
+version     = 4.2
+release     = 1
+source      = https://downloads.sourceforge.net/enblend/$name-$version.tar.gz
+sha256      = 8703e324939ebd70d76afd350e56800f5ea2c053a040a5f5218b2a1a4300bd48  enblend-enfuse-4.2.tar.gz
+description = Seamless panorama blending (enblend) and exposure or focus fusion (enfuse)
+homepage    = https://enblend.sourceforge.net/
+license     = GPL-2.0-or-later
+depends     = gcc pkgconf perl vigra boost gsl lcms2 zlib libjpeg-turbo libpng libtiff openexr imath

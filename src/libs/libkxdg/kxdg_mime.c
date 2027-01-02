@@ -13,12 +13,15 @@
  * function rather than a private copy in each program that opens a file: two
  * copies of the rule are two answers for one file name.
  *
- * `/usr/share/mime/globs` is COMPILED ON THE TARGET by update-mime-database, in
- * shared-mime-info's postinstall — the port builds -D update-mimedb=false and
- * ships only the source XML, so on a machine where that hook has not run this
- * file resolves nothing at all and every caller falls back. That is a real
- * state and not a hypothetical: it is what a booted ISO looked like before the
- * hook existed.
+ * EVERY DATA DIRECTORY HAS A TABLE: the user's ~/.local/share first, then
+ * $XDG_DATA_DIRS, then /usr/share. The user's holds the types a boxed
+ * application brings and those the user adds, and reading only the system's
+ * makes `xdg-open` refuse a file Dolphin opens.
+ *
+ * Each `mime/globs` is COMPILED ON THE TARGET by update-mime-database; the
+ * system's in shared-mime-info's postinstall — the port builds
+ * -D update-mimedb=false and ships only the source XML, so on a machine where
+ * that hook has not run nothing resolves and every caller falls back.
  * ---------------------------------
  */
 
@@ -41,21 +44,20 @@ static const char *base_of(const char *path)
 }
 
 /*
- * THE TABLE IS PARSED ONCE PER VERSION OF THE FILE, not once per call and not
+ * A TABLE IS PARSED ONCE PER VERSION OF ITS FILE, not once per call and not
  * once per process.
  *
- * It is a thousand lines and it is asked per FILE: a directory listing with
- * icons asks once per row per redraw, so a read and a full parse per call is
- * a megabyte of reading and a thousand string comparisons to decide the icon
- * for one name. What is checked per call instead is the file's size and
- * mtime, because update-mime-database rewrites it from a package postinstall
- * hook while the desktop is up — latch the parse on a bare flag and a type
- * installed under a running surface never gets an icon or a handler until the
- * next login. A file that cannot be stat()ed leaves whatever is loaded in
- * place and latches nothing, so the table appears as soon as the hook has
- * created it.
+ * The system's is a thousand lines and it is asked per FILE: a directory
+ * listing with icons asks once per row per redraw, so a read and a full parse
+ * per call is a megabyte of reading and a thousand string comparisons to
+ * decide the icon for one name. What is checked per call instead is the file's
+ * size and mtime, because update-mime-database rewrites it while the desktop
+ * is up — latch the parse on a bare flag and a type installed under a running
+ * surface never gets an icon or a handler until the next login. A file that
+ * cannot be stat()ed is an empty table and latches nothing, so it appears as
+ * soon as the tool has created it, and its types go when it does.
  *
- * Both tables point INTO the retained buffer, which is why the newlines and
+ * Both arrays point INTO the retained buffer, which is why the newlines and
  * the colons are overwritten in place and the buffer is freed only when it is
  * replaced wholesale. Nothing escapes a lookup — the type is copied into the
  * caller's buffer — so replacing them cannot strand a pointer.
@@ -66,38 +68,45 @@ struct glob_entry {
 	const char *type;
 };
 
-static char *glob_data;
-static struct glob_entry *glob_suffix, *glob_exact;
-static int glob_nsuffix, glob_nexact;
-static struct timespec glob_mtim;
-static off_t glob_size;
-static int glob_have;
+struct glob_table {
+	char path[544];
+	char *data;
+	struct glob_entry *suffix, *exact;
+	int nsuffix, nexact;
+	struct timespec mtim;
+	off_t size;
+	int have;
+};
 
-static void glob_load(void)
+#define GLOB_TABLES 17		/* 16 data directories and KXDG_MIME_GLOBS */
+static struct glob_table glob_tables[GLOB_TABLES];
+
+static void glob_drop(struct glob_table *t)
+{
+	free(t->data);
+	free(t->suffix);
+	free(t->exact);
+	memset(t, 0, sizeof(*t));
+}
+
+static void glob_load(struct glob_table *t, const char *path)
 {
 	struct stat st;
 	size_t len = 0;
 	size_t lines = 1;
 
-	if (stat(KXDG_MIME_GLOBS, &st) != 0)
+	if (stat(path, &st) != 0) {
+		glob_drop(t);
 		return;
-	if (glob_have && st.st_size == glob_size &&
-	    st.st_mtim.tv_sec == glob_mtim.tv_sec &&
-	    st.st_mtim.tv_nsec == glob_mtim.tv_nsec)
+	}
+	if (t->have && !strcmp(t->path, path) && st.st_size == t->size &&
+	    st.st_mtim.tv_sec == t->mtim.tv_sec &&
+	    st.st_mtim.tv_nsec == t->mtim.tv_nsec)
 		return;
 
-	free(glob_data);
-	free(glob_suffix);
-	free(glob_exact);
-	glob_data = NULL;
-	glob_suffix = NULL;
-	glob_exact = NULL;
-	glob_nsuffix = 0;
-	glob_nexact = 0;
-	glob_have = 0;
-
-	glob_data = kb_read_all(KXDG_MIME_GLOBS, &len);
-	if (!glob_data)
+	glob_drop(t);
+	t->data = kb_read_all(path, &len);
+	if (!t->data)
 		return;
 
 	/*
@@ -107,13 +116,13 @@ static void glob_load(void)
 	 * endings left to split on.
 	 */
 	for (size_t i = 0; i < len; i++)
-		if (glob_data[i] == '\n')
+		if (t->data[i] == '\n')
 			lines++;
 
-	glob_suffix = kb_calloc(lines + 1, sizeof(*glob_suffix));
-	glob_exact = kb_calloc(lines + 1, sizeof(*glob_exact));
+	t->suffix = kb_calloc(lines + 1, sizeof(*t->suffix));
+	t->exact = kb_calloc(lines + 1, sizeof(*t->exact));
 
-	for (char *p = glob_data; *p;) {
+	for (char *p = t->data; *p;) {
 		char *nl = strchr(p, '\n');
 
 		if (nl)
@@ -130,58 +139,76 @@ static void glob_load(void)
 		const char *type = p, *glob = colon + 1;
 
 		if (glob[0] == '*' && glob[1] == '.') {
-			glob_suffix[glob_nsuffix].pattern = glob + 1;
-			glob_suffix[glob_nsuffix].len = strlen(glob + 1);
-			glob_suffix[glob_nsuffix].type = type;
-			glob_nsuffix++;
+			t->suffix[t->nsuffix].pattern = glob + 1;
+			t->suffix[t->nsuffix].len = strlen(glob + 1);
+			t->suffix[t->nsuffix].type = type;
+			t->nsuffix++;
 		} else if (!strchr(glob, '*') && !strchr(glob, '?')) {
-			glob_exact[glob_nexact].pattern = glob;
-			glob_exact[glob_nexact].len = strlen(glob);
-			glob_exact[glob_nexact].type = type;
-			glob_nexact++;
+			t->exact[t->nexact].pattern = glob;
+			t->exact[t->nexact].len = strlen(glob);
+			t->exact[t->nexact].type = type;
+			t->nexact++;
 		}
 next:
 		if (!nl)
 			break;
 		p = nl + 1;
 	}
-	glob_mtim = st.st_mtim;
-	glob_size = st.st_size;
-	glob_have = 1;
+	snprintf(t->path, sizeof(t->path), "%s", path);
+	t->mtim = st.st_mtim;
+	t->size = st.st_size;
+	t->have = 1;
+}
+
+/* KXDG_MIME_GLOBS is read whatever $XDG_DATA_DIRS says: a session that set it
+ * without /usr/share would otherwise type every file as unknown. */
+static int globs_load(void)
+{
+	char dirs[GLOB_TABLES - 1][512], path[544];
+	int nd = kxdg_data_dirs(dirs, GLOB_TABLES - 1), n = 0, sys = 0;
+
+	for (int i = 0; i < nd; i++) {
+		snprintf(path, sizeof(path), "%.511s/mime/globs", dirs[i]);
+		sys |= !strcmp(path, KXDG_MIME_GLOBS);
+		glob_load(&glob_tables[n++], path);
+	}
+	if (!sys)
+		glob_load(&glob_tables[n++], KXDG_MIME_GLOBS);
+	return n;
 }
 
 int kxdg_mime_from_globs(const char *base, char *out, size_t n)
 {
-	size_t best = 0, bl;
-	int found = 0;
+	size_t best = 0, bl = strlen(base);
+	int nt = globs_load();
 
-	glob_load();
-	if (!glob_data || !glob_suffix || !glob_exact)
-		return 0;
+	/* The longest suffix of every table; of two as long, the earlier
+	 * directory's. */
+	for (int t = 0; t < nt; t++)
+		for (int i = 0; i < glob_tables[t].nsuffix; i++) {
+			const struct glob_entry *g = &glob_tables[t].suffix[i];
 
-	bl = strlen(base);
-	for (int i = 0; i < glob_nsuffix; i++) {
-		const struct glob_entry *g = &glob_suffix[i];
-
-		if (bl > g->len && g->len > best &&
-		    !strcasecmp(base + bl - g->len, g->pattern)) {
-			best = g->len;
-			snprintf(out, n, "%s", g->type);
-			found = 1;
+			if (bl > g->len && g->len > best &&
+			    !strcasecmp(base + bl - g->len, g->pattern)) {
+				best = g->len;
+				snprintf(out, n, "%s", g->type);
+			}
 		}
-	}
 	if (best)
-		return found;
+		return 1;
 
 	/* An exact name — `Makefile`, `.bashrc`. Only when no suffix matched:
 	 * a suffix is the more specific claim. */
-	for (int i = 0; i < glob_nexact; i++)
-		if (glob_exact[i].len == bl &&
-		    !strcasecmp(glob_exact[i].pattern, base)) {
-			snprintf(out, n, "%s", glob_exact[i].type);
-			return 1;
+	for (int t = 0; t < nt; t++)
+		for (int i = 0; i < glob_tables[t].nexact; i++) {
+			const struct glob_entry *g = &glob_tables[t].exact[i];
+
+			if (g->len == bl && !strcasecmp(g->pattern, base)) {
+				snprintf(out, n, "%s", g->type);
+				return 1;
+			}
 		}
-	return found;
+	return 0;
 }
 
 void kxdg_mime_for_path(const char *path, char *out, size_t n)
